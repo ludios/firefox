@@ -10,6 +10,7 @@
 #include "mozIGeckoMediaPluginChromeService.h"
 #include "mozilla/MozPromise.h"
 #include "mozilla/dom/ContentParent.h"
+#include "mozilla/dom/RemoteType.h"
 #include "mozilla/gmp/PGMPParent.h"
 #include "mozilla/gmp/PGMPServiceParent.h"
 #include "mozilla/media/MediaUtils.h"
@@ -298,7 +299,8 @@ bool MatchBaseDomain(nsIFile* aPath, const nsACString& aBaseDomain);
  */
 class GMPServiceParent final : public PGMPServiceParent {
  public:
-  explicit GMPServiceParent(GeckoMediaPluginServiceParent* aService);
+  GMPServiceParent(GeckoMediaPluginServiceParent* aService,
+                   const dom::RemoteType& aRemoteType);
 
   // Our refcounting is thread safe, and when our refcount drops to zero
   // we dispatch an event to the main thread to delete the GMPServiceParent.
@@ -316,7 +318,20 @@ class GMPServiceParent final : public PGMPServiceParent {
                                   const nsAString& aGMPName,
                                   GetGMPNodeIdResolver&& aResolve) override;
 
-  static bool Create(Endpoint<PGMPServiceParent>&& aGMPService);
+  static bool Create(Endpoint<PGMPServiceParent>&& aGMPService,
+                     const dom::RemoteType& aRemoteType);
+
+  // True if a content process of aRemoteType may act for aOrigin. Must be
+  // called on the main thread. Empty/"null" origins (the anonymous node-id
+  // path) and the parent remote type are allowed.
+  static bool OriginAllowedForRemoteType(const dom::RemoteType& aRemoteType,
+                                         const nsAString& aOrigin);
+
+  // True only if aRemoteType may act for both node-id origins. Main thread
+  // only.
+  static bool NodeIdPartsAllowedForRemoteType(
+      const dom::RemoteType& aRemoteType, const nsAString& aOrigin,
+      const nsAString& aTopLevelOrigin);
 
   ipc::IPCResult RecvLaunchGMP(const NodeIdVariant& aNodeIdVariant,
                                const nsACString& aAPI,
@@ -334,7 +349,18 @@ class GMPServiceParent final : public PGMPServiceParent {
  private:
   ~GMPServiceParent();
 
+  // Continues a GMP launch on the GMP thread, after any origin validation has
+  // run. Resolves aResolve with the launch result.
+  void CompleteLaunchGMP(const NodeIdVariant& aNodeIdVariant,
+                         const nsACString& aAPI, nsTArray<nsCString>&& aTags,
+                         nsTArray<GeckoChildID>&& aAlreadyBridgedTo,
+                         LaunchGMPResolver&& aResolve);
+
   const RefPtr<GeckoMediaPluginServiceParent> mService;
+
+  // Remote type of the content process that owns this actor. Used to validate
+  // node-id origins against that process; NotRemote for the parent process.
+  const dom::RemoteType mContentProcessRemoteType;
 
   // Ticket that holds a blocker on the profile-before-change barrier.
   // Released when this actor is destroyed, or proactively from BeginShutdown()
