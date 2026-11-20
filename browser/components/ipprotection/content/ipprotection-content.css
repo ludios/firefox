@@ -4,6 +4,14 @@
 
 @import "chrome://global/skin/global.css";
 
+:host {
+  --skeleton-placeholder-bg-color: var(--card-border-color);
+
+  @media -moz-pref("browser.nova.enabled") {
+    --skeleton-placeholder-bg-color: light-dark(var(--color-black-alpha-10), var(--color-white-alpha-20));
+  }
+}
+
 hr {
   border-style: solid none none none;
   border-color: var(--panel-separator-color);
@@ -14,10 +22,13 @@ hr {
   --panel-subview-body-padding-inline: 0;
   display: flex;
   flex-direction: column;
-  margin-inline: var(--space-small);
 
   hr {
     margin-block-end: var(--space-small);
+  }
+
+  @media -moz-pref("browser.nova.enabled") {
+    margin-inline: var(--space-small);
   }
 }
 
@@ -42,6 +53,10 @@ ipprotection-status-card {
     --button-padding: var(--space-small);
     --focus-outline-offset: calc(-1 * var(--focus-outline-width));
     width: 100%;
+
+    @media not -moz-pref("browser.nova.enabled") {
+      --button-border-radius: var(--border-radius-small);
+    }
   }
 
   bandwidth-usage,
@@ -115,6 +130,9 @@ ipprotection-status-card {
   padding-block-end: var(--space-small);
   padding-inline-start: var(--space-large);
   padding-inline-end: var(--space-large);
+  @media not -moz-pref("browser.nova.enabled") {
+    color: var(--text-color);
+  }
 }
 
 #unauthenticated-vpn-img {
@@ -150,6 +168,10 @@ ipprotection-status-card {
   --button-padding: var(--space-medium);
   margin: 0 auto;
   width: var(--size-layout-small);
+
+  @media not -moz-pref("browser.nova.enabled") {
+    width: 100%;
+  }
 }
 
 #unauthenticated-footer {
@@ -171,17 +193,25 @@ ipprotection-message-bar.vpn-top-content {
   flex-direction: column;
   gap: var(--space-large);
   padding: var(--space-medium);
+
+  @media not -moz-pref("browser.nova.enabled") {
+    background-color: var(--background-color-box-info);
+  }
 }
 
 .skeleton {
-  background-color: light-dark(var(--color-black-alpha-10), var(--color-white-alpha-20));
+  background-color: var(--skeleton-placeholder-bg-color);
 }
 
 .skeleton-title {
   height: 1lh;
   width: var(--size-layout-xsmall);
   border-radius: var(--space-xxsmall);
-  margin-block-start: var(--space-xsmall);
+  margin-block: var(--space-medium) var(--space-small);
+
+  @media -moz-pref("browser.nova.enabled") {
+    margin-block: var(--space-xsmall) 0;
+  }
 }
 
 .skeleton-line {
@@ -194,8 +224,12 @@ ipprotection-message-bar.vpn-top-content {
 .skeleton-line-thick {
   height: var(--button-min-height);
   width: 100%;
-  padding-block: var(--space-xsmall);
-  border-radius: var(--border-radius-circle);
+  border-radius: var(--border-radius-small);
+
+  @media -moz-pref("browser.nova.enabled") {
+    padding-block: var(--space-xsmall);
+    border-radius: var(--border-radius-circle);
+  }
 
   &.skeleton-line-outer {
     margin-block: var(--space-small);

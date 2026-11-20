@@ -4,11 +4,23 @@
 
 @import "chrome://global/skin/global.css";
 
+.disconnected,
+.paused,
+.connecting {
+  background-color: var(--background-color-box-info);
+}
+
 .connected {
+  background-color: var(--background-color-success);
+
   ::slotted([slot="image"]) {
     -moz-context-properties: fill;
     fill: var(--icon-color-success);
   }
+}
+
+.excluded {
+  background-color: var(--background-color-success);
 }
 
 .paused {
@@ -26,6 +38,8 @@
 }
 
 .network-error {
+  background-color: var(--background-color-information);
+
   ::slotted([slot="image"]) {
     -moz-context-properties: fill;
     fill: var(--icon-color-information);
@@ -33,6 +47,8 @@
 }
 
 .generic-error {
+  background-color: var(--background-color-critical);
+
   ::slotted([slot="image"]) {
     -moz-context-properties: fill;
     fill: var(--icon-color-critical);
@@ -46,7 +62,9 @@
 
 #content-container:not(.has-site-rule),
 #site-rule-status-container {
-  background-color: var(--promo-background-color-vibrant);
+  @media -moz-pref("browser.nova.enabled") {
+    background-color: var(--promo-background-color-vibrant);
+  }
 
   @media (prefers-contrast) {
     background-color: var(--background-color-box);
@@ -54,7 +72,12 @@
 }
 
 #content-container {
-  border: var(--border-width) solid var(--border-color-deemphasized);
+  border: var(--border-width) solid var(--card-border-color);
+
+  @media -moz-pref("browser.nova.enabled") {
+    background-color: transparent;
+    border-color: var(--border-color-deemphasized);
+  }
 }
 
 #status-content {
