@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.585
- * pdfjsBuild = 1e57bf091
+ * pdfjsVersion = 7.0.586
+ * pdfjsBuild = 2ff14d59e
  */
 export const __webpack_esm_ids__ = ["jbig2"],
 __webpack_esm_modules__ = {
