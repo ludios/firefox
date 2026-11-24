@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.368
- * pdfjsBuild = a76131fe7
+ * pdfjsVersion = 7.0.369
+ * pdfjsBuild = 22c6f0f56
  */
 
 ;// ./web/ui_utils.js
@@ -13426,6 +13426,7 @@ class PDFPageView extends BasePDFPageView {
       height
     } = viewport;
     this.#originalViewport = viewport;
+    const box = this.#needsRestrictedScaling ? null : canvasWrapper.getBoundingClientRect();
     const {
       canvas,
       prevCanvas
@@ -13434,8 +13435,8 @@ class PDFPageView extends BasePDFPageView {
     });
     canvas.setAttribute("role", "presentation");
     this.#hasRestrictedScaling = this.#needsRestrictedScaling;
-    canvas.width = Math.round(width * outputScale.sx);
-    canvas.height = Math.round(height * outputScale.sy);
+    canvas.width = box?.width ? Math.round(box.width * outputScale.sx) : Math.floor(width * outputScale.sx);
+    canvas.height = box?.height ? Math.round(box.height * outputScale.sy) : Math.floor(height * outputScale.sy);
     const sx = canvas.width / width;
     const sy = canvas.height / height;
     const transform = sx !== 1 || sy !== 1 ? [sx, 0, 0, sy, 0, 0] : null;
@@ -13633,7 +13634,7 @@ class PDFViewer {
   #savedPageViews = null;
   #deletedPageNumbers = null;
   constructor(options) {
-    const viewerVersion = "7.0.368";
+    const viewerVersion = "7.0.369";
     if (version !== viewerVersion) {
       throw new Error(`The API version "${version}" does not match the Viewer version "${viewerVersion}".`);
     }
