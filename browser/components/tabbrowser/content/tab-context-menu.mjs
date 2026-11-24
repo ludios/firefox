@@ -602,7 +602,6 @@ export const TabContextMenu = {
       false
     );
 
-    this.addBadge(miniWindowItem, this.BADGE_TYPE.BETA);
     if (!miniWindowItem.hidden) {
       miniWindowItem.setAttribute(
         "data-l10n-args",
