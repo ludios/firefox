@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.586
- * pdfjsBuild = 2ff14d59e
+ * pdfjsVersion = 7.0.587
+ * pdfjsBuild = 749bb48ee
  */
 export const __webpack_esm_ids__ = ["qcms"],
 __webpack_esm_modules__ = {
