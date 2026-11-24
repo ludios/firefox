@@ -942,6 +942,10 @@
       }
     }
 
+    &:has(> canvas.annotationContent) {
+      filter: var(--page-tint-filter, none);
+    }
+
     .overlaidText {
       position: absolute;
       top: 0;
@@ -6054,6 +6058,7 @@ button.hasPopupMenu {
             outline: none;
             user-select: none;
             pointer-events: none;
+            filter: var(--page-tint-filter, none);
 
             @media -moz-pref("pdfjs.enableNova") and -moz-pref("browser.nova.enabled") {
               border-radius: var(--border-radius-medium);
@@ -6461,6 +6466,7 @@ button.hasPopupMenu {
     overflow: hidden;
     width: 100%;
     height: 100%;
+    filter: var(--page-tint-filter, none);
 
     canvas {
       position: absolute;
