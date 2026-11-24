@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.373
- * pdfjsBuild = c81bff457
+ * pdfjsVersion = 7.0.375
+ * pdfjsBuild = 41fdb94fa
  */
 
 ;// ./src/shared/util.js
@@ -14882,7 +14882,7 @@ class RendererWorker {
         terminateEarly("TypedArray transfer test failed.");
         return;
       }
-      const apiVersion = "7.0.373";
+      const apiVersion = "7.0.375";
       if (apiVersion !== data.workerVersion) {
         terminateEarly(`The API version "${apiVersion}" does not match the Worker version "${data.workerVersion}".`);
         return;
@@ -15618,7 +15618,7 @@ function getDocument(src = {}) {
   }
   const docParams = {
     docId,
-    apiVersion: "7.0.373",
+    apiVersion: "7.0.375",
     data,
     password,
     disableAutoFetch,
@@ -17330,8 +17330,8 @@ class InternalRenderTask {
     }
   }
 }
-const version = "7.0.373";
-const build = "c81bff457";
+const version = "7.0.375";
+const build = "41fdb94fa";
 
 ;// ./src/display/editor/color_picker.js
 

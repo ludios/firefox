@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.373
- * pdfjsBuild = c81bff457
+ * pdfjsVersion = 7.0.375
+ * pdfjsBuild = 41fdb94fa
  */
 /******/ var __webpack_modules__ = ({
 
@@ -48606,7 +48606,7 @@ class WorkerMessageHandler {
       docId,
       apiVersion
     } = docParams;
-    const workerVersion = "7.0.373";
+    const workerVersion = "7.0.375";
     if (apiVersion !== workerVersion) {
       throw new Error(`The API version "${apiVersion}" does not match the Worker version "${workerVersion}".`);
     }

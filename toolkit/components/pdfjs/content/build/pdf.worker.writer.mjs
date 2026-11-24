@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.373
- * pdfjsBuild = c81bff457
+ * pdfjsVersion = 7.0.375
+ * pdfjsBuild = 41fdb94fa
  */
 export const __webpack_esm_ids__ = ["writer"];
 export const __webpack_esm_modules__ = {
