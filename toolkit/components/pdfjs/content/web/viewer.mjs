@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.578
- * pdfjsBuild = c9a3d80e7
+ * pdfjsVersion = 7.0.585
+ * pdfjsBuild = 1e57bf091
  */
 
 ;// ./web/ui_utils.js
@@ -743,6 +743,9 @@ const defaultOptions = new Map([["allowedGlobalEvents", {
   value: "",
   kind: OptionKind.API
 }], ["enableHWA", {
+  value: true,
+  kind: OptionKind.API + OptionKind.PREFERENCE
+}], ["enableSubpixelAA", {
   value: true,
   kind: OptionKind.API + OptionKind.PREFERENCE
 }], ["enableWebGPU", {
@@ -13905,7 +13908,7 @@ class PDFViewer {
   #savedPageViews = null;
   #deletedPageNumbers = null;
   constructor(options) {
-    const viewerVersion = "7.0.578";
+    const viewerVersion = "7.0.585";
     if (version !== viewerVersion) {
       throw new Error(`The API version "${version}" does not match the Viewer version "${viewerVersion}".`);
     }

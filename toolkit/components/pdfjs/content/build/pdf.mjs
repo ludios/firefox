@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.578
- * pdfjsBuild = c9a3d80e7
+ * pdfjsVersion = 7.0.585
+ * pdfjsBuild = 1e57bf091
  */
 
 ;// ./src/shared/util.js
@@ -12288,10 +12288,13 @@ for (const op in OPS) {
 
 class BaseCanvasFactory {
   #enableHWA = false;
+  #enableSubpixelAA = true;
   constructor({
-    enableHWA = false
+    enableHWA = false,
+    enableSubpixelAA = true
   }) {
     this.#enableHWA = enableHWA;
+    this.#enableSubpixelAA = enableSubpixelAA;
   }
   create(width, height) {
     if (width <= 0 || height <= 0) {
@@ -12330,7 +12333,7 @@ class BaseCanvasFactory {
   }
   getNoAlphaContext(canvas) {
     return canvas.getContext("2d", {
-      alpha: false,
+      alpha: !this.#enableSubpixelAA,
       willReadFrequently: !this.#enableHWA
     });
   }
@@ -12344,10 +12347,12 @@ class BaseCanvasFactory {
 class DOMCanvasFactory extends BaseCanvasFactory {
   constructor({
     ownerDocument = globalThis.document,
-    enableHWA = false
+    enableHWA = false,
+    enableSubpixelAA = true
   }) {
     super({
-      enableHWA
+      enableHWA,
+      enableSubpixelAA
     });
     this._document = ownerDocument;
   }
@@ -14720,6 +14725,7 @@ class WorkerRenderTask {
 class RendererWorker {
   #capability = createPromiseCapability();
   #enableHWA;
+  #enableSubpixelAA;
   #enableWebGPU;
   #messageHandler = null;
   #operatorListId = 0;
@@ -14740,10 +14746,12 @@ class RendererWorker {
     port = null,
     verbosity = getVerbosityLevel(),
     enableHWA = false,
+    enableSubpixelAA = true,
     enableWebGPU = false
   } = {}) {
     this.verbosity = verbosity;
     this.#enableHWA = enableHWA;
+    this.#enableSubpixelAA = enableSubpixelAA;
     this.#enableWebGPU = enableWebGPU;
     if (port) {
       this.#initializeFromPort(port);
@@ -14776,6 +14784,7 @@ class RendererWorker {
     this.#messageHandler.send("configure", {
       verbosity: this.verbosity,
       enableHWA: this.#enableHWA,
+      enableSubpixelAA: this.#enableSubpixelAA,
       enableWebGPU: this.#enableWebGPU
     });
     const pendingMessages = this.#pendingMessages;
@@ -14861,7 +14870,7 @@ class RendererWorker {
         terminateEarly("TypedArray transfer test failed.");
         return;
       }
-      const apiVersion = "7.0.578";
+      const apiVersion = "7.0.585";
       if (apiVersion !== data.workerVersion) {
         terminateEarly(`The API version "${apiVersion}" does not match the Worker version "${data.workerVersion}".`);
         return;
@@ -15551,6 +15560,7 @@ function getDocument(src = {}) {
   const FilterFactory = src.FilterFactory || DOMFilterFactory;
   const BinaryDataFactory = src.BinaryDataFactory || (/* inlined export .DOMBinaryDataFactory */null);
   const enableHWA = src.enableHWA !== false;
+  const enableSubpixelAA = src.enableSubpixelAA !== false;
   const enableWebGPU = src.enableWebGPU !== false;
   const useWasm = src.useWasm !== false;
   const pagesMapper = src.pagesMapper || new PagesMapper();
@@ -15562,7 +15572,8 @@ function getDocument(src = {}) {
   const transportFactory = {
     canvasFactory: new CanvasFactory({
       ownerDocument,
-      enableHWA
+      enableHWA,
+      enableSubpixelAA
     }),
     filterFactory: new FilterFactory({
       docId,
@@ -15581,6 +15592,7 @@ function getDocument(src = {}) {
     const rendererWorker = RendererWorker.create({
       verbosity,
       enableHWA,
+      enableSubpixelAA,
       enableWebGPU,
       ports: GlobalWorkerOptions.rendererPorts
     });
@@ -15594,7 +15606,7 @@ function getDocument(src = {}) {
   }
   const docParams = {
     docId,
-    apiVersion: "7.0.578",
+    apiVersion: "7.0.585",
     data,
     password,
     disableAutoFetch,
@@ -17322,8 +17334,8 @@ class InternalRenderTask {
     }
   }
 }
-const version = "7.0.578";
-const build = "c9a3d80e7";
+const version = "7.0.585";
+const build = "1e57bf091";
 
 ;// ./src/display/editor/color_picker.js
 

@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.578
- * pdfjsBuild = c9a3d80e7
+ * pdfjsVersion = 7.0.585
+ * pdfjsBuild = 1e57bf091
  */
 
 ;// ./src/shared/util.js
@@ -6758,10 +6758,13 @@ class ObjectHandler {
 
 class BaseCanvasFactory {
   #enableHWA = false;
+  #enableSubpixelAA = true;
   constructor({
-    enableHWA = false
+    enableHWA = false,
+    enableSubpixelAA = true
   }) {
     this.#enableHWA = enableHWA;
+    this.#enableSubpixelAA = enableSubpixelAA;
   }
   create(width, height) {
     if (width <= 0 || height <= 0) {
@@ -6800,7 +6803,7 @@ class BaseCanvasFactory {
   }
   getNoAlphaContext(canvas) {
     return canvas.getContext("2d", {
-      alpha: false,
+      alpha: !this.#enableSubpixelAA,
       willReadFrequently: !this.#enableHWA
     });
   }
@@ -7221,6 +7224,7 @@ class RendererMessageHandler {
   static #commonObjs = new PDFObjects();
   static #connection = null;
   static #enableHWA = false;
+  static #enableSubpixelAA = true;
   static #enableWebGPU = false;
   static #filterFactory;
   static #fontLoader = new FontLoader({
@@ -7431,6 +7435,7 @@ class RendererMessageHandler {
     handler.on("configure", data => {
       setVerbosityLevel(data.verbosity);
       this.#enableHWA = data.enableHWA;
+      this.#enableSubpixelAA = data.enableSubpixelAA;
       this.#enableWebGPU = data.enableWebGPU;
     });
     this.#setupObjectHandler(handler);
@@ -7511,7 +7516,8 @@ class RendererMessageHandler {
         const objs = this.#getPageObjs(pageProxyId);
         const optionalContentConfig = OptionalContentConfig.fromSerializable(data.optionalContentConfig);
         const canvasFactory = this.#canvasFactory ??= new OffscreenCanvasFactory({
-          enableHWA: this.#enableHWA
+          enableHWA: this.#enableHWA,
+          enableSubpixelAA: this.#enableSubpixelAA
         });
         const filterFactory = this.#filterFactory ??= new WorkerFilterFactory();
         const annotationCanvases = hasAnnotationCanvasMap ? new Map() : null;
@@ -7627,7 +7633,7 @@ class RendererMessageHandler {
     this.#connection = null;
   }
   static #sendReady(handler) {
-    const workerVersion = "7.0.578";
+    const workerVersion = "7.0.585";
     const testObj = new Uint8Array();
     handler.send("ready", {
       testObj,

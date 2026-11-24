@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.578
- * pdfjsBuild = c9a3d80e7
+ * pdfjsVersion = 7.0.585
+ * pdfjsBuild = 1e57bf091
  */
 export const __webpack_esm_ids__ = ["print-appearances"],
 __webpack_esm_modules__ = {
