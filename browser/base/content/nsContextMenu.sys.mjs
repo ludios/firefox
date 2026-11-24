@@ -561,15 +561,7 @@ export class nsContextMenu {
     let currentTabInSplitView = !!window.gBrowser?.selectedTab?.splitview;
     let showSmartWindow = lazy.AIWindow.isAIWindowEnabled();
     this.showItem("context-openlink", shouldShow && !isWindowPrivate);
-    let miniWindowItem = this.document.getElementById(
-      "context-openlinkminiwindow"
-    );
-    this.showItem(miniWindowItem, shouldShow && showMiniWindow);
-    this.#setFeatureBadge(
-      miniWindowItem,
-      shouldShow && showMiniWindow,
-      BADGE_TYPE.BETA
-    );
+    this.showItem("context-openlinkminiwindow", shouldShow && showMiniWindow);
     this.showItem(
       "context-openlinkprivate",
       shouldShow && lazy.PrivateBrowsingUtils.enabled
@@ -1460,15 +1452,12 @@ export class nsContextMenu {
     this.showItem("context-sep-screenshots", shouldShow);
     this.showItem("context-take-screenshot", shouldShow);
 
-    let miniWindowItem = this.document.getElementById(
-      "context-use-mini-window"
-    );
-    let showMiniWindow =
+    this.showItem(
+      "context-use-mini-window",
       shouldShow &&
-      Services.prefs.getBoolPref("browser.mini-window.enabled", false) &&
-      !this.document.documentElement.hasAttribute("mini-window");
-    this.showItem(miniWindowItem, showMiniWindow);
-    this.#setFeatureBadge(miniWindowItem, showMiniWindow, BADGE_TYPE.BETA);
+        Services.prefs.getBoolPref("browser.mini-window.enabled", false) &&
+        !this.document.documentElement.hasAttribute("mini-window")
+    );
   }
 
   initPasswordControlItems() {
