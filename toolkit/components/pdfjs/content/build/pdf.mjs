@@ -20,8 +20,8 @@
  */
 
 /**
- * pdfjsVersion = 7.0.367
- * pdfjsBuild = 79e06fb92
+ * pdfjsVersion = 7.0.368
+ * pdfjsBuild = a76131fe7
  */
 
 ;// ./src/shared/util.js
@@ -1673,7 +1673,7 @@ function setLayerDimensions(div, viewport, mustFlip = false, mustRotate = true) 
     const {
       style
     } = div;
-    const dimension = (size, axis) => `calc(round(down, var(--total-scale-factor) * ${size}px, var(--scale-round-${axis})) / var(--layer-zoom))`;
+    const dimension = (size, axis) => `calc(round(var(--total-scale-factor) * ${size}px, var(--scale-round-${axis})) / var(--layer-zoom))`;
     const widthStr = dimension(pageWidth, "x");
     const heightStr = dimension(pageHeight, "y");
     if (!mustFlip || viewport.rotation % 180 === 0) {
@@ -14882,7 +14882,7 @@ class RendererWorker {
         terminateEarly("TypedArray transfer test failed.");
         return;
       }
-      const apiVersion = "7.0.367";
+      const apiVersion = "7.0.368";
       if (apiVersion !== data.workerVersion) {
         terminateEarly(`The API version "${apiVersion}" does not match the Worker version "${data.workerVersion}".`);
         return;
@@ -15618,7 +15618,7 @@ function getDocument(src = {}) {
   }
   const docParams = {
     docId,
-    apiVersion: "7.0.367",
+    apiVersion: "7.0.368",
     data,
     password,
     disableAutoFetch,
@@ -17330,8 +17330,8 @@ class InternalRenderTask {
     }
   }
 }
-const version = "7.0.367";
-const build = "79e06fb92";
+const version = "7.0.368";
+const build = "a76131fe7";
 
 ;// ./src/display/editor/color_picker.js
 
