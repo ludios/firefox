@@ -135,5 +135,9 @@
   background-image: var(--identity-icon);
   background-size: cover;
   -moz-context-properties: fill;
-  fill: var(--identity-color);
+  fill: var(--identity-icon-color);
+
+  @media -moz-pref("browser.nova.enabled") {
+    fill: var(--identity-color);
+  }
 }
