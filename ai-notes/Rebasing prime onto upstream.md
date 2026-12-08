@@ -1,0 +1,10 @@
+# Rebasing prime onto upstream
+
+What worked on 2026-12-08 (97 commits onto 4387 upstream ones, which included a PDF.js update):
+
+- Rebase in a `git worktree add --detach` of `prime`, so the main checkout stays usable for other sessions; at the end, with the main checkout clean, move `prime` there with `git reset --keep NEW` and keep the old tip as a `prime-pre-rebase-DATE` branch.
+- When `toolkit/components/pdfjs/moz.yaml` names a new revision, first rebase the pdf.js fork's `prime` (`~/code/firefox/pdf.js`) onto it, and install its dependencies as its AGENTS.md says (hoisted; otherwise the worker bundles differ from upstream's in every webpack module id). Map old to new pdf.js commits with `paste -d' ' <(git rev-list --reverse OLD_BASE..prime-pre-rebase-DATE | cut -c1-12) <(git rev-list --reverse NEW_BASE..prime | cut -c1-12)`.
+- Don't resolve the "Vendor pdf.js prime X" commits: replace each `pick` with an `exec` line (via `GIT_SEQUENCE_EDITOR`) running a script that checks out the rebased pdf.js commit, runs the vendoring command from the pdf.js fork's AGENTS.md with `--path` at the worktree, and commits with the old message, its pdf.js hashes mapped to the new ones, and the old author date. Inside a rebase `exec`, `GIT_DIR` points at the Firefox repository, so run the pdf.js git and gulp commands under `env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE`. Building the upstream revision first and checking that it reproduces upstream's vendored files exactly catches toolchain differences.
+- Check the result with `git range-diff OLD_BASE..prime-pre-rebase-DATE NEW_BASE..prime`: only conflicted and re-vendored commits should show as changed.
+- The "Restore the Nova pref check(s) …" commits conflict whenever upstream restyles those components again; upstream is also removing pre-Nova styles elsewhere (tabs, findbar, sidebar, …), which these commits don't restore.
+- `mach lint` downloads a new `~/.mozbuild/mozcheck/mozcheck` when upstream updates it, and that binary needs `patchelf --set-interpreter`. eslint and stylelint can't run here, because mach sets them up with npm.
