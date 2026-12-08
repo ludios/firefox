@@ -333,7 +333,11 @@ add_task(async function test_multiple_windows_render_separate_cards() {
   SidebarTestUtils.closePanel(window);
 });
 
-add_task(async function test_current_tab_marker() {
+add_task(async function test_nova_current_tab_marker() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.nova.enabled", true]],
+  });
+
   const tabA = await BrowserTestUtils.openNewForegroundTab(
     gBrowser,
     "about:blank"
@@ -378,6 +382,7 @@ add_task(async function test_current_tab_marker() {
   BrowserTestUtils.removeTab(tabA);
   BrowserTestUtils.removeTab(tabB);
   SidebarTestUtils.closePanel(window);
+  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_window_card_collapse_state_persists() {
@@ -665,6 +670,10 @@ add_task(async function test_medium_view_shows_domain_and_time() {
 });
 
 add_task(async function test_pinned_tab_selected_marker() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.nova.enabled", true]],
+  });
+
   const nonPinnedTab = gBrowser.selectedTab;
   const tabA = await BrowserTestUtils.openNewForegroundTab(
     gBrowser,
@@ -726,9 +735,14 @@ add_task(async function test_pinned_tab_selected_marker() {
   BrowserTestUtils.removeTab(tabA);
   BrowserTestUtils.removeTab(tabB);
   SidebarTestUtils.closePanel(window);
+  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_inactive_window_deemphasizes_selected_border() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.nova.enabled", true]],
+  });
+
   const component = await showOpenTabsPanel();
   await BrowserTestUtils.waitForMutationCondition(
     component.shadowRoot,
@@ -786,6 +800,7 @@ add_task(async function test_inactive_window_deemphasizes_selected_border() {
 
   await BrowserTestUtils.closeWindow(secondWindow);
   SidebarTestUtils.closePanel(window);
+  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_context_menu_close_tab() {
