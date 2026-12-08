@@ -115,6 +115,7 @@
 
   @media -moz-pref("sidebar.revamp") {
     border-radius: var(--border-radius-medium);
+    /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Matches the content area */
     box-shadow: var(--content-area-shadow);
     outline: 0.5px solid var(--sidebar-border-color);
     background-color: var(--sidebar-background-color);
@@ -169,7 +170,9 @@
     outline: auto;
   }
   @media -moz-pref("sidebar.revamp") {
+    /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Hit area around the splitter */
     width: var(--space-medium);
+    /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- --splitter-width is a local pixel value */
     border-inline: calc((var(--space-medium) - var(--splitter-width)) / 2) solid transparent;
     background-clip: padding-box;
     /* Adjust to better align with the bottom of the sidebar-box */
@@ -177,6 +180,7 @@
   }
 
   @media -moz-pref("browser.nova.enabled") {
+    /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- --splitter-width is a local pixel value */
     width: var(--splitter-width);
     border-inline: none;
   }
@@ -745,6 +749,7 @@ menuseparator + #sidebar-extensions-separator {
         }
 
         &[sidebar-launcher-expanded][sidebar-launcher-hovered]:not([sidebar-panel-open]) {
+          /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Variable set in browser-sidebar.js */
           margin-inline-start: var(--sidebar-launcher-collapsed-width);
         }
       }
@@ -755,6 +760,7 @@ menuseparator + #sidebar-extensions-separator {
         }
 
         &[sidebar-launcher-expanded][sidebar-launcher-hovered]:not([sidebar-panel-open]) {
+          /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Variable set in browser-sidebar.js */
           margin-inline-end: var(--sidebar-launcher-collapsed-width);
         }
       }
@@ -795,6 +801,7 @@ menuseparator + #sidebar-extensions-separator {
         }
 
         &[sidebar-panel-open][sidebar-launcher-hovered][sidebar-launcher-expanded] {
+          /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Variable set in browser-sidebar.js */
           margin-inline-start: var(--sidebar-launcher-collapsed-width);
         }
       }
@@ -805,6 +812,7 @@ menuseparator + #sidebar-extensions-separator {
         }
 
         &[sidebar-panel-open][sidebar-launcher-hovered][sidebar-launcher-expanded] {
+          /* stylelint-disable-next-line stylelint-plugin-mozilla/use-design-tokens -- Variable set in browser-sidebar.js */
           margin-inline-end: var(--sidebar-launcher-collapsed-width);
         }
       }
