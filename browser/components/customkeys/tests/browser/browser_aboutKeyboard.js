@@ -1526,6 +1526,10 @@ addAboutKbTask(async function testAltGraphAloneInvalid(tab) {
 });
 
 addAboutKbTask(async function testCopyTabURLInspectorConflict(tab) {
+  if (!isMac) {
+    info("The inspector has a default shortcut on macOS only");
+    return;
+  }
   const inspectorId = isMac ? "key_inspectorMac" : "key_inspector";
   try {
     const shortcut = await SpecialPowers.spawn(tab, [inspectorId], async id => {
