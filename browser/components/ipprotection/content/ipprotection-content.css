@@ -196,6 +196,7 @@ ipprotection-message-bar.vpn-top-content {
 
   @media not -moz-pref("browser.nova.enabled") {
     background-color: var(--background-color-box-info);
+    border-color: var(--card-border-color);
   }
 }
 
@@ -207,11 +208,7 @@ ipprotection-message-bar.vpn-top-content {
   height: 1lh;
   width: var(--size-layout-xsmall);
   border-radius: var(--space-xxsmall);
-  margin-block: var(--space-medium) var(--space-small);
-
-  @media -moz-pref("browser.nova.enabled") {
-    margin-block: var(--space-xsmall) 0;
-  }
+  margin-block-start: var(--space-xsmall);
 }
 
 .skeleton-line {
