@@ -1,17 +1,34 @@
 # Clipboard image paste failures on Windows
 
-In December 2026 the user's ShareX screenshots often didn't paste into x.com's composer in their Windows build of `prime`. In winvm, the same build with ShareX 22.5 always pasted. In the failing case, a page-side probe showed `clipboardData.types` = `["Files"]` while every `DataTransferItem.getAsFile()` returned null.
+In December 2026 the user's ShareX screenshots often didn't paste into x.com's composer in their Windows build of `prime`: the paste event listed `Files`, but every `DataTransferItem.getAsFile()` returned null. X (Draft.js `editOnPaste`) calls `preventDefault()` and, for this files-only paste, inserts only what `getAsFile()` returns, so nothing happened. In winvm, without Remote Desktop, every paste worked.
 
-- X (Draft.js `editOnPaste`) always calls `preventDefault()` and inserts only the files that `getAsFile()` returns, so a failed read means nothing happens.
-- Read path: `DataTransferItem::FillInExternalData` → `ClipboardDataSnapshotProxy::GetDataSync` → `ClipboardReadRequestParent::RecvGetDataSync` → `nsBaseClipboard::ClipboardDataSnapshot::GetDataSync` → `nsClipboard::GetNativeClipboardData` (widget/windows).
-- Flavors come from `IsClipboardFormatAvailable`, which doesn't open the clipboard, so a type can be listed and still fail to read.
-- The read fails in any of these cases:
-	- `GetClipboardSequenceNumber()` changed after the snapshot (`ClipboardDataSnapshot::IsValid`). The snapshot then stays invalid and the parent deletes its actor.
-	- Another process holds the clipboard open for longer than `RepeatedlyTry` waits: 3 tries, 3 ms apart, around `OleGetClipboard` and `GetData`.
-	- Neither the "PNG" format (decoded, then re-encoded) nor `CF_DIBV5` decodes.
-- `WidgetClipboard:5` logs the second case (with the app that has the clipboard open) and the third. It logs nothing for the first: its only sign is that no read follows the snapshot.
-- ShareX 22.5 writes `CF_DIB` (24-bit) and "PNG" (and optionally "HTML Format") with plain Win32 calls. Windows adds `CF_BITMAP` and `CF_DIBV5`.
+## Cause: Remote Desktop to xrdp
 
-Cause, from a `WidgetClipboard:5` log and a PowerShell watcher (it polls `GetClipboardSequenceNumber`, `GetClipboardOwner` and `GetOpenClipboardWindow`): about 80 ms after each ShareX capture, the user's Remote Desktop client (`mstsc`) takes the clipboard over. It did not do so after a VS Code text copy. It replaces ShareX's formats with `Native`, `CF_METAFILEPICT`, `CF_DIB` and `CF_DIBV5`, with no "PNG" and no `CF_BITMAP`. Every `GetData(CF_DIBV5)` then fails with `CLIPBRD_E_BAD_DATA` (0x800401D3).
+The user had an mstsc session open to xrdp on NixOS:
 
-In winvm, an owner that promises `CF_DIB` (delayed rendering) and renders it on request gives a working `CF_DIBV5`. One that fails to render makes every image format fail. So a `CF_DIB` fallback in Firefox helps only if mstsc offers `CF_DIBV5` itself and fails just that one. Open questions: what the RDP session connects to, and what a `GetClipboardData` probe of each format shows on the user's machine.
+1. ShareX put `CF_DIB` and "PNG" on the clipboard.
+2. mstsc announced them to xrdp. `xrdp-chansrv` took the X CLIPBOARD selection, offering `image/bmp`.
+3. Some program in the X session (unidentified) then took the selection with the image. Text copies didn't trigger this.
+4. chansrv announced its canned image list to mstsc: "Native", `CF_METAFILEPICT`, `CF_DIB`, `CF_DIBV5`. mstsc took the Windows clipboard with them (delayed rendering), about 80 ms after the capture.
+5. Firefox asked for "PNG" (gone), then `CF_DIBV5`. chansrv serves only `CF_DIB` (plus text and files), so every read failed.
+
+Evidence:
+
+- The `WidgetClipboard:5` log showed `IDataObject::QueryGetData result : DV_E_CLIPFORMAT` for "PNG", then `IDataObject::GetData result : 800401d3` (`CLIPBRD_E_BAD_DATA`) three times for `CF_DIBV5`.
+- In xrdp 0.10.7 (and `devel` in December 2026), `sesman/chansrv/clipboard.c` has the canned list in `clipboard_send_format_announce` and the `CF_DIB`-only handler in `clipboard_process_data_request`. xrdp issue 3937 has an unmerged branch that drops the list.
+- In winvm, a program that promised the same formats and rendered only `CF_DIB` reproduced it: `CF_DIBV5` failed and `CF_DIB` worked. Windows forwards a request for an announced format to its owner instead of converting.
+
+The user chose to make xrdp share only text, in their nixpkgs fork (`~/code/system/nixpkgs`, xrdp package and `nixosTests.xrdp-clipboard`), over a Firefox fallback to `CF_DIB` when `CF_DIBV5` fails.
+
+## Firefox's read path
+
+- `DataTransferItem::FillInExternalData` → `ClipboardDataSnapshotProxy::GetDataSync` → `ClipboardReadRequestParent::RecvGetDataSync` → `nsBaseClipboard::ClipboardDataSnapshot::GetDataSync` → `nsClipboard::GetNativeClipboardData` (widget/windows). That is the usual content-process path; Content Analysis and Firefox's own clipboard cache take others.
+- Flavors come from `IsClipboardFormatAvailable`, which doesn't open the clipboard, so `image/png` can be listed when no read succeeds. For `image/png` Firefox reads "PNG", then `CF_DIBV5` (`GetSecondaryFormat`), never `CF_DIB`; both are decoded and re-encoded to PNG.
+- Silent failures: the sequence number changed since the snapshot (`ClipboardDataSnapshot::IsValid`), and decoding or encoding failed (the log shows `GetData result : S_OK` and nothing after). Logged: `CLIPBRD_E_CANT_OPEN` (the app holding the clipboard is named only if `GetOpenClipboardWindow` returns a window) and failed `QueryGetData`/`GetData`. `QueryGetData` isn't retried; `OleGetClipboard` and `GetData` get 3 tries with nominal 3 ms sleeps.
+
+## Diagnostics that worked
+
+- A page-side probe that wraps `DataTransferItem.prototype.getAsFile` and logs each result during `paste`.
+- `about:logging?modules=WidgetClipboard:5&output=file`; the clipboard lines are in the `-main` log.
+- A PowerShell watcher polling `GetClipboardSequenceNumber`, `GetClipboardOwner` and `GetOpenClipboardWindow` (owner process names, UTC times). It found mstsc.
+- A PowerShell probe calling `OpenClipboard`, `EnumClipboardFormats` and `GetClipboardData` per format. Pasted into an interactive PowerShell, wrap it in `& { … }`: otherwise statements can run on different threads and every read fails with error 1418 (clipboard not open).
