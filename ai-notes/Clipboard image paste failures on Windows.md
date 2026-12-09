@@ -12,4 +12,6 @@ In December 2026 the user's ShareX screenshots often didn't paste into x.com's c
 - `WidgetClipboard:5` logs the second case (with the app that has the clipboard open) and the third. It logs nothing for the first: its only sign is that no read follows the snapshot.
 - ShareX 22.5 writes `CF_DIB` (24-bit) and "PNG" (and optionally "HTML Format") with plain Win32 calls. Windows adds `CF_BITMAP` and `CF_DIBV5`.
 
-Status: waiting for the user's `WidgetClipboard:5` log and the output of a PowerShell watcher, both from a failing paste. The watcher polls `GetClipboardSequenceNumber`, `GetClipboardOwner` and `GetOpenClipboardWindow`.
+Cause, from a `WidgetClipboard:5` log and a PowerShell watcher (it polls `GetClipboardSequenceNumber`, `GetClipboardOwner` and `GetOpenClipboardWindow`): about 80 ms after each ShareX capture, the user's Remote Desktop client (`mstsc`) takes the clipboard over. It did not do so after a VS Code text copy. It replaces ShareX's formats with `Native`, `CF_METAFILEPICT`, `CF_DIB` and `CF_DIBV5`, with no "PNG" and no `CF_BITMAP`. Every `GetData(CF_DIBV5)` then fails with `CLIPBRD_E_BAD_DATA` (0x800401D3).
+
+In winvm, an owner that promises `CF_DIB` (delayed rendering) and renders it on request gives a working `CF_DIBV5`. One that fails to render makes every image format fail. So a `CF_DIB` fallback in Firefox helps only if mstsc offers `CF_DIBV5` itself and fails just that one. Open questions: what the RDP session connects to, and what a `GetClipboardData` probe of each format shows on the user's machine.
