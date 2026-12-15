@@ -548,7 +548,8 @@ RequestMode ComputeRequestModeForContentPolicy(
 
 already_AddRefed<nsILoadInfo> ScriptLoader::MaybeCreateSecCheckLoadInfo(
     nsIScriptElement* aElement, const nsAString& aNonce,
-    ScriptLoadRequest* aRequest, ScriptFetchOptions* aFetchOptions, ScriptLoadRequestType aRequestType) {
+    ScriptLoadRequest* aRequest, ScriptFetchOptions* aFetchOptions,
+    ScriptLoadRequestType aRequestType) {
   MOZ_ASSERT(aRequest);
   MOZ_ASSERT(aFetchOptions);
 
@@ -557,7 +558,8 @@ already_AddRefed<nsILoadInfo> ScriptLoader::MaybeCreateSecCheckLoadInfo(
 
   nsCOMPtr<nsINode> requestingNode = do_QueryInterface(aElement);
   if (!requestingNode) {
-    MOZ_ASSERT(aRequest->IsModuleRequest() || aRequestType == ScriptLoadRequestType::Preload);
+    MOZ_ASSERT(aRequest->IsModuleRequest() ||
+               aRequestType == ScriptLoadRequestType::Preload);
     requestingNode = mDocument;
   }
 
@@ -1475,8 +1477,8 @@ void ScriptLoader::TryUseCache(ReferrerPolicy aReferrerPolicy,
 
   if (aRequestType == ScriptLoadRequestType::External ||
       aRequestType == ScriptLoadRequestType::Preload) {
-    nsCOMPtr<nsILoadInfo> secCheckLoadInfo =
-        MaybeCreateSecCheckLoadInfo(aElement, aNonce, aRequest, aFetchOptions, aRequestType);
+    nsCOMPtr<nsILoadInfo> secCheckLoadInfo = MaybeCreateSecCheckLoadInfo(
+        aElement, aNonce, aRequest, aFetchOptions, aRequestType);
 
     // NOTE: The preload case checks the same after the
     //       LookupPreloadRequest call.
@@ -1496,14 +1498,14 @@ void ScriptLoader::TryUseCache(ReferrerPolicy aReferrerPolicy,
     }
     // NOTE: Checking the CORP policy is only needed for
     // the cache; HttpBaseChannel does the check for non-cache situations.
-    if (NS_FAILED(CheckCORPPolicy(secCheckLoadInfo,
-                                  cacheResult.mNetworkMetadata))) {
+    if (NS_FAILED(
+            CheckCORPPolicy(secCheckLoadInfo, cacheResult.mNetworkMetadata))) {
       aRequest->NoCacheEntryFound(aReferrerPolicy, aFetchOptions, aURI);
-      LOG((
-          "ScriptLoader (%p): Created LoadedScript (%p) for "
-          "ScriptLoadRequest(%p) because CORP policy violation %s.",
-          this, aRequest->getLoadedScript(), aRequest,
-          aRequest->URI()->GetSpecOrDefault().get()));
+      LOG(
+          ("ScriptLoader (%p): Created LoadedScript (%p) for "
+           "ScriptLoadRequest(%p) because CORP policy violation %s.",
+           this, aRequest->getLoadedScript(), aRequest,
+           aRequest->URI()->GetSpecOrDefault().get()));
       return;
     }
   }
@@ -1671,7 +1673,8 @@ bool ScriptLoader::ProcessExternalScript(nsIScriptElement* aElement,
                     {mozilla::MarkerStack::Capture()}, FlowMarker,
                     Flow::FromPointer(request.get()));
     nsCOMPtr<nsILoadInfo> secCheckLoadInfo = MaybeCreateSecCheckLoadInfo(
-        aElement, nonce, request, request->FetchOptions(), ScriptLoadRequestType::External);
+        aElement, nonce, request, request->FetchOptions(),
+        ScriptLoadRequestType::External);
 
     // Without a secCheckLoadInfo, we can't check that the preload matches the
     // request, so treat it as a mismatch
