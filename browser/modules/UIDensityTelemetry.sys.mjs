@@ -20,7 +20,8 @@ const PREF_UI_DENSITY = "browser.uidensity";
 const PREF_AUTO_TOUCH_MODE = "browser.touchmode.auto";
 
 /**
- * The "Window density" setting as it is presented in about:preferences.
+ * The "Window density" setting as it is presented in about:preferences and on
+ * the Customize page.
  *
  * @param {Window} win
  *   The window to read the gUIDensity mode constants from.

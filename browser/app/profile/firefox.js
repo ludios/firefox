@@ -283,6 +283,8 @@ sticky_pref("browser.touchmode.auto", false);
 // otherwise take up more than 5% of the window's vertical space, or the
 // collapsed sidebar would take up more than 5% of horizontal space.
 pref("browser.compactmode.auto.threshold", "0.05");
+// Whether Firefox will show the Compact Mode UIDensity option.
+pref("browser.compactmode.show", false);
 
 // Timeout for the headless `--screenshot` command line option. It applies
 // separately to waiting for the page to start loading and to waiting for its
