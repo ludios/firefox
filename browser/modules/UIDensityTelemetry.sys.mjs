@@ -18,6 +18,7 @@ ChromeUtils.defineLazyGetter(lazy, "WindowsUIUtils", () =>
 
 const PREF_UI_DENSITY = "browser.uidensity";
 const PREF_AUTO_TOUCH_MODE = "browser.touchmode.auto";
+const PREF_NOVA_ENABLED = "browser.nova.enabled";
 
 /**
  * The "Window density" setting as it is presented in about:preferences and on
@@ -28,7 +29,10 @@ const PREF_AUTO_TOUCH_MODE = "browser.touchmode.auto";
  * @returns {string}
  */
 function currentSetting(win) {
-  if (!Services.prefs.prefHasUserValue(PREF_UI_DENSITY)) {
+  if (
+    Services.prefs.getBoolPref(PREF_NOVA_ENABLED, false) &&
+    !Services.prefs.prefHasUserValue(PREF_UI_DENSITY)
+  ) {
     return "automatic";
   }
   let { gUIDensity } = win;
