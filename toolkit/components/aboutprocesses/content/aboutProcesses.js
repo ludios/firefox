@@ -889,7 +889,10 @@ class ProcessesView extends RowSet {
         let { amount, unit } = formatMemory(value);
         fillCell(cell, {
           fluentName: "about-processes-total-memory-size-no-change",
-          fluentArgs: { total: amount, totalUnit: gLocalizedUnits.memory[unit] },
+          fluentArgs: {
+            total: amount,
+            totalUnit: gLocalizedUnits.memory[unit],
+          },
           classes,
         });
         break;
