@@ -15,21 +15,31 @@
   &[uidensity="compact"] {
     --tab-min-height: 28px;
     --tab-padding-inline: 6px;
-    --tab-margin-block: 4px;
     --tab-group-line-toolbar-border-distance: 0px;
     --tab-collapsed-split-pill-offset: 2px;
-
-    @media -moz-pref("sidebar.verticalTabs") {
-      --tab-margin-block: 2px;
-    }
   }
   --tab-group-label-size: var(--tab-min-height);
   &[uidensity="touch"] {
     --tab-min-height: 41px;
+    --tab-group-label-size: var(--tab-min-height);
   }
 
   @media (-moz-native-theme) {
     --tab-box-shadow-selected: var(--box-shadow-level-1);
+  }
+
+  @media not -moz-pref("browser.nova.enabled") {
+    --tab-min-height: 36px;
+    --tab-group-label-size: 24px;
+    --tab-box-shadow-selected: var(--box-shadow-level-1);
+    --tab-content-button-size: 24px;
+    --tab-content-button-padding: var(--tab-close-button-padding);
+    &[uidensity="compact"] {
+      --tab-min-height: 29px;
+    }
+    &[uidensity="touch"] {
+      --tab-group-label-size: 27px;
+    }
   }
 
   --tab-group-label-container-size: var(--tab-group-label-size);
@@ -39,7 +49,7 @@
   --split-view-tab-padding-inline: 2px;
   --tabstrip-min-height: calc(var(--tab-min-height) + 2 * var(--tab-margin-block));
   --tab-group-label-height: max(1.5em, var(--tab-min-height) - 14px);
-  --tab-group-label-padding: 8px;
+  --tab-group-label-padding: 4px;
   --tab-group-line-thickness: 2px;
   --tab-group-line-toolbar-border-distance: 1px;
   /* Collapsed tabs should be square, so set width to match the min height */
@@ -68,6 +78,18 @@
     --tab-vertical-scrollbar-color: color-mix(in srgb, currentColor 26%, transparent) transparent;
   }
 
+  @media -moz-pref("browser.nova.enabled") {
+    --tab-group-label-padding: 8px;
+
+    &[uidensity="compact"] {
+      --tab-margin-block: 4px;
+
+      @media -moz-pref("sidebar.verticalTabs") {
+        --tab-margin-block: 2px;
+      }
+    }
+  }
+
   /* Sizing and positioning of the container tab line. */
   @media -moz-pref("browser.nova.enabled") {
     --tab-context-line-thickness: 2px;
@@ -81,24 +103,30 @@
     --tab-min-height: max(32px, calc(var(--tab-label-line-height) * 1em));
     --tab-margin-block: var(--tab-margin-block-vertical);
     --tab-padding-inline: var(--tab-padding-inline-vertical);
+
+    &[uidensity="compact"] {
+      --tab-margin-inline-inner: 7px;
+    }
   }
 
   /* Hold the collapsed strip at 50px in normal and compact density, so the
     * scrollbar has room next to the tab backgrounds instead of being drawn
     * over them. Touch density keeps its natural, wider strip. */
-  /* 32px tab background + 2 * 9px. */
-  &:not([uidensity="touch"]) {
-    --tab-margin-inline-inner: 9px;
+  @media -moz-pref("browser.nova.enabled") {
+    /* 32px tab background + 2 * 9px. */
+    &:not([uidensity="touch"]) {
+      --tab-margin-inline-inner: 9px;
 
-    @media -moz-pref("sidebar.verticalTabs") and (not (-moz-overlay-scrollbars)) {
-      --tab-collapsed-scrollbar-extra: 2px;
+      @media -moz-pref("sidebar.verticalTabs") and (not (-moz-overlay-scrollbars)) {
+        --tab-collapsed-scrollbar-extra: 2px;
+      }
     }
-  }
 
-  /* 28px tab background + 2 * 11px. */
-  &[uidensity="compact"] {
-    --tab-margin-inline-inner: 11px;
-    --tab-collapsed-scrollbar-extra: 0px;
+    /* 28px tab background + 2 * 11px. */
+    &[uidensity="compact"] {
+      --tab-margin-inline-inner: 11px;
+      --tab-collapsed-scrollbar-extra: 0px;
+    }
   }
 }
 
@@ -148,11 +176,14 @@
 
   &[orient="vertical"] {
     --tab-group-label-margin-flow-start: calc(var(--tab-margin-block) + var(--tab-padding-block-start));
-    /* The hover highlight fills a full tab-height row and the tab group
-     * label is inset within it. */
-    --tab-group-label-hover-inset: 2px;
-    --tab-group-label-container-size: var(--tab-min-height);
-    --tab-group-label-size: calc(var(--tab-group-label-container-size) - 2 * var(--tab-group-label-hover-inset));
+
+    @media -moz-pref("browser.nova.enabled") {
+      /* The hover highlight fills a full tab-height row and the tab group
+       * label is inset within it. */
+      --tab-group-label-hover-inset: 2px;
+      --tab-group-label-container-size: var(--tab-min-height);
+      --tab-group-label-size: calc(var(--tab-group-label-container-size) - 2 * var(--tab-group-label-hover-inset));
+    }
   }
 }
 
@@ -2895,7 +2926,10 @@ tab-group {
    * padding above it for its close button. */
   position: relative;
   inset-block-start: calc((var(--tab-first-padding-block-start) - var(--tab-padding-block-end)) / 2);
-  min-height: 4px;
+  min-height: 2px;
+  @media -moz-pref("browser.nova.enabled") {
+    min-height: 4px;
+  }
 
   #pinned-tabs-container:empty + & {
     display: none;
@@ -2928,15 +2962,25 @@ tab-group {
 #tabbrowser-tabs[orient="vertical"] {
   --tab-min-width: unset;
   --tab-padding-inline: calc((var(--tab-collapsed-width) - var(--icon-size)) / 2);
-  /* Extra space above and below a tab, outside of --tab-margin-block. None by
-   * default, so tabs are spaced by --tab-margin-block alone; the first
-   * unpinned tab and pinned tabs next to a container tab override it. Tab
-   * group labels read these so they keep the same spacing as the tabs.
+  /* Space between a tab and the tabs above and below it, outside of
+   * --tab-margin-block. Anything else that occupies a row in the tab strip
+   * (i.e. a tab group label) needs to reserve the same space in order to
+   * preserve spacing rhythm.
    */
-  --tab-padding-block-start: 0px;
-  --tab-padding-block-end: 0px;
+  --tab-padding-block-start: 3px;
+  --tab-padding-block-end: 2px;
   /* How far the collapsed close button, including its outline, extends above .tab-content. */
-  --tab-close-button-overhang: calc(2px + var(--border-width));
+  --tab-close-button-overhang: calc(3px + var(--border-width));
+
+  @media -moz-pref("browser.nova.enabled") {
+    /* None by default, so tabs are spaced by --tab-margin-block alone; the
+     * first unpinned tab and pinned tabs next to a container tab override it.
+     */
+    --tab-padding-block-start: 0px;
+    --tab-padding-block-end: 0px;
+    --tab-close-button-overhang: calc(2px + var(--border-width));
+  }
+
   --tab-height-with-margin-padding: calc(var(--tab-padding-block-start) + var(--tab-padding-block-end) + var(--tab-min-height) + 2 * var(--tab-margin-block));
   --tab-first-padding-block-start: max(var(--space-xsmall), var(--tab-close-button-overhang));
 
