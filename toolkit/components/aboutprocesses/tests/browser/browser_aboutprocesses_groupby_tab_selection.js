@@ -178,7 +178,7 @@ add_task(async function testBulkActionBarShowsSelectionSummary() {
 
   let memoryText = summaryRow.querySelector(".memory").textContent;
   Assert.ok(
-    /^[0-9.]+(B|KB|MB|GB)$/.test(memoryText),
+    /^[0-9.,]+(B|KB|MB)$/.test(memoryText),
     `Bulk-action memory "${memoryText}" is formatted as a number + unit, same as the totals row`
   );
   let cpuCell = summaryRow.querySelector(".cpu");

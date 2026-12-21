@@ -36,7 +36,7 @@ add_task(async function testGroupByTabRendersOneRowPerTab() {
       "Waiting for Fluent to resolve the memory cell's text"
     );
     Assert.ok(
-      /^[0-9.]+(B|KB|MB|GB)$/.test(memoryCell.textContent),
+      /^[0-9.,]+(B|KB|MB)$/.test(memoryCell.textContent),
       `Memory cell "${memoryCell.textContent}" is formatted as a number + unit`
     );
 
@@ -929,7 +929,7 @@ add_task(async function testTotalsBarShowsTabCountAndSums() {
 
   let memoryText = totalsRow.querySelector(".memory").textContent;
   Assert.ok(
-    /^[0-9.]+(B|KB|MB|GB)$/.test(memoryText),
+    /^[0-9.,]+(B|KB|MB)$/.test(memoryText),
     `Totals memory "${memoryText}" is formatted as a number + unit, same as row cells`
   );
   let cpuCell = totalsRow.querySelector(".cpu");
