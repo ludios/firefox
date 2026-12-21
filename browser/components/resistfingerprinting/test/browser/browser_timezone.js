@@ -286,8 +286,9 @@ add_task(async function test_timezone_override_pref() {
       let lastModified = new Date(
         doc.lastModified.replace(/(\d{2})\/(\d{2})\/(\d{4})/, "$3-$1-$2")
       );
-      ok(
-        Math.abs(Date.now() - lastModified) < 60 * 1000,
+      Assert.less(
+        Math.abs(Date.now() - lastModified),
+        60 * 1000,
         `document.lastModified is in ${TZ_NAME} timezone.`
       );
     }
