@@ -47,19 +47,9 @@ const lazy = XPCOMUtils.declareLazy({
     pref: "browser.tabs.remoteSVGIconDecoding",
     default: false,
   },
-  SelectableProfileService:
-    "resource:///modules/profiles/SelectableProfileService.sys.mjs",
   SessionStore:
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   ShortcutUtils: "resource://gre/modules/ShortcutUtils.sys.mjs",
-  shouldExposeContentTitle: {
-    pref: "privacy.exposeContentTitleInWindow",
-    default: true,
-  },
-  shouldExposeContentTitlePbm: {
-    pref: "privacy.exposeContentTitleInWindow.pbm",
-    default: true,
-  },
   showTabCardPreview: {
     pref: "browser.tabs.hoverPreview.enabled",
     default: true,
