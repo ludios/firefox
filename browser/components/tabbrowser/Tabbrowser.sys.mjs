@@ -12224,8 +12224,9 @@ class TabProgressListener {
 
   /**
    * For a top-level location change, clears the address bar's value override
-   * where the change calls for it and updates the tab's entry in the address
-   * bar's open tab results. A change to another document also clears the
+   * where the change calls for it, updates the tab's entry in the address
+   * bar's open tab results and, for the selected tab, updates the window
+   * title, which shows the URL. A change to another document also clears the
    * tab's sound-playing state, closes a Find toolbar opened for quick find
    * and, unless it is a reload, updates the tab's title. It then forwards the
    * notification, unless the browser still shows its initial about:blank
@@ -12410,6 +12411,9 @@ class TabProgressListener {
           this.#tabbrowser._tabLayerCache.splice(tabCacheIndex, 1);
           this.#tabbrowser._getSwitcher().cleanUpTabAfterEviction(this._tab);
         }
+      } else {
+        // The window title shows the URL, which can change without the label.
+        this.#tabbrowser.updateTitlebar();
       }
     }
 
