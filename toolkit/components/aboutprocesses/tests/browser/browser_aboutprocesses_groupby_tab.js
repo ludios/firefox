@@ -123,13 +123,13 @@ add_task(async function testTabCpuPrecisionAndIdleThreshold() {
   );
   Assert.equal(
     await formatMemory(1.42 * 1024 * 1024 * 1024),
-    "1.4GB",
-    "Gigabytes show one decimal place"
+    "1,454MB",
+    "Gigabytes are shown in megabytes"
   );
   Assert.equal(
     await formatMemory(2 * 1024 * 1024 * 1024),
-    "2.0GB",
-    "Whole gigabytes keep their decimal place"
+    "2,048MB",
+    "Whole gigabytes are shown in megabytes"
   );
 
   BrowserTestUtils.removeTab(tabAboutProcesses);
