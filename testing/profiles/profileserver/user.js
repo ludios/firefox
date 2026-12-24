@@ -6,6 +6,9 @@
 /* globals user_pref */
 // Turn off budget throttling for the profile server
 user_pref("dom.timeout.enable_budget_timer_throttling", false);
+// Don't throttle training on Windows when other windows cover the browser or
+// the screen is locked
+user_pref("widget.windows.window_occlusion_tracking.enabled", false);
 // Turn off update
 user_pref("app.update.disabledForTesting", true);
 // Don't break the add-ons in build/pgo/addons when they use deprecated APIs
