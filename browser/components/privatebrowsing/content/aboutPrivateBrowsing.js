@@ -453,7 +453,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // Redesign experiment: swap the static mask for the animated intro, played
   // once per profile (seen-once flag persisted via RPMSetPref) and skipped
   // under reduced motion.
-  if (RPMGetBoolPref("browser.privateWindowRedesign.enabled", false)) {
+  if (isPrivateWindowRedesignEnabled && isNovaEnabled) {
     const maskIntro = document.getElementById(
       "about-private-browsing-mask-intro"
     );
