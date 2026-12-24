@@ -1306,14 +1306,16 @@ const PanelUI = {
       messageIDs[notification.id]
     );
 
-    const isUpdateRestart = notification.id === "update-restart";
+    const isNovaUpdateRestart =
+      notification.id === "update-restart" &&
+      Services.prefs.getBoolPref("browser.nova.enabled", false);
 
     // Drop the description in private windows
     const noDescription =
-      isUpdateRestart && PrivateBrowsingUtils.isWindowPrivate(window);
+      isNovaUpdateRestart && PrivateBrowsingUtils.isWindowPrivate(window);
     this._panelBannerItem.toggleAttribute("no-description", noDescription);
 
-    if (isUpdateRestart) {
+    if (isNovaUpdateRestart) {
       this._panelBannerItem.setAttribute(
         "aria-labelledby",
         noDescription
