@@ -47,6 +47,7 @@ def item_handler(item):
     duration = item["ms"] / 1000
     outcome = item["outcome"]
     ITEMS.append((url, duration, outcome))
+    print(f"PGO training item: {url}: {outcome} after {duration:.1f}s", flush=True)
     record_marker("PGOItem", end - duration, end, f"{url} ({outcome})")
 
 
