@@ -23,9 +23,9 @@ from mozharness.mozilla.testing.testbase import TestingMixin, testing_config_opt
 
 # Upper bound on how long to wait for build/pgo/index.html to go through the
 # training corpus. It must exceed the sum of the timeouts of the items it runs on
-# Android, about 8 minutes, or 13 minutes on slow emulators, and matches the time
+# Android, about 26 minutes, or 13 minutes on slow emulators, and matches the time
 # limit of the screen recording.
-TRAINING_TIMEOUT = 1200
+TRAINING_TIMEOUT = 1800
 
 
 class AndroidProfileRun(TestingMixin, BaseScript, MozbaseMixin, AndroidMixin):
