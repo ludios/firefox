@@ -6,8 +6,8 @@
   /* global Quitter */
 
   var defaultTimeout = 2 * 1000;
-  var extendedTimeout = 2 * 60 * 1000;
-  var superExtendedTimeout = 5 * 60 * 1000;
+  var extendedTimeout = 10 * 60 * 1000;
+  var superExtendedTimeout = 15 * 60 * 1000;
   var hasExtendedCorpus =
     new URLSearchParams(location.search).get("extendedCorpus") == "true";
   // Android trains on a subset of the corpus, and has no Quitter extension, see
