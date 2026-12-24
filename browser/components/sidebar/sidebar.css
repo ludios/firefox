@@ -20,6 +20,9 @@
 
   --sidebar-panel-list-item-height: var(--size-item-large);
   --sidebar-panel-list-item-gap: 4px;
+  @media not -moz-pref("browser.nova.enabled") {
+    --sidebar-panel-list-item-gap: 0px;
+  }
   --sidebar-panel-subheading-min-height: auto;
   --sidebar-panel-subheading-padding-block: var(--space-medium);
 
