@@ -61,8 +61,6 @@ import "chrome://global/content/elements/moz-visual-picker.mjs";
 // eslint-disable-next-line import-x/no-unassigned-import
 import "chrome://global/content/elements/moz-fieldset.mjs";
 // eslint-disable-next-line import-x/no-unassigned-import
-import "chrome://browser/content/profiles/avatar.mjs";
-// eslint-disable-next-line import-x/no-unassigned-import
 import "chrome://browser/content/profiles/profiles-theme-card.mjs";
 // eslint-disable-next-line import-x/no-unassigned-import
 import "chrome://browser/content/profiles/profile-avatar-selector.mjs";
