@@ -33,12 +33,12 @@ export class ProfilesParent extends JSWindowActorParent {
     return tab;
   }
 
-  async #getProfileContent(isDark) {
+  async #getProfileContent() {
     await SelectableProfileService.init();
     let currentProfile = SelectableProfileService.currentProfile;
     let profileAge = await ProfileAge();
     let profiles = await SelectableProfileService.getAllProfiles();
-    let themes = await this.getSafeForContentThemes(isDark);
+    let novaEnabled = Services.prefs.getBoolPref("browser.nova.enabled", false);
     return {
       currentProfile: await currentProfile.toContentSafeObject(),
       isInAutomation: Cu.isInAutomation,
@@ -46,8 +46,8 @@ export class ProfilesParent extends JSWindowActorParent {
       platform: AppConstants.platform,
       profiles: await Promise.all(profiles.map(p => p.toContentSafeObject())),
       profileCreated: await profileAge.created,
-      themes,
-      novaEnabled: Services.prefs.getBoolPref("browser.nova.enabled", false),
+      themes: novaEnabled ? null : await this.#getLegacyThemes(),
+      novaEnabled,
     };
   }
 
@@ -98,18 +98,19 @@ export class ProfilesParent extends JSWindowActorParent {
       }
       case "Profiles:GetNewProfileContent": {
         Glean.profilesNew.displayed.record();
-        let isDark = gBrowser.selectedBrowser.documentGlobal.matchMedia(
-          "(-moz-system-dark-theme)"
-        ).matches;
-        return this.#getProfileContent(isDark);
+        let profileContent = await this.#getProfileContent();
+        if (profileContent.novaEnabled) {
+          let themesList = await lazy.getThemesList({
+            installSource: "about:newprofile",
+          });
+          profileContent.themes = themesList.getThemesInfo();
+        }
+        return profileContent;
       }
       case "Profiles:GetEditProfileContent": {
         Glean.profilesExisting.displayed.record();
         await lazy.BackupService.init().postRecoveryComplete;
-        let isDark = gBrowser.selectedBrowser.documentGlobal.matchMedia(
-          "(-moz-system-dark-theme)"
-        ).matches;
-        return this.#getProfileContent(isDark);
+        return this.#getProfileContent();
       }
       case "Profiles:MoreThemes": {
         if (message.data.source === "about:editprofile") {
@@ -289,16 +290,10 @@ export class ProfilesParent extends JSWindowActorParent {
     await SelectableProfileService.enableTheme(themeId, telemetryInfo);
   }
 
-  async getSafeForContentThemes(isDark) {
-    let novaEnabled = Services.prefs.getBoolPref("browser.nova.enabled", false);
-
-    if (novaEnabled) {
-      let themesList = await lazy.getThemesList({
-        installSource: "about:newprofile",
-      });
-      return themesList.getThemesInfo();
-    }
-
+  async #getLegacyThemes() {
+    let isDark = this.browsingContext.topChromeWindow.matchMedia(
+      "(-moz-system-dark-theme)"
+    ).matches;
     let lightDark = isDark ? "dark" : "light";
     let themes = [];
     for (let [themeId, themeObj] of PROFILE_THEMES_MAP) {
