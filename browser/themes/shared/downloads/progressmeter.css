@@ -13,6 +13,10 @@
   @media (prefers-contrast) {
     --download-progress-track-color: var(--background-color-canvas);
   }
+
+  @media not -moz-pref("browser.nova.enabled") {
+    --download-progress-track-color: color-mix(in srgb, currentColor 15%, transparent);
+  }
 }
 
 @media (prefers-color-scheme: dark) {
