@@ -114,7 +114,8 @@ void UpdateLog::Finish() {
     size_t written = 0;
 
     while (written < read) {
-      size_t chunkWritten = fwrite(buffer, 1, read - written, updateLogFP);
+      size_t chunkWritten =
+          fwrite(buffer + written, 1, read - written, updateLogFP);
       if (chunkWritten <= 0) {
         fclose(logFP);
         logFP = nullptr;
