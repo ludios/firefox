@@ -372,7 +372,8 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
             memset(breakState.Elements() + wordStart,
                    gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NORMAL,
                    offset - wordStart);
-          } else if (wordMightBeBreakable) {
+          } else if (wordMightBeBreakable ||
+                     mWordBreak == WordBreakRule::BreakAll) {
             // Save current start-of-word state because ComputeBreakPositions()
             // will set it to false.
             AutoRestore<uint8_t> saveWordStartBreakState(breakState[wordStart]);
@@ -651,7 +652,8 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
           memset(breakState.Elements() + wordStart,
                  gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NORMAL,
                  offset - wordStart);
-        } else if (wordMightBeBreakable) {
+        } else if (wordMightBeBreakable ||
+                   mWordBreak == WordBreakRule::BreakAll) {
           // Save current start-of-word state because ComputeBreakPositions()
           // will set it to false.
           AutoRestore<uint8_t> saveWordStartBreakState(breakState[wordStart]);

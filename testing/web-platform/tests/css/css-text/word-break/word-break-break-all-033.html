@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>word-break: break-all and punctuation</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#valdef-word-break-break-all">
+<link rel="match" href="reference/word-break-break-all-033-ref.html">
+<meta name="assert" content="word-break: break-all treats letters as ideographs, but doesn't affect the rules for punctuation, no matter if the word is the last one.">
+<style>
+div { font: 20px/1 monospace; width: 0; word-break: break-all; }
+</style>
+<div>ab'cd xx</div>
+<div>ab’cd xx</div>
+<div>xx ab’cd</div>
