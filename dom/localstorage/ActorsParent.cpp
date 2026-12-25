@@ -3425,7 +3425,7 @@ bool RecvCreateBackgroundLSDatabaseParent(
 }  // namespace
 
 PBackgroundLSObserverParent* AllocPBackgroundLSObserverParent(
-    const uint64_t& aObserverId) {
+    PBackgroundParent* aBackgroundActor, const uint64_t& aObserverId) {
   AssertIsOnBackgroundThread();
 
   if (NS_WARN_IF(QuotaClient::IsShuttingDownOnBackgroundThread())) {
@@ -3440,6 +3440,11 @@ PBackgroundLSObserverParent* AllocPBackgroundLSObserverParent(
   RefPtr<Observer> observer = gPreparedObsevers->Get(aObserverId);
   if (NS_WARN_IF(!observer)) {
     MOZ_ASSERT_UNLESS_FUZZING(false);
+    return nullptr;
+  }
+
+  if (NS_WARN_IF(observer->ContentParentHandle() !=
+                 BackgroundParent::GetContentParentHandle(aBackgroundActor))) {
     return nullptr;
   }
 

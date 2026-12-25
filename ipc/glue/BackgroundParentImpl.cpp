@@ -291,7 +291,7 @@ BackgroundParentImpl::AllocPBackgroundLSObserverParent(
   AssertIsInMainProcess();
   AssertIsOnBackgroundThread();
 
-  return mozilla::dom::AllocPBackgroundLSObserverParent(aObserverId);
+  return mozilla::dom::AllocPBackgroundLSObserverParent(this, aObserverId);
 }
 
 mozilla::ipc::IPCResult

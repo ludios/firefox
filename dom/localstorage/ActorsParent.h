@@ -36,6 +36,7 @@ class Client;
 void InitializeLocalStorage();
 
 PBackgroundLSObserverParent* AllocPBackgroundLSObserverParent(
+    mozilla::ipc::PBackgroundParent* aBackgroundActor,
     const uint64_t& aObserverId);
 
 bool RecvPBackgroundLSObserverConstructor(PBackgroundLSObserverParent* aActor,
