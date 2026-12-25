@@ -8,6 +8,8 @@
 #include <winternl.h>
 #include <ntstatus.h>
 
+#include <algorithm>
+
 #include "base/command_line.h"
 #include "base/logging.h"
 #include "base/process.h"
@@ -57,6 +59,9 @@ inline bool DuplicateRealHandle(HANDLE source_process, HANDLE source_handle,
 namespace IPC {
 //------------------------------------------------------------------------------
 
+// As much as the pipe can buffer.
+static constexpr size_t kWriteBufferSize = Channel::kReadBufferSize;
+
 ChannelWin::State::State(ChannelWin* channel) {
   memset(&context.overlapped, 0, sizeof(context.overlapped));
   context.handler = channel;
@@ -100,6 +105,7 @@ void ChannelWin::Init(Mode mode) {
   processing_incoming_ = false;
   input_buf_offset_ = 0;
   input_buf_ = std::make_unique<char[]>(Channel::kReadBufferSize);
+  output_buf_ = std::make_unique<char[]>(kWriteBufferSize);
   other_process_ = INVALID_HANDLE_VALUE;
 }
 
@@ -113,6 +119,72 @@ void ChannelWin::OutputQueuePush(mozilla::UniquePtr<Message> msg) {
 
 void ChannelWin::OutputQueuePop() {
   mozilla::UniquePtr<Message> message = output_queue_.Pop();
+}
+
+bool ChannelWin::FillOutputBuffer() {
+  chan_cap_.NoteLockHeld();
+
+  while (output_buf_size_ < kWriteBufferSize && !output_queue_.IsEmpty()) {
+    Message* m = output_queue_.FirstElement().get();
+    if (partial_write_iter_.isNothing()) {
+      if (output_buf_size_ && m->num_handles()) {
+        // Transferring the handles can fail. Write the other messages first.
+        break;
+      }
+      AddIPCProfilerMarker(*m, other_pid_, MessageDirection::eSending,
+                           MessagePhase::TransferStart);
+      if (!TransferHandles(*m)) {
+        return false;
+      }
+      partial_write_iter_.emplace(m->Buffers());
+    }
+
+    Pickle::BufferList::IterImpl& iter = partial_write_iter_.ref();
+    while (!iter.Done() && output_buf_size_ < kWriteBufferSize) {
+      size_t size = iter.RemainingInSegment();
+      if (size >= kWriteBufferSize) {
+        return true;
+      }
+      size = std::min(size, kWriteBufferSize - output_buf_size_);
+      memcpy(output_buf_.get() + output_buf_size_, iter.Data(), size);
+      output_buf_size_ += size;
+      iter.Advance(m->Buffers(), size);
+    }
+    if (iter.Done()) {
+      FinishMessage();
+    }
+  }
+  return true;
+}
+
+void ChannelWin::DidWrite(DWORD bytes_written) {
+  if (!output_buf_size_) {
+    Pickle::BufferList::IterImpl& iter = partial_write_iter_.ref();
+    iter.Advance(output_queue_.FirstElement()->Buffers(), bytes_written);
+    if (iter.Done()) {
+      FinishMessage();
+    }
+    return;
+  }
+
+  MOZ_RELEASE_ASSERT(bytes_written <= output_buf_size_);
+  output_buf_size_ -= bytes_written;
+  memmove(output_buf_.get(), output_buf_.get() + bytes_written,
+          output_buf_size_);
+}
+
+void ChannelWin::FinishMessage() {
+  chan_cap_.NoteLockHeld();
+
+  Message* m = output_queue_.FirstElement().get();
+  AddIPCProfilerMarker(*m, other_pid_, MessageDirection::eSending,
+                       MessagePhase::TransferEnd);
+#ifdef IPC_MESSAGE_DEBUG_EXTRA
+  DLOG(INFO) << "sent message @" << m << " on channel @" << this
+             << " with type " << m->type();
+#endif
+  partial_write_iter_.reset();
+  OutputQueuePop();
 }
 
 void ChannelWin::Close() {
@@ -424,74 +496,41 @@ bool ChannelWin::ProcessOutgoingMessages(MessageLoopForIO::IOContext* context,
       }
       return false;
     }
-    // Message was sent.
-    DCHECK(!output_queue_.IsEmpty());
-    Message* m = output_queue_.FirstElement().get();
-
-    MOZ_RELEASE_ASSERT(partial_write_iter_.isSome());
-    Pickle::BufferList::IterImpl& iter = partial_write_iter_.ref();
-    iter.Advance(m->Buffers(), bytes_written);
-    if (iter.Done()) {
-      AddIPCProfilerMarker(*m, other_pid_, MessageDirection::eSending,
-                           MessagePhase::TransferEnd);
-
-      partial_write_iter_.reset();
-      OutputQueuePop();
-      // m has been destroyed, so clear the dangling reference.
-      m = nullptr;
-    }
+    DidWrite(bytes_written);
   }
 
-  if (output_queue_.IsEmpty()) return true;
+  if (!output_buf_size_ && output_queue_.IsEmpty()) return true;
 
   if (INVALID_HANDLE_VALUE == pipe_) return false;
 
-  // Write to pipe...
-  Message* m = output_queue_.FirstElement().get();
-
-  if (partial_write_iter_.isNothing()) {
-    AddIPCProfilerMarker(*m, other_pid_, MessageDirection::eSending,
-                         MessagePhase::TransferStart);
-    if (!TransferHandles(*m)) {
-      return false;
-    }
-    Pickle::BufferList::IterImpl iter(m->Buffers());
-    partial_write_iter_.emplace(iter);
+  if (!FillOutputBuffer()) {
+    return false;
   }
-
-  Pickle::BufferList::IterImpl& iter = partial_write_iter_.ref();
+  const char* data = output_buf_.get();
+  size_t size = output_buf_size_;
+  if (!size) {
+    data = partial_write_iter_->Data();
+    size = partial_write_iter_->RemainingInSegment();
+  }
 
   // Don't count this write for the purposes of late write checking. If this
   // message results in a legitimate file write, that will show up when it
   // happens.
   mozilla::PushSuspendLateWriteChecks();
-  BOOL ok = WriteFile(pipe_, iter.Data(), iter.RemainingInSegment(),
-                      &bytes_written, &output_state_.context.overlapped);
+  BOOL ok = WriteFile(pipe_, data, size, &bytes_written,
+                      &output_state_.context.overlapped);
   mozilla::PopSuspendLateWriteChecks();
 
   if (!ok) {
     DWORD err = GetLastError();
-    if (err == ERROR_IO_PENDING) {
-      output_state_.is_pending = this;
-
-#ifdef IPC_MESSAGE_DEBUG_EXTRA
-      DLOG(INFO) << "sent pending message @" << m << " on channel @" << this
-                 << " with type " << m->type();
-#endif
-
-      return true;
+    if (err != ERROR_IO_PENDING) {
+      if (err != ERROR_BROKEN_PIPE && err != ERROR_NO_DATA) {
+        CHROMIUM_LOG(ERROR)
+            << "pipe error in connection to " << other_pid_ << ": " << err;
+      }
+      return false;
     }
-    if (err != ERROR_BROKEN_PIPE && err != ERROR_NO_DATA) {
-      CHROMIUM_LOG(ERROR) << "pipe error in connection to " << other_pid_
-                          << ": " << err;
-    }
-    return false;
   }
-
-#ifdef IPC_MESSAGE_DEBUG_EXTRA
-  DLOG(INFO) << "sent message @" << m << " on channel @" << this
-             << " with type " << m->type();
-#endif
 
   output_state_.is_pending = this;
   return true;

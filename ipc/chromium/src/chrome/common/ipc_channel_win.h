@@ -60,6 +60,15 @@ class ChannelWin : public Channel, public MessageLoopForIO::IOHandler {
       MOZ_REQUIRES(SendMutex());
   void OutputQueuePop() MOZ_REQUIRES(SendMutex());
 
+  // Copies data from the queued messages to `output_buf_` until it's full or
+  // the queue is empty, and pops the messages that were copied completely.
+  // Stops before a segment that wouldn't fit into an empty buffer: if the
+  // buffer is empty afterwards, write from `partial_write_iter_` instead.
+  // Returns false if the handles of a message can't be transferred.
+  [[nodiscard]] bool FillOutputBuffer() MOZ_REQUIRES(SendMutex());
+  void DidWrite(DWORD bytes_written) MOZ_REQUIRES(SendMutex());
+  void FinishMessage() MOZ_REQUIRES(SendMutex());
+
   bool EnqueueHelloMessage() MOZ_REQUIRES(SendMutex(), IOThread());
   void MaybeOpenProcessHandle() MOZ_REQUIRES(SendMutex(), IOThread());
   void CloseLocked() MOZ_REQUIRES(SendMutex(), IOThread());
@@ -103,11 +112,15 @@ class ChannelWin : public Channel, public MessageLoopForIO::IOHandler {
   mozilla::Queue<mozilla::UniquePtr<Message>, 64> output_queue_
       MOZ_GUARDED_BY(SendMutex());
 
-  // If sending a message blocks then we use this iterator to keep track of
-  // where in the message we are. It gets reset when the message is finished
-  // sending.
+  // Where we are in the first message of the queue, if parts of it have been
+  // written or copied to `output_buf_`.
   mozilla::Maybe<Pickle::BufferList::IterImpl> partial_write_iter_
       MOZ_GUARDED_BY(SendMutex());
+
+  // Combines small segments and messages into one write.
+  mozilla::UniquePtr<char[]> output_buf_ MOZ_GUARDED_BY(SendMutex());
+  // The number of bytes in `output_buf_` that haven't been written yet.
+  size_t output_buf_size_ MOZ_GUARDED_BY(SendMutex()) = 0;
 
   // We read from the pipe into this buffer
   mozilla::UniquePtr<char[]> input_buf_ MOZ_GUARDED_BY(IOThread());
