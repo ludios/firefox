@@ -3234,15 +3234,17 @@ const gAsyncDBLargeCacheConnPromised = lazyConnectionGetter(
     let conn = await lazy.Sqlite.cloneStorageConnection({
       connection: source,
       readOnly: true,
+      shrinkMemoryOnConnectionIdleMS: 60000,
     });
     setupDbForShutdown(conn, "PlacesUtils large cache read-only connection");
     try {
       // Components like the urlbar often fallback to a table scan due to lack
-      // of full text indices.  A larger cache helps reducing IO and improves
-      // performance. This value is expected to be larger than the default
-      // mozStorage value defined as MAX_CACHE_SIZE_BYTES in
-      // storage/mozStorageConnection.cpp.
-      await conn.execute("PRAGMA cache_size = -6144"); // 6MiB
+      // of full text indices. It visits the pages in order of frecency, not in
+      // the order they are stored, so without a cache for most of the table it
+      // reads each page of the database many times. This value is expected to
+      // be larger than the default mozStorage value defined as
+      // MAX_CACHE_SIZE_KIBIBYTES in storage/mozStorageConnection.cpp.
+      await conn.execute("PRAGMA cache_size = -65536"); // 64MiB
       // This should be kept in sync with nsPlacesTables.h.
       await conn.execute(`
         CREATE TEMP TABLE IF NOT EXISTS moz_openpages_temp (
