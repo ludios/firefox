@@ -6621,24 +6621,28 @@ export class Tabbrowser {
   }
 
   /**
-   * A restoring browser sits on about:blank until its page commits, so its
-   * URI says nothing about duplicates yet.
+   * Smart Window chat tabs all live at one chrome URL, so the conversation
+   * open in each is what tells them apart.
    *
    * @param {MozTabbrowserTab} tab
-   * @returns {nsIURI|null}
+   * @returns {string|null}
+   *   What duplicates of the tab have in common with it, or null if the tab
+   *   can't have duplicates (yet). A restoring browser sits on about:blank
+   *   until its page commits, so its URI says nothing about duplicates.
    */
-  static #uriForDuplicateCheck(tab) {
+  static #duplicateKey(tab) {
     if (tab.closing) {
       return null;
     }
-    let uri = tab.linkedBrowser?.currentURI;
-    if (!uri) {
+    let spec = tab.linkedBrowser?.currentURI?.spec;
+    if (
+      !spec ||
+      (spec == "about:blank" && lazy.SessionStore.isTabRestoring(tab))
+    ) {
       return null;
     }
-    if (uri.spec == "about:blank" && lazy.SessionStore.isTabRestoring(tab)) {
-      return null;
-    }
-    return uri;
+    let conversationId = lazy.AIWindow.getChatTabConversationId(tab) ?? "";
+    return `${tab.userContextId}\n${conversationId}\n${spec}`;
   }
 
   /**
@@ -6653,61 +6657,21 @@ export class Tabbrowser {
    * @returns {MozTabbrowserTab[]}
    */
   getDuplicateTabsToClose(aTab) {
-    // One would think that a set is better, but it would need to copy all
-    // the strings instead of just keeping references to the nsIURI objects,
-    // and the array is presumed to be small anyways.
-    let keys = [];
-    let keyForTab = tab => {
-      let uri = Tabbrowser.#uriForDuplicateCheck(tab);
-      if (!uri) {
-        return null;
-      }
-      return {
-        uri,
-        userContextId: tab.userContextId,
-        conversationId: lazy.AIWindow.getChatTabConversationId(tab),
-      };
-    };
-    let keyEquals = (a, b) => {
-      return (
-        a.userContextId == b.userContextId &&
-        a.conversationId == b.conversationId &&
-        a.uri.equals(b.uri)
-      );
-    };
-    if (aTab.multiselected) {
-      for (let tab of this.selectedTabs) {
-        let key = keyForTab(tab);
-        if (key) {
-          keys.push(key);
-        }
-      }
-    } else {
-      let key = keyForTab(aTab);
-      if (key) {
-        keys.push(key);
-      }
-    }
-
-    if (!keys.length) {
+    let keys = new Set(
+      (aTab.multiselected ? this.selectedTabs : [aTab])
+        .map(Tabbrowser.#duplicateKey)
+        .filter(key => key)
+    );
+    if (!keys.size) {
       return [];
     }
-
-    let duplicateTabs = [];
-    for (let tab of this.tabs) {
-      if (tab == aTab || tab.pinned) {
-        continue;
-      }
-      if (aTab.multiselected && tab.multiselected) {
-        continue;
-      }
-      let key = keyForTab(tab);
-      if (key && keys.some(k => keyEquals(k, key))) {
-        duplicateTabs.push(tab);
-      }
-    }
-
-    return duplicateTabs;
+    return this.tabs.filter(
+      tab =>
+        tab != aTab &&
+        !tab.pinned &&
+        !(aTab.multiselected && tab.multiselected) &&
+        keys.has(Tabbrowser.#duplicateKey(tab))
+    );
   }
 
   /**
@@ -6720,33 +6684,20 @@ export class Tabbrowser {
    * @returns {MozTabbrowserTab[]}
    */
   getAllDuplicateTabsToClose() {
-    let lastSeenTabs = this.tabs.toSorted(
-      (a, b) => b.lastSeenActive - a.lastSeenActive
-    );
-    let duplicateTabs = [];
-    /** @type {Map<string, Set<number>>} */
-    let userContextIdsPerUri = new Map();
-    for (let tab of lastSeenTabs) {
-      const uri = Tabbrowser.#uriForDuplicateCheck(tab);
-      if (!uri) {
-        // Can't tell if it's a duplicate without a URI.
-        // Safest to leave it be.
-        continue;
+    /** @type {Map<string, MozTabbrowserTab[]>} */
+    let tabsByKey = new Map();
+    for (let tab of this.tabs) {
+      let key = Tabbrowser.#duplicateKey(tab);
+      if (key) {
+        tabsByKey.getOrInsertComputed(key, () => []).push(tab);
       }
-      // Smart Window chat tabs all live at one chrome URL, so the conversation
-      // open in each is what tells them apart.
-      const conversationId = lazy.AIWindow.getChatTabConversationId(tab);
-      let userContextIds = userContextIdsPerUri.getOrInsertComputed(
-        conversationId ? `${uri.spec}\n${conversationId}` : uri.spec,
-        () => new Set()
-      );
-      let userContextId = tab.userContextId;
-      if (!tab.pinned && userContextIds.has(userContextId)) {
-        duplicateTabs.push(tab);
-      }
-      userContextIds.add(userContextId);
     }
-    return duplicateTabs;
+    let mostRecentFirst = (a, b) => b.lastSeenActive - a.lastSeenActive;
+    return [...tabsByKey.values()]
+      .filter(tabs => tabs.length > 1)
+      .flatMap(tabs => tabs.sort(mostRecentFirst).slice(1))
+      .filter(tab => !tab.pinned)
+      .sort(mostRecentFirst);
   }
 
   /**
