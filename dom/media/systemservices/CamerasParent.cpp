@@ -22,6 +22,7 @@
 #include "mozilla/Services.h"
 #include "mozilla/StaticPrefs_media.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
+#include "mozilla/dom/PermissionsPolicyUtils.h"
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "mozilla/ipc/BackgroundParent.h"
 #include "mozilla/ipc/PBackgroundParent.h"
@@ -1235,7 +1236,8 @@ ipc::IPCResult CamerasParent::RecvInvalidateDesktopCaptureDeviceCache(
 // Find out whether the given window with id has permission to use the
 // camera. If the permission is not persistent, we'll make it a one-shot by
 // removing the (session) permission.
-static bool HasCameraPermission(const uint64_t& aWindowId) {
+static bool HasCameraPermission(const uint64_t& aWindowId,
+                                CaptureEngine aCapEngine) {
   MOZ_ASSERT(NS_IsMainThread());
 
   RefPtr<dom::WindowGlobalParent> window =
@@ -1247,6 +1249,7 @@ static bool HasCameraPermission(const uint64_t& aWindowId) {
 
   // when we delegate permission from first party, we should use the top level
   // window
+  RefPtr<dom::WindowGlobalParent> requestingWindow = window;
   RefPtr<dom::BrowsingContext> topBC = window->BrowsingContext()->Top();
   window = topBC->Canonical()->GetCurrentWindowGlobal();
 
@@ -1266,6 +1269,12 @@ static bool HasCameraPermission(const uint64_t& aWindowId) {
   }
 
   MOZ_ASSERT(principal->GetIsContentPrincipal());
+
+  if (!dom::PermissionsPolicyUtils::IsFeatureAllowed(
+          requestingWindow,
+          aCapEngine == CameraEngine ? u"camera"_ns : u"display-capture"_ns)) {
+    return false;
+  }
 
   nsresult rv;
   // Name used with nsIPermissionManager
@@ -1306,7 +1315,7 @@ ipc::IPCResult CamerasParent::RecvAllocateCapture(
   using Promise2 = MozPromise<Maybe<int>, bool, true>;
   InvokeAsync(
       GetMainThreadSerialEventTarget(), __func__,
-      [aWindowID, senderChildId = mSenderChildId] {
+      [aWindowID, aCapEngine, senderChildId = mSenderChildId] {
         if (senderChildId) {
           RefPtr<dom::WindowGlobalParent> wgp =
               dom::WindowGlobalParent::GetByInnerWindowId(aWindowID);
@@ -1320,7 +1329,7 @@ ipc::IPCResult CamerasParent::RecvAllocateCapture(
         // Verify whether the claimed origin has received permission
         // to use the camera, either persistently or this session (one
         // shot).
-        bool allowed = HasCameraPermission(aWindowID);
+        bool allowed = HasCameraPermission(aWindowID, aCapEngine);
         if (!allowed && Preferences::GetBool(
                             "media.navigator.permission.disabled", false)) {
           // Developer preference for turning off permission check.

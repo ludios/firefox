@@ -1,0 +1,101 @@
+/* Any copyright is dedicated to the Public Domain.
+ * http://creativecommons.org/publicdomain/zero/1.0/ */
+"use strict";
+
+// The process of a frame can send any request, so the parent process has to
+// find out by itself what the pages around the frame let it do.
+
+const FRAME_PATH =
+  "/browser/browser/base/content/test/browser-webrtc/get_user_media.html";
+
+async function forgeRequest(bc, { sharingScreen = false } = {}) {
+  await SpecialPowers.spawn(bc, [sharingScreen], sharing => {
+    let { innerWindowId } = content.windowGlobalChild;
+    content.windowGlobalChild
+      .getActor("WebRTC")
+      .sendAsyncMessage("webrtc:Request", {
+        callID: "forged",
+        windowID: innerWindowId,
+        secondOrigin: undefined,
+        documentURI: content.document.documentURI,
+        secure: true,
+        isHandlingUserInput: true,
+        requestTypes: [sharing ? "Screen" : "Camera"],
+        sharingScreen: sharing,
+        sharingAudio: false,
+        audioInputDevices: [],
+        videoInputDevices: [
+          {
+            name: "Forged",
+            deviceIndex: 0,
+            rawId: "forged",
+            id: "forged",
+            mediaSource: sharing ? "screen" : "camera",
+          },
+        ],
+        audioOutputDevices: [],
+      });
+  });
+}
+
+function promiseAnswer(bc) {
+  let actor = bc.currentWindowGlobal.getActor("WebRTC");
+  return new Promise(resolve => {
+    actor.sendAsyncMessage = name => {
+      delete actor.sendAsyncMessage;
+      resolve(name);
+    };
+  });
+}
+
+add_task(async function test_forged_requests() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [PREF_PERMISSION_FAKE, true],
+      [PREF_FAKE_STREAMS, true],
+    ],
+  });
+
+  let browser = await openNewTestTab("get_user_media_in_xorigin_frame.html");
+  let principal = browser.contentPrincipal;
+  clearDevicePermissionsAtEnd(principal);
+  PermissionTestUtils.add(principal, "camera", Services.perms.ALLOW_ACTION);
+  let hasOneShotPermission = () =>
+    PermissionTestUtils.testExactPermission(principal, "MediaManagerVideo") ==
+    Services.perms.ALLOW_ACTION;
+
+  info("A frame without an allow attribute");
+  let bc = await getBrowsingContextForFrame(browser, "frame3");
+  for (let options of [{}, { sharingScreen: true }]) {
+    let answer = promiseAnswer(bc);
+    await forgeRequest(bc, options);
+    is(await answer, "webrtc:Deny", "The request is denied");
+    ok(!hasOneShotPermission(), "The camera can't be opened");
+  }
+
+  info("A frame that may use the camera");
+  bc = await getBrowsingContextForFrame(browser, "frame2");
+  let answer = promiseAnswer(bc);
+  await forgeRequest(bc);
+  is(await answer, "webrtc:Allow", "The stored permission is used");
+  ok(hasOneShotPermission(), "The camera can be opened");
+
+  info('A page that the user has to be told of, because of allow="camera *"');
+  await promiseChangeLocationFrame(
+    "frame4",
+    "https://test2.example.com" + FRAME_PATH
+  );
+  bc = await getBrowsingContextForFrame(browser, "frame4");
+  let shown = promisePopupNotificationShown("webRTC-shareDevices");
+  await forgeRequest(bc);
+  await shown;
+  ok(!hasOneShotPermission(), "The camera can't be opened yet");
+  let notification = PopupNotifications.getNotification("webRTC-shareDevices");
+  is(notification.options.name, "example.com", "The page is named");
+  is(notification.options.secondName, "test2.example.com", "So is the frame");
+  answer = promiseAnswer(bc);
+  await activateSecondaryAction(kActionDeny);
+  is(await answer, "webrtc:Deny", "The user can deny the request");
+
+  BrowserTestUtils.removeTab(gBrowser.getTabForBrowser(browser));
+});

@@ -7,10 +7,12 @@
 #include "ipc/IPCMessageUtilsSpecializations.h"
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/BrowsingContext.h"
+#include "mozilla/dom/CanonicalBrowsingContext.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/PermissionMessageUtils.h"
 #include "mozilla/dom/PermissionsPolicyViolationReportBody.h"
 #include "mozilla/dom/ReportingUtils.h"
+#include "mozilla/dom/WindowGlobalParent.h"
 #include "nsContentUtils.h"
 #include "nsIOService.h"
 #include "nsJSUtils.h"
@@ -205,6 +207,70 @@ bool PermissionsPolicyUtils::IsFeatureAllowed(Document* aDocument,
   }
 
   ReportViolation(aDocument, aFeatureName);
+  return false;
+}
+
+static WindowGlobalParent* GetParentWindow(WindowGlobalParent* aWindow) {
+  WindowContext* parent = aWindow->GetParentWindowContext();
+  return parent ? parent->Canonical() : nullptr;
+}
+
+// Returns null for elements that don't send a policy, such as <frame>.
+static already_AddRefed<PermissionsPolicy> CreatePolicyFromContainer(
+    WindowGlobalParent* aWindow) {
+  const Maybe<PermissionsPolicyInfo>& container =
+      aWindow->BrowsingContext()->GetContainerPermissionsPolicy();
+  if (!container || !container->mSelfOrigin ||
+      (!container->mDeclaredString.IsEmpty() && !container->mSrcOrigin)) {
+    return nullptr;
+  }
+
+  auto policy = MakeRefPtr<PermissionsPolicy>(nullptr);
+  policy->SetDefaultOrigin(aWindow->DocumentPrincipal());
+  policy->InheritPolicy(*container);
+  policy->SetSrcOrigin(container->mSrcOrigin);
+  return policy.forget();
+}
+
+/* static */
+bool PermissionsPolicyUtils::IsFeatureAllowed(WindowGlobalParent* aWindow,
+                                              const nsAString& aFeatureName) {
+  RefPtr<WindowGlobalParent> window = aWindow;
+  while (RefPtr<WindowGlobalParent> parent = GetParentWindow(window)) {
+    RefPtr<PermissionsPolicy> policy = CreatePolicyFromContainer(window);
+    bool allowed =
+        policy
+            ? policy->AllowsFeatureInternal(aFeatureName,
+                                            policy->DefaultOrigin())
+            : window->DocumentPrincipal()->Equals(parent->DocumentPrincipal());
+    if (!allowed) {
+      return false;
+    }
+    window = parent;
+  }
+  return true;
+}
+
+/* static */
+bool PermissionsPolicyUtils::IsFeatureUnsafeAllowedAll(
+    WindowGlobalParent* aWindow, const nsAString& aFeatureName) {
+  nsIPrincipal* topPrincipal =
+      aWindow->TopWindowContext()->Canonical()->DocumentPrincipal();
+  if (aWindow->DocumentPrincipal()->Equals(topPrincipal)) {
+    return false;
+  }
+
+  RefPtr<WindowGlobalParent> window = aWindow;
+  while (RefPtr<WindowGlobalParent> parent = GetParentWindow(window)) {
+    RefPtr<PermissionsPolicy> policy = CreatePolicyFromContainer(window);
+    if (policy && policy->HasFeatureUnsafeAllowsAll(aFeatureName) &&
+        !policy->IsSameOriginAsSrc(policy->DefaultOrigin()) &&
+        !policy->AllowsFeatureExplicitlyInAncestorChain(
+            aFeatureName, policy->DefaultOrigin())) {
+      return true;
+    }
+    window = parent;
+  }
   return false;
 }
 

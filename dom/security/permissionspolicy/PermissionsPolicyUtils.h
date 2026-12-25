@@ -21,6 +21,7 @@ namespace mozilla {
 namespace dom {
 
 class Document;
+class WindowGlobalParent;
 
 class PermissionsPolicyUtils final {
  public:
@@ -67,6 +68,14 @@ class PermissionsPolicyUtils final {
   // that's not presented in the ancestor permissions policy chain, via src, via
   // explicitly listed in allow, and not being the top-level origin.
   static bool IsFeatureUnsafeAllowedAll(Document* aDocument,
+                                        const nsAString& aFeatureName);
+
+  // The same for the parent process, from what the elements that contain the
+  // window and its ancestors declare. The Permissions-Policy header of the
+  // window's own document isn't considered.
+  static bool IsFeatureAllowed(WindowGlobalParent* aWindow,
+                               const nsAString& aFeatureName);
+  static bool IsFeatureUnsafeAllowedAll(WindowGlobalParent* aWindow,
                                         const nsAString& aFeatureName);
 
  private:

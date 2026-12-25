@@ -57,6 +57,7 @@
 #include "mozilla/dom/NavigatorLogin.h"
 #include "mozilla/dom/PBackgroundSessionStorageCache.h"
 #include "mozilla/dom/ParentProcessChannelHandle.h"
+#include "mozilla/dom/PermissionsPolicyUtils.h"
 #include "mozilla/dom/PrefetchLog.h"
 #include "mozilla/dom/PrefetchMatchWaiter.h"
 #include "mozilla/dom/PrefetchRecordParent.h"
@@ -815,6 +816,14 @@ bool WindowGlobalParent::IsActiveInTab() {
   MOZ_ASSERT(bc->Top()->IsInBFCache() == bc->IsInBFCache(),
              "BFCache bit out of sync?");
   return bc->AncestorsAreCurrent() && !bc->Top()->IsInBFCache();
+}
+
+bool WindowGlobalParent::IsFeatureAllowed(const nsAString& aFeature) {
+  return PermissionsPolicyUtils::IsFeatureAllowed(this, aFeature);
+}
+
+bool WindowGlobalParent::IsFeatureUnsafeAllowedAll(const nsAString& aFeature) {
+  return PermissionsPolicyUtils::IsFeatureUnsafeAllowedAll(this, aFeature);
 }
 
 namespace {

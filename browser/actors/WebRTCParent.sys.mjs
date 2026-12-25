@@ -100,7 +100,36 @@ export class WebRTCParent extends JSWindowActorParent {
           this.manager.topWindowContext.documentPrincipal.origin;
         data.isThirdPartyOrigin = isThirdPartyOrigin;
 
-        data.origin = this.manager.topWindowContext.documentPrincipal.origin;
+        const topPrincipal = this.manager.topWindowContext.documentPrincipal;
+        data.origin = topPrincipal.origin;
+        data.secure &&= topPrincipal.isOriginPotentiallyTrustworthy;
+
+        // Note that we basically do the permission delegate check in
+        // nsIContentPermissionRequest, but because webrtc uses their own
+        // prompting system, we should manually apply the delegate policy here.
+        // Permission should be delegated using Permissions Policy and top
+        // principal
+        const features = [];
+        if (data.videoInputDevices.length) {
+          features.push(data.sharingScreen ? "display-capture" : "camera");
+        }
+        if (data.audioInputDevices.length) {
+          features.push(data.sharingAudio ? "display-capture" : "microphone");
+        }
+        // SecondOrigin should be third party, if we are going to prompt both
+        // first party and third party origin.
+        data.secondOrigin = features.some(feature =>
+          this.manager.isFeatureUnsafeAllowedAll(feature)
+        )
+          ? this.manager.documentPrincipal.origin
+          : undefined;
+        if (data.audioOutputDevices.length) {
+          features.push("speaker-selection");
+        }
+        if (!features.every(feature => this.manager.isFeatureAllowed(feature))) {
+          this.denyRequest(data);
+          break;
+        }
 
         prompt(this, this.getBrowser(), data);
         break;

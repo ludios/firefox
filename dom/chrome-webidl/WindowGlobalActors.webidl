@@ -112,6 +112,12 @@ interface WindowGlobalParent : WindowContext {
   // "isActiveInRootNavigable".)
   readonly attribute boolean isActiveInTab;
 
+  // Whether the elements that contain this window and its ancestors delegate a
+  // Permissions Policy feature to it, and whether they do so with "*", for
+  // which the user has to be told of the window's origin.
+  boolean isFeatureAllowed(DOMString feature);
+  boolean isFeatureUnsafeAllowedAll(DOMString feature);
+
   readonly attribute unsigned long long outerWindowId;
   readonly attribute unsigned long long contentParentId;
 

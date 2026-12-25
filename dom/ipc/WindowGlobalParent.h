@@ -174,6 +174,9 @@ class WindowGlobalParent final : public WindowContext,
 
   bool IsActiveInTab();
 
+  bool IsFeatureAllowed(const nsAString& aFeature);
+  bool IsFeatureUnsafeAllowedAll(const nsAString& aFeature);
+
   bool IsProcessRoot();
 
   uint32_t ContentBlockingEvents();

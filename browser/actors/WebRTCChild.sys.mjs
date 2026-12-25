@@ -381,26 +381,9 @@ function prompt(
   // So, what you are looking at here is not a real nsIContentPermissionRequest, but
   // something that looks really similar and will be transmitted to webrtcUI.sys.mjs
   // for showing the prompt.
-  // Note that we basically do the permission delegate check in
-  // nsIContentPermissionRequest, but because webrtc uses their own prompting
-  // system, we should manually apply the delegate policy here. Permission
-  // should be delegated using Permissions Policy and top principal
-  const permDelegateHandler =
-    aContentWindow.document.permDelegateHandler.QueryInterface(
-      Ci.nsIPermissionDelegateHandler
-    );
-
-  let secondOrigin = undefined;
-  if (permDelegateHandler.maybeUnsafePermissionDelegate(requestTypes)) {
-    // We are going to prompt both first party and third party origin.
-    // SecondOrigin should be third party
-    secondOrigin = aContentWindow.document.nodePrincipal.origin;
-  }
-
   let request = {
     callID: aCallID,
     windowID: aWindowID,
-    secondOrigin,
     documentURI: aContentWindow.document.documentURI,
     secure: aSecure,
     isHandlingUserInput: aIsHandlingUserInput,
