@@ -22,6 +22,7 @@
 #include "nsArrayUtils.h"
 #include "nsCRT.h"
 #include "nsComponentManagerUtils.h"
+#include "nsContentUtils.h"
 #include "nsDirectoryServiceDefs.h"
 #include "nsEscape.h"
 #include "nsGtkUtils.h"
@@ -30,6 +31,7 @@
 #include "nsIFileURL.h"
 #include "nsIIOService.h"
 #include "nsIMIMEService.h"
+#include "nsIScriptSecurityManager.h"
 #include "nsISupportsPrimitives.h"
 #include "nsImageToPixbuf.h"
 #include "nsNetUtil.h"
@@ -37,6 +39,7 @@
 #include "nsPrimitiveHelpers.h"
 #include "nsStringStream.h"
 #include "nsSystemInfo.h"
+#include "nsURLHelper.h"
 #include "nsWidgetsCID.h"
 #include "nsWindow.h"
 
@@ -96,12 +99,12 @@ static void SetMotionEvent(GUniquePtr<GdkEvent> aEvent) {
 
 static GtkWidget* sGrabWidget;
 
-static constexpr nsLiteralString kDisallowedExportedSchemes[] = {
-    u"about"_ns,          u"blob"_ns,        u"cached-favicon"_ns,
-    u"chrome"_ns,         u"imap"_ns,        u"javascript"_ns,
-    u"mailbox"_ns,        u"news"_ns,        u"page-icon"_ns,
-    u"resource"_ns,       u"view-source"_ns, u"moz-extension"_ns,
-    u"moz-page-thumb"_ns, u"x-moz-ews"_ns,
+static constexpr nsLiteralCString kDisallowedExportedSchemes[] = {
+    "about"_ns,          "blob"_ns,        "cached-favicon"_ns,
+    "chrome"_ns,         "imap"_ns,        "javascript"_ns,
+    "mailbox"_ns,        "news"_ns,        "page-icon"_ns,
+    "resource"_ns,       "view-source"_ns, "moz-extension"_ns,
+    "moz-page-thumb"_ns, "x-moz-ews"_ns,
 };
 
 // See https://docs.gtk.org/gtk3/enum.DragResult.html
@@ -132,16 +135,34 @@ static void UTF16ToNewUTF8(const char16_t* aUTF16, uint32_t aUTF16Len,
   *aUTF8 = ToNewUTF8String(utf16, aUTF8Len);
 }
 
-static bool CanExportAsURLTarget(const char16_t* aURLData, uint32_t aURLLen) {
-  for (const nsLiteralString& disallowed : kDisallowedExportedSchemes) {
-    auto len = disallowed.AsString().Length();
-    if (len < aURLLen) {
-      if (!memcmp(disallowed.get(), aURLData,
-                  /* len is char16_t char count */ len * 2)) {
-        LOGDRAGSERVICESTATIC("rejected URL scheme %s\n",
-                             NS_ConvertUTF16toUTF8(disallowed).get());
-        return false;
-      }
+// aURLData is text/x-moz-url data, where a title can follow after a newline.
+static bool CanExportAsURLTarget(nsITransferable* aItem,
+                                 const nsAString& aURLData) {
+  NS_ConvertUTF16toUTF8 url(
+      Substring(aURLData, 0, uint32_t(aURLData.FindChar('\n'))));
+  nsAutoCString scheme;
+  if (NS_FAILED(net_ExtractURLScheme(url, scheme))) {
+    return true;
+  }
+  for (const nsLiteralCString& disallowed : kDisallowedExportedSchemes) {
+    if (StringBeginsWith(scheme, disallowed)) {
+      LOGDRAGSERVICESTATIC("rejected URL scheme %s\n", disallowed.get());
+      return false;
+    }
+  }
+  // The drop target may read a local file with the user's rights, so only let
+  // a page offer it if the page could link to it.
+  nsIPrincipal* principal = aItem->GetDataPrincipal();
+  if (principal && scheme.EqualsLiteral("file")) {
+    nsCOMPtr<nsIURI> uri;
+    nsresult rv = NS_NewURI(getter_AddRefs(uri), url);
+    if (NS_SUCCEEDED(rv)) {
+      rv = nsContentUtils::GetSecurityManager()->CheckLoadURIWithPrincipal(
+          principal, uri, nsIScriptSecurityManager::DONT_REPORT_ERRORS, 0);
+    }
+    if (NS_FAILED(rv)) {
+      LOGDRAGSERVICESTATIC("rejected file URL from a page\n");
+      return false;
     }
   }
   return true;
@@ -704,17 +725,12 @@ GtkTargetList* nsDragSessionSource::GetSourceList(void) {
           nsCOMPtr<nsISupports> data;
           if (NS_SUCCEEDED(currItem->GetTransferData(flavorStr.get(),
                                                      getter_AddRefs(data)))) {
-            void* tmpData = nullptr;
-            uint32_t tmpDataLen = 0;
-            nsPrimitiveHelpers::CreateDataFromPrimitive(
-                nsDependentCString(flavorStr.get()), data, &tmpData,
-                &tmpDataLen);
-            if (tmpData) {
-              if (CanExportAsURLTarget(reinterpret_cast<char16_t*>(tmpData),
-                                       tmpDataLen / 2)) {
+            if (nsCOMPtr<nsISupportsString> string = do_QueryInterface(data)) {
+              nsAutoString text;
+              string->GetData(text);
+              if (CanExportAsURLTarget(currItem, text)) {
                 TargetArrayAddTarget(targetArray, gMozUrlType);
               }
-              free(tmpData);
             }
           }
         } else if (requestedFlavor == sFilePromiseURLMimeAtom) {
@@ -913,7 +929,7 @@ bool nsDragSessionSource::SourceDataAppendURLItem(nsITransferable* aItem,
 
   nsAutoString text;
   string->GetData(text);
-  if (!aExternalDrop || CanExportAsURLTarget(text.get(), text.Length())) {
+  if (!aExternalDrop || CanExportAsURLTarget(aItem, text)) {
     AppendUTF16toUTF8(text, aURI);
     return true;
   }
@@ -953,7 +969,7 @@ void nsDragSessionSource::SourceDataGetUriList(GdkDragContext* aContext,
     if (!SourceDataAppendURLItem(item, isExternalDrop, uri)) {
       continue;
     }
-    int32_t separatorPos = uri.FindChar(u'\n');
+    int32_t separatorPos = uri.FindCharInSet("\r\n");
     if (separatorPos >= 0) {
       uri.Truncate(separatorPos);
     }
