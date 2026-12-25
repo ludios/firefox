@@ -484,9 +484,10 @@ export class MozTabbrowserTab extends MozElements.MozTab {
 
   /** @returns {MozTabbrowserTabGroup|null} */
   get group() {
-    return /** @type {MozTabbrowserTabGroup|null} */ (
-      this.closest("tab-group")
-    );
+    let { parentElement } = this.splitview ?? this;
+    return parentElement?.tagName == "tab-group"
+      ? /** @type {MozTabbrowserTabGroup} */ (parentElement)
+      : null;
   }
 
   /** @returns {MozTabSplitViewWrapper|null} */

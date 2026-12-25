@@ -562,6 +562,9 @@ tags = "vertical-tabs"
 ["browser_tab_label_reader_mode.js"]
 tags = "vertical-tabs"
 
+["browser_tab_lists_match_dom.js"]
+tags = "vertical-tabs"
+
 ["browser_tab_manager_close.js"]
 tags = "vertical-tabs"
 

@@ -994,35 +994,38 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
     return this.hasAttribute("overflow");
   }
 
+  /**
+   * The children of the pinned tabs container and of the scrollbox. Reading
+   * `Element.children` by index takes several times longer with many tabs.
+   *
+   * @returns {Element[]}
+   */
+  get #tabStripChildren() {
+    let children = [];
+    for (let container of [this.pinnedTabsContainer, this.arrowScrollbox]) {
+      let child = container.firstElementChild;
+      for (; child; child = child.nextElementSibling) {
+        children.push(child);
+      }
+    }
+    return children;
+  }
+
   /** @type {MozTabbrowserTab[] | null} */
   #allTabs;
   get allTabs() {
     if (this.#allTabs) {
       return this.#allTabs;
     }
-    // Remove temporary periphery element added at drag start.
-    let pinnedChildren = Array.from(this.pinnedTabsContainer.children);
-    if (pinnedChildren?.at(-1)?.id == "pinned-tabs-container-periphery") {
-      pinnedChildren.pop();
-    }
-    let unpinnedChildren = Array.from(this.arrowScrollbox.children);
-    // remove arrowScrollbox periphery element.
-    unpinnedChildren.pop();
-
-    // explode tab groups and split view wrappers
-    // Iterate backwards over the array to preserve indices while we modify
-    // things in place
-    for (let i = unpinnedChildren.length - 1; i >= 0; i--) {
-      let child = unpinnedChildren[i];
-      if (isTabGroup(child) || isSplitViewWrapper(child)) {
-        unpinnedChildren.splice(i, 1, ...child.tabs);
+    let tabs = /** @type {MozTabbrowserTab[]} */ ([]);
+    for (let child of this.#tabStripChildren) {
+      if (isTab(child)) {
+        tabs.push(child);
+      } else if (isTabGroup(child) || isSplitViewWrapper(child)) {
+        tabs.push(...child.tabs);
       }
     }
-
-    this.#allTabs = /** @type {MozTabbrowserTab[]} */ ([
-      ...pinnedChildren,
-      ...unpinnedChildren,
-    ]);
+    this.#allTabs = tabs;
     return this.#allTabs;
   }
 
@@ -1059,16 +1062,12 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
   #tabsMarkedSelected = new Set();
 
   get allGroups() {
-    let children = Array.from(this.arrowScrollbox.children);
-    return /** @type {MozTabbrowserTabGroup[]} */ (
-      children.filter(node => node.tagName == "tab-group")
-    );
+    return this.#tabStripChildren.filter(isTabGroup);
   }
 
   get allSplitViews() {
-    let children = Array.from(this.arrowScrollbox.children);
     let splitViews = [];
-    for (let node of children) {
+    for (let node of this.#tabStripChildren) {
       if (node.tagName == "tab-split-view-wrapper") {
         splitViews.push(node);
       } else if (node.tagName == "tab-group") {
@@ -1147,17 +1146,9 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
       return this.#focusableItems;
     }
 
-    let unpinnedChildren = Array.from(this.arrowScrollbox.children);
-    let pinnedChildren = Array.from(this.pinnedTabsContainer.children);
-
     let focusableItems = [];
-    for (let child of pinnedChildren) {
-      if (isTab(child)) {
-        focusableItems.push(child);
-      }
-    }
-    for (let child of unpinnedChildren) {
-      if (isTab(child) && child.visible) {
+    for (let child of this.#tabStripChildren) {
+      if (isTab(child) && (child.pinned || child.visible)) {
         focusableItems.push(child);
       } else if (isTabGroup(child)) {
         focusableItems.push(child.labelElement);
@@ -1190,10 +1181,8 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
     let elementIndex = 0;
     /** @type {DragAndDropElement[]} */
     let dragAndDropElements = [];
-    let unpinnedChildren = Array.from(this.arrowScrollbox.children);
-    let pinnedChildren = Array.from(this.pinnedTabsContainer.children);
 
-    for (let child of [...pinnedChildren, ...unpinnedChildren]) {
+    for (let child of this.#tabStripChildren) {
       if (
         !(
           (isTab(child) && child.visible) ||
