@@ -740,6 +740,11 @@ CanonicalBrowsingContext::CreateLoadingSessionHistoryEntryForLoad(
   if (existingLoadingInfo) {
     loadingInfo =
         std::make_unique<LoadingSessionHistoryInfo>(*existingLoadingInfo);
+    for (LoadingSessionHistoryEntry& loading : mLoadingEntries) {
+      if (loading.mLoadId == loadingInfo->mLoadId) {
+        loading.mInfoOnCommit = nullptr;
+      }
+    }
   } else {
     loadingInfo = std::make_unique<LoadingSessionHistoryInfo>(entry);
     mLoadingEntries.AppendElement(LoadingSessionHistoryEntry{
@@ -845,7 +850,8 @@ CanonicalBrowsingContext::ReplaceLoadingSessionHistoryEntryForLoad(
   for (size_t i = 0; i < mLoadingEntries.Length(); ++i) {
     if (mLoadingEntries[i].mLoadId == aInfo->mLoadId) {
       RefPtr<SessionHistoryEntry> loadingEntry = mLoadingEntries[i].mEntry;
-      loadingEntry->ReplaceInfo(&newInfo);
+      UniquePtr<SessionHistoryInfo> oldInfo = loadingEntry->ExchangeInfo(
+          std::make_unique<SessionHistoryInfo>(newInfo));
 
       if (!IsTop()) {
         loadingEntry->SetIsSubFrame(aInfo->mInfo.IsSubFrame());
@@ -879,6 +885,10 @@ CanonicalBrowsingContext::ReplaceLoadingSessionHistoryEntryForLoad(
                 previousWindowGlobal ? previousWindowGlobal->DocumentPrincipal()
                                      : nullptr);
         GetContiguousEntriesForLoad(*result, loadingEntry);
+      }
+      if (!loadingEntry->ForInitialLoad()) {
+        mLoadingEntries[i].mInfoOnCommit =
+            loadingEntry->ExchangeInfo(std::move(oldInfo));
       }
       return result;
     }
@@ -1359,6 +1369,9 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
       }
 
       RefPtr<SessionHistoryEntry> newActiveEntry = mLoadingEntries[i].mEntry;
+      if (mLoadingEntries[i].mInfoOnCommit) {
+        newActiveEntry->ReplaceInfo(mLoadingEntries[i].mInfoOnCommit.get());
+      }
 
       uint64_t innerWindowId = 0;
       if (WindowGlobalParent* wgp = GetCurrentWindowGlobal();

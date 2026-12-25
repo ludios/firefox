@@ -482,6 +482,11 @@ class SessionHistoryEntry : public nsISHEntry, public nsSupportsWeakReference {
 
   void ReplaceInfo(SessionHistoryInfo* aInfo);
 
+  // Like ReplaceInfo, but keeps the children. Returns the previous info, which
+  // can be passed to this method again to undo the change.
+  UniquePtr<SessionHistoryInfo> ExchangeInfo(
+      UniquePtr<SessionHistoryInfo> aInfo);
+
   bool ForInitialLoad() { return mForInitialLoad; }
   void SetForInitialLoad(bool aForInitialLoad) {
     mForInitialLoad = aForInitialLoad;

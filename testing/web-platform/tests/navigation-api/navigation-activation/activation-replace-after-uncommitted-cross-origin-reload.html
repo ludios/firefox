@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>navigation.activation.from after a reload that was redirected to another origin and didn't commit</title>
+<link rel="help" href="https://html.spec.whatwg.org/#navigation-activation-interface">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+promise_test(async t => {
+  const url = new URL("resources/redirect-on-reload.py", document.baseURI);
+  url.searchParams.set("key", token());
+  url.searchParams.set("location",
+    `${get_host_info().HTTP_REMOTE_ORIGIN}/common/blank.html?pipe=status(204)&secret`);
+
+  const frame = document.createElement("iframe");
+  frame.src = url;
+  t.add_cleanup(() => frame.remove());
+  await new Promise(resolve => {
+    frame.onload = () => t.step_timeout(resolve, 0);
+    document.body.append(frame);
+  });
+
+  frame.contentWindow.location.reload();
+  // Nothing tells the page that the server answered with a 204.
+  await new Promise(resolve => t.step_timeout(resolve, 1000));
+  assert_equals(frame.contentDocument.URL, url.href);
+
+  const loaded = new Promise(resolve => { frame.onload = resolve; });
+  frame.contentWindow.location.replace("/common/blank.html?next");
+  await loaded;
+  const { activation } = frame.contentWindow.navigation;
+  assert_equals(activation.navigationType, "replace");
+  assert_equals(activation.from.url, url.href);
+}, "navigation.activation.from is the replaced entry, not the target of the reload's redirect");
+</script>
+</body>

@@ -744,6 +744,10 @@ class CanonicalBrowsingContext final : public BrowsingContext {
     RefPtr<SessionHistoryEntry> mEntry;
     // Whether mEntry was the active entry when the load started.
     bool mWasActiveEntry = false;
+    // Set if the load was redirected and mEntry already was in the session
+    // history. mEntry describes the old document until the load commits, which
+    // may never happen.
+    UniquePtr<SessionHistoryInfo> mInfoOnCommit;
   };
   nsTArray<LoadingSessionHistoryEntry> mLoadingEntries;
   RefPtr<SessionHistoryEntry> mActiveEntry;

@@ -1432,18 +1432,26 @@ nsFrameLoader* SessionHistoryEntry::GetFrameLoader() {
 }
 
 void SessionHistoryEntry::ReplaceInfo(SessionHistoryInfo* aInfo) {
-  const RefPtr<SHEntrySharedParentState> oldState = SharedInfo();
-  mInfo = std::make_unique<SessionHistoryInfo>(*aInfo);
-  SHEntrySharedParentState* newState = SharedInfo();
-  if (newState == oldState) {
-    return;
+  UniquePtr<SessionHistoryInfo> oldInfo =
+      ExchangeInfo(std::make_unique<SessionHistoryInfo>(*aInfo));
+  if (!oldInfo->SharesDocumentWith(*mInfo)) {
+    mChildren.Clear();
   }
-  nsCOMPtr<nsISHistory> shistory = do_QueryReferent(oldState->mSHistory);
-  NS_ENSURE_SUCCESS_VOID(SetShistory(shistory));
-  newState->mDocShellID = oldState->mDocShellID;
-  newState->mIsFrameNavigation = oldState->mIsFrameNavigation;
-  newState->mDynamicallyCreated = oldState->mDynamicallyCreated;
-  mChildren.Clear();
+}
+
+UniquePtr<SessionHistoryInfo> SessionHistoryEntry::ExchangeInfo(
+    UniquePtr<SessionHistoryInfo> aInfo) {
+  const RefPtr<SHEntrySharedParentState> oldState = SharedInfo();
+  std::swap(mInfo, aInfo);
+  SHEntrySharedParentState* newState = SharedInfo();
+  if (newState != oldState) {
+    nsCOMPtr<nsISHistory> shistory = do_QueryReferent(oldState->mSHistory);
+    (void)NS_WARN_IF(NS_FAILED(SetShistory(shistory)));
+    newState->mDocShellID = oldState->mDocShellID;
+    newState->mIsFrameNavigation = oldState->mIsFrameNavigation;
+    newState->mDynamicallyCreated = oldState->mDynamicallyCreated;
+  }
+  return aInfo;
 }
 
 already_AddRefed<nsIURI>
@@ -1486,9 +1494,13 @@ PreviousSessionHistoryInfo::CreateValidatedPreviousEntry(
   if (!aPreviousEntryForActivation || !aNavigationType) {
     return Nothing();
   }
-  bool isReload = *aNavigationType == NavigationType::Reload;
-  if (!isReload && aCurrentEntry->Info().SharesDocumentWith(
-                       aPreviousEntryForActivation->Info())) {
+  // Content also needs the entry for step 7.3; on reload, it is the current
+  // entry.
+  if (*aNavigationType == NavigationType::Reload) {
+    return Some(PreviousSessionHistoryInfo(aCurrentEntry->Info()));
+  }
+  if (aCurrentEntry->Info().SharesDocumentWith(
+          aPreviousEntryForActivation->Info())) {
     return Nothing();
   }
 
@@ -1500,11 +1512,15 @@ PreviousSessionHistoryInfo::CreateValidatedPreviousEntry(
   // then set activation's old entry to a new NavigationHistoryEntry in
   // navigation's relevant realm, whose session history entry is
   // previousEntryForActivation.
-  // Content also needs this entry for step 7.3; on reload, it is the current
-  // entry. The replace-only conditions in step 7.4 are checked in content.
+  // The replace-only conditions are checked in content.
+  // The previous document can be newer than aPreviousEntryForActivation if its
+  // load hasn't been committed to the session history yet, so check both.
   nsCOMPtr currentURI = aCurrentEntry->GetURIOrInheritedForAboutBlankOrSrcdoc();
-  if (isReload || (aPreviousDocumentPrincipal &&
-                   aPreviousDocumentPrincipal->IsSameOrigin(currentURI))) {
+  nsCOMPtr previousURI =
+      aPreviousEntryForActivation->GetURIOrInheritedForAboutBlankOrSrcdoc();
+  if (aPreviousDocumentPrincipal &&
+      aPreviousDocumentPrincipal->IsSameOrigin(currentURI) &&
+      aPreviousDocumentPrincipal->IsSameOrigin(previousURI)) {
     return Some(
         PreviousSessionHistoryInfo(aPreviousEntryForActivation->Info()));
   }
