@@ -3696,10 +3696,13 @@ void gfxFontGroup::ComputeRanges(nsTArray<TextRange>& aRanges, const T* aString,
   RefPtr<gfxFont> firstFont = GetFontAt(firstIndex);
   const StyleGenericFontFamily firstGeneric =
       firstFont ? mFonts[firstIndex].Generic() : StyleGenericFontFamily::None;
-  // FindFontForChar doesn't accept a generic family for PUA characters, unless
-  // it is at the start of the list.
-  const bool firstFontExcludesPUA =
-      firstIndex > 0 && firstGeneric != StyleGenericFontFamily::None;
+  // FindFontForChar has rules for these characters that don't apply to a font
+  // at the start of the list.
+  const auto needsFontSearch = [&](uint32_t aCh) {
+    return firstIndex > 0 &&
+           (gfxFontUtils::IsRegionalIndicator(aCh) ||
+            (firstGeneric != StyleGenericFontFamily::None && IsPUA(aCh)));
+  };
 
   // if we use the initial value of prevFont, we treat this as a match from
   // the font group; fixes bug 978313
@@ -3747,7 +3750,7 @@ void gfxFontGroup::ComputeRanges(nsTArray<TextRange>& aRanges, const T* aString,
     // the font selected for an adjacent character, and does not need to
     // consider emoji vs text presentation.
     if ((font = GetFontAt(firstIndex, ch)) != nullptr &&
-        font->HasCharacter(ch) && !(firstFontExcludesPUA && IsPUA(ch)) &&
+        font->HasCharacter(ch) && !needsFontSearch(ch) &&
         (
             // In 8-bit text, we can unconditionally accept the first font if
             // font-variant-emoji is 'normal', or if the character does not
@@ -3767,10 +3770,8 @@ void gfxFontGroup::ComputeRanges(nsTArray<TextRange>& aRanges, const T* aString,
                   IsEmojiSkinToneModifier(nextCh) ||
                   gfxFontUtils::IsEmojiFlagAndTag(ch, nextCh)) &&
                 mFontVariantEmoji == StyleFontVariantEmoji::Normal &&
-                mFonts[firstIndex].Generic() ==
-                    StyleGenericFontFamily::None)))))) {
-      matchType = {FontMatchType::Kind::kFontGroup,
-                   mFonts[firstIndex].Generic()};
+                firstGeneric == StyleGenericFontFamily::None)))))) {
+      matchType = {FontMatchType::Kind::kFontGroup, firstGeneric};
     } else {
       font =
           FindFontForChar(ch, prevCh, nextCh, aRunScript, prevFont, &matchType);
@@ -3825,7 +3826,7 @@ void gfxFontGroup::ComputeRanges(nsTArray<TextRange>& aRanges, const T* aString,
           if (GetEmojiPresentation(c) != TextOnly) {
             break;
           }
-          if (firstFontExcludesPUA && IsPUA(c)) {
+          if (needsFontSearch(c)) {
             break;
           }
           // We might still need to reject this character (if followed by VS
