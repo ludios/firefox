@@ -240,7 +240,7 @@ already_AddRefed<TextureHost> TextureHost::Create(
 #  endif
 #endif
     default:
-      MOZ_CRASH("GFX: Unsupported Surface type host");
+      break;
   }
 
   if (!result) {
@@ -248,7 +248,9 @@ already_AddRefed<TextureHost> TextureHost::Create(
   }
 
   if (result && WrapWithWebRenderTextureHost(aDeallocator, aBackend, aFlags)) {
-    MOZ_ASSERT(aExternalImageId.isSome());
+    if (NS_WARN_IF(aExternalImageId.isNothing())) {
+      return nullptr;
+    }
     result = MakeRefPtr<WebRenderTextureHost>(aFlags, result,
                                               aExternalImageId.ref());
   }

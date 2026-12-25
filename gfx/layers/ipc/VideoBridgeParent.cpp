@@ -90,7 +90,9 @@ void VideoBridgeParent::Bind(Endpoint<PVideoBridgeParent>&& aEndpoint) {
 /* static */
 RefPtr<VideoBridgeParent> VideoBridgeParent::GetSingleton(
     const Maybe<VideoBridgeSource>& aSource) {
-  MOZ_RELEASE_ASSERT(aSource.isSome());
+  if (NS_WARN_IF(aSource.isNothing())) {
+    return nullptr;
+  }
   auto videoBridgeFromProcess = sVideoBridgeFromProcess.Lock();
   switch (aSource.value()) {
     case VideoBridgeSource::RddProcess:
