@@ -64,6 +64,20 @@ TEST(TestNetAddrLNAUtil, IPAddressSpaceCategorization)
       {"fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
        nsILoadInfo::IPAddressSpace::Private},
       {"fe80::1", nsILoadInfo::IPAddressSpace::Private},  // Link-local
+      {"fec0::1", nsILoadInfo::IPAddressSpace::Private},  // Site-local
+
+      // IPv4 behind NAT64 and 6to4
+      {"64:ff9b::10.0.0.1", nsILoadInfo::IPAddressSpace::Private},
+      {"64:ff9b::100.64.0.1", nsILoadInfo::IPAddressSpace::Private},
+      {"64:ff9b::127.0.0.1", nsILoadInfo::IPAddressSpace::Private},
+      {"64:ff9b::8.8.8.8", nsILoadInfo::IPAddressSpace::Public},
+      {"64:ff9b:0:1::10.0.0.1", nsILoadInfo::IPAddressSpace::Public},
+      {"64:ff9b:1::192.168.1.1", nsILoadInfo::IPAddressSpace::Private},
+      {"64:ff9b:1:2::192.168.1.1", nsILoadInfo::IPAddressSpace::Private},
+      {"64:ff9b:1::8.8.8.8", nsILoadInfo::IPAddressSpace::Public},
+      {"64:ff9b:1:808:8:800::", nsILoadInfo::IPAddressSpace::Public},
+      {"2002:c0a8:101::1", nsILoadInfo::IPAddressSpace::Private},
+      {"2002:808:808::1", nsILoadInfo::IPAddressSpace::Public},
 
       // IPv4-mapped IPv6 (mapped IPv4, should fall back to IPv4 classification)
       {"::ffff:127.0.0.1", nsILoadInfo::IPAddressSpace::Local},  // Loopback

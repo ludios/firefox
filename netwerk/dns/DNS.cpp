@@ -360,6 +360,30 @@ static bool isLocalIPv4(uint32_t networkEndianIP) {
          addr32 >> 16 == 0xA9FE;    // 169.254/16 prefix (Link Local).
 }
 
+static bool isSharedIPv4(uint32_t networkEndianIP) {
+  return ntohl(networkEndianIP) >> 22 == 0x644 >> 2;  // 100.64/10 (RFC 6598).
+}
+
+// Whether a NAT64 gateway or a 6to4 relay would forward packets for this
+// address to an IPv4 address that isn't public.
+static bool isTranslatedToNonPublicIPv4(const IPv6Addr& ip) {
+  uint32_t networkEndianIP;
+  if (ntohl(ip.u32[0]) == 0x0064ff9b &&
+      // 64:ff9b::/96 (RFC 6052).
+      ((ip.u32[1] == 0 && ip.u32[2] == 0) ||
+       // A /96 inside 64:ff9b:1::/48 (RFC 8215). A gateway that uses the whole
+       // /48 puts the IPv4 address elsewhere and zeros at the end.
+       (ntohs(ip.u16[2]) == 1 && ip.u32[3] != 0))) {
+    networkEndianIP = ip.u32[3];
+  } else if (ntohs(ip.u16[0]) == 0x2002) {  // 2002::/16 (RFC 3056).
+    memcpy(&networkEndianIP, &ip.u8[2], sizeof(networkEndianIP));
+  } else {
+    return false;
+  }
+  return isLoopbackIPv4(networkEndianIP) || isLocalIPv4(networkEndianIP) ||
+         isSharedIPv4(networkEndianIP);
+}
+
 bool NetAddr::IsIPAddrLocal() const {
   const NetAddr* addr = this;
 
@@ -377,7 +401,9 @@ bool NetAddr::IsIPAddrLocal() const {
   if (addr->raw.family == AF_INET6) {
     uint16_t addr16 = ntohs(addr->inet6.ip.u16[0]);
     if (addr16 >> 9 == 0xfc >> 1 ||    // fc00::/7 Unique Local Address.
-        addr16 >> 6 == 0xfe80 >> 6) {  // fe80::/10 Link Local Address.
+        addr16 >> 6 == 0xfe80 >> 6 ||  // fe80::/10 Link Local Address.
+        addr16 >> 6 == 0xfec0 >> 6 ||  // fec0::/10 Site Local Address.
+        isTranslatedToNonPublicIPv4(addr->inet6.ip)) {
       return true;
     }
     if (IPv6ADDR_IS_V4MAPPED(&addr->inet6.ip)) {
@@ -402,9 +428,7 @@ bool NetAddr::IsIPAddrShared() const {
     return false;
   }
 
-  // IPv4 RFC6598.
-  uint32_t addr32 = ntohl(networkEndianIP);
-  return addr32 >> 22 == 0x644 >> 2;  // 100.64/10 prefix (RFC 6598).
+  return isSharedIPv4(networkEndianIP);
 }
 
 nsresult NetAddr::GetPort(uint16_t* aResult) const {
