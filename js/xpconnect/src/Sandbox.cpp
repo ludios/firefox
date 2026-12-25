@@ -637,8 +637,8 @@ class SandboxProxyHandler : public js::Wrapper {
       JSContext* cx, JS::Handle<JSObject*> proxy, JS::Handle<jsid> id,
       JS::MutableHandle<Maybe<JS::PropertyDescriptor>> desc) const override;
 
-  // We just forward the high-level methods to the BaseProxyHandler versions
-  // which implement them in terms of lower-level methods.
+  // Like the BaseProxyHandler versions, implement the high-level methods in
+  // terms of lower-level methods.
   virtual bool has(JSContext* cx, JS::Handle<JSObject*> proxy,
                    JS::Handle<jsid> id, bool* bp) const override;
   virtual bool get(JSContext* cx, JS::Handle<JSObject*> proxy,
@@ -875,8 +875,10 @@ bool SandboxProxyHandler::getOwnPropertyDescriptor(
 bool SandboxProxyHandler::has(JSContext* cx, JS::Handle<JSObject*> proxy,
                               JS::Handle<jsid> id, bool* bp) const {
   // This uses JS_GetPropertyDescriptorById for backward compatibility.
+  JS::RootedObject obj(cx, wrappedObject(proxy));
   Rooted<Maybe<PropertyDescriptor>> desc(cx);
-  if (!getPropertyDescriptorImpl(cx, proxy, id, /* getOwn = */ false, &desc)) {
+  Rooted<JSObject*> holder(cx);
+  if (!JS_GetPropertyDescriptorById(cx, obj, id, &desc, &holder)) {
     return false;
   }
 
