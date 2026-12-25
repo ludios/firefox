@@ -20,6 +20,8 @@ declare global {
     static implementCustomInterface(cls: MozElementBase, ifaces: nsIID[]): void;
     static readonly fragment: DocumentFragment;
     initializeAttributeInheritance(): void;
+    inheritAttribute(list: [string, string][], attr: string): void;
+    _inheritedElements?: Record<string, Element | null> | null;
     attributeChangedCallback(
       name: string,
       oldValue: string | null,

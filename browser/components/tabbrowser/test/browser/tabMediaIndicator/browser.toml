@@ -24,6 +24,8 @@ support-files = [
 
 ["browser_audiblechange_iframe.js"]
 
+["browser_audio_button_on_demand.js"]
+
 ["browser_destroy_iframe.js"]
 https_first_disabled = true
 

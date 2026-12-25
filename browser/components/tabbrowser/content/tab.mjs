@@ -22,6 +22,13 @@ const lazy = XPCOMUtils.declareLazy({
   },
 });
 
+/** The attributes for which a tab shows its audio button. */
+const AUDIO_BUTTON_ATTRIBUTES = [
+  "soundplaying",
+  "muted",
+  "activemedia-blocked",
+];
+
 export class MozTabbrowserTab extends MozElements.MozTab {
   static markup = `
     <stack class="tab-stack" flex="1">
@@ -39,7 +46,6 @@ export class MozTabbrowserTab extends MozElements.MozTab {
           <image class="tab-icon-overlay" role="presentation"/>
           <image class="tab-note-icon-overlay" role="presentation"/>
         </stack>
-        <html:moz-button type="icon ghost" size="small" class="tab-audio-button" tabindex="-1" keyNav="false"></html:moz-button>
         <vbox class="tab-label-container"
               align="start"
               pack="center"
@@ -171,6 +177,13 @@ export class MozTabbrowserTab extends MozElements.MozTab {
         "text=label,accesskey,fadein,pinned,selected=visuallyselected,attention",
       ".tab-close-button": "fadein,pinned,selected=visuallyselected",
     };
+  }
+
+  inheritAttribute(list, attr) {
+    if (AUDIO_BUTTON_ATTRIBUTES.includes(attr) && this.hasAttribute(attr)) {
+      this.#ensureAudioButton();
+    }
+    super.inheritAttribute(list, attr);
   }
 
   #lastGroup;
@@ -443,15 +456,46 @@ export class MozTabbrowserTab extends MozElements.MozTab {
   }
 
   get _overAudioButton() {
-    return this.audioButton?.matches(":hover");
+    return this.#audioButton?.matches(":hover");
   }
 
   get overlayIcon() {
     return this.querySelector(".tab-icon-overlay");
   }
 
+  #audioButton = null;
   get audioButton() {
-    return this.querySelector(".tab-audio-button");
+    return this.#ensureAudioButton();
+  }
+
+  /**
+   * Adds the audio button to the tab the first time that it's needed. It's a
+   * Lit component with a shadow root, and few of thousands of tabs play sound.
+   *
+   * @returns {HTMLElement|null} null before the tab is initialized
+   */
+  #ensureAudioButton() {
+    const label = this.querySelector(".tab-label-container");
+    if (!this.#audioButton && label) {
+      const button = document.createElement("moz-button");
+      button.className = "tab-audio-button";
+      button.setAttribute("type", "icon ghost");
+      button.setAttribute("size", "small");
+      button.setAttribute("tabindex", "-1");
+      button.setAttribute("keyNav", "false");
+      label.before(button);
+      this.#audioButton = button;
+
+      const selector = ".tab-audio-button";
+      // Forget that there was no such element so far.
+      delete this._inheritedElements?.[selector];
+      for (const attr of MozTabbrowserTab.inheritedAttributes[selector].split(
+        ","
+      )) {
+        super.inheritAttribute([[selector, attr]], attr);
+      }
+    }
+    return this.#audioButton;
   }
 
   get throbber() {
