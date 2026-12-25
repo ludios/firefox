@@ -588,7 +588,8 @@ void nsInlineFrame::ReflowFrames(nsPresContext* aPresContext,
       bool reflowingFirstLetter = lineLayout->GetFirstLetterStyleOK();
       ReflowInlineFrame(aPresContext, aReflowInput, irs, frame, aStatus);
       done = aStatus.IsInlineBreak() ||
-             (!reflowingFirstLetter && aStatus.IsIncomplete());
+             (!reflowingFirstLetter && !aStatus.FirstLetterComplete() &&
+              aStatus.IsIncomplete());
       if (done) {
         if (irs.mSetParentDuringReflow == SetParentDuringReflow::No) {
           break;
@@ -622,7 +623,8 @@ void nsInlineFrame::ReflowFrames(nsPresContext* aPresContext,
       }
       ReflowInlineFrame(aPresContext, aReflowInput, irs, frame, aStatus);
       if (aStatus.IsInlineBreak() ||
-          (!reflowingFirstLetter && aStatus.IsIncomplete())) {
+          (!reflowingFirstLetter && !aStatus.FirstLetterComplete() &&
+           aStatus.IsIncomplete())) {
         break;
       }
       irs.mPrevFrame = frame;
@@ -757,7 +759,8 @@ void nsInlineFrame::ReflowInlineFrame(nsPresContext* aPresContext,
     return;
   }
 
-  if (!aStatus.IsFullyComplete() && !reflowingFirstLetter) {
+  if (!aStatus.IsFullyComplete() && !reflowingFirstLetter &&
+      !aStatus.FirstLetterComplete()) {
     nsIFrame* nextFrame = aFrame->GetNextSibling();
     if (nextFrame) {
       PushFrames(aPresContext, nextFrame, aFrame, irs);
