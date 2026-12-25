@@ -350,11 +350,13 @@ types.addActorType = function (name) {
         front.actorID = actorID;
 
         parentFront.manage(front, form, ctx, type);
-      } else if (form) {
+      } else {
         // Front.manage() does the same check, but it isn't called for existing fronts.
         parentFront.assertChildActorID(actorID);
 
-        front.form(form, ctx);
+        if (form) {
+          front.form(form, ctx);
+        }
       }
 
       return front;

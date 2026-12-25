@@ -83,6 +83,23 @@ add_task(async function test_front_with_related_actor_id() {
   }
 });
 
+add_task(async function test_existing_front_by_id() {
+  const client = createClient();
+  const parent = createParentFront(client, "conn0.process6//rule1");
+  const otherParent = createParentFront(client, "conn0.process7//rule1");
+  const child = types
+    .getType("workerDescriptor")
+    .read({ actor: "conn0.process6//workerDescriptor1" }, parent);
+
+  const type = types.getType("workerDescriptor#actorid");
+  equal(type.read(child.actorID, parent), child, "The front is found");
+  Assert.throws(
+    () => type.read(child.actorID, otherParent),
+    /because of prefix mismatch/,
+    "The front of another process isn't available"
+  );
+});
+
 add_task(async function test_worker_descriptor_children() {
   const client = createClient();
   const root = createParentFront(client, "root");
