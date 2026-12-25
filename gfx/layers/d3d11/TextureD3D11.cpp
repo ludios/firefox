@@ -12,6 +12,7 @@
 #include "gfxContext.h"
 #include "gfxWindowsPlatform.h"
 #include "mozilla/DataMutex.h"
+#include "mozilla/ScopeExit.h"
 #include "mozilla/StaticPrefs_gfx.h"
 #include "mozilla/gfx/DataSurfaceHelpers.h"
 #include "mozilla/gfx/DeviceManagerDx.h"
@@ -1900,6 +1901,9 @@ bool SyncObjectD3D11Client::Synchronize(bool aFallible) {
   if (mSyncedTextures.empty()) {
     return true;
   }
+  // The textures may be destroyed after this, even if we fail.
+  auto forgetTextures = MakeScopeExit([&] { mSyncedTextures.clear(); });
+
   if (!Init(mDevice, aFallible)) {
     return false;
   }
@@ -1915,10 +1919,6 @@ bool SyncObjectD3D11Client::SynchronizeInternal(ID3D11Device* aDevice,
   AutoTextureLock lock(mKeyedMutex, hr, 20000);
 
   if (hr == WAIT_TIMEOUT) {
-    // forget any textures that have been planned for synchronization,
-    // they are going to be destroyed anyway
-    mSyncedTextures.clear();
-
     if (DeviceManagerDx::Get()->HasDeviceReset()) {
       gfxWarning() << "AcquireSync timed out because of device reset.";
       return false;
@@ -1943,9 +1943,6 @@ bool SyncObjectD3D11Client::SynchronizeInternal(ID3D11Device* aDevice,
     ctx->CopySubresourceRegion(mSyncTexture, 0, 0, 0, 0, sourceTexture, 0,
                                &box);
   }
-
-  // all textures have been processed, forget about them
-  mSyncedTextures.clear();
 
   return true;
 }
@@ -1994,6 +1991,8 @@ bool SyncObjectD3D11ClientContentDevice::Synchronize(bool aFallible) {
   if (mSyncedTextures.empty()) {
     return true;
   }
+  // The textures may be destroyed after this, even if we fail.
+  auto forgetTextures = MakeScopeExit([&] { mSyncedTextures.clear(); });
 
   if (!Init(mContentDevice, aFallible)) {
     return false;
