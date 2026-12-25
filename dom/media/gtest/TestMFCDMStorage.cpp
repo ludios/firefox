@@ -455,6 +455,39 @@ TEST_F(MFCDMStorageTest, ClearingEverythingKeepsWhatLinksPointTo) {
   ExpectJunctionTargetKept(keep);
 }
 
+TEST_F(MFCDMStorageTest, ClearingASiteKeepsWhatLinksInItsRecordPointTo) {
+  nsCString nodeId =
+      GetNodeId(u"https://u.example"_ns, u"https://u.example"_ns);
+  nsCOMPtr<nsIFile> record = NodeIdRecord(nodeId);
+  ASSERT_TRUE(record);
+  nsCOMPtr<nsIFile> keep = LinkToOutsideFile(record);
+
+  ForgetThisSite(u"u.example"_ns);
+  bool exists = true;
+  EXPECT_NS_SUCCEEDED(record->Exists(&exists));
+  EXPECT_FALSE(exists);
+  ExpectJunctionTargetKept(keep);
+}
+
+TEST_F(MFCDMStorageTest, ClearingIgnoresRecordsInTheThrowawayStorage) {
+  // The CDM process can write there, so it could make a record for any site.
+  nsCOMPtr<nsIFile> throwaway = ThrowawayDir();
+  nsCOMPtr<nsIFile> idDir = CloneWithLeaf(throwaway, "id"_ns);
+  nsCOMPtr<nsIFile> record = CloneWithLeaf(idDir, "record"_ns);
+  ASSERT_NS_SUCCEEDED(record->Create(nsIFile::DIRECTORY_TYPE, 0700));
+  nsCOMPtr<nsIFile> origin = CloneWithLeaf(record, "origin"_ns);
+  WriteFile(origin, "https://v.example"_ns);
+  nsCOMPtr<nsIFile> topLevelOrigin =
+      CloneWithLeaf(record, "topLevelOrigin"_ns);
+  WriteFile(topLevelOrigin, "https://v.example"_ns);
+
+  ForgetThisSite(u"v.example"_ns);
+  bool exists = false;
+  EXPECT_NS_SUCCEEDED(origin->Exists(&exists));
+  EXPECT_TRUE(exists);
+  EXPECT_NS_SUCCEEDED(throwaway->Remove(true));
+}
+
 TEST_F(MFCDMStorageTest, StartupRemovalKeepsWhatLinksPointTo) {
   nsCOMPtr<nsIFile> store;
   ASSERT_NS_SUCCEEDED(mService->GetStorageDir(getter_AddRefs(store)));

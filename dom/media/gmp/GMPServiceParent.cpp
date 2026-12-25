@@ -2140,6 +2140,14 @@ void GeckoMediaPluginServiceParent::ClearNodeIdAndPlugin(
   // which specific GMPs store their data.
   DirectoryEnumerator iter(path, DirectoryEnumerator::DirsOnly);
   for (nsCOMPtr<nsIFile> pluginDir; (pluginDir = iter.Next()) != nullptr;) {
+#ifdef MOZ_WMF_CDM
+    // The throwaway stores have no node IDs, and a CDM process can write there.
+    nsAutoCString name;
+    if (NS_SUCCEEDED(pluginDir->GetNativeLeafName(name)) &&
+        name.Equals(kMFCDMThrowawayDirName)) {
+      continue;
+    }
+#endif
     ClearNodeIdAndPlugin(pluginDir, aFilter);
   }
 }
@@ -2169,7 +2177,7 @@ void GeckoMediaPluginServiceParent::ClearNodeIdAndPlugin(
       mPersistentStorageAllowed.Remove(salt);
     }
     // Now we can remove the directory for the origin pair.
-    if (NS_FAILED(dirEntry->Remove(true))) {
+    if (NS_FAILED(RemoveWithoutFollowingLinks(dirEntry))) {
       NS_WARNING("Failed to delete the directory for the origin pair");
     }
   }
