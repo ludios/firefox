@@ -1171,6 +1171,8 @@ void WinWindowOcclusionTracker::WindowOcclusionCalculator::
   // because otherwise event throughput is very high, as it generates events
   // for location changes of all objects, including the mouse moving on top of a
   // window.
+  // Our own process isn't one of them: nsWindow::OnWindowPosChanged calls
+  // TriggerCalculation instead.
   UpdateVisibleWindowProcessIds();
   for (DWORD pid : mPidsForLocationChangeHook) {
     RegisterEventHookForProcess(pid);
@@ -1209,7 +1211,7 @@ bool WinWindowOcclusionTracker::WindowOcclusionCalculator::
     ::GetWindowThreadProcessId(aHwnd, &pid);
     aCurrentPidsWithVisibleWindows->insert(pid);
     auto it = mProcessEventHooks.find(pid);
-    if (it == mProcessEventHooks.end()) {
+    if (it == mProcessEventHooks.end() && pid != ::GetCurrentProcessId()) {
       RegisterEventHookForProcess(pid);
     }
 
@@ -1396,7 +1398,9 @@ void WinWindowOcclusionTracker::WindowOcclusionCalculator::
   if (WindowCanOccludeOtherWindowsOnCurrentVirtualDesktop(aHwnd, &windowRect)) {
     DWORD pid;
     ::GetWindowThreadProcessId(aHwnd, &pid);
-    mPidsForLocationChangeHook.insert(pid);
+    if (pid != ::GetCurrentProcessId()) {
+      mPidsForLocationChangeHook.insert(pid);
+    }
   }
 }
 

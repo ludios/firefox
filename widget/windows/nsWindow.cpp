@@ -6612,6 +6612,14 @@ void nsWindow::OnWindowPosChanged(WINDOWPOS* wp) {
         this, mFrameState->GetSizeMode() != nsSizeMode_Minimized);
   }
 
+  // The tracker ignores popups, and gets no events about our other windows.
+  constexpr UINT kNotMovedOrResized = SWP_NOMOVE | SWP_NOSIZE;
+  if ((wp->flags & kNotMovedOrResized) != kNotMovedOrResized && !IsPopup()) {
+    if (auto* tracker = WinWindowOcclusionTracker::Get()) {
+      tracker->TriggerCalculation();
+    }
+  }
+
   // Handle window position changes
   if (!(wp->flags & SWP_NOMOVE)) {
     mBounds.MoveTo(wp->x, wp->y);
