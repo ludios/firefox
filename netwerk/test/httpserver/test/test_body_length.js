@@ -15,7 +15,7 @@ function run_test() {
   srv.registerPathHandler("/content-length", contentLength);
   srv.start(-1);
 
-  runHttpTests(tests, testComplete(srv));
+  runRawTests(tests, testComplete(srv));
 }
 
 const REQUEST_DATA = "12345678901234567";
@@ -39,28 +39,19 @@ function contentLength(request) {
  * BEGIN TESTS *
  ***************/
 
+// The network code would send the length as "17".
 ChromeUtils.defineLazyGetter(this, "tests", function () {
+  const port = srv.identity.primaryPort;
   return [
-    new Test(
-      "http://localhost:" + srv.identity.primaryPort + "/content-length",
-      init_content_length
+    new RawTest(
+      "localhost",
+      port,
+      "POST /content-length HTTP/1.1\r\n" +
+        `Host: localhost:${port}\r\n` +
+        "Content-Length: 017\r\n" + // 17 bytes, not 15
+        "\r\n" +
+        REQUEST_DATA,
+      data => Assert.ok(data.startsWith("HTTP/1.1 200 "))
     ),
   ];
 });
-
-function init_content_length(ch) {
-  var content = Cc["@mozilla.org/io/string-input-stream;1"].createInstance(
-    Ci.nsIStringInputStream
-  );
-  content.setByteStringData(REQUEST_DATA);
-
-  ch.QueryInterface(Ci.nsIUploadChannel).setUploadStream(
-    content,
-    "text/plain",
-    REQUEST_DATA.length
-  );
-
-  // Override the values implicitly set by setUploadStream above.
-  ch.requestMethod = "POST";
-  ch.setRequestHeader("Content-Length", "017", false); // 17 bytes, not 15
-}
