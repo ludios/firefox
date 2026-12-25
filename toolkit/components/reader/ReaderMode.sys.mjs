@@ -41,6 +41,11 @@ ChromeUtils.defineESModuleGetters(lazy, {
 const gIsFirefoxDesktop =
   Services.appinfo.ID == "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}";
 
+function getSiteOrigin(uri) {
+  return Services.scriptSecurityManager.createContentPrincipal(uri, {})
+    .siteOrigin;
+}
+
 export var ReaderMode = {
   DEBUG: 0,
 
@@ -196,7 +201,8 @@ export var ReaderMode = {
    * @param omitCookies Whether to send the request without credentials.
    * @returns {Promise}
    *   Resolves to a JS object representing the article, or null if no article is
-   *   found.
+   *   found. Rejects with a newURL and an article if the URL redirects. If that
+   *   leads to another site, the article is only { isCrossSiteRedirect: true }.
    */
   async downloadAndParseDocument(
     url,
@@ -260,6 +266,22 @@ export var ReaderMode = {
       let xhr = new XMLHttpRequest({ mozAnon: omitCookies });
       xhr.open("GET", url, true);
       xhr.setOriginAttributes(attrs);
+      xhr.onreadystatechange = () => {
+        if (xhr.readyState != xhr.HEADERS_RECEIVED) {
+          return;
+        }
+        let newURI = Services.io.newURI(xhr.responseURL);
+        if (getSiteOrigin(newURI) == getSiteOrigin(uri)) {
+          return;
+        }
+        // This process isn't for the new site, so it can't get the document.
+        // The caller has to load it in another one.
+        reject({
+          newURL: xhr.responseURL,
+          article: { isCrossSiteRedirect: true },
+        });
+        xhr.abort();
+      };
       xhr.onerror = evt => reject(evt.error);
       xhr.responseType = docContentType === "text/plain" ? "text" : "document";
       xhr.onload = () => {

@@ -73,6 +73,7 @@ support-files = ["readerModeArticleShort.html"]
 ["browser_readerMode_samesite_cookie_redirect.js"]
 support-files = [
   "getCookies.sjs",
+  "redirect.sjs",
   "setSameSiteCookie.html",
   "setSameSiteCookie.html^headers^",
 ]

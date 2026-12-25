@@ -50,3 +50,36 @@ add_task(async function test_ss_cookie_redirect() {
     });
   });
 });
+
+add_task(async function test_redirect_to_https() {
+  // Another process has to load the new URL.
+  const httpsURL = TEST_ORIGIN.replace("http:", "https:") + "getCookies.sjs";
+  await BrowserTestUtils.withNewTab(
+    TEST_ORIGIN.replace("http:", "https:") + "setSameSiteCookie.html",
+    () => {}
+  );
+  await BrowserTestUtils.withNewTab("about:blank", async browser => {
+    let loaded = BrowserTestUtils.waitForContentEvent(
+      browser,
+      "AboutReaderContentReady"
+    );
+    BrowserTestUtils.startLoadingURIString(
+      browser,
+      "about:reader?url=" +
+        encodeURIComponent(`${TEST_ORIGIN}redirect.sjs?${httpsURL}`)
+    );
+    await loaded;
+    is(
+      browser.currentURI.spec,
+      "about:reader?url=" + encodeURIComponent(httpsURL),
+      "The reader has the new URL"
+    );
+    await SpecialPowers.spawn(browser, [], () => {
+      is(
+        content.document.getElementById("cookieSpan").textContent,
+        "",
+        "Should have the article, without cookies."
+      );
+    });
+  });
+});
