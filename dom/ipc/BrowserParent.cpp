@@ -587,6 +587,9 @@ bool BrowserParent::IsTransparent() const {
 
 ParentShowInfo BrowserParent::GetShowInfo() {
   TryCacheDPIAndScale();
+  if (mNotifiedResolution != Some(GetResolutionInfo())) {
+    mNotifiedResolution.reset();
+  }
   nsAutoString name;
   if (mFrameElement) {
     mFrameElement->GetAttr(nsGkAtoms::name, name);
@@ -660,6 +663,7 @@ void BrowserParent::SetOwnerElement(Element* aElement) {
   // we've tried to cache it already.
   mDPI = -1;
   TryCacheDPIAndScale();
+  mNotifiedResolution.reset();
 
   if (mRemoteLayerTreeOwner.IsInitialized()) {
     mRemoteLayerTreeOwner.OwnerContentChanged();
@@ -3780,13 +3784,26 @@ void BrowserParent::NotifyResolutionChanged() {
   // mDPI being greater than 0, so this invalidates it.
   mDPI = -1;
   TryCacheDPIAndScale();
+
+  // Each swap of frame loaders, e.g. for the popup of an extension, notifies
+  // all browsers of the window. Don't wake up the processes of the others for
+  // nothing.
+  const ResolutionInfo info = GetResolutionInfo();
+  if (mNotifiedResolution == Some(info)) {
+    return;
+  }
+  mNotifiedResolution = Some(info);
+  std::apply([this](auto... aArgs) { (void)SendUIResolutionChanged(aArgs...); },
+             info);
+}
+
+BrowserParent::ResolutionInfo BrowserParent::GetResolutionInfo() const {
   // If mDPI was set to -1 to invalidate it and then TryCacheDPIAndScale
   // fails to cache the values, then mDefaultScale.scale might be invalid.
   // We don't want to send that value to content. Just send -1 for it too in
   // that case.
-  (void)SendUIResolutionChanged(mDPI, mRounding,
-                                mDPI < 0 ? -1.0 : mDefaultScale.scale,
-                                mDesktopToDeviceScale.scale);
+  return {mDPI, mRounding, mDPI < 0 ? -1.0 : mDefaultScale.scale,
+          mDesktopToDeviceScale.scale};
 }
 
 void BrowserParent::NotifyTransparencyChanged() {

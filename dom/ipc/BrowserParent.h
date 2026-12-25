@@ -5,12 +5,15 @@
 #ifndef mozilla_dom_BrowserParent_h
 #define mozilla_dom_BrowserParent_h
 
+#include <tuple>
+
 #include "LiveResizeListener.h"
 #include "Units.h"
 #include "js/TypeDecls.h"
 #include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/ContentCache.h"
 #include "mozilla/EventForwards.h"
+#include "mozilla/Maybe.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/StaticPtr.h"
 #include "mozilla/WeakPtr.h"
@@ -791,6 +794,11 @@ class BrowserParent final : public PBrowserParent,
 
   void TryCacheDPIAndScale();
 
+  // The DPI, rounding, default scale and desktop-to-device scale to send to the
+  // child.
+  using ResolutionInfo = std::tuple<float, int32_t, double, double>;
+  ResolutionInfo GetResolutionInfo() const;
+
   bool AsyncPanZoomEnabled() const;
 
   // Update state prior to routing an APZ-aware event to the child process.
@@ -941,6 +949,11 @@ class BrowserParent final : public PBrowserParent,
   int32_t mRounding;
   CSSToLayoutDeviceScale mDefaultScale;
   DesktopToLayoutDeviceScale mDesktopToDeviceScale;
+  // What the last UIResolutionChanged message told the child. Nothing if the
+  // child may have got other values from a ParentShowInfo since then, or if it
+  // needs the next message because it has another owner element: it then sends
+  // its zoom constraints, which the compositor of another window doesn't have.
+  mozilla::Maybe<ResolutionInfo> mNotifiedResolution;
   bool mUpdatedDimensions;
   nsSizeMode mSizeMode;
   LayoutDeviceIntPoint mClientOffset;

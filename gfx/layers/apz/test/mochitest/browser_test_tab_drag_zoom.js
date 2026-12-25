@@ -25,10 +25,18 @@ add_task(async function test_dragging_zoom_handling() {
   let win2 = await BrowserTestUtils.openNewBrowserWindow();
 
   let tab1 = await BrowserTestUtils.openNewForegroundTab(win1.gBrowser);
-  let tab2 = await BrowserTestUtils.openNewForegroundTab(
-    win2.gBrowser,
+
+  // The first move tells the tab the resolution, which is the same in win1. It
+  // must send its zoom constraints there nevertheless.
+  let win3 = await BrowserTestUtils.openNewBrowserWindow();
+  let tab3 = await BrowserTestUtils.openNewForegroundTab(
+    win3.gBrowser,
     pageUrl
   );
+  await SpecialPowers.spawn(tab3.linkedBrowser, [], async () => {
+    await content.wrappedJSObject.waitUntilApzStable();
+  });
+  let tab2 = win2.gBrowser.adoptTab(tab3, { selectTab: true });
 
   await SpecialPowers.spawn(tab2.linkedBrowser, [], async () => {
     await content.wrappedJSObject.waitUntilApzStable();
@@ -100,4 +108,5 @@ add_task(async function test_dragging_zoom_handling() {
 
   await BrowserTestUtils.closeWindow(win1);
   await BrowserTestUtils.closeWindow(win2);
+  await BrowserTestUtils.closeWindow(win3);
 });
