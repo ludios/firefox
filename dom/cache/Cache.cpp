@@ -9,6 +9,7 @@
 #include "mozilla/ErrorResult.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/dom/CacheBinding.h"
+#include "mozilla/dom/FetchUtil.h"
 #include "mozilla/dom/Headers.h"
 #include "mozilla/dom/InternalResponse.h"
 #include "mozilla/dom/Promise.h"
@@ -234,8 +235,10 @@ already_AddRefed<Promise> Cache::Match(JSContext* aCx,
   CacheQueryParams params;
   ToCacheQueryParams(params, aOptions);
 
-  AutoChildOpArgs args(
-      this, CacheMatchArgs(CacheRequest(), params, GetOpenMode()), 1);
+  AutoChildOpArgs args(this,
+                       CacheMatchArgs(CacheRequest(), params, GetOpenMode(),
+                                      FetchUtil::GetEmbedderPolicy(mGlobal)),
+                       1);
 
   args.Add(*ir, IgnoreBody, IgnoreInvalidScheme, aRv);
   if (NS_WARN_IF(aRv.Failed())) {
@@ -259,7 +262,9 @@ already_AddRefed<Promise> Cache::MatchAll(
   ToCacheQueryParams(params, aOptions);
 
   AutoChildOpArgs args(this,
-                       CacheMatchAllArgs(Nothing(), params, GetOpenMode()), 1);
+                       CacheMatchAllArgs(Nothing(), params, GetOpenMode(),
+                                         FetchUtil::GetEmbedderPolicy(mGlobal)),
+                       1);
 
   if (aRequest.WasPassed()) {
     SafeRefPtr<InternalRequest> ir =

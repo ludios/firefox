@@ -278,8 +278,6 @@ SafeRefPtr<Request> Request::Constructor(
   }
 
   nsCOMPtr<nsIPrincipal> principal;
-  nsILoadInfo::CrossOriginEmbedderPolicy coep =
-      nsILoadInfo::EMBEDDER_POLICY_NULL;
 
   if (NS_IsMainThread()) {
     nsCOMPtr<nsPIDOMWindowInner> window = do_QueryInterface(aGlobal);
@@ -290,9 +288,6 @@ SafeRefPtr<Request> Request::Constructor(
         request->SetEnvironmentReferrerPolicy(doc->GetReferrerPolicy());
         principal = doc->NodePrincipal();
       }
-      if (window->GetWindowContext()) {
-        coep = window->GetWindowContext()->GetEmbedderPolicy();
-      }
     }
   } else {
     WorkerPrivate* worker = GetCurrentThreadWorkerPrivate();
@@ -300,17 +295,11 @@ SafeRefPtr<Request> Request::Constructor(
       worker->AssertIsOnWorkerThread();
       request->SetEnvironmentReferrerPolicy(worker->GetReferrerPolicy());
       principal = worker->GetPrincipal();
-      coep = worker->GetEmbedderPolicy();
-      // For dedicated worker, the response must respect the owner's COEP.
-      if (coep == nsILoadInfo::EMBEDDER_POLICY_NULL &&
-          worker->IsDedicatedWorker()) {
-        coep = worker->GetOwnerEmbedderPolicy();
-      }
     }
   }
 
   request->SetPrincipal(principal);
-  request->SetEmbedderPolicy(coep);
+  request->SetEmbedderPolicy(FetchUtil::GetEmbedderPolicy(aGlobal));
 
   if (mode.isSome()) {
     request->SetMode(mode.value());

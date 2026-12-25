@@ -157,7 +157,7 @@ template <CacheOpResult::Type OP_TYPE, typename ResultType>
 void CacheOpChild::SettlePromise(ResultType&& aRes, ErrorResult&& aRv,
                                  const RefPtr<Promise>& aThePromise) {
   if (aRv.Failed()) {
-    aThePromise->MaybeReject(aRv.StealNSResult());
+    aThePromise->MaybeReject(std::move(aRv));
   } else {
     using ValueType = typename std::decay_t<decltype(aRes)>;
 

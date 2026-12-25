@@ -225,99 +225,46 @@ void CacheOpParent::ProcessCrossOriginResourcePolicyHeader(
   // Only checking for match/matchAll.
   nsILoadInfo::CrossOriginEmbedderPolicy loadingCOEP =
       nsILoadInfo::EMBEDDER_POLICY_NULL;
-  Maybe<mozilla::ipc::PrincipalInfo> principalInfo;
   switch (mOpArgs.type()) {
-    case CacheOpArgs::TCacheMatchArgs: {
-      const auto& request = mOpArgs.get_CacheMatchArgs().request();
-      loadingCOEP = request.loadingEmbedderPolicy();
-      principalInfo = request.principalInfo();
+    case CacheOpArgs::TCacheMatchArgs:
+      loadingCOEP = mOpArgs.get_CacheMatchArgs().loadingEmbedderPolicy();
       break;
-    }
-    case CacheOpArgs::TCacheMatchAllArgs: {
-      if (mOpArgs.get_CacheMatchAllArgs().maybeRequest().isSome()) {
-        const auto& request =
-            mOpArgs.get_CacheMatchAllArgs().maybeRequest().ref();
-        loadingCOEP = request.loadingEmbedderPolicy();
-        principalInfo = request.principalInfo();
-      }
+    case CacheOpArgs::TCacheMatchAllArgs:
+      loadingCOEP = mOpArgs.get_CacheMatchAllArgs().loadingEmbedderPolicy();
       break;
-    }
-    default: {
+    case CacheOpArgs::TStorageMatchArgs:
+      loadingCOEP = mOpArgs.get_StorageMatchArgs().loadingEmbedderPolicy();
+      break;
+    default:
       return;
-    }
   }
-
-  // skip checking if the request has no principal for same-origin/same-site
-  // checking.
-  if (principalInfo.isNothing() ||
-      principalInfo.ref().type() !=
-          mozilla::ipc::PrincipalInfo::TContentPrincipalInfo) {
+  if (loadingCOEP == nsILoadInfo::EMBEDDER_POLICY_NULL) {
     return;
   }
-  const mozilla::ipc::ContentPrincipalInfo& contentPrincipalInfo =
-      principalInfo.ref().get_ContentPrincipalInfo();
 
-  for (auto it = aResponses.cbegin(); it != aResponses.cend(); ++it) {
-    if (it->mValue.type() != ResponseType::Opaque &&
-        it->mValue.type() != ResponseType::Opaqueredirect) {
+  for (const SavedResponse& savedResponse : aResponses) {
+    const CacheResponse& response = savedResponse.mValue;
+    if (response.type() != ResponseType::Opaque) {
       continue;
     }
 
-    const auto& headers = it->mValue.headers();
-    const RequestCredentials credentials = it->mValue.credentials();
-    const auto corpHeaderIt =
-        std::find_if(headers.cbegin(), headers.cend(), [](const auto& header) {
-          return header.name().EqualsLiteral("Cross-Origin-Resource-Policy");
-        });
+    if (loadingCOEP == nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS &&
+        response.credentials() != RequestCredentials::Include) {
+      continue;
+    }
 
     // According to https://github.com/w3c/ServiceWorker/issues/1490, the cache
     // response is expected with CORP header, otherwise, throw the type error.
-    // Note that this is different with the CORP checking for fetch metioned in
-    // https://wicg.github.io/cross-origin-embedder-policy/#corp-check.
-    // For fetch, if the response has no CORP header, "same-origin" checking
-    // will be performed.
-    if (corpHeaderIt == headers.cend() &&
-        loadingCOEP == nsILoadInfo::EMBEDDER_POLICY_REQUIRE_CORP) {
+    // The header's value allowed this origin to fetch the response, so it
+    // doesn't need another check.
+    const auto& headers = response.headers();
+    if (std::none_of(headers.cbegin(), headers.cend(), [](const auto& header) {
+          return header.name().EqualsIgnoreCase(
+                     "Cross-Origin-Resource-Policy") &&
+                 !header.value().IsEmpty();
+        })) {
       aRv.ThrowTypeError("Response is expected with CORP header.");
       return;
-    }
-
-    // Skip the case if the response has no principal for same-origin/same-site
-    // checking.
-    if (it->mValue.principalInfo().isNothing() ||
-        it->mValue.principalInfo().ref().type() !=
-            mozilla::ipc::PrincipalInfo::TContentPrincipalInfo) {
-      continue;
-    }
-
-    const mozilla::ipc::ContentPrincipalInfo& responseContentPrincipalInfo =
-        it->mValue.principalInfo().ref().get_ContentPrincipalInfo();
-
-    nsCString corp =
-        corpHeaderIt == headers.cend() ? EmptyCString() : corpHeaderIt->value();
-
-    if (corp.IsEmpty()) {
-      if (loadingCOEP == nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS) {
-        // This means the request of this request doesn't have
-        // credentials, so it's safe for us to return.
-        if (credentials == RequestCredentials::Omit) {
-          return;
-        }
-        corp = "same-origin";
-      }
-    }
-
-    if (corp.EqualsLiteral("same-origin")) {
-      if (responseContentPrincipalInfo != contentPrincipalInfo) {
-        aRv.ThrowTypeError("Response is expected from same origin.");
-        return;
-      }
-    } else if (corp.EqualsLiteral("same-site")) {
-      if (!responseContentPrincipalInfo.baseDomain().Equals(
-              contentPrincipalInfo.baseDomain())) {
-        aRv.ThrowTypeError("Response is expected from same site.");
-        return;
-      }
     }
   }
 }

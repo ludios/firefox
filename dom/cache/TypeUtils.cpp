@@ -160,17 +160,6 @@ void TypeUtils::ToCacheRequest(CacheRequest& aOut, const InternalRequest& aIn,
   aOut.requestRedirect() = aIn.GetRedirectMode();
 
   aOut.integrity() = aIn.GetIntegrity();
-  aOut.loadingEmbedderPolicy() = aIn.GetEmbedderPolicy();
-  if (nsIPrincipal* principal = aIn.GetPrincipal()) {
-    mozilla::ipc::PrincipalInfo principalInfo;
-    nsresult rv =
-        mozilla::ipc::PrincipalToPrincipalInfo(principal, &principalInfo);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      aRv.Throw(rv);
-      return;
-    }
-    aOut.principalInfo() = Some(std::move(principalInfo));
-  }
 
   if (aBodyAction == IgnoreBody) {
     aOut.body() = Nothing();

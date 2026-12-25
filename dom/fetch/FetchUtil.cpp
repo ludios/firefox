@@ -12,6 +12,8 @@
 #include "mozilla/dom/InternalRequest.h"
 #include "mozilla/dom/ReferrerInfo.h"
 #include "mozilla/dom/Response.h"
+#include "mozilla/dom/WindowContext.h"
+#include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/dom/WorkerRef.h"
 #include "nsCRT.h"
 #include "nsError.h"
@@ -19,6 +21,7 @@
 #include "nsICloneableInputStream.h"
 #include "nsIHttpChannel.h"
 #include "nsNetUtil.h"
+#include "nsPIDOMWindow.h"
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "nsThreadUtils.h"
@@ -162,6 +165,29 @@ bool FetchUtil::ExtractHeader(nsACString::const_iterator& aStart,
   aHeaderValue.CompressWhitespace();
 
   return PushOverLine(aStart, aEnd);
+}
+
+// static
+nsILoadInfo::CrossOriginEmbedderPolicy FetchUtil::GetEmbedderPolicy(
+    nsIGlobalObject* aGlobal) {
+  if (NS_IsMainThread()) {
+    nsCOMPtr<nsPIDOMWindowInner> window = do_QueryInterface(aGlobal);
+    WindowContext* context = window ? window->GetWindowContext() : nullptr;
+    return context ? context->GetEmbedderPolicy()
+                   : nsILoadInfo::EMBEDDER_POLICY_NULL;
+  }
+
+  WorkerPrivate* worker = GetCurrentThreadWorkerPrivate();
+  if (!worker) {
+    return nsILoadInfo::EMBEDDER_POLICY_NULL;
+  }
+  nsILoadInfo::CrossOriginEmbedderPolicy policy = worker->GetEmbedderPolicy();
+  // For dedicated worker, the response must respect the owner's COEP.
+  if (policy == nsILoadInfo::EMBEDDER_POLICY_NULL &&
+      worker->IsDedicatedWorker()) {
+    policy = worker->GetOwnerEmbedderPolicy();
+  }
+  return policy;
 }
 
 // static

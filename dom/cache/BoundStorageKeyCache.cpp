@@ -5,6 +5,7 @@
 #include "BoundStorageKeyCache.h"
 
 #include "mozilla/dom/CacheBinding.h"
+#include "mozilla/dom/FetchUtil.h"
 #include "mozilla/dom/InternalResponse.h"
 #include "mozilla/dom/Request.h"
 #include "mozilla/dom/Response.h"
@@ -62,8 +63,10 @@ auto BoundStorageKeyCache::Match(JSContext* aCx,
   CacheQueryParams params;
   ToCacheQueryParams(params, aOptions);
 
-  AutoChildOpArgs args(
-      this, CacheMatchArgs(CacheRequest(), params, GetOpenMode()), 1);
+  AutoChildOpArgs args(this,
+                       CacheMatchArgs(CacheRequest(), params, GetOpenMode(),
+                                      FetchUtil::GetEmbedderPolicy(mGlobal)),
+                       1);
 
   args.Add(*ir, IgnoreBody, IgnoreInvalidScheme, aRv);
   if (NS_WARN_IF(aRv.Failed())) {
@@ -90,7 +93,9 @@ auto BoundStorageKeyCache::MatchAll(
   ToCacheQueryParams(params, aOptions);
 
   AutoChildOpArgs args(this,
-                       CacheMatchAllArgs(Nothing(), params, GetOpenMode()), 1);
+                       CacheMatchAllArgs(Nothing(), params, GetOpenMode(),
+                                         FetchUtil::GetEmbedderPolicy(mGlobal)),
+                       1);
 
   if (aRequest.WasPassed()) {
     SafeRefPtr<InternalRequest> ir =

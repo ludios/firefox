@@ -71,8 +71,6 @@ struct CacheRequest
   RequestCache requestCache;
   RequestRedirect requestRedirect;
   nsString integrity;
-  CrossOriginEmbedderPolicy loadingEmbedderPolicy;
-  PrincipalInfo? principalInfo;
 };
 
 struct CacheResponse
@@ -103,6 +101,7 @@ struct CacheMatchArgs
   CacheRequest request;
   CacheQueryParams params;
   OpenMode openMode;
+  CrossOriginEmbedderPolicy loadingEmbedderPolicy;
 };
 
 struct CacheMatchAllArgs
@@ -110,6 +109,7 @@ struct CacheMatchAllArgs
   CacheRequest? maybeRequest;
   CacheQueryParams params;
   OpenMode openMode;
+  CrossOriginEmbedderPolicy loadingEmbedderPolicy;
 };
 
 struct CachePutAllArgs
@@ -135,6 +135,7 @@ struct StorageMatchArgs
   CacheRequest request;
   CacheQueryParams params;
   OpenMode openMode;
+  CrossOriginEmbedderPolicy loadingEmbedderPolicy;
 };
 
 struct StorageHasArgs

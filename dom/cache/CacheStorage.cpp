@@ -12,6 +12,7 @@
 #include "mozilla/dom/CacheBinding.h"
 #include "mozilla/dom/CacheStorageBinding.h"
 #include "mozilla/dom/Document.h"
+#include "mozilla/dom/FetchUtil.h"
 #include "mozilla/dom/InternalRequest.h"
 #include "mozilla/dom/Promise.h"
 #include "mozilla/dom/Response.h"
@@ -335,7 +336,8 @@ already_AddRefed<Promise> CacheStorage::Match(
 
   auto entry = std::make_unique<Entry>();
   entry->mPromise = promise;
-  entry->mArgs = StorageMatchArgs(CacheRequest(), params, GetOpenMode());
+  entry->mArgs = StorageMatchArgs(CacheRequest(), params, GetOpenMode(),
+                                  FetchUtil::GetEmbedderPolicy(mGlobal));
   entry->mRequest = std::move(request);
 
   RunRequest(std::move(entry));

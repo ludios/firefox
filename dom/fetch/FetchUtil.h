@@ -8,10 +8,12 @@
 #include "mozilla/dom/File.h"
 #include "mozilla/dom/FormData.h"
 #include "nsError.h"
+#include "nsILoadInfo.h"
 #include "nsString.h"
 
 #define WASM_CONTENT_TYPE "application/wasm"
 
+class nsIGlobalObject;
 class nsIPrincipal;
 class nsIHttpChannel;
 
@@ -49,6 +51,13 @@ class FetchUtil final {
   static nsresult SetRequestReferrer(nsIPrincipal* aPrincipal, Document* aDoc,
                                      nsIHttpChannel* aChannel,
                                      InternalRequest& aRequest);
+
+  /**
+   * The embedder policy that applies to the fetches and to the Cache API of a
+   * window or of the current worker.
+   */
+  static nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicy(
+      nsIGlobalObject* aGlobal);
 
   /**
    * The WebAssembly alt data type includes build-id, cpu-id and other relevant
