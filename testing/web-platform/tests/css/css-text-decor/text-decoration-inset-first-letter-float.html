@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Text Decoration 4: text-decoration-inset on a floated ::first-letter</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-decor-4/#text-decoration-inset-property">
+<link rel="match" href="reference/text-decoration-inset-first-letter-float-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+p {
+  font: 20px/1 Ahem;
+  padding-inline-start: 50px;
+}
+p::first-letter {
+  float: left;
+  font-size: 100px;
+  text-decoration: underline 10px green;
+  text-underline-offset: 30px;
+  text-decoration-inset: 40px 0;
+}
+</style>
+<p>XX XX XX</p>

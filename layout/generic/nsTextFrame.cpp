@@ -5994,9 +5994,10 @@ static nscoord TextDecorationInsetPercentageBasis(const nsTextFrame* aFrame,
                                                   const nsIFrame* aDecFrame) {
   // Note: We use the same way to get the writing mode in
   // ComputeDecorationInset().
-  const WritingMode wm = aDecFrame->IsInlineFrame()
-                             ? aDecFrame->GetWritingMode()
-                             : FindLineContainer(aFrame)->GetWritingMode();
+  const WritingMode wm =
+      aDecFrame->IsInlineFrame() || aDecFrame->IsLetterFrame()
+          ? aDecFrame->GetWritingMode()
+          : FindLineContainer(aFrame)->GetWritingMode();
   auto getLength = [wm](const nsIFrame* aFrame) {
     return wm.IsVertical() ? aFrame->GetRectRelativeToSelf().height
                            : aFrame->GetRectRelativeToSelf().width;
@@ -6088,12 +6089,12 @@ static bool ComputeDecorationInset(
   // The container of the decoration, or the fragment of it on this line.
   const nsIFrame* decContainer;
 
-  // If the decorating frame is an inline frame, we can use it as the
-  // reference frame for measurements.
+  // If the decorating frame is an inline or ::first-letter frame, we can use
+  // it as the reference frame for measurements.
   // If the decorating frame is not inline, then we will need to consider
   // text indentation and calculate geometry using line boxes.
   WritingMode wm;
-  if (aDecFrame->IsInlineFrame()) {
+  if (aDecFrame->IsInlineFrame() || aDecFrame->IsLetterFrame()) {
     decRect = aDecFrame->GetContentRectRelativeToSelf();
     decContainer = aDecFrame;
     wm = aDecFrame->GetWritingMode();
@@ -6102,9 +6103,9 @@ static bool ComputeDecorationInset(
     wm = lineContainer->GetWritingMode();
     if (nsILineIterator* const iter = lineContainer->GetLineIterator()) {
       const int32_t lineNum = GetFrameLineNum(aFrame, iter);
-      const nsILineIterator::LineInfo lineInfo =
-          iter->GetLine(lineNum).unwrap();
-      decRect = lineInfo.mLineBounds;
+      const auto lineInfo = iter->GetLine(lineNum);
+      decRect = lineInfo.isOk() ? lineInfo.inspect().mLineBounds
+                                : lineContainer->GetContentRectRelativeToSelf();
 
       // Account for text-indent, which will push text frames into the line box.
       const StyleTextIndent& textIndent = aFrame->StyleText()->mTextIndent;
