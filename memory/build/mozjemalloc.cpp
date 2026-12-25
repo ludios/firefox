@@ -337,7 +337,7 @@ class ArenaCollection {
       mNumOperationsDisposedArenas += aArena->Operations();
     }
     {
-      MutexAutoLock lock(aArena->mLock);
+      MaybeMutexAutoLock lock(aArena->mLock);
       if (!aArena->mIsPurgePending) {
         // If no purge was pending then we have exclusive access to the
         // arena and must delete it.
@@ -3639,6 +3639,10 @@ static bool malloc_init_hard() {
 
   huge_init();
   sBaseAlloc.Init();
+
+#ifdef MOZ_BIASED_MUTEX
+  MaybeMutex::InitBias();
+#endif
 
   // Initialize arenas collection here.
   if (!gArenas.Init()) {

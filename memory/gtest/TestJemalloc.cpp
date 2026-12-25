@@ -12,12 +12,16 @@
 
 #include "gtest/gtest.h"
 
+#include <atomic>
 #include <chrono>
+#include <iterator>
+#include <random>
 #include <thread>
 
 #ifdef MOZ_PHC
 #  include "PHC.h"
 #endif
+#include "Arena.h"
 #include "BaseAlloc.h"
 
 #include <memory>
@@ -857,6 +861,102 @@ TEST(Jemalloc, DisposeArena)
   RESTORE_GDB_SLEEP_LOCAL();
 }
 
+// Whether the mutex of the arena of this block is currently biased towards the
+// thread that created the arena, see MaybeMutex.
+static bool IsArenaBiased(const void* aBlock) {
+#ifdef MOZ_BIASED_MUTEX
+  return GetChunkForPtr(aBlock)->mArena->mLock.IsBiased();
+#else
+  return false;
+#endif
+}
+
+// Let the thread that created an arena use it often enough to keep getting the
+// bias back, and other threads take it away each time.
+TEST(Jemalloc, ArenaSharedWithOtherThreads)
+{
+  AutoDisablePHCOnCurrentThread disable;
+
+  arena_id_t arena = moz_create_arena();
+  void* first = moz_arena_malloc(arena, 16);
+  const bool canBias = IsArenaBiased(first);
+#ifdef MOZ_BIASED_MUTEX
+  // On Linux, this needs version 4.14 of the kernel.
+  EXPECT_TRUE(canBias);
+#endif
+  std::atomic<uint8_t*> blocks[64] = {};
+  std::atomic<bool> stop{false};
+  std::atomic<size_t> corrupted{0};
+  constexpr size_t kMaxSize = 2048;
+
+  // Fills each block with one value, so that it mostly shows if two threads got
+  // the same block.
+  auto replaceBlock = [arena, &blocks, &corrupted](uint32_t aRandom) {
+    size_t size = 2 + aRandom % (kMaxSize - 2);
+    uint8_t* block = (uint8_t*)moz_arena_malloc(arena, size);
+    uint8_t fill = uint8_t(aRandom >> 16);
+    memset(block, fill, malloc_good_size(size));
+    block = blocks[aRandom >> 26].exchange(block);
+    if (block) {
+      size_t usable = moz_malloc_usable_size(block);
+      for (size_t i = 1; i < usable; i++) {
+        if (block[i] != block[0]) {
+          corrupted++;
+          break;
+        }
+      }
+      moz_arena_free(arena, block);
+    }
+  };
+
+  // Each of the other threads counts a bias once at most.
+  constexpr int kOthers = 3;
+  constexpr int kMinBiases = 200;
+  std::atomic<int> biasesTaken{0};
+
+  auto takeBiases = [canBias, first, &stop, &biasesTaken,
+                     &replaceBlock](uint32_t aSeed) {
+    std::minstd_rand random(aSeed);
+    while (!stop) {
+      if (canBias && !IsArenaBiased(first)) {
+        std::this_thread::yield();
+        continue;
+      }
+      for (int i = 0; i < 4; i++) {
+        replaceBlock(random() << 1);
+      }
+      biasesTaken++;
+    }
+  };
+  std::thread others[kOthers];
+  for (int i = 0; i < kOthers; i++) {
+    others[i] = std::thread(takeBiases, i + 1);
+  }
+
+  std::minstd_rand random(100);
+  const auto deadline =
+      std::chrono::steady_clock::now() + std::chrono::seconds(30);
+  while (biasesTaken < kOthers * kMinBiases &&
+         std::chrono::steady_clock::now() < deadline) {
+    for (int i = 0; i < 100; i++) {
+      replaceBlock(random() << 1);
+    }
+  }
+  stop = true;
+  for (auto& other : others) {
+    other.join();
+  }
+
+  EXPECT_EQ(corrupted, 0u);
+  EXPECT_GE(biasesTaken, kOthers * kMinBiases);
+  for (auto& block : blocks) {
+    moz_arena_free(arena, block);
+  }
+  moz_arena_free(arena, first);
+  // This crashes if the arena isn't empty.
+  moz_dispose_arena(arena);
+}
+
 // An arena that keeps reusing a dirty page never becomes eligible for a regular
 // deferred purge. A target purge must release the pages it does not reuse once
 // the maximum purge delay has passed.
@@ -1225,6 +1325,71 @@ TEST(Jemalloc, DisposeArenaWhilePurging)
   jemalloc_ptr_info_t info;
   jemalloc_ptr_info(inChunk, &info);
   EXPECT_EQ(info.tag, TagUnknown);
+}
+
+// If a purge still works on an arena when another thread disposes of it, the
+// purge has to delete it, otherwise the disposer does.
+TEST(Jemalloc, DisposeArenaOnAnotherThreadWhilePurging)
+{
+  jemalloc_stats_t stats;
+  jemalloc_stats(&stats);
+  const size_t pageSize = stats.page_size;
+
+  auto purgeAll = [] {
+    while (moz_may_purge_now(false, 0, 0, nullptr, nullptr) ==
+           may_purge_now_result_t::NeedsMore) {
+    }
+  };
+  bool wasDeferred = moz_enable_deferred_purge(true);
+  purgeAll();
+
+  constexpr size_t kArenas = 1000;
+  const size_t committedBefore = sBaseAlloc.GetStats().mCommitted;
+  std::minstd_rand random(1);
+  for (size_t i = 0; i < kArenas; i++) {
+    arena_params_t params;
+    params.mMaxDirty = 8;
+    arena_id_t arena = moz_create_arena_with_params(&params);
+    void* runs[8];
+    void* pins[8];
+    for (size_t j = 0; j < std::size(runs); j++) {
+      runs[j] = moz_arena_malloc(arena, 4 * pageSize);
+      pins[j] = moz_arena_malloc(arena, pageSize);
+    }
+    // This queues the arena for the purge.
+    for (void* run : runs) {
+      moz_arena_free(arena, run);
+    }
+
+    // Start both at the same time.
+    std::atomic<int> ready{0};
+    auto waitForBoth = [&ready] {
+      ready++;
+      while (ready != 2) {
+        std::this_thread::yield();
+      }
+    };
+    const uint32_t delay = random() % 1024;
+    std::thread other([&waitForBoth, &pins, arena, delay] {
+      waitForBoth();
+      for (uint32_t j = 0; j < delay; j++) {
+        cpu_pause();
+      }
+      for (void* pin : pins) {
+        moz_arena_free(arena, pin);
+      }
+      moz_dispose_arena(arena);
+    });
+    waitForBoth();
+    purgeAll();
+    other.join();
+    purgeAll();
+  }
+  moz_enable_deferred_purge(wasDeferred);
+
+  // Other threads may have created a few arenas.
+  EXPECT_LT(sBaseAlloc.GetStats().mCommitted,
+            committedBefore + kArenas / 10 * sizeof(arena_t));
 }
 
 TEST(Jemalloc, StatsLite)

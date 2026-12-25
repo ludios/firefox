@@ -21,6 +21,14 @@
 #endif
 #include "mozilla/ThreadSafety.h"
 
+#if defined(__x86_64__) && !defined(MOZ_TSAN) && \
+    (defined(XP_WIN) || (defined(XP_LINUX) && !defined(ANDROID)))
+#  define MOZ_BIASED_MUTEX
+#  include <atomic>
+#  include <stdint.h>
+#  include "mozilla/Futex.h"
+#endif
+
 #if defined(XP_DARWIN)
 // For information about the following undocumented flags and functions see
 // https://github.com/apple/darwin-xnu/blob/main/bsd/sys/ulock.h and
@@ -146,7 +154,26 @@ inline bool ThreadIdEqual(ThreadId a, ThreadId b) {
 }
 #endif
 
-class MOZ_CAPABILITY("mutex") MaybeMutex : public Mutex {
+// The mutex of an arena.
+//
+// Almost all uses of most arenas come from the thread that created them, so the
+// mutex is biased towards that thread, its owner: while mBiased is true, the
+// owner locks with a plain store to mOwnerHolds instead of the atomic
+// read-modify-write operations that locking and unlocking a Mutex take. Each of
+// those has to wait until all the earlier stores have reached the cache. Where
+// MOZ_BIASED_MUTEX isn't defined, or the kernel lacks what InitBias() needs,
+// this is only a Mutex.
+//
+// Any other thread locks the Mutex, clears mBiased if it is set, and then has
+// to make sure that it and the owner can't have missed each other's store. The
+// owner doesn't pay for that with a memory barrier: the other thread makes all
+// of the process's threads execute one, and then waits until the owner doesn't
+// hold the lock. That is slow, so the owner has to use the Mutex for a while
+// before it may take the bias back.
+//
+// The Mutex is a private base because locking only that wouldn't keep the owner
+// out.
+class MOZ_CAPABILITY("mutex") MaybeMutex : private Mutex {
  public:
   enum DoLock {
     MUST_LOCK,
@@ -158,14 +185,31 @@ class MOZ_CAPABILITY("mutex") MaybeMutex : public Mutex {
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
     mThreadId = GetThreadId();
 #endif
+#ifdef MOZ_BIASED_MUTEX
+    if (sCanBias) {
+      mOwner = CurrentThread();
+      mBiased.store(true, std::memory_order_relaxed);
+    }
+#endif
     return Mutex::Init();
   }
+
+#ifdef MOZ_BIASED_MUTEX
+  // To be called before the first arena is created.
+  static void InitBias();
+
+  // For tests.
+  bool IsBiased() const { return mBiased.load(std::memory_order_relaxed); }
+#endif
 
 #ifndef XP_WIN
   // Re initialise after fork(), assumes that mDoLock is already initialised.
   void Reinit(pthread_t aForkingThread) {
     if (mDoLock == MUST_LOCK) {
       Mutex::Init();
+#  ifdef MOZ_BIASED_MUTEX
+      mOwnerHolds.mValue.store(0, std::memory_order_relaxed);
+#  endif
       return;
     }
 #  ifdef MOZ_DEBUG
@@ -184,15 +228,50 @@ class MOZ_CAPABILITY("mutex") MaybeMutex : public Mutex {
 #endif
 
   inline void Lock() MOZ_CAPABILITY_ACQUIRE() {
-    if (ShouldLock()) {
-      Mutex::Lock();
+    if (!ShouldLock()) {
+      return;
     }
+#ifdef MOZ_BIASED_MUTEX
+    if (mOwner == CurrentThread()) {
+      MOZ_DIAGNOSTIC_ASSERT(!mOwnerHolds.mValue.load(std::memory_order_relaxed),
+                            "This thread already holds the lock");
+      if (MOZ_LIKELY(mBiased.load(std::memory_order_relaxed))) {
+        mOwnerHolds.mValue.store(1, std::memory_order_relaxed);
+        // The CPU may still do the load before the store. See Revoke().
+        std::atomic_signal_fence(std::memory_order_seq_cst);
+        if (MOZ_LIKELY(mBiased.load(std::memory_order_acquire))) {
+          return;
+        }
+        UnlockBiased();
+      }
+      Mutex::Lock();
+      if (++mOwnerLocks == kOwnerLocksBeforeBias) {
+        Bias();
+      }
+      return;
+    }
+#endif
+    Mutex::Lock();
+#ifdef MOZ_BIASED_MUTEX
+    mOwnerLocks = 0;
+    if (MOZ_UNLIKELY(mBiased.load(std::memory_order_relaxed))) {
+      Revoke();
+    }
+#endif
   }
 
   inline void Unlock() MOZ_CAPABILITY_RELEASE() {
-    if (ShouldLock()) {
-      Mutex::Unlock();
+    if (!ShouldLock()) {
+      return;
     }
+#ifdef MOZ_BIASED_MUTEX
+    if (mOwner == CurrentThread() &&
+        mOwnerHolds.mValue.load(std::memory_order_relaxed)) {
+      UnlockBiased();
+      return;
+    }
+#endif
+    Mutex::Unlock();
   }
 
   // Return true if we can use this resource from this thread, either because
@@ -219,6 +298,54 @@ class MOZ_CAPABILITY("mutex") MaybeMutex : public Mutex {
     MOZ_ASSERT(SafeOnThisThread());
     return false;
   }
+
+#ifdef MOZ_BIASED_MUTEX
+  // Taking the bias away costs a few microseconds, so there should be enough
+  // uses by the owner in between to make up for it.
+  static constexpr uint32_t kOwnerLocksBeforeBias = 1024;
+
+  static bool sCanBias;
+
+  // Differs between all threads that are alive. A new thread may get the value
+  // of one that has exited, and is the owner of its arenas then.
+  static uintptr_t CurrentThread() {
+#  ifdef XP_WIN
+    return reinterpret_cast<uintptr_t>(NtCurrentTeb());
+#  else
+    return reinterpret_cast<uintptr_t>(__builtin_thread_pointer());
+#  endif
+  }
+
+  void UnlockBiased() {
+    const bool biased = mBiased.load(std::memory_order_relaxed);
+    // As with a Mutex, this has to be the last access to the memory: whoever
+    // gets the lock next may delete the arena. So the owner can't look at
+    // mBiased again, and may miss that it should wake a thread. See Revoke().
+    // wake() only uses the address.
+    mOwnerHolds.mValue.store(0, std::memory_order_release);
+    if (MOZ_UNLIKELY(!biased)) {
+      mOwnerHolds.wake();
+    }
+  }
+
+  // Called by the owner, with the Mutex locked. Unlocks the Mutex, and holds
+  // the lock by way of the bias instead.
+  void Bias();
+  // Called by any other thread, with the Mutex locked. Returns when the owner
+  // doesn't hold the lock and can only get it by locking the Mutex.
+  void Revoke();
+
+  // The CurrentThread() of the thread that called Init(), or 0 if there can't
+  // be a bias. Written only by Init().
+  uintptr_t mOwner = 0;
+  // Written only by the owner, and in the child after fork().
+  mozilla::SmallFutex mOwnerHolds;
+  // Written only by Init() and with the Mutex locked.
+  std::atomic<bool> mBiased{false};
+  // How often the owner locked the Mutex since it last had the bias or another
+  // thread locked the Mutex. Accessed only with the Mutex locked.
+  uint32_t mOwnerLocks = 0;
+#endif
 
   DoLock mDoLock = MUST_LOCK;
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED

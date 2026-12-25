@@ -1216,7 +1216,8 @@ class SandboxPolicyCommon : public SandboxPolicyBase {
             .Else(InvalidSyscall());
       }
 
-        // musl libc will set this up in pthreads support.
+        // mozjemalloc uses this (see MaybeMutex), and musl libc will set this
+        // up in pthreads support.
       case __NR_membarrier:
         return Allow();
 
