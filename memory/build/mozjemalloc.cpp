@@ -209,6 +209,12 @@ constinit StaticMutex gInitLock MOZ_UNANNOTATED;
 // Atomic<std::chrono::time_point<std::chrono::steady_clock>>
 // so we explicitly force timestamps to be uint64_t in ns.
 uint64_t GetTimestampNS() {
+#ifdef XP_WIN
+  // This typically advances in steps of 10 to 16 ms, which is enough for the
+  // delays of purging, and only reads shared memory. steady_clock would use
+  // QueryPerformanceCounter().
+  return GetTickCount64() * 1000 * 1000;
+#else
   // On most if not all systems we care about the conversion to ns is a no-op,
   // so we prefer to keep the precision here for performance, but let's be
   // explicit about it.
@@ -216,6 +222,7 @@ uint64_t GetTimestampNS() {
              std::chrono::steady_clock::now())
       .time_since_epoch()
       .count();
+#endif
 }
 
 namespace mozilla {
