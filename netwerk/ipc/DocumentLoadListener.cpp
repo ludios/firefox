@@ -231,22 +231,18 @@ static auto CreateDocumentLoadInfo(CanonicalBrowsingContext* aBrowsingContext,
 // Construct a LoadInfo object to use when creating the internal channel for an
 // Object/Embed load.
 static auto CreateObjectLoadInfo(nsDocShellLoadState* aLoadState,
-                                 uint64_t aInnerWindowId,
+                                 WindowGlobalParent* aEmbedder,
                                  nsContentPolicyType aContentPolicyType,
                                  uint32_t aSandboxFlags)
     -> already_AddRefed<LoadInfo> {
-  RefPtr<WindowGlobalParent> wgp =
-      WindowGlobalParent::GetByInnerWindowId(aInnerWindowId);
-  MOZ_RELEASE_ASSERT(wgp);
-
   const auto securityFlags =
       DocumentLoadListener::SecurityFlagsForLoadInfo(aLoadState);
   const auto sandboxFlags =
       DocumentLoadListener::EffectiveSandboxFlags(aSandboxFlags, securityFlags);
 
   RefPtr<LoadInfo> loadInfo = LoadInfo::CreateForNonDocument(
-      wgp, wgp->DocumentPrincipal(), aContentPolicyType, securityFlags,
-      sandboxFlags);
+      aEmbedder, aEmbedder->DocumentPrincipal(), aContentPolicyType,
+      securityFlags, sandboxFlags);
 
   loadInfo->SetHasValidUserGestureActivation(
       aLoadState->HasValidUserGestureActivation());
@@ -1439,10 +1435,18 @@ auto DocumentLoadListener::OpenObject(
     return nullptr;
   }
 
+  RefPtr<WindowGlobalParent> embedder =
+      WindowGlobalParent::GetByInnerWindowId(aInnerWindowId);
+  if (!embedder || embedder->GetContentParent() != aContentParent ||
+      embedder->GetBrowsingContext() != GetLoadingBrowsingContext()) {
+    *aRv = NS_ERROR_UNEXPECTED;
+    return nullptr;
+  }
+
   auto sandboxFlags = aLoadState->TriggeringSandboxFlags();
 
   RefPtr<LoadInfo> loadInfo = CreateObjectLoadInfo(
-      aLoadState, aInnerWindowId, aContentPolicyType, sandboxFlags);
+      aLoadState, embedder, aContentPolicyType, sandboxFlags);
 
   mObjectUpgradeHandler = aObjectUpgradeHandler;
 
