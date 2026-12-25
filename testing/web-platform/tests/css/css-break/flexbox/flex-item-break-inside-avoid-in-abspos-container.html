@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Flex item with break-inside:avoid that is too tall for the remaining fragmentainers of an absolutely positioned flex container</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#pagination">
+<link rel="help" href="https://drafts.csswg.org/css-break/#unforced-breaks">
+<link rel="match" href="../../reference/ref-filled-green-100px-square.xht">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="columns: 2; column-gap: 0; column-fill: auto; width: 100px; height: 100px; background: red">
+  <div style="height: 50px; background: green"></div>
+  <div style="position: relative; height: 150px">
+    <div style="position: absolute; top: 0; display: flex">
+      <div style="break-inside: avoid">
+        <div style="width: 50px; height: 150px; background: green"></div>
+      </div>
+    </div>
+  </div>
+</div>
