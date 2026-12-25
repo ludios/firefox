@@ -1015,6 +1015,7 @@ bool Zone::addToKeptObjects(HandleValue target) {
   MOZ_ASSERT_IF(target.isSymbol(),
                 !target.toSymbol()->isPermanentAndMayBeShared());
 
+  runtimeFromMainThread()->gc.noteKeptObject();
   return keptAliveSet.ref().put(target);
 }
 

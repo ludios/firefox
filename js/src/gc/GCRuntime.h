@@ -779,6 +779,8 @@ class GCRuntime {
   bool registerWeakRef(JSContext* cx, HandleValue target,
                        Handle<WeakRefObject*> weakRef);
   void traceKeptObjects(JSTracer* trc);
+  void noteKeptObject() { hasKeptObjects = true; }
+  void clearKeptObjects();
 
   void noteWeakRefTargets(JS::NoteWeakRefTargetCallback callback, void* data);
   void maybeClearWeakRefTargets(JS::ShouldClearWeakRefTargetCallback callback,
@@ -1487,6 +1489,10 @@ class GCRuntime {
 #endif
 
   MainThreadData<bool> rootsRemoved;
+
+  // Whether a zone may have added a kept object since the last call to
+  // clearKeptObjects.
+  MainThreadData<bool> hasKeptObjects;
 
   MainThreadData<bool> fullCompartmentChecks;
 

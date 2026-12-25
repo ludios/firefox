@@ -561,6 +561,7 @@ GCRuntime::GCRuntime(JSRuntime* rt)
       concurrentMarkingEnabled(TuningDefaults::ConcurrentMarkingEnabled),
 #endif
       rootsRemoved(false),
+      hasKeptObjects(false),
       fullCompartmentChecks(false),
       gcCallbackDepth(0),
       destroyZoneCallback(nullptr),

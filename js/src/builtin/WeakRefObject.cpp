@@ -289,6 +289,17 @@ void GCRuntime::traceKeptObjects(JSTracer* trc) {
   }
 }
 
+void GCRuntime::clearKeptObjects() {
+  if (!hasKeptObjects) {
+    return;
+  }
+
+  for (ZonesIter zone(this, WithAtoms); !zone.done(); zone.next()) {
+    zone->clearKeptObjects();
+  }
+  hasKeptObjects = false;
+}
+
 }  // namespace gc
 
 }  // namespace js

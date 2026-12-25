@@ -1384,11 +1384,7 @@ JS_PUBLIC_API void JS::SetHostCleanupFinalizationRegistryCallback(
 }
 
 JS_PUBLIC_API void JS::ClearKeptObjects(JSContext* cx) {
-  gc::GCRuntime* gc = &cx->runtime()->gc;
-
-  for (ZonesIter zone(gc, ZoneSelector::WithAtoms); !zone.done(); zone.next()) {
-    zone->clearKeptObjects();
-  }
+  cx->runtime()->gc.clearKeptObjects();
 }
 
 JS_PUBLIC_API bool JS::AtomsZoneIsCollecting(JSRuntime* runtime) {
