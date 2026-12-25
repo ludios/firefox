@@ -3,6 +3,16 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/.
  */
 
+dictionary StructuredCloneHolderOptions {
+  /**
+   * Whether to include a long string only once if it's an atom, however often
+   * the data has it. The holder's data then depends on which of the strings are
+   * atoms, and older versions can't read it. So, this is only for data that is
+   * neither measured nor stored.
+   */
+  boolean shareLongAtoms = false;
+};
+
 /**
  * A holder for structured-clonable data which can itself be cloned with
  * little overhead, and deserialized into an arbitrary global.
@@ -25,7 +35,8 @@ interface StructuredCloneHolder {
    */
   [Throws]
   constructor(UTF8String name, UTF8String? anonymizedName,
-              any data, optional object? global = null);
+              any data, optional object? global = null,
+              optional StructuredCloneHolderOptions options = {});
 
   /**
    * Returns the size of serialized data in bytes. Note that this is smaller

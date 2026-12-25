@@ -204,3 +204,23 @@ add_task(function test_structuredCloneHolder_discard_then_collect() {
   holder = null;
   Cu.forceGC();
 });
+
+add_task(function test_structuredCloneHolder_shareLongAtoms() {
+  const string = "x".repeat(1000);
+  const atom = Object.keys({ [string]: null })[0];
+  const strings = Array(10).fill(string);
+  const atoms = Array(10).fill(atom);
+
+  const size = new StructuredCloneHolder("", "", strings).dataSize;
+  equal(
+    new StructuredCloneHolder("", "", atoms).dataSize,
+    size,
+    "By default, the size doesn't depend on which strings are atoms"
+  );
+
+  const holder = new StructuredCloneHolder("", "", atoms, null, {
+    shareLongAtoms: true,
+  });
+  equal(holder.dataSize, size - 9 * 1000, "The string is included once");
+  deepEqual(holder.deserialize(global), strings, "The strings are the same");
+});

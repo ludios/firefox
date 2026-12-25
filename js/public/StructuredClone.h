@@ -143,7 +143,8 @@ enum class StructuredCloneScope : uint32_t {
    * When writing, this means we're writing for an audience in a different
    * process. Produce serialized data that can be sent to other processes,
    * bitwise copied, or even stored as bytes in a database and read by later
-   * versions of Firefox years from now. The HTML5 spec refers to this as
+   * versions of Firefox years from now (but see
+   * CloneDataPolicy::shareLongAtoms()). The HTML5 spec refers to this as
    * "ForStorage" as in StructuredSerializeForStorage, though we use
    * DifferentProcess for IPC as well as storage.
    *
@@ -224,6 +225,7 @@ class CloneDataPolicy {
   bool allowIntraClusterClonableSharedObjects_;
   bool allowSharedMemoryObjects_;
   bool failInsteadOfRunningScript_;
+  bool shareLongAtoms_;
 
  public:
   // The default is to deny all policy-controlled aspects.
@@ -231,7 +233,8 @@ class CloneDataPolicy {
   CloneDataPolicy()
       : allowIntraClusterClonableSharedObjects_(false),
         allowSharedMemoryObjects_(false),
-        failInsteadOfRunningScript_(false) {}
+        failInsteadOfRunningScript_(false),
+        shareLongAtoms_(false) {}
 
   // SharedArrayBuffers and WASM modules can only be cloned intra-process
   // because the shared memory areas are allocated in process-private memory or
@@ -260,6 +263,13 @@ class CloneDataPolicy {
   bool shouldFailInsteadOfRunningScript() const {
     return failInsteadOfRunningScript_;
   }
+
+  // Makes writing include a string of 128 or more characters only once if it's
+  // an atom, however many properties have it as their key or value. Reading
+  // gives them the same string. Not for data that is stored, because older
+  // versions can't read it, nor for telling how big a value is.
+  void shareLongAtoms() { shareLongAtoms_ = true; }
+  bool shouldShareLongAtoms() const { return shareLongAtoms_; }
 };
 
 } /* namespace JS */

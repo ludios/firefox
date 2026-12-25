@@ -43,7 +43,8 @@ StructuredCloneBlob::~StructuredCloneBlob() {
 already_AddRefed<StructuredCloneBlob> StructuredCloneBlob::Constructor(
     GlobalObject& aGlobal, const nsACString& aName,
     const nsACString& aAnonymizedName, JS::Handle<JS::Value> aValue,
-    JS::Handle<JSObject*> aTargetGlobal, ErrorResult& aRv) {
+    JS::Handle<JSObject*> aTargetGlobal,
+    const StructuredCloneHolderOptions& aOptions, ErrorResult& aRv) {
   JSContext* cx = aGlobal.Context();
 
   RefPtr<StructuredCloneBlob> holder = StructuredCloneBlob::Create();
@@ -84,7 +85,11 @@ already_AddRefed<StructuredCloneBlob> StructuredCloneBlob::Constructor(
     value = JS::ObjectValue(*obj);
   }
 
-  holder->mHolder->Write(cx, value, aRv);
+  JS::CloneDataPolicy policy;
+  if (aOptions.mShareLongAtoms) {
+    policy.shareLongAtoms();
+  }
+  holder->mHolder->Write(cx, value, JS::UndefinedHandleValue, policy, aRv);
   if (aRv.Failed()) {
     return nullptr;
   }

@@ -1331,7 +1331,9 @@ ParentAPIManager = {
             let holder = new StructuredCloneHolder(
               `ExtensionParent/${context.extension.id}/recvAPICall/${data.path}`,
               null,
-              result
+              result,
+              null,
+              { shareLongAtoms: true }
             );
 
             reply({ result: holder });
@@ -1378,7 +1380,9 @@ ParentAPIManager = {
           return new StructuredCloneHolder(
             `ExtensionParent/${context.extension.id}/recvAddListener/${data.path}`,
             null,
-            listenerArgs
+            listenerArgs,
+            null,
+            { shareLongAtoms: true }
           );
         },
       });

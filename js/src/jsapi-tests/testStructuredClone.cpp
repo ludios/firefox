@@ -4,6 +4,8 @@
 
 #include "jsapi-tests/tests.h"
 
+#include "mozilla/EndianUtils.h"
+
 #include "builtin/TestingFunctions.h"
 #include "js/ArrayBuffer.h"  // JS::{IsArrayBufferObject,GetArrayBufferLengthAndData,NewExternalArrayBuffer}
 #include "js/GlobalObject.h"        // JS_NewGlobalObject
@@ -469,3 +471,92 @@ bool write(JS::HandleValue v) {
                                  JS::UndefinedHandleValue);
 }
 END_TEST(testStructuredClone_failInsteadOfRunningScript)
+
+BEGIN_TEST(testStructuredClone_shareLongAtoms) {
+  JS::RootedValue v(cx);
+  JS::RootedValue copy(cx);
+
+  EXEC(
+      "var atomize = s => Object.keys({[s]: 0})[0];"
+      "var a = atomize('a'.repeat(1000)), b = atomize('\\u1234'.repeat(1000));"
+      "var c = 'c'.repeat(1000), d = atomize('d'.repeat(127));"
+      "var value = {x: [a, b, a, b, c, c, d, d], y: {z: a, [a]: b},"
+      "             m: new Map([[b, a]]), o: Object(a)};");
+  EVAL("value", &v);
+
+  JSStructuredCloneData separate(scope);
+  CHECK(write(v, &separate, JS::CloneDataPolicy()));
+  JSStructuredCloneData shared(scope);
+  JS::CloneDataPolicy policy;
+  policy.shareLongAtoms();
+  CHECK(write(v, &shared, policy));
+  // Leaves out |a| four times, as a value or key, and |b| three times.
+  CHECK_EQUAL(separate.Size() - shared.Size(), size_t(4 * 1000 + 3 * 2000));
+
+  CHECK(read(shared, &copy));
+  CHECK(JS_SetProperty(cx, global, "copy", copy));
+  EVAL(
+      "[copy.m.size, copy.m.get(b) === a, copy.o.valueOf() === a,"
+      " JSON.stringify(copy) === JSON.stringify(value)].join()",
+      &v);
+  JSString* str = v.toString();
+  bool match;
+  CHECK(JS_StringEqualsLiteral(cx, str, "1,true,true,true", &match));
+  CHECK(match);
+
+  return true;
+}
+
+static constexpr auto scope = JS::StructuredCloneScope::DifferentProcess;
+
+bool write(JS::HandleValue v, JSStructuredCloneData* data,
+           const JS::CloneDataPolicy& policy) {
+  return JS_WriteStructuredClone(cx, v, data, scope, policy, nullptr, nullptr,
+                                 JS::UndefinedHandleValue);
+}
+
+bool read(const JSStructuredCloneData& data, JS::MutableHandleValue v) {
+  return JS_ReadStructuredClone(cx, data, scope, v, JS::CloneDataPolicy(),
+                                nullptr, nullptr);
+}
+END_TEST(testStructuredClone_shareLongAtoms)
+
+BEGIN_TEST(testStructuredClone_badStringReference) {
+  JS::RootedValue v(cx);
+  EVAL("var a = Object.keys({['a'.repeat(200)]: 0})[0]; [a, a]", &v);
+
+  const auto scope = JS::StructuredCloneScope::DifferentProcess;
+  JS::CloneDataPolicy policy;
+  policy.shareLongAtoms();
+  JSStructuredCloneData data(scope);
+  CHECK(JS_WriteStructuredClone(cx, v, &data, scope, policy, nullptr, nullptr,
+                                JS::UndefinedHandleValue));
+
+  js::Vector<uint32_t, 0, js::SystemAllocPolicy> words;
+  CHECK(words.resize(data.Size() / sizeof(uint32_t)));
+  auto iter = data.Start();
+  CHECK(data.ReadBytes(iter, reinterpret_cast<char*>(words.begin()),
+                       data.Size()));
+
+  // The second string is a reference to the first, whose index is 0.
+  const uint32_t tag = mozilla::NativeEndian::swapToLittleEndian(0xFFFF0301);
+  size_t i = 1;
+  while (i < words.length() && words[i] != tag) {
+    i += 2;
+  }
+  CHECK(i < words.length());
+  for (uint32_t index : {0, 1, INT32_MAX}) {
+    words[i - 1] = mozilla::NativeEndian::swapToLittleEndian(index);
+    JSStructuredCloneData changed(scope);
+    CHECK(changed.AppendBytes(reinterpret_cast<const char*>(words.begin()),
+                              words.length() * sizeof(uint32_t)));
+    bool ok = JS_ReadStructuredClone(cx, changed, scope, &v,
+                                     JS::CloneDataPolicy(), nullptr, nullptr);
+    CHECK_EQUAL(ok, index == 0);
+    CHECK_EQUAL(JS_IsExceptionPending(cx), index != 0);
+    JS_ClearPendingException(cx);
+  }
+
+  return true;
+}
+END_TEST(testStructuredClone_badStringReference)

@@ -174,6 +174,14 @@ enum StructuredDataType : uint32_t {
   SCTAG_TRANSFER_MAP_STORED_ARRAY_BUFFER,
   SCTAG_TRANSFER_MAP_END_OF_BUILTIN_TYPES,
 
+  // Only written with CloneDataPolicy::shareLongAtoms(), which isn't for data
+  // that is stored.
+  // The data of SCTAG_SHARED_STRING is that of SCTAG_STRING, and the data of
+  // SCTAG_BACK_REFERENCE_STRING is the index of a string with the former tag,
+  // counting only those, from 0.
+  SCTAG_SHARED_STRING = 0xFFFF0300,
+  SCTAG_BACK_REFERENCE_STRING,
+
   SCTAG_END_OF_BUILTIN_TYPES
 };
 
@@ -577,6 +585,10 @@ struct JSStructuredCloneReader {
   // arrays).
   RootedValueVector allObjs;
 
+  // Array of the strings read with SCTAG_SHARED_STRING, for resolving
+  // SCTAG_BACK_REFERENCE_STRING.
+  RootedValueVector sharedStrings;
+
   size_t numItemsRead;
 
   // The user defined callbacks that will be used for cloning.
@@ -624,6 +636,7 @@ struct JSStructuredCloneWriter {
         objectEntries(cx),
         otherEntries(cx),
         memory(cx),
+        sharedAtoms(cx),
         transferable(cx, tVal),
         transferableObjects(cx, TransferableObjectsList(cx)),
         cloneDataPolicy(cloneDataPolicy) {
@@ -652,6 +665,7 @@ struct JSStructuredCloneWriter {
   bool writeTransferMap();
 
   bool writeString(uint32_t tag, JSString* str);
+  bool writeSharedAtom(JSAtom* atom);
   bool writeBigInt(uint32_t tag, BigInt* bi);
   bool writeArrayBuffer(HandleObject obj);
   bool writeTypedArray(HandleObject obj);
@@ -710,6 +724,13 @@ struct JSStructuredCloneWriter {
   using CloneMemory = GCHashMap<JSObject*, uint32_t,
                                 StableCellHasher<JSObject*>, SystemAllocPolicy>;
   Rooted<CloneMemory> memory;
+
+  // The indices of the atoms written with SCTAG_SHARED_STRING. The garbage
+  // collector doesn't move atoms.
+  static constexpr size_t MinSharedAtomLength = 128;
+  using SharedAtomMap =
+      GCHashMap<JSAtom*, uint32_t, DefaultHasher<JSAtom*>, SystemAllocPolicy>;
+  Rooted<SharedAtomMap> sharedAtoms;
 
   // Set of transferable objects
   RootedValue transferable;
@@ -2128,11 +2149,27 @@ bool JSStructuredCloneWriter::traverseError(HandleObject obj) {
   return writePrimitive(val);
 }
 
+bool JSStructuredCloneWriter::writeSharedAtom(JSAtom* atom) {
+  SharedAtomMap::AddPtr p = sharedAtoms.lookupForAdd(atom);
+  if (p) {
+    return out.writePair(SCTAG_BACK_REFERENCE_STRING, p->value());
+  }
+  if (!sharedAtoms.add(p, atom, sharedAtoms.count())) {
+    ReportOutOfMemory(context());
+    return false;
+  }
+  return writeString(SCTAG_SHARED_STRING, atom);
+}
+
 bool JSStructuredCloneWriter::writePrimitive(HandleValue v) {
   MOZ_ASSERT(v.isPrimitive());
   context()->check(v);
 
   if (v.isString()) {
+    if (cloneDataPolicy.shouldShareLongAtoms() && v.toString()->isAtom() &&
+        v.toString()->length() >= MinSharedAtomLength) {
+      return writeSharedAtom(&v.toString()->asAtom());
+    }
     return writeString(SCTAG_STRING, v.toString());
   } else if (v.isInt32()) {
     if (js::SupportDifferentialTesting()) {
@@ -2655,6 +2692,7 @@ JSStructuredCloneReader::JSStructuredCloneReader(
       objs(in.context()),
       objState(in.context(), in.context()),
       allObjs(in.context()),
+      sharedStrings(in.context()),
       numItemsRead(0),
       callbacks(cb),
       closure(cbClosure),
@@ -3258,6 +3296,34 @@ bool JSStructuredCloneReader::startReadUnchecked(
       if (tag == SCTAG_STRING_OBJECT && !PrimitiveToObject(context(), vp)) {
         return false;
       }
+      break;
+    }
+
+    case SCTAG_SHARED_STRING: {
+      JSString* str = readString(data, atomizeStrings);
+      if (!str || !sharedStrings.append(StringValue(str))) {
+        return false;
+      }
+      vp.setString(str);
+      break;
+    }
+
+    case SCTAG_BACK_REFERENCE_STRING: {
+      if (data >= sharedStrings.length()) {
+        JS_ReportErrorNumberASCII(context(), GetErrorMessage, nullptr,
+                                  JSMSG_SC_BAD_SERIALIZED_DATA,
+                                  "invalid string reference in input");
+        return false;
+      }
+      JSString* str = sharedStrings[data].toString();
+      if (atomizeStrings) {
+        str = AtomizeString(context(), str);
+        if (!str) {
+          return false;
+        }
+        sharedStrings[data].setString(str);
+      }
+      vp.setString(str);
       break;
     }
 

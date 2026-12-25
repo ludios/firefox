@@ -2118,7 +2118,14 @@ export class Tabbrowser {
     }
 
     let browser = this.getBrowserForTab(aTab);
-    browser.mIconURL = aIconURL;
+    // Thousands of lazy tabs can have the same icons. As a property key, equal
+    // strings become one string, which saves memory, and time when the tabs are
+    // sent to an extension. The icon of a loaded tab can change often, though,
+    // and each would stay in memory until the next full GC.
+    browser.mIconURL =
+      aIconURL && !aTab.linkedPanel
+        ? Object.keys({ [aIconURL]: null })[0]
+        : aIconURL;
 
     if (aIconURL != aTab.getAttribute("image")) {
       if (aClearImageFirst) {

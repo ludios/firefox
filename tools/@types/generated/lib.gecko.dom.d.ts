@@ -6566,6 +6566,11 @@ interface StreamPipeOptions {
     signal?: AbortSignal;
 }
 
+interface StructuredCloneHolderOptions {
+    /** <!-- binding_to(idl, attribute, WEBIDL_StructuredCloneHolderOptions_shareLongAtoms) --> */
+    shareLongAtoms?: boolean;
+}
+
 interface StructuredSerializeOptions {
     /** <!-- binding_to(idl, attribute, WEBIDL_StructuredSerializeOptions_transfer) --> */
     transfer?: any[];
@@ -33865,7 +33870,7 @@ interface StructuredCloneHolder {
 
 declare var StructuredCloneHolder: {
     prototype: StructuredCloneHolder;
-    new(name: string, anonymizedName: string | null, data: any, global?: any): StructuredCloneHolder;
+    new(name: string, anonymizedName: string | null, data: any, global?: any, options?: StructuredCloneHolderOptions): StructuredCloneHolder;
     /** <!-- binding_to(idl, attribute, WEBIDL_StructuredCloneHolder_isInstance) --> */
     isInstance: IsInstance<StructuredCloneHolder>;
 };

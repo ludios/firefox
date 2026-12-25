@@ -25,6 +25,7 @@ class ErrorResult;
 namespace dom {
 
 class GlobalObject;
+struct StructuredCloneHolderOptions;
 
 class StructuredCloneBlob final : public nsIMemoryReporter,
                                   public nsWrapperCache {
@@ -44,7 +45,8 @@ class StructuredCloneBlob final : public nsIMemoryReporter,
   static already_AddRefed<StructuredCloneBlob> Constructor(
       GlobalObject& aGlobal, const nsACString& aName,
       const nsACString& aAnonymizedName, JS::Handle<JS::Value> aValue,
-      JS::Handle<JSObject*> aTargetGlobal, ErrorResult& aRv);
+      JS::Handle<JSObject*> aTargetGlobal,
+      const StructuredCloneHolderOptions& aOptions, ErrorResult& aRv);
 
   void Deserialize(JSContext* aCx, JS::Handle<JSObject*> aTargetScope,
                    bool aKeepData, JS::MutableHandle<JS::Value> aResult,
