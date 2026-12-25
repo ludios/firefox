@@ -196,6 +196,8 @@ class DecoderTemplate : public DOMEventTargetHelper {
   // perform multiple steps.
   template <typename Func>
   void QueueATask(const char* aName, Func&& aSteps);
+  // Queue a task that closes the codec with an error, unless it is reset first.
+  void QueueCloseOnError(const char* aName, const nsresult& aResult);
 
   MessageProcessedResult ProcessConfigureMessage(
       UniquePtr<ControlMessage>& aMessage);

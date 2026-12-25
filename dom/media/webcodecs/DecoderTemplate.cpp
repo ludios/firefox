@@ -481,6 +481,19 @@ void DecoderTemplate<DecoderType>::QueueATask(const char* aName,
 }
 
 template <typename DecoderType>
+void DecoderTemplate<DecoderType>::QueueCloseOnError(const char* aName,
+                                                     const nsresult& aResult) {
+  QueueATask(aName, [self = RefPtr{this}, result = aResult,
+                     gen = mResetGeneration]() MOZ_CAN_RUN_SCRIPT_BOUNDARY {
+    // A reset after the error drops it, even if the codec has been configured
+    // again since.
+    if (gen == self->mResetGeneration) {
+      self->CloseInternal(result);
+    }
+  });
+}
+
+template <typename DecoderType>
 MessageProcessedResult DecoderTemplate<DecoderType>::ProcessConfigureMessage(
     UniquePtr<ControlMessage>& aMessage) {
   AssertIsOnOwningThread();
@@ -535,12 +548,9 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessConfigureMessage(
                      DecoderType::Name.get(), fmt::ptr(self.get()), id,
                      error.Description().get());
                  self->mProcessingMessage.reset();
-                 self->QueueATask(
+                 self->QueueCloseOnError(
                      "Error during configure drain",
-                     [self = RefPtr{self}]() MOZ_CAN_RUN_SCRIPT_BOUNDARY {
-                       self->CloseInternal(
-                           NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
-                     });
+                     NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
                  return;
                }
 
@@ -599,10 +609,8 @@ void DecoderTemplate<DecoderType>::ConfigureDecoderAgent() {
          DecoderType::Name.get(), fmt::ptr(this), errorMessage.get());
 
     mProcessingMessage.reset();
-    QueueATask("Error while configuring decoder",
-               [self = RefPtr{this}]() MOZ_CAN_RUN_SCRIPT_BOUNDARY {
-                 self->CloseInternal(NS_ERROR_DOM_NOT_SUPPORTED_ERR);
-               });
+    QueueCloseOnError("Error while configuring decoder",
+                      NS_ERROR_DOM_NOT_SUPPORTED_ERR);
     return;
   }
 
@@ -648,12 +656,9 @@ void DecoderTemplate<DecoderType>::ConfigureDecoderAgent() {
                       DecoderType::Name.get(), fmt::ptr(self.get()), id,
                       error.Description().get());
 
-                 self->QueueATask(
+                 self->QueueCloseOnError(
                      "Error during configure",
-                     [self = RefPtr{self}]() MOZ_CAN_RUN_SCRIPT_BOUNDARY {
-                       self->CloseInternal(
-                           NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
-                     });
+                     NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
                  return;
                }
 
@@ -697,10 +702,8 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessDecodeMessage(
   // data is invalid.
   auto closeOnError = [&]() {
     mProcessingMessage.reset();
-    QueueATask("Error during decode",
-               [self = RefPtr{this}]() MOZ_CAN_RUN_SCRIPT_BOUNDARY {
-                 self->CloseInternal(NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
-               });
+    QueueCloseOnError("Error during decode",
+                      NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
     return MessageProcessedResult::Processed;
   };
 
@@ -748,12 +751,9 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessDecodeMessage(
                  LOGE("{} {}, DecoderAgent #{} {} failed: {}",
                       DecoderType::Name.get(), fmt::ptr(self.get()), id,
                       msgStr.get(), error.Description().get());
-                 self->QueueATask(
+                 self->QueueCloseOnError(
                      "Error during decode runnable",
-                     [self = RefPtr{self}]() MOZ_CAN_RUN_SCRIPT_BOUNDARY {
-                       self->CloseInternal(
-                           NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
-                     });
+                     NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
                  return;
                }
 
@@ -823,9 +823,9 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessFlushMessage(
   mAgent->DrainAndFlush()
       ->Then(
           GetCurrentSerialEventTarget(), __func__,
-          [self = RefPtr{this}, id = mAgent->mId, m = std::move(marker),
-           this](DecoderAgent::DecodePromise::ResolveOrRejectValue&&
-                     aResult) mutable {
+          [self = RefPtr{this}, id = mAgent->mId, m = std::move(marker)](
+              DecoderAgent::DecodePromise::ResolveOrRejectValue&&
+                  aResult) mutable {
             MOZ_ASSERT(self->mProcessingMessage);
             MOZ_ASSERT(self->mProcessingMessage->AsFlushMessage());
             MOZ_ASSERT(self->mState == CodecState::Configured);
@@ -856,17 +856,11 @@ MessageProcessedResult DecoderTemplate<DecoderType>::ProcessFlushMessage(
                    error.Description().get());
               // Reject with an EncodingError instead of the error we got
               // above.
-              self->QueueATask(
-                  "Error during flush runnable",
-                  [self = RefPtr{this}]() MOZ_CAN_RUN_SCRIPT_BOUNDARY {
-                    // If Reset() was invoked before this task executes, the
-                    // promise in mPendingFlushPromises is handled there.
-                    // Otherwise, the promise is going to be rejected by
-                    // CloseInternal() below.
-                    self->mProcessingMessage.reset();
-                    self->CloseInternal(
-                        NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
-                  });
+              // If Reset() is invoked before this task executes, the promise in
+              // mPendingFlushPromises is handled there. Otherwise, the promise
+              // is going to be rejected by CloseInternal().
+              self->QueueCloseOnError("Error during flush runnable",
+                                      NS_ERROR_DOM_ENCODING_NOT_SUPPORTED_ERR);
               return;
             }
 
