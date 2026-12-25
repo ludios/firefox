@@ -170,7 +170,12 @@ const isRestrictedHost = (extension, host) => {
   );
 };
 
+const canAccessContainer = (extension, { userContextId }) =>
+  !extension.userContextIsolation ||
+  extension.canAccessContainer(userContextId);
+
 const canAccessCookie = (extension, cookie) =>
+  canAccessContainer(extension, cookie.originAttributes) &&
   extension.allowedOrigins.matchesCookie(cookie) &&
   !isRestrictedHost(extension, cookie.rawHost);
 
@@ -334,6 +339,10 @@ const oaFromDetails = (details, context, allowPattern) => {
         "Extension disallowed access to the private cookies storeId."
       );
     }
+  }
+
+  if (!canAccessContainer(context.extension, originAttributes)) {
+    throw new ExtensionError(`Cannot access ${storeId}`);
   }
 
   // If any of the originAttributes's keys are deleted, isPattern becomes true.

@@ -149,6 +149,8 @@ skip-if = [
   "os == 'android'", # CP service is disabled on Android,
 ]
 
+["test_ext_containerIsolation.js"]
+
 ["test_ext_content_security_policy.js"]
 
 ["test_ext_contentscript_adoptedStyleSheets.js"]

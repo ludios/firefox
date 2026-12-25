@@ -1999,11 +1999,17 @@ const NetworkIntegration = {
       // Ignore system requests.
       ruleManagers = [];
     }
-    if (channel.loadInfo.originAttributes.privateBrowsingId > 0) {
+    const { originAttributes } = channel.loadInfo;
+    if (originAttributes.privateBrowsingId > 0) {
       ruleManagers = ruleManagers.filter(
         rm => rm.extension.privateBrowsingAllowed
       );
     }
+    ruleManagers = ruleManagers.filter(
+      ({ extension }) =>
+        !extension.userContextIsolation ||
+        extension.canAccessContainer(originAttributes.userContextId)
+    );
     if (ruleManagers.length) {
       const policy = channel.loadInfo.loadingPrincipal?.addonPolicy;
       if (policy) {
