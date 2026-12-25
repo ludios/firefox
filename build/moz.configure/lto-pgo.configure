@@ -16,6 +16,7 @@ option(
 
 option(
     "--enable-cs-profile-generate",
+    env="MOZ_CS_PROFILE_GENERATE",
     nargs="?",
     choices=("cross",),
     help="Build a context-sensitive PGO instrumented binary, using the profile "
@@ -23,8 +24,16 @@ option(
 )
 
 
-@depends("--enable-profile-generate", "--enable-cs-profile-generate")
-def enable_profile_generate(generate, cs_generate):
+# `mach build` reads this option from the mozconfig.
+option(
+    env="MOZ_PGO_CS",
+    help="With MOZ_PGO=1, add a second instrumented build and training run for "
+    "context-sensitive PGO",
+)
+
+
+@depends("--enable-profile-generate", "--enable-cs-profile-generate", "MOZ_PGO_CS")
+def enable_profile_generate(generate, cs_generate, _):
     if generate and cs_generate:
         die(
             "Cannot build with --enable-profile-generate and "
@@ -92,6 +101,7 @@ def llvm_profdata_order(profdata):
 
 option(
     "--with-pgo-profile-path",
+    env="MOZ_PGO_PROFILE_PATH",
     help="Path to the directory with unmerged profile data to use during the build"
     ", or to a merged profdata file",
     nargs=1,

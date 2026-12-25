@@ -311,64 +311,94 @@ def build(  # noqa: PLR0913
                 raise Exception(
                     "Cannot specify targets (%s) in MOZ_PGO=1 builds" % what
                 )
-            instr = command_context._spawn(BuildDriver)
-            orig_topobjdir = instr._topobjdir
-            instr._topobjdir = mozpath.join(instr._topobjdir, "instrumented")
-
-            use_extended_corpus = (
-                configure_args and "MOZ_PGO_EXTENDED_CORPUS=1" in configure_args
-            )
-
+            use_extended_corpus = "MOZ_PGO_EXTENDED_CORPUS=1" in configure_args
             if use_extended_corpus:
                 pgo_extended_corpus = bootstrap_toolchain("pgo-extended-corpus")
                 if not pgo_extended_corpus:
                     raise Exception("Cannot find pgo-extended-corpus.")
 
-            append_env = {"MOZ_PROFILE_GENERATE": "1"}
-            status = instr.build(
-                command_context.metrics,
-                what=what,
-                jobs=jobs,
-                job_size=job_size,
-                directory=directory,
-                verbose=verbose,
-                keep_going=keep_going,
-                mach_context=command_context._mach_context,
-                append_env=append_env,
-                allow_subdirectory_build=allow_subdirectory_build,
+            topobjdir = command_context.topobjdir
+            # rustc and clang can use the same profile under the same conditions
+            # as cross-language LTO.
+            cross = any(
+                arg.startswith(("--enable-lto=", "MOZ_LTO=")) and "cross" in arg
+                for arg in configure_args
             )
-            if status != 0:
-                return status
+            mode = "cross" if cross else "1"
 
-            # Packaging the instrumented build is required to get the jarlog
-            # data.
-            status = instr._run_make(
-                directory=".",
-                target="package",
-                silent=not verbose,
-                ensure_exit_code=False,
-                append_env=append_env,
-            )
-            if status != 0:
-                return status
-
-            pgo_env = os.environ.copy()
-            if instr.config_environment.substs.get("CC_TYPE") in ("clang", "clang-cl"):
-                pgo_env["LLVM_PROFDATA"] = instr.config_environment.substs.get(
-                    "LLVM_PROFDATA"
+            def generate_profile(name, append_env, pgo_env):
+                """Make an instrumented build in the directory name of the
+                objdir, run the training corpus on it, and return the path of
+                the merged profile."""
+                instr = command_context._spawn(BuildDriver)
+                instr._topobjdir = mozpath.join(topobjdir, name)
+                status = instr.build(
+                    command_context.metrics,
+                    what=what,
+                    jobs=jobs,
+                    job_size=job_size,
+                    directory=directory,
+                    verbose=verbose,
+                    keep_going=keep_going,
+                    mach_context=command_context._mach_context,
+                    append_env=append_env,
+                    allow_subdirectory_build=allow_subdirectory_build,
                 )
-            pgo_env["JARLOG_FILE"] = mozpath.join(orig_topobjdir, "jarlog/en-US.log")
-            pgo_cmd = [
-                command_context.virtualenv_manager.python_path,
-                mozpath.join(command_context.topsrcdir, "build/pgo/profileserver.py"),
-            ]
-            if use_extended_corpus:
-                pgo_cmd.extend(["--extended-corpus", str(pgo_extended_corpus)])
+                if status != 0:
+                    return status, None
 
-            subprocess.check_call(pgo_cmd, cwd=instr.topobjdir, env=pgo_env)
+                # Packaging the instrumented build is required to get the jarlog
+                # data.
+                status = instr._run_make(
+                    directory=".",
+                    target="package",
+                    silent=not verbose,
+                    ensure_exit_code=False,
+                    append_env=append_env,
+                )
+                if status != 0:
+                    return status, None
+
+                pgo_env = {**os.environ, **pgo_env}
+                if instr.config_environment.substs.get("CC_TYPE") in (
+                    "clang",
+                    "clang-cl",
+                ):
+                    pgo_env["LLVM_PROFDATA"] = instr.config_environment.substs.get(
+                        "LLVM_PROFDATA"
+                    )
+                pgo_env["JARLOG_FILE"] = mozpath.join(topobjdir, "jarlog/en-US.log")
+                pgo_cmd = [
+                    command_context.virtualenv_manager.python_path,
+                    mozpath.join(
+                        command_context.topsrcdir, "build/pgo/profileserver.py"
+                    ),
+                ]
+                if use_extended_corpus:
+                    pgo_cmd.extend(["--extended-corpus", str(pgo_extended_corpus)])
+
+                subprocess.check_call(pgo_cmd, cwd=instr.topobjdir, env=pgo_env)
+                return 0, mozpath.join(instr.topobjdir, "merged.profdata")
+
+            status, profile = generate_profile(
+                "instrumented", {"MOZ_PROFILE_GENERATE": mode}, {}
+            )
+            if status != 0:
+                return status
+            if "MOZ_PGO_CS=1" in configure_args:
+                status, profile = generate_profile(
+                    "instrumented-cs",
+                    {"MOZ_CS_PROFILE_GENERATE": mode, "MOZ_PGO_PROFILE_PATH": profile},
+                    {
+                        "MOZ_CS_PGO": "1",
+                        "MOZ_FETCHES_DIR": mozpath.dirname(profile),
+                    },
+                )
+                if status != 0:
+                    return status
 
             # Set the default build to MOZ_PROFILE_USE
-            append_env = {"MOZ_PROFILE_USE": "1"}
+            append_env = {"MOZ_PROFILE_USE": mode, "MOZ_PGO_PROFILE_PATH": profile}
 
         driver = command_context._spawn(BuildDriver)
         return driver.build(

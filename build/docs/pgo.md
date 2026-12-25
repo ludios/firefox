@@ -34,6 +34,15 @@ This is roughly equivalent to:
 #. Perform a build with *--enable-profile-use* in $topobjdir
 ```
 
+With cross-language LTO (`--enable-lto=cross`), the profile covers and optimizes
+Rust code too, as `=cross` does for *--enable-profile-generate* and
+*--enable-profile-use*. This needs a `rustc` and a `clang` whose LLVM versions
+fit together. Without it, Rust code is built without a profile.
+
+`MOZ_PGO_CS=1` adds [context-sensitive PGO](#context-sensitive-pgo): a second
+instrumented build in $topobjdir/instrumented-cs, which uses the first profile,
+and a second run of the training corpus.
+
 ## PGO in CI
 
 In CI, the three steps are separate tasks:
