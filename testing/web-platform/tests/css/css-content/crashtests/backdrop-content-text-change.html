@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Changing the text of 'content' on ::backdrop should not crash</title>
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<style>
+dialog::backdrop { content: "abc"; }
+.changed dialog::backdrop { content: "xyz"; }
+</style>
+<dialog></dialog>
+<script>
+  document.querySelector("dialog").showModal();
+  document.body.offsetTop;
+  document.documentElement.className = "changed";
+  document.body.offsetTop;
+</script>

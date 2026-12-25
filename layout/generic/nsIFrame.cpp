@@ -847,6 +847,10 @@ static void UpdateGeneratedContentTextIfNeeded(
   if (!aFrame->IsGeneratedContentFrame()) {
     return;
   }
+  // `content` doesn't generate anything in a ::backdrop.
+  if (aFrame->Style()->GetPseudoType() == PseudoStyleType::Backdrop) {
+    return;
+  }
   // Update once per element, not per continuation.
   if (aFrame->GetPrevContinuation()) {
     return;
