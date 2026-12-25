@@ -689,10 +689,8 @@ export class LoginManagerParent extends JSWindowActorParent {
     // Autocomplete results do not need to match actionOrigin or exact origin.
     let logins = null;
     if (guid) {
-      logins = await Services.logins.searchLoginsAsync({
-        guid,
-        origin: formOrigin,
-      });
+      const login = await this.#findOfferableLogin(formOrigin, guid);
+      logins = login ? [login] : [];
     } else {
       let relatedRealmsOrigins = [];
       if (lazy.LoginHelper.relatedRealmsEnabled) {
@@ -1610,11 +1608,11 @@ export class LoginManagerParent extends JSWindowActorParent {
    * only ever select from a set the parent computed itself.
    *
    * @param {origin} origin The document origin, from the parent-side principal.
-   * @param {string} guid The guid of the row the user chose to remove.
+   * @param {string} guid The guid of the row that the user chose.
    * @returns {nsILoginInfo?} The stored login, or null when the guid names one
    *   this origin was never offered.
    */
-  async #findRemovableLogin(origin, guid) {
+  async #findOfferableLogin(origin, guid) {
     if (!origin || !guid) {
       return null;
     }
@@ -1679,7 +1677,7 @@ export class LoginManagerParent extends JSWindowActorParent {
 
     // The login may have been removed elsewhere while the prompts were up, and
     // an unknown guid is also how a forged message is turned away.
-    const login = await this.#findRemovableLogin(origin, loginGuid);
+    const login = await this.#findOfferableLogin(origin, loginGuid);
     if (login) {
       await Services.logins.removeLoginAsync(login);
     }

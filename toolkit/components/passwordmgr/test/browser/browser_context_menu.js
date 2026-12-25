@@ -618,6 +618,41 @@ add_task(async function test_fill_login_of_other_origin() {
 });
 
 /**
+ * A page can't get the login of another origin by its guid.
+ */
+add_task(async function test_find_login_of_other_origin_by_guid() {
+  const [login] = await Services.logins.searchLoginsAsync({
+    origin: TEST_ORIGIN,
+  });
+  for (const [origin, count] of [
+    [TEST_ORIGIN, 1],
+    ["https://example.net", 0],
+  ]) {
+    await BrowserTestUtils.withNewTab(
+      {
+        gBrowser,
+        url: origin + MULTIPLE_FORMS_PAGE_PATH,
+      },
+      async function (browser) {
+        const logins = await SpecialPowers.spawn(
+          browser,
+          [login.guid],
+          async guid => {
+            const actor = content.windowGlobalChild.getActor("LoginManager");
+            const result = await actor.sendQuery("PasswordManager:findLogins", {
+              actionOrigin: "",
+              options: { guid },
+            });
+            return result.logins;
+          }
+        );
+        Assert.equal(logins.length, count, `Number of logins for ${origin}`);
+      }
+    );
+  }
+});
+
+/**
  * Verify that only the expected form fields are filled.
  */
 async function assertContextMenuFill(
