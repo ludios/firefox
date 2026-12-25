@@ -1318,6 +1318,11 @@ mozilla::ipc::IPCResult WebRenderBridgeParent::RecvDeleteCompositorAnimations(
 
 void WebRenderBridgeParent::RemoveEpochDataPriorTo(
     const wr::Epoch& aRenderedEpoch) {
+  // This runs for each pipeline of each frame, and the sampler takes locks.
+  if (mCompositorAnimationsToDelete.empty()) {
+    return;
+  }
+
   if (RefPtr<OMTASampler> sampler = GetOMTASampler()) {
     sampler->RemoveEpochDataPriorTo(mCompositorAnimationsToDelete,
                                     mActiveAnimations, aRenderedEpoch);
