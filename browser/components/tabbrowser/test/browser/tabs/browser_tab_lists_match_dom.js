@@ -134,6 +134,18 @@ function checkLists(step) {
   );
 }
 
+// To be called after the mutation observers of the groups.
+function checkLastItemsOfGroups(step) {
+  for (let group of tabbrowser.tabGroups) {
+    let lastTab = group.tabs.at(-1);
+    assertSameElements(
+      [...group.querySelectorAll("[last-tab-or-split-view]")],
+      [lastTab.splitview ?? lastTab],
+      `${step}: last item of a group`
+    );
+  }
+}
+
 let tabsAdded = 0;
 
 const CHANGES = {
@@ -190,6 +202,15 @@ const CHANGES = {
     let target = pick(tabs);
     if (elements.length && !elements.includes(target)) {
       tabbrowser.moveTabsAfter(elements, target);
+    }
+  },
+  mergeGroups() {
+    let tabs = tabbrowser.tabGroups
+      .slice(0, 3)
+      .flatMap(group => group.tabs)
+      .filter(({ splitview }) => !splitview);
+    if (tabs.length) {
+      tabbrowser.addTabGroup(tabs, { insertBefore: tabs[0] });
     }
   },
   pin(tab) {
@@ -277,6 +298,7 @@ add_task(async function test_lists_match_dom() {
     // Mutation observers remove empty groups and split views.
     await Promise.resolve();
     checkLists(`${step}, after microtasks`);
+    checkLastItemsOfGroups(step);
     if (i % 20 == 0) {
       await TestUtils.waitForTick();
       checkLists(`${step}, later`);
@@ -285,4 +307,5 @@ add_task(async function test_lists_match_dom() {
   Assert.greater(tabsAdded, 25, `Compared the lists after ${STEPS} changes`);
   tabbrowser = null;
   await BrowserTestUtils.closeWindow(win);
+  TabGroupTestUtils.forgetSavedTabGroups();
 });

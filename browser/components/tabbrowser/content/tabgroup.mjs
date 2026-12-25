@@ -593,9 +593,13 @@ export class MozTabbrowserTabGroup extends MozXULElement {
       ? lastTab.splitview
       : lastTab;
 
-    let prevLastTabOrSplitView = this.querySelector(`[${LAST_ITEM_ATTRIBUTE}]`);
-    if (prevLastTabOrSplitView !== currentLastTabOrSplitView) {
-      prevLastTabOrSplitView?.removeAttribute(LAST_ITEM_ATTRIBUTE);
+    // Items that came from the ends of several other groups all have it.
+    for (let item of this.querySelectorAll(`[${LAST_ITEM_ATTRIBUTE}]`)) {
+      if (item !== currentLastTabOrSplitView) {
+        item.removeAttribute(LAST_ITEM_ATTRIBUTE);
+      }
+    }
+    if (!currentLastTabOrSplitView.hasAttribute(LAST_ITEM_ATTRIBUTE)) {
       currentLastTabOrSplitView.setAttribute(LAST_ITEM_ATTRIBUTE, "true");
     }
   }
