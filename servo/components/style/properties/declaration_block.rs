@@ -44,6 +44,7 @@ use smallbitvec::SmallBitVec;
 use smallvec::SmallVec;
 use std::borrow::Cow;
 use std::fmt::{self, Write};
+use std::hash::{Hash, Hasher};
 use std::iter::Zip;
 use std::slice::Iter;
 use std::sync::atomic::AtomicBool;
@@ -145,16 +146,6 @@ impl PropertyDeclarationIdSet {
         }
     }
 
-    /// Remove the given property from the set.
-    pub fn remove(&mut self, id: PropertyDeclarationId) {
-        match id {
-            PropertyDeclarationId::Longhand(id) => self.longhands.remove(id),
-            PropertyDeclarationId::Custom(name) => {
-                self.custom.remove(name);
-            },
-        }
-    }
-
     /// Remove all properties from the set.
     pub fn clear(&mut self) {
         self.longhands.clear();
@@ -165,11 +156,6 @@ impl PropertyDeclarationIdSet {
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.longhands.is_empty() && self.custom.is_empty()
-    }
-    /// Returns whether this set contains any reset longhand.
-    #[inline]
-    pub fn contains_any_reset(&self) -> bool {
-        self.longhands.contains_any_reset()
     }
 
     /// Returns whether this set contains all properties in the specified set.
@@ -216,6 +202,68 @@ impl<'a> Iterator for PropertyDeclarationIdSetIterator<'a> {
     }
 }
 
+/// Identifies the name of a custom property, without a strong reference to it.
+#[derive(Clone, Copy, Eq, MallocSizeOf, PartialEq, ToShmem)]
+struct CustomNameId(u64);
+
+impl From<&custom_properties::Name> for CustomNameId {
+    #[inline]
+    fn from(name: &custom_properties::Name) -> Self {
+        Self(name.unsafe_data())
+    }
+}
+
+impl Hash for CustomNameId {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        let hash = self.0.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        state.write_u64(hash ^ (hash >> 32));
+    }
+}
+
+/// The set of properties in a `PropertyDeclarationBlock`, whose declarations keep the names of
+/// its custom properties alive.
+#[derive(Clone, Default, MallocSizeOf, ToShmem)]
+struct DeclaredPropertyIdSet {
+    longhands: LonghandIdSet,
+    custom: PrecomputedHashSet<CustomNameId>,
+}
+
+impl DeclaredPropertyIdSet {
+    /// Returns whether the property wasn't in the set yet.
+    fn insert(&mut self, id: PropertyDeclarationId) -> bool {
+        match id {
+            PropertyDeclarationId::Longhand(id) => {
+                let new = !self.longhands.contains(id);
+                self.longhands.insert(id);
+                new
+            },
+            PropertyDeclarationId::Custom(name) => self.custom.insert(name.into()),
+        }
+    }
+
+    fn contains(&self, id: PropertyDeclarationId) -> bool {
+        match id {
+            PropertyDeclarationId::Longhand(id) => self.longhands.contains(id),
+            PropertyDeclarationId::Custom(name) => self.custom.contains(&CustomNameId::from(name)),
+        }
+    }
+
+    fn remove(&mut self, id: PropertyDeclarationId) {
+        match id {
+            PropertyDeclarationId::Longhand(id) => self.longhands.remove(id),
+            PropertyDeclarationId::Custom(name) => {
+                self.custom.remove(&CustomNameId::from(name));
+            },
+        }
+    }
+
+    fn clear(&mut self) {
+        self.longhands.clear();
+        self.custom.clear();
+    }
+}
+
 /// Overridden declarations are skipped.
 #[derive(Default, MallocSizeOf)]
 pub struct PropertyDeclarationBlock {
@@ -228,7 +276,7 @@ pub struct PropertyDeclarationBlock {
     declarations_importance: SmallBitVec,
 
     /// The set of properties that are present in the block.
-    property_ids: PropertyDeclarationIdSet,
+    property_ids: DeclaredPropertyIdSet,
 
     /// Whether this declaration block may be mutated by CSSOM without copying.
     /// Set when a declaration is shared across elements and needs to be copied, even when not in
@@ -411,14 +459,14 @@ impl PropertyDeclarationBlock {
         PropertyDeclarationBlock {
             declarations: ThinVec::new(),
             declarations_importance: SmallBitVec::new(),
-            property_ids: PropertyDeclarationIdSet::default(),
+            property_ids: DeclaredPropertyIdSet::default(),
             immutable: AtomicBool::new(false),
         }
     }
 
     /// Create a block with a single declaration
     pub fn with_one(declaration: PropertyDeclaration, importance: Importance) -> Self {
-        let mut property_ids = PropertyDeclarationIdSet::default();
+        let mut property_ids = DeclaredPropertyIdSet::default();
         property_ids.insert(declaration.id());
         let mut declarations = ThinVec::with_capacity(1);
         declarations.push(declaration);
@@ -487,9 +535,12 @@ impl PropertyDeclarationBlock {
 
     /// Returns a `PropertyDeclarationIdSet` representing the properties that are changed in
     /// this block.
-    #[inline]
-    pub fn property_ids(&self) -> &PropertyDeclarationIdSet {
-        &self.property_ids
+    pub fn property_ids(&self) -> PropertyDeclarationIdSet {
+        let mut ids = PropertyDeclarationIdSet::default();
+        for declaration in self.declarations() {
+            ids.insert(declaration.id());
+        }
+        ids
     }
 
     /// Returns whether this block contains a declaration of a given property id.
@@ -501,7 +552,7 @@ impl PropertyDeclarationBlock {
     /// Returns whether this block contains any reset longhand.
     #[inline]
     pub fn contains_any_reset(&self) -> bool {
-        self.property_ids.contains_any_reset()
+        self.property_ids.longhands.contains_any_reset()
     }
 
     /// Get a declaration for a given property.
@@ -1045,7 +1096,7 @@ impl PropertyDeclarationBlock {
     pub fn from_animation_value_map(animation_value_map: &AnimationValueMap) -> Self {
         let len = animation_value_map.len();
         let mut declarations = ThinVec::with_capacity(len);
-        let mut property_ids = PropertyDeclarationIdSet::default();
+        let mut property_ids = DeclaredPropertyIdSet::default();
 
         for (property, animation_value) in animation_value_map.iter() {
             property_ids.insert(property.as_borrowed());

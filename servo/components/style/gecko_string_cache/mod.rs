@@ -402,6 +402,13 @@ unsafe fn make_static_handle(ptr: *const nsStaticAtom) -> NonZeroUsize {
 }
 
 impl Atom {
+    /// A value that's the same for equal atoms only, and for a static atom in all processes. It can
+    /// be reused once a dynamic atom is gone.
+    #[inline]
+    pub fn unsafe_data(&self) -> u64 {
+        self.0.get() as u64
+    }
+
     #[inline]
     fn is_static(&self) -> bool {
         self.0.get() & 1 == 1

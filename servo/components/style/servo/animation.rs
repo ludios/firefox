@@ -448,7 +448,7 @@ impl ComputedKeyframe {
         let mut step_index = 0;
         while let Some(step) = remaining_steps.next() {
             let start_percentage = step.start_percentage;
-            let properties_changed_in_step = step.declarations.property_ids().clone();
+            let properties_changed_in_step = step.declarations.property_ids();
             let timing_function = step
                 .timing_function
                 .clone()
