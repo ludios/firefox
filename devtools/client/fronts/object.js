@@ -388,6 +388,16 @@ function getAdHocFrontOrPrimitiveGrip(packet, parentFront) {
   // thread actor) cache the object actors they create.
   const existingFront = conn.getFrontByID(packet.actor);
   if (existingFront) {
+    parentFront.assertChildActorID(packet.actor);
+    if (
+      !(existingFront instanceof ObjectFront) &&
+      !(existingFront instanceof LongStringFront)
+    ) {
+      throw new Error(
+        `Unexpected '${existingFront.typeName}' front for the object actor ${packet.actor}`
+      );
+    }
+
     // This methods replicates Protocol.js logic when we receive an actor "form" (here `packet`):
     // https://searchfox.org/mozilla-central/rev/aecbd5cdd28a09e11872bc829d9e6e4b943e6e49/devtools/shared/protocol/types.js#346
     // We notify the Object Front about the new "form" so that it can update itself

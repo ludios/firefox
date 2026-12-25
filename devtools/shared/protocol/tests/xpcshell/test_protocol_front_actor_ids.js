@@ -12,7 +12,10 @@ const { types } = require("resource://devtools/shared/protocol.js");
 const {
   LongStringFront,
 } = require("resource://devtools/client/fronts/string.js");
-const { ObjectFront } = require("resource://devtools/client/fronts/object.js");
+const {
+  getAdHocFrontOrPrimitiveGrip,
+  ObjectFront,
+} = require("resource://devtools/client/fronts/object.js");
 
 function createClient() {
   return new DevToolsClient({ ready() {}, send() {}, close() {} });
@@ -99,4 +102,52 @@ add_task(async function test_worker_descriptor_children() {
       `${actor} can't be a child of the worker`
     );
   }
+});
+
+add_task(async function test_object_grips_with_existing_front() {
+  const client = createClient();
+  const root = createParentFront(client, "root");
+  const parent = createParentFront(client, "conn0.process6//console1");
+  const otherParent = createParentFront(client, "conn0.process7//console1");
+
+  const read = (grip, parentFront) =>
+    getAdHocFrontOrPrimitiveGrip({ type: "object", ...grip }, parentFront);
+
+  const object = read({ actor: "conn0.process6//obj1", class: "A" }, parent);
+  equal(object.getGrip().class, "A", "The grip is set");
+  equal(read({ actor: object.actorID, class: "B" }, parent), object);
+  equal(object.getGrip().class, "B", "The grip is updated by its own process");
+
+  const string = read(
+    { type: "longString", actor: "conn0.process6//longstr1", initial: "a" },
+    parent
+  );
+  equal(
+    read({ type: "longString", actor: string.actorID, initial: "b" }, parent),
+    string
+  );
+  equal(string.initial, "b", "The string is updated by its own process");
+
+  Assert.throws(
+    () => read({ actor: object.actorID, class: "C" }, otherParent),
+    /because of prefix mismatch/,
+    "A grip from another process can't update the object"
+  );
+  Assert.throws(
+    () => read({ actor: "root", from: "conn0.process6//obj1" }, parent),
+    /because of prefix mismatch/,
+    "A grip can't update the root front"
+  );
+  equal(object.getGrip().class, "B", "The grip didn't change");
+  equal(root.actorID, "root", "The root front didn't change");
+
+  const descriptor = types
+    .getType("workerDescriptor")
+    .read({ actor: "conn0.process6//workerDescriptor1", url: "a" }, parent);
+  Assert.throws(
+    () => read({ actor: descriptor.actorID, url: "b" }, parent),
+    /Unexpected 'workerDescriptor' front/,
+    "A grip can't update a front which isn't an object nor a string"
+  );
+  equal(descriptor.url, "a", "The other front didn't change");
 });
