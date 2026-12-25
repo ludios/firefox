@@ -4,7 +4,8 @@
 "use strict";
 
 // Ensure the buttons at the buttom of the HTTPS-Only error page do not get
-// displayed in an iframe (Bug 1909396).
+// displayed in an iframe (Bug 1909396), and that the parent process ignores
+// what they would send.
 
 add_task(async function test_iframe_buttons() {
   await BrowserTestUtils.withNewTab(
@@ -41,7 +42,21 @@ add_task(async function test_iframe_buttons() {
             `#${id} should have been removed`
           );
         }
+
+        iframe.contentWindow.document.reloadWithHttpsOnlyException();
       });
+
+      is(
+        Services.perms.testPermissionFromPrincipal(
+          Services.scriptSecurityManager.createContentPrincipalFromOrigin(
+            // eslint-disable-next-line sdl/no-insecure-url
+            "http://example.com"
+          ),
+          "https-only-load-insecure"
+        ),
+        Services.perms.UNKNOWN_ACTION,
+        "The error page in the iframe can't add an exception for the top page"
+      );
     }
   );
 });

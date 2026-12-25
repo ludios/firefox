@@ -1792,6 +1792,18 @@ IPCResult WindowGlobalParent::RecvAddCertException(
 }
 
 mozilla::ipc::IPCResult WindowGlobalParent::RecvReloadWithHttpsOnlyException() {
+  // Only the error page of an upgraded toplevel load offers the exception.
+  nsCOMPtr<nsIChannel> failedChannel = GetFailedChannel();
+  if (!BrowsingContext()->IsTop() || !IsCurrentGlobal() || !failedChannel) {
+    return IPC_OK();
+  }
+  nsCOMPtr<nsILoadInfo> failedLoadInfo = failedChannel->LoadInfo();
+  if (failedLoadInfo->GetHttpsOnlyStatus() &
+      (nsILoadInfo::HTTPS_ONLY_UNINITIALIZED |
+       nsILoadInfo::HTTPS_ONLY_EXEMPT)) {
+    return IPC_OK();
+  }
+
   nsresult rv;
   nsCOMPtr<nsIURI> currentURI = BrowsingContext()->Top()->GetCurrentURI();
 
