@@ -25,9 +25,9 @@ The user wants this file committed (2026-12-25) and said the websites listed so 
 ## Setup (all outside Syncthing)
 
 - **`aclank` also builds and tests** (since 05:50; much less load on the user's machine): `~/tmp/ffperf/rbuild NAME [BASE]` copies a working copy's source there and builds it (`FRESH=1` starts again from BASE's objdir; it gives changed files the current time, because with their own times objects of BASE that were younger than a change stayed, and b6 crashed), `~/tmp/ffperf/rtests NAME STREAM...` runs streams of `results/t/tests.sh` there (logs there in `~/tmp/ffperf/results/t/NAME-STREAM.log`). Its fonts differ, so reftests run on xclank. `toolkit/content/tests/chrome/test_autocomplete_with_composition_on_input.html` is flaky there, and `browser_appmenu.js` crashes in the PNG encoder at fractional scales, both without our changes too. Each stream has its own X server (`xt`) and a throwaway overlay of the copy. `wk main` (the build of batches 1 and 2) exists there too, to compare failures. `~/tmp/ffperf/tstat NAME` there shows the state of all streams, `/tmp/wptone.sh COPY LOGNAME DIR TEST...` runs single web platform tests (without `--no-pause-after-test`, `mach wpt` never ends with a single test). `results/t/cmp.sh` and `xcmp.sh NAME COPY TEST...` compare single tests between builds.
-- **`at@guest1` too** (since 10:15): a VM with 14 CPUs and 28 GB; `HOST=at@guest1` in front of `rbuild` and `rtests`. One build and three test runs at a time. Its Nix can't fetch some toolchain paths, so they are in `~/tmp/ffperf/nixstore` there, and `wk` lays them over `/nix/store`.
+- **`at@guest1` too** (since 10:15): a VM with 14 CPUs and 28 GB; `HOST=at@guest1` in front of `rbuild` and `rtests`. One build and three test runs at a time. A build with PGO and LTO: `~/tmp/ffperf/rpgo NAME` (`mozconfig-pgo`). Its Nix couldn't fetch some toolchain paths, so they are in `~/tmp/ffperf/nixstore` there, and `wk` lays them over `/nix/store`.
 - ESLint, Prettier and tsc: `~/tmp/ffperf/eslint/node_modules`, linked into `~/tmp/ffperf-land` (`node_modules/.bin/eslint FILES`).
-- Whole-browser benchmarks run on `aclank` (CPUs 0-7,16-23, `bench.lock`; they have 96 MB of L3 there too; the other half is noisy because of builds and tests): `~/tmp/ffperf/send-bin NAME` copies a build, `ssh aclank 'cd tmp/ffperf/bench && flock ../bench.lock node ab.mjs pages 5 base=../bin/base/firefox new=../bin/NAME/firefox'`.
+- Whole-browser benchmarks run on `aclank` (CPUs 0-7,16-23, `bench.lock`; both halves have 32 MB of L3 there; the other half is noisy because of builds and tests): `~/tmp/ffperf/send-bin NAME` copies a build, `ssh aclank 'cd tmp/ffperf/bench && flock ../bench.lock node ab.mjs pages 5 base=../bin/base/firefox new=../bin/NAME/firefox'`.
 
 - `~/tmp/ffperf-src`: the baseline (`prime` before this work) with its objdir `obj-perf`. Don't edit it.
 - `~/tmp/ffperf-dev`: the build of batches 1 and 2. All other working copies are reflinked copies of it (`cp -a --reflink=always`, 20 seconds) in `~/tmp/ffperf-wk/NAME`, and `~/tmp/ffperf/wk NAME CMD` mounts one at `~/tmp/ffperf-dev`, so that its objdir works.
@@ -73,22 +73,29 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 - WebRender: `FrameBuilder::build` 508 / 16036, `SceneBuilder::build_all` 1854 / 6562, `DlStores::apply` 3296
 - kernel without symbols: ntoskrnl 0x411D24 13703, 0x3F7D6A 6930, `ExpInterlockedPopEntrySList` 5419, 0x2BBDAF 4466, 0x411EA6 4388
 
-## Status (2026-12-25 10:15)
+## Status (2026-12-25 13:20)
 
-**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits). All reviewed.
+**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits), daa27a2484df..d0726c3dfd61 (batch 7, 31 commits). All reviewed.
 
 - Batch 1: no Nightly diagnostics, profiling options or hang monitor (the user decided on 2026-12-25: like Release, without PHC); allocator settings of Release; SSE4.2 CRC-32C; dirty page modifier; pending input checks on Windows; Sync's favicon lookups, payload trimming and upload rate.
 - Batch 2: WebRender display list stores, ::before/::after, curly quotes, first font, cssText, selector lists, getPropertyPriority, mutation observers, TransformWhiteSpaces.
 - Batches 3 and 4: tab switches and moves with thousands of tabs, `tabs.query`, lazy browsers with a shared prototype, huge reallocations in place, no native message after each event, fewer message hooks, occlusion tracker, no memory telemetry, refresh driver (bug 2107148), flex (bugs 2081928, 2081933), JSON.stringify (bug 2101118), no math errno on Windows.
 - Batch 6: IndexedDB serializes a value once, grid row pass (bug 2108810), scrolling metrics, cascade data kept when rules change in a new sheet, custom property comparisons, Bloom filter in the element, conduits indexed by target, `word-break: break-all`, and corrections of batches 3 and 4 (drop position after a tab move, uncovered windows, partial commits of huge allocations).
 
-**Batch 7** (branch `b7` of `~/tmp/ffperf-land`, 31 commits on top of batch 6; working copy and build on aclank `~/tmp/ffperf-wk/b7`): session store in slices with reused JSON of lazy tabs, Sync's Base64, 14 commits for Xrays, 3 for structured clones, 2 for mozjemalloc (GetTickCount64, biased arena mutexes), incremental cascade data, elements of DOM lists in JIT code, 5 for the GC and the cycle collector, prefetching (only if a benchmark in the browser confirms it). The reviews are in `~/tmp/ffperf/reviews/`; each subagent fixes the findings in its commits as fixups on a branch `fix7` (instructions: `HOW_TO_FIX.md` there). Then: autosquash, build, tests, benchmarks, land.
+- Batch 7: the session store writes the session in slices and keeps the JSON of lazy tabs, Sync's Base64, caches for gets through Xrays and named properties (14 commits), structured clones, mozjemalloc (GetTickCount64, biased arena mutexes), incremental cascade data, elements of DOM lists in JIT code, wrappers of live CSS rules and the modules of live windows kept out of the cycle collector's graph, cheaper weak maps there, shorter GCs that follow up on it, two corrections for style sharing and repeated sheets.
 
-**Batch 8, collecting**: `ext`'s branch `ui` (opening, closing and hovering tabs with thousands of tabs, 5 commits), Glean's dispatcher and the disk cache's eviction (`alloc`), startup and memory (`start`).
+**Batch 8** (branch `ipc` of `~/tmp/ffperf-wk/b9`, 23 commits on batch 7): Glean records nothing while no ping can be sent (pref `telemetry.fog.recording`), and `glean_disable_upload` also without `MOZ_TELEMETRY_REPORTING`; the disk cache's eviction; the tab strip with thousands of tabs (6 commits); lazy tabs with less memory and a faster start (5 commits); IPC (9 commits, see below). Reviewed; to do: tests, measure IPC on Windows, benchmarks, land.
 
-**Windows**: a complete Windows build without LTO/PGO links without source changes and runs in the VM (`ai-notes/Testing a Windows build in winvm.md`). Dragging a window can stop timers in the parent for up to a second after the system menu was open; the official Nightly does that too, so 4382106fa7a0 (no native message after each event) isn't needed for it. Whether that commit makes it more frequent is being measured.
+IPC, from the ready events of the capture (each one is a thread that wakes up another): 23% of all wake-ups were writes to IPC pipes.
 
-**In progress**: `alloc` Glean's dispatcher without uploads and the disk cache's eviction, `start` startup and memory with 7,000 tabs, `gccc` forgetSkippable, `ext` clicking, opening and closing tabs.
+- On Windows, every message took two writes, because its first segment had 64 bytes, and the I/O thread of the sender wrote the second one after a wake-up of its own. Now one write per message, most messages in one segment, no completion packets for calls that succeed at once, 64 KB pipes. Benchmark: `~/tmp/ffperf/ipcbench` (`run.mjs` on Linux, `chrome.js` through Marionette on Windows).
+- The popup of an extension told all loaded tabs of the window several times that the UI resolution may have changed.
+- Each mouse move sent a second message to the GPU process, for wheel transactions that can't exist most of the time.
+- Background tabs asked the parent before each idle period (40,000 times in 14 minutes), also with 30 free CPUs. The timer against starvation there never worked since bug 1629064.
+
+**Batch 9, collecting**: what the subagent `chromediff` finds in 565 small scenarios that Chrome does much faster (rule cache with `var()`, `[class*=]`, `:has()`, class changes on ancestors, a few superlinear cases).
+
+**Windows**: a complete Windows build without LTO/PGO links without source changes and runs in the VM (`ai-notes/Testing a Windows build in winvm.md`). Dragging a window can stop timers in the parent for up to a second after the system menu was open: the first native callback of the move loop gets lost (a trace shows the loop starting at 78 ms and timers standing still until 932 ms). 4382106fa7a0 (no native message after each event) isn't the cause: gaps of 700 ms or more in 9 of 49 drags with it, 8 of 31 without it, 4 of 48 in the official Nightly. Upstream's problem, not fixed.
 
 The extension that wrote one huge IndexedDB value about once a second is fixed in its own checkout.
 
@@ -101,6 +108,8 @@ Tests that fail on aclank with and without this work, always or sometimes:
 - `browser_switchTab_across_user_context.js`, `browser_tab_label_during_restore.js`, `browser_memory_distribution_telemetry.js`; the two `browser_startup*_mainthreadio.js` need a packaged build.
 - Without audio: `browser_TabUnloader.js`, `browser_ext_tabs_audio.js`, `test_findbar.xhtml` (hangs).
 - Web platform tests: container-for-cue.html (timeout), word-break-break-all-004.html, first-line-bidi-002.html and nine bidi reftests (fonts); under load, IndexedDB's key_invalid. Seen only with batch 6, but probably unrelated: idbobjectstore-rename-store (key generator; twice under load, never in 30 runs alone; upstream's metadata lists the same failure as intermittent) and transaction-inflight-worker-terminate (once, while 22 GB were being read from the disk).
+- `browser_drag_tab_group_overflow.js`: four checks off by 1.2 pixels (probably the X server without a window manager). IndexedDB's web platform tests time out in changing files when the disk is busy (10 s limit). In a debug build under load, `test_ext_native_messaging_concurrent.js` (30 s limit).
+- In debug builds, once under load: `MOZ_DIAGNOSTIC_ASSERT` "OriginInfo mutation without dirty flag on disk" (dom/quota/DirtyTrackingAutoLock.cpp, from bug 2068220). A race in upstream's code; no bug report found.
 - Once, the browser for Firefox View's chrome tests started and then did nothing; the main thread was idle and had no events. It didn't happen again in six more starts.
 
 ### Measured so far (batches 1 and 2 against the baseline, on aclank, no PGO)
@@ -111,7 +120,7 @@ Batch 3 against batch 2: Speedometer 3 -0.3% (noise); loading Wikipedia -19% +-1
 
 Tab switch with 7000 tabs 23.2 -> 2.4 ms; moving 50 tabs with an extension 170 -> 38 ms.
 
-Not landed yet: Xrays: global name 440 -> 3-6 ns, method call 223 -> 26 ns; filling a new `<style>` with 20 `insertRule()` on GitHub 5.4 -> 0.35 ms, removing a sheet 4.6 -> 0.5 ms.
+Batch 7: Speedometer 3 2470 ms (baseline) -> 2091 (batch 6) -> 1987 (batch 7), sums of all subtests, medians of six rounds; the geometric mean of the subtests -18.2%, none slower. Loading pages with uBlock Origin and Dark Reader, CPU time of all processes against the baseline: Wikipedia -25%, HN -18%, ChatGPT -30%, Claude -10%, GitHub's home page -25%, old Reddit -36% (noisy), a GitHub file and The Verge no clear change; against batch 6, no clear change. Xrays: global name 440 -> 3-6 ns, method call 223 -> 26 ns; filling a new `<style>` with 20 `insertRule()` on GitHub 5.4 -> 0.35 ms, removing a sheet 4.6 -> 0.5 ms.
 
 ## Candidates
 
@@ -136,7 +145,7 @@ Numbers with a check mark have landed or are in a batch.
 
 1 (bug 2108810), 2, 3, 6, 8, 11, 20 ✓. 4 bug 2107007: `ScopeRootCache` inline in each matching context (18% on a :has() test). 5 bug 2108892: `drop_deferred_style_data` drops 20,000 styles in one idle task. 7 bug 2038966: `ModifyDeclaration` copies the block before knowing that anything changed. 9 bug 2093751: `[Priority=mediumhigh]` on 4 PNecko messages. 10 bug 2013749: check for :has() before `prev_sibling_element()`. 12 bug 2045455: early return in `process_sibling_invalidations`. 13 bug 2100794: D348201. 14 bug 2102950: URL classifier, 5-6% on navigation, backed out upstream. 16 transitions: bugs 2100255, 2079371. 17 bug 2105662: D352304 custom property enumeration. 18 bug 2094898: D344126. Dropped ones are listed in the subagent's report only.
 
-Build idea for the user: bug 2105717 added context-sensitive PGO (`--enable-cs-profile-generate`, `build/moz.configure/lto-pgo.configure`); upstream saw 11% on two Windows style tests. Needs a second instrumented build and training run.
+**How the user's build differs from Mozilla's** (found 2026-12-25 11:15, being measured): with a plain `MOZ_PGO=1` and `--enable-lto`, `mach build` compiles Rust (Stylo, WebRender: 9% of the time of tabs in the capture, 24% of the GPU process) without PGO, does no inlining between C++ and Rust, and uses thin LTO; Mozilla's Windows builds use `=cross` for both, full LTO and context-sensitive PGO (bug 2105717, upstream saw 11% on two Windows style tests). A patch for `mach build` is in `~/tmp/ffperf-wk/pgo-b7` (branch `pgo`): PGO for Rust with `--enable-lto=cross`, and `MOZ_PGO_CS=1` for the second instrumented build and training run. Builds to compare, on guest1: `pgo-base` (before all of this work), `pgo-b7` (now, the user's options), `pgo-b7x-cross`, `pgo-b7x-cs` (`mozconfig-pgo-*`). Needs a clang and a rustc with LLVM versions that fit together. The training corpus itself is fine: functions that it never runs have only 0.6% of the capture's time (`~/tmp/ffperf/pgo/cov.py`).
 
 ### Own
 
@@ -148,6 +157,7 @@ Profile queries: `bench/pq.py FILE.data --self N --incl N --grep RE --callers RE
 
 ## Rejected or already fine
 
+- A pref to keep Firefox on the cores that share one L3 cache: the user doesn't want it (2026-12-25), has Process Lasso and a 9950X3D2 (96 MB on both CCDs). On xclank (9950X3D, `lavd`, other jobs running), Speedometer 3 took 12% less time on the 96 MB CCD than on all cores, 6% less on the other one (`bench/topo.mjs`).
 - FontFaceSet work, line breaking (except for curly quotes), mutation receiver filtering: at most 0.2% on real pages.
 - From the reviews of the landed commits: Sync may show an outdated favicon for a background tab until it is used again; WebRender captures of older builds can't be replayed; comments and docs that say "Nightly" for the diagnostics are left alone, to avoid conflicts with upstream.
 - WebRender: a clip tree with fewer hash tables (correct, but 300 changed lines for less than 0.1% of CPU; `~/tmp/ffperf/shelved/`). The GPU process' busy wait in `WaitForFrameGPUQuery` (2.9 s in the capture) needs a fence on Windows; skipped. Display lists are rebuilt completely while scrolling by upstream's design.
