@@ -18,7 +18,7 @@ The user wants this file committed (2026-12-25) and said the websites listed so 
 
 - `~/tmp/ffperf-src`: `git clone --shared` of this repo, branch `perf`, objdir `obj-perf`. Edit and build there; commit onto `prime` here with the patch recipe from AGENTS.md.
 - `~/tmp/ffperf-dev`: second clone, **the one with all the work**, one local commit per logical change; build it with `MOZCONFIG=/home/at/tmp/ffperf/mozconfig-dev` set. Logs: `~/tmp/ffperf/build-dev2.log`. `ffperf-src` is now only the baseline's objdir.
-- Subagents (the user said on 2026-12-25 that more Opus 5.6 subagents are fine where they get things done faster and no less accurately): brief in `~/tmp/ffperf/AGENT-BRIEF.md`; each has a reflinked copy of `ffperf-dev` in `~/tmp/ffperf-wk/NAME`, and `~/tmp/ffperf/wk NAME CMD` mounts it at `~/tmp/ffperf-dev` so that the objdir works. They commit there; review their commits, cherry-pick into `ffperf-dev`, then move them to `prime`. Started 2026-12-25 02:33: `stylo` (cascade data rebuilds, custom properties, querySelectorAll), `gccc` (GC marking, cycle collector), `xray` (Xrays, proxies, bindings), `parent` (session store, clones, SQLite, Sync), `alloc` (mozjemalloc, locks, Windows flags), `gfx` (WebRender, text), `layout` (reflow, unlanded upstream patches).
+- Subagents (the user said on 2026-12-25 that more Opus 5.6 subagents are fine where they get things done faster and no less accurately): brief in `~/tmp/ffperf/AGENT-BRIEF.md`; each has a reflinked copy of `ffperf-dev` in `~/tmp/ffperf-wk/NAME`, and `~/tmp/ffperf/wk NAME CMD` mounts it at `~/tmp/ffperf-dev` so that the objdir works. They commit there; review their commits, cherry-pick into `ffperf-dev`, then move them to `prime`. Started 2026-12-25 02:33: `stylo` (cascade data rebuilds, custom properties, querySelectorAll), `gccc` (GC marking, cycle collector), `xray` (Xrays, proxies, bindings), `parent` (session store, clones, SQLite, Sync), `alloc` (mozjemalloc, locks, Windows flags), `gfx` (WebRender, text), `layout` (reflow, unlanded upstream patches), `ext` (WebExtension APIs and browser chrome with thousands of tabs).
 - Benchmarks hold `flock ~/tmp/ffperf/bench.lock` and run on CPUs 0-7,16-23; builds and tests run on 8-15,24-31.
 - Profiling: `node bench/prof.mjs OUT.data BIN load PAGE` (see its first line), then `bench/incl.sh OUT.data "Isolated Web Co" N REGEX`. Only the baseline has frame pointers.
 - `~/tmp/ffperf/env.bash CMD`: runs CMD with nixpkgs' Firefox toolchain (clang 23.1.6, rustc 1.99.1) and `~/tmp/ffperf/mozconfig` (opt, no LTO/PGO, `-g1`, `--enable-profiling`, tests on, haswell).
@@ -26,6 +26,20 @@ The user wants this file committed (2026-12-25) and said the websites listed so 
 - xclank is itself a 9950X3D. Pin benchmarks to one CCD: CPUs 0-7,16-23 or 8-15,24-31 (check which has the 96 MB with `/sys/devices/system/cpu/cpu0/cache/index3/size`).
 - Benchmark harness: `~/tmp/ffperf/bench/ab.mjs` (usage in its first line; `suites.mjs` has the suites, `lib.mjs` the BiDi driver and the profile with uBO, Dark Reader and userContent.css). Saved pages: `~/tmp/ffperf/pages/`.
 - Outside ideas: prompt `~/tmp/ffperf/ideas.prompt`, answers `astra.md` and `neon.json` (`jq -r .response`) there.
+
+## The raw capture, with callers (since 2026-12-25 02:45)
+
+The user's `.slp` file is decoded in `~/tmp/ffperf/slp/`: `python3 q.py` (usage without arguments) answers self, inclusive, callers, callees, tree and thread questions, `python3 jank.py parent|tab|PID MINMS` lists the longest stalls. Kernel symbols come from Microsoft's symbol server. The capture is private: only function names, times and counts may go into notes and commits.
+
+What it shows (987 s of CPU in 821 s; parent process 435 s, GPU process 113 s):
+
+- **Session store**: `IOUtils::WriteJSON` stringifies the whole session on the parent's main thread, about 500 ms per save every 15 s, 26 s in total; by far the worst stall of the UI (subagent `parent`). Workaround: `browser.sessionstore.interval`.
+- **Sync's tabs engine** uploaded all tabs 77 times, each time with a favicon lookup per tab (15 of the 27.5 s of the places.sqlite thread), about 0.3 s on the main thread, and 0.1 s in the payload trimming. Fixed in `ffperf-dev` ("Sync: remember the favicons...", "Sync: write large lists of open tabs less often", "payload: ...").
+- **Cycle collector**: 57.6 s, 18% of all tab main threads; in three processes about half of the main thread (subagent `gccc`).
+- **An extension** puts one huge value into IndexedDB about once a second: 21 s of cloning in the extension process, 33 s on the parent's IndexedDB IO thread (where `ComputeCrc32c` came from). Ask the user which extension it is.
+- **Extension API calls** answered by the parent: 27.5 s (subagent `ext`).
+- PeekMessage 28 s in the parent, mostly the kernel's message hooks (subagent `alloc`).
+- Layout, style and painting together are only about 10% of the tabs' main threads.
 
 ## THE USER'S OWN PROFILE (Superluminal, 13.5 min of real browsing on their Windows PGO build, all processes; screenshots received 2026-12-25 02:21). Use this to prioritize
 
