@@ -172,6 +172,9 @@ var gViewSourceUtils = {
     let sourceActor = this.getViewSourceActor(aBrowsingContext);
     if (sourceActor) {
       let data = await sourceActor.sendQuery("ViewSource:GetSelection", {});
+      if (!data?.URL.startsWith("view-source:data:")) {
+        return;
+      }
 
       let targetActor = this.getViewSourceActor(
         (await aGetBrowserFn()).browsingContext
