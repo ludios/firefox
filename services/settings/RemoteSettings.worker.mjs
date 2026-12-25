@@ -22,6 +22,8 @@ const Agent = {
   /**
    * Return the canonical JSON serialization of the specified records.
    * It has to match what is done on the server (See Kinto/kinto-signer).
+   * The records are serialized as they are given: callers have to pass the exact
+   * list that they store or read.
    *
    * @param {string} bucket
    * @param {string} collection
@@ -31,23 +33,12 @@ const Agent = {
    */
   async canonicalStringify(bucket, collection, records, timestamp) {
     // Sort list by record id.
-    let allRecords = records.sort((a, b) => {
+    const allRecords = records.sort((a, b) => {
       if (a.id < b.id) {
         return -1;
       }
       return a.id > b.id ? 1 : 0;
     });
-    // All existing records are replaced by the version from the server
-    // and deleted records are removed.
-    for (let i = 0; i < allRecords.length /* no increment! */; ) {
-      const rec = allRecords[i];
-      const next = allRecords[i + 1];
-      if ((next && rec.id === next.id) || rec.deleted) {
-        allRecords.splice(i, 1); // remove local record
-      } else {
-        i++;
-      }
-    }
     const toSerialize = {
       collection: `${bucket}/${collection}`,
       last_modified: "" + timestamp,

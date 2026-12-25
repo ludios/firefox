@@ -301,13 +301,14 @@ function remoteSettingsFunction() {
           continue;
         }
 
-        const { metadata, timestamp, changes: records } = changeset;
+        const { metadata, timestamp, changes } = changeset;
 
         const signerName = SIGNERS_BY_BUCKET[bucket] || DEFAULT_SIGNER;
         const client = RemoteSettings(collection, {
           bucketName: bucket,
           signerName,
         });
+        const records = client._mergeChanges([], changes);
         if (client.verifySignature) {
           lazy.console.debug(
             `${identifier}: Verify signature of bundled changeset`

@@ -150,3 +150,60 @@ add_task(async function test_several_clients_wait_for_bundle() {
   );
 });
 add_task(clear_state);
+
+async function pullBundle(changesets) {
+  const backup = Utils.fetchChangesetsBundle;
+  Utils.fetchChangesetsBundle = async () => changesets;
+  try {
+    return await RemoteSettings.pullStartupBundle();
+  } finally {
+    Utils.fetchChangesetsBundle = backup;
+  }
+}
+
+function signedMetadata(bucket, id) {
+  return {
+    bucket,
+    id,
+    signatures: [{ signature: "abc", x5u: "data:text/plain;base64,pem" }],
+  };
+}
+
+add_task(async function test_signature_is_verified_over_the_stored_records() {
+  const c = RemoteSettings("duplicates");
+  c._verifier = {
+    asyncVerifyContentSignature: async serialized =>
+      serialized ==
+      '{"collection":"main/duplicates","data":[{"id":"a","last_modified":1}],"last_modified":"42"}',
+  };
+  const metadata = signedMetadata("main", "duplicates");
+  const signed = { id: "a", last_modified: 1 };
+
+  for (const changes of [
+    [signed, { id: "evil", v: "unsigned" }, { id: "evil", deleted: true }],
+    [{ id: "a", v: "unsigned" }, { ...signed, deleted: true }, signed],
+    [signed, { id: "a", v: "unsigned" }],
+  ]) {
+    await pullBundle([{ metadata, timestamp: 42, changes }]);
+    const stored = await c.db.list().catch(() => []);
+    Assert.ok(
+      !stored.some(r => r.v == "unsigned"),
+      `No unsigned record was stored (${JSON.stringify(stored)})`
+    );
+    await clear_state();
+  }
+
+  Assert.deepEqual(
+    await pullBundle([
+      {
+        metadata,
+        timestamp: 42,
+        changes: [signed, { id: "b", last_modified: 2, deleted: true }],
+      },
+    ]),
+    ["main/duplicates"],
+    "Tombstones are applied before the signature is verified"
+  );
+  Assert.deepEqual(await c.db.list(), [signed]);
+});
+add_task(clear_state);

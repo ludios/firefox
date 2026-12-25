@@ -37,6 +37,24 @@ add_task(async function test_canonical_does_not_merge_ids_of_different_types() {
   );
 });
 
+add_task(async function test_canonicaljson_serializes_all_given_records() {
+  const serialized = await RemoteSettingsWorker.canonicalStringify(
+    "main",
+    "foo",
+    [
+      { id: "2", title: "title 2" },
+      { id: "1", title: "title 1" },
+      { id: "2", deleted: true },
+    ],
+    42
+  );
+
+  Assert.equal(
+    serialized,
+    '{"collection":"main/foo","data":[{"id":"1","title":"title 1"},{"id":"2","title":"title 2"},{"deleted":true,"id":"2"}],"last_modified":"42"}'
+  );
+});
+
 add_task(async function test_import_json_dump_into_idb() {
   if (IS_ANDROID) {
     // Skip test: we don't ship remote settings dumps on Android (see package-manifest).
