@@ -6,6 +6,7 @@ import os
 import unittest
 from shutil import rmtree
 from tempfile import mkdtemp
+from unittest import mock
 
 from mozfile.mozfile import NamedTemporaryFile
 from mozunit import main
@@ -140,6 +141,22 @@ class TestMozconfigLoader(unittest.TestCase):
             result = loader.read_mozconfig(mozconfig.name)
 
             self.assertEqual(result["topobjdir"], "%s/some-objdir" % loader.topsrcdir)
+
+    def test_read_objdir_of_instrumented_builds(self):
+        """The builds that MOZ_PGO=1 makes first have their own objdirs."""
+        with NamedTemporaryFile(mode="w") as mozconfig:
+            mozconfig.write("mk_add_options MOZ_OBJDIR=/foo/bar\n")
+            mozconfig.flush()
+
+            for variable, value, objdir in (
+                ("MOZ_PROFILE_GENERATE", "1", "/foo/bar/instrumented"),
+                ("MOZ_PROFILE_GENERATE", "cross", "/foo/bar/instrumented"),
+                ("MOZ_CS_PROFILE_GENERATE", "cross", "/foo/bar/instrumented-cs"),
+                ("MOZ_PROFILE_USE", "cross", "/foo/bar"),
+            ):
+                with mock.patch.dict(os.environ, {variable: value}):
+                    result = self.get_loader().read_mozconfig(mozconfig.name)
+                    self.assertEqual(result["topobjdir"], objdir)
 
     def test_read_new_variables(self):
         """New variables declared in mozconfig file are detected."""

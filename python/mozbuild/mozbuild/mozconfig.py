@@ -259,14 +259,16 @@ class MozconfigLoader:
 
             if name == "MOZ_OBJDIR":
                 result["topobjdir"] = value
-                if parsed["env_before"].get("MOZ_PROFILE_GENERATE") == "1":
-                    # If MOZ_OBJDIR is specified in the mozconfig, we need to
-                    # make sure that the '/instrumented' directory gets appended
-                    # for the first build to avoid an objdir mismatch when
-                    # running 'mach package' on Windows.
-                    result["topobjdir"] = mozpath.join(
-                        result["topobjdir"], "instrumented"
-                    )
+                # If MOZ_OBJDIR is specified in the mozconfig, we need to
+                # make sure that the directory of the instrumented build gets
+                # appended to avoid an objdir mismatch when running
+                # 'mach package' on Windows.
+                for variable, directory in (
+                    ("MOZ_PROFILE_GENERATE", "instrumented"),
+                    ("MOZ_CS_PROFILE_GENERATE", "instrumented-cs"),
+                ):
+                    if parsed["env_before"].get(variable):
+                        result["topobjdir"] = mozpath.join(value, directory)
                 continue
 
             result["make_extra"].append(o)
