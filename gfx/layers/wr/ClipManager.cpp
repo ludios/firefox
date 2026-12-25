@@ -7,6 +7,7 @@
 #include "DisplayItemClipChain.h"
 #include "FrameMetrics.h"
 #include "UnitTransforms.h"
+#include "mozilla/ReverseIterator.h"
 #include "mozilla/ScrollContainerFrame.h"
 #include "mozilla/StaticPrefs_apz.h"
 #include "mozilla/dom/Document.h"
@@ -26,18 +27,10 @@ namespace mozilla::layers {
 ClipManager::ClipManager() : mManager(nullptr), mBuilder(nullptr) {}
 
 void ClipManager::PushCacheScope() {
-  if (mCacheStackTop < mCacheStack.size()) {
-    mCacheStack[mCacheStackTop].clear();
-  } else {
-    mCacheStack.emplace_back();
-  }
-  mCacheStackTop++;
+  mCacheScopes.AppendElement(mNextCacheScope++);
 }
 
-void ClipManager::PopCacheScope() {
-  MOZ_ASSERT(mCacheStackTop > 0);
-  mCacheStackTop--;
-}
+void ClipManager::PopCacheScope() { mCacheScopes.RemoveLastElement(); }
 
 void ClipManager::BeginBuild(WebRenderLayerManager* aManager,
                              wr::DisplayListBuilder& aBuilder) {
@@ -45,19 +38,22 @@ void ClipManager::BeginBuild(WebRenderLayerManager* aManager,
   mManager = aManager;
   MOZ_ASSERT(!mBuilder);
   mBuilder = &aBuilder;
-  MOZ_ASSERT(mCacheStackTop == 0);
+  MOZ_ASSERT(mCacheScopes.IsEmpty());
+  MOZ_ASSERT(mClipCache.empty());
+  mNextCacheScope = 0;
   PushCacheScope();
-  MOZ_ASSERT(mASROverride.empty());
-  MOZ_ASSERT(mItemClipStack.empty());
+  MOZ_ASSERT(mASROverrides.IsEmpty());
+  MOZ_ASSERT(mItemClipStack.IsEmpty());
 }
 
 void ClipManager::EndBuild() {
   mBuilder = nullptr;
   mManager = nullptr;
   PopCacheScope();
-  MOZ_ASSERT(mCacheStackTop == 0);
-  MOZ_ASSERT(mASROverride.empty());
-  MOZ_ASSERT(mItemClipStack.empty());
+  mClipCache.clear();
+  MOZ_ASSERT(mCacheScopes.IsEmpty());
+  MOZ_ASSERT(mASROverrides.IsEmpty());
+  MOZ_ASSERT(mItemClipStack.IsEmpty());
 }
 
 void ClipManager::BeginList(const StackingContextHelper& aStackingContext) {
@@ -66,8 +62,8 @@ void ClipManager::BeginList(const StackingContextHelper& aStackingContext) {
            aStackingContext.ReferenceFrameId().isSome());
 
   ItemClips clips(nullptr, nullptr, 0);
-  if (!mItemClipStack.empty()) {
-    clips = mItemClipStack.top();
+  if (!mItemClipStack.IsEmpty()) {
+    clips = mItemClipStack.LastElement();
   }
 
   if (aStackingContext.AffectsClipPositioning()) {
@@ -87,20 +83,21 @@ void ClipManager::BeginList(const StackingContextHelper& aStackingContext) {
            clips.mChain, clips.mASR, clips.mScrollId.id,
            clips.mClipChainId.valueOr(wr::WrClipChainId{0}).id);
 
-  mItemClipStack.push(clips);
+  mItemClipStack.AppendElement(clips);
 }
 
 void ClipManager::EndList(const StackingContextHelper& aStackingContext) {
-  MOZ_ASSERT(!mItemClipStack.empty());
+  MOZ_ASSERT(!mItemClipStack.IsEmpty());
 
   CLIP_LOG("end list %p\n", &aStackingContext);
 
-  mItemClipStack.pop();
+  mItemClipStack.RemoveLastElement();
 
   if (aStackingContext.AffectsClipPositioning()) {
     if (aStackingContext.ReferenceFrameId()) {
-      PopOverrideForASR(mItemClipStack.empty() ? nullptr
-                                               : mItemClipStack.top().mASR);
+      PopOverrideForASR(mItemClipStack.IsEmpty()
+                            ? nullptr
+                            : mItemClipStack.LastElement().mASR);
     } else {
       PopCacheScope();
     }
@@ -112,15 +109,14 @@ void ClipManager::PushOverrideForASR(const ActiveScrolledRoot* aASR,
   wr::WrSpatialId space = GetSpatialId(aASR);
 
   CLIP_LOG("Pushing %p override %zu -> %zu\n", aASR, space.id, aSpatialId.id);
-  auto it = mASROverride.insert({space, std::stack<wr::WrSpatialId>()});
-  it.first->second.push(aSpatialId);
+  mASROverrides.AppendElement(ASROverride{space, aSpatialId});
 
   // Start a new cache
   PushCacheScope();
 
   // Fix up our cached item clip if needed.
-  if (!mItemClipStack.empty()) {
-    auto& top = mItemClipStack.top();
+  if (!mItemClipStack.IsEmpty()) {
+    auto& top = mItemClipStack.LastElement();
     if (top.mASR == aASR) {
       top.mScrollId = aSpatialId;
       top.mClipChainId.reset();
@@ -132,39 +128,36 @@ void ClipManager::PopOverrideForASR(const ActiveScrolledRoot* aASR) {
   PopCacheScope();
 
   wr::WrSpatialId space = GetSpatialId(aASR);
-  auto it = mASROverride.find(space);
-  if (it == mASROverride.end()) {
+  size_t i = mASROverrides.Length();
+  while (i > 0 && mASROverrides[i - 1].mSpace != space) {
+    i--;
+  }
+  if (i == 0) {
     MOZ_ASSERT_UNREACHABLE("Push/PopOverrideForASR should be balanced");
   } else {
     CLIP_LOG("Popping %p override %zu -> %zu\n", aASR, space.id,
-             it->second.top().id);
-    it->second.pop();
+             mASROverrides[i - 1].mOverride.id);
+    mASROverrides.RemoveElementAt(i - 1);
   }
 
-  if (!mItemClipStack.empty()) {
-    auto& top = mItemClipStack.top();
+  if (!mItemClipStack.IsEmpty()) {
+    auto& top = mItemClipStack.LastElement();
     if (top.mASR == aASR) {
-      top.mScrollId = (it == mASROverride.end() || it->second.empty())
-                          ? space
-                          : it->second.top();
+      top.mScrollId = SpatialIdAfterOverride(space);
       top.mClipChainId.reset();
     }
-  }
-
-  if (it != mASROverride.end() && it->second.empty()) {
-    mASROverride.erase(it);
   }
 }
 
 wr::WrSpatialId ClipManager::SpatialIdAfterOverride(
     const wr::WrSpatialId& aSpatialId) {
-  auto it = mASROverride.find(aSpatialId);
-  if (it == mASROverride.end()) {
-    return aSpatialId;
+  for (const auto& entry : Reversed(mASROverrides)) {
+    if (entry.mSpace == aSpatialId) {
+      CLIP_LOG("Overriding %zu with %zu\n", aSpatialId.id, entry.mOverride.id);
+      return entry.mOverride;
+    }
   }
-  MOZ_ASSERT(!it->second.empty());
-  CLIP_LOG("Overriding %zu with %zu\n", aSpatialId.id, it->second.top().id);
-  return it->second.top();
+  return aSpatialId;
 }
 
 wr::WrSpaceAndClipChain ClipManager::SwitchItem(nsDisplayListBuilder* aBuilder,
@@ -209,8 +202,8 @@ wr::WrSpaceAndClipChain ClipManager::SwitchItem(nsDisplayListBuilder* aBuilder,
   }();
 
   ItemClips clips(asr, clip, auPerDevPixel);
-  MOZ_ASSERT(!mItemClipStack.empty());
-  if (clips.HasSameInputs(mItemClipStack.top())) {
+  MOZ_ASSERT(!mItemClipStack.IsEmpty());
+  if (clips.HasSameInputs(mItemClipStack.LastElement())) {
     // Early-exit because if the clips are the same as aItem's previous sibling,
     // then we don't need to do do the work of popping the old stuff and then
     // pushing it right back on for the new item. Note that if aItem doesn't
@@ -218,7 +211,7 @@ wr::WrSpaceAndClipChain ClipManager::SwitchItem(nsDisplayListBuilder* aBuilder,
     // just before this, which will have pushed a ItemClips(nullptr, nullptr)
     // onto mItemClipStack, so the HasSameInputs check should return false.
     CLIP_LOG("\tearly-exit for %p\n", aItem);
-    auto& clips = mItemClipStack.top();
+    auto& clips = mItemClipStack.LastElement();
     if (!clips.mClipChainId && clips.mChain) {
       clips.mClipChainId =
           DefineClipChain(clips.mChain, clips.mAppUnitsPerDevPixel);
@@ -230,7 +223,7 @@ wr::WrSpaceAndClipChain ClipManager::SwitchItem(nsDisplayListBuilder* aBuilder,
 
   // Pop aItem's previous sibling's stuff from mBuilder in preparation for
   // pushing aItem's stuff.
-  mItemClipStack.pop();
+  mItemClipStack.RemoveLastElement();
 
   // There are up to three ASR chains here that we need to be fully defined:
   //  1. The ASR chain pointed to by |asr|
@@ -271,7 +264,7 @@ wr::WrSpaceAndClipChain ClipManager::SwitchItem(nsDisplayListBuilder* aBuilder,
            clips.mChain, clips.mASR, spaceAndClipChain.space.id,
            spaceAndClipChain.clip_chain);
 
-  mItemClipStack.push(clips);
+  mItemClipStack.AppendElement(clips);
 
   CLIP_LOG("done setup for %p\n", aItem);
   return spaceAndClipChain;
@@ -655,26 +648,25 @@ Maybe<wr::WrSpatialId> ClipManager::DefineSpatialNodes(
 
 Maybe<wr::WrClipChainId> ClipManager::DefineClipChain(
     const DisplayItemClipChain* aChain, int32_t aAppUnitsPerDevPixel) {
-  MOZ_ASSERT(mCacheStackTop > 0);
   if (!aChain) {
     return Nothing();
   }
 
-  ClipIdMap& cache = mCacheStack[mCacheStackTop - 1];
   MOZ_DIAGNOSTIC_ASSERT(aChain->mOnStack || !aChain->mASR ||
                         aChain->mASR->mFrame);
 
-  if (auto iter = cache.find(aChain); iter != cache.end()) {
+  const ClipCacheKey key{aChain, mCacheScopes.LastElement()};
+  if (auto entry = mClipCache.lookup(key)) {
     // Found it in the currently-active cache, so just use the id we have for
     // it.
     CLIP_LOG("cache[%p] => hit\n", aChain);
-    return iter->second.mWrChainID;
+    return entry->value();
   }
 
   const auto parentChain =
       DefineClipChain(aChain->mParent, aAppUnitsPerDevPixel);
   if (!aChain->mClip.HasClip()) {
-    cache[aChain] = {parentChain};
+    MOZ_ALWAYS_TRUE(mClipCache.putNew(key, parentChain));
     // This item in the chain is a no-op, skip over it
     return parentChain;
   }
@@ -701,14 +693,14 @@ Maybe<wr::WrClipChainId> ClipManager::DefineClipChain(
     clipChainClipIds.AppendElement(complexClipId);
   }
   auto id = Some(mBuilder->DefineClipChain(clipChainClipIds, parentChain));
-  cache[aChain] = {id};
+  MOZ_ALWAYS_TRUE(mClipCache.putNew(key, id));
   return id;
 }
 
 ClipManager::~ClipManager() {
   MOZ_ASSERT(!mBuilder);
-  MOZ_ASSERT(mCacheStackTop == 0);
-  MOZ_ASSERT(mItemClipStack.empty());
+  MOZ_ASSERT(mCacheScopes.IsEmpty());
+  MOZ_ASSERT(mItemClipStack.IsEmpty());
 }
 
 ClipManager::ItemClips::ItemClips(const ActiveScrolledRoot* aASR,
