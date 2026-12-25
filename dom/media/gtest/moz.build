@@ -152,6 +152,12 @@ if CONFIG["OS_TARGET"] != "Android":
         "TestSpeechModelMapping.cpp",
     ]
 
+if CONFIG["OS_TARGET"] == "Linux" and not CONFIG["MOZ_FFVPX_AUDIOONLY"]:
+    # Not in UNIFIED_SOURCES: it includes a header of ffvpx.
+    SOURCES += [
+        "TestFFVPXAV1TileGroups.cpp",
+    ]
+
 if CONFIG["MOZ_APPLEMEDIA"]:
     LOCAL_INCLUDES += [
         "/dom/media/platforms/apple",

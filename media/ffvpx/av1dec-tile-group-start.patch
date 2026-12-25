@@ -1,0 +1,36 @@
+diff --git a/media/ffvpx/libavcodec/av1dec.c b/media/ffvpx/libavcodec/av1dec.c
+index 34ddda9a3588..d34e4e968686 100644
+--- a/media/ffvpx/libavcodec/av1dec.c
++++ b/media/ffvpx/libavcodec/av1dec.c
+@@ -421,6 +421,7 @@ static int init_tile_data(AV1DecContext *s)
+         }
+     }
+     s->tile_num = cur_tile_num;
++    s->next_tile = 0;
+ 
+     return 0;
+ }
+@@ -440,6 +441,11 @@ static int get_tiles_info(AVCodecContext *avctx, const AV1RawTileGroup *tile_gro
+     if (tile_group->tg_end >= s->raw_frame_header->tile_cols * s->raw_frame_header->tile_rows)
+         return AVERROR_INVALIDDATA;
+ 
++    // Without this, a frame with missing tiles would be output.
++    if (tile_group->tg_start != s->next_tile)
++        return AVERROR_INVALIDDATA;
++    s->next_tile = tile_group->tg_end + 1;
++
+     for (tile_num = tile_group->tg_start; tile_num <= tile_group->tg_end; tile_num++) {
+         tile_row = tile_num / s->raw_frame_header->tile_cols;
+         tile_col = tile_num % s->raw_frame_header->tile_cols;
+diff --git a/media/ffvpx/libavcodec/av1dec.h b/media/ffvpx/libavcodec/av1dec.h
+index 10c807f73f98..3cb6c4533ddc 100644
+--- a/media/ffvpx/libavcodec/av1dec.h
++++ b/media/ffvpx/libavcodec/av1dec.h
+@@ -106,6 +106,7 @@ typedef struct AV1DecContext {
+     AVFifo *itut_t35_fifo;
+ 
+     uint16_t tile_num;
++    uint16_t next_tile;    ///< tg_start of the next tile group of the frame.
+     uint16_t tg_start;
+     uint16_t tg_end;
+ 

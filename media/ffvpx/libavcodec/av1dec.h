@@ -106,6 +106,7 @@ typedef struct AV1DecContext {
     AVFifo *itut_t35_fifo;
 
     uint16_t tile_num;
+    uint16_t next_tile;    ///< tg_start of the next tile group of the frame.
     uint16_t tg_start;
     uint16_t tg_end;
 

@@ -421,6 +421,7 @@ static int init_tile_data(AV1DecContext *s)
         }
     }
     s->tile_num = cur_tile_num;
+    s->next_tile = 0;
 
     return 0;
 }
@@ -439,6 +440,11 @@ static int get_tiles_info(AVCodecContext *avctx, const AV1RawTileGroup *tile_gro
 
     if (tile_group->tg_end >= s->raw_frame_header->tile_cols * s->raw_frame_header->tile_rows)
         return AVERROR_INVALIDDATA;
+
+    // Without this, a frame with missing tiles would be output.
+    if (tile_group->tg_start != s->next_tile)
+        return AVERROR_INVALIDDATA;
+    s->next_tile = tile_group->tg_end + 1;
 
     for (tile_num = tile_group->tg_start; tile_num <= tile_group->tg_end; tile_num++) {
         tile_row = tile_num / s->raw_frame_header->tile_cols;
