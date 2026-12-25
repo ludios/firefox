@@ -991,8 +991,13 @@ HRESULT
 MFTEncoder::CreateInputSample(RefPtr<IMFSample>* aSample, size_t aSize) {
   MOZ_ASSERT(mscom::IsCurrentThreadMTA());
 
+  CheckedInt<DWORD> size(aSize);
+  if (!size.isValid()) {
+    return E_INVALIDARG;
+  }
+
   return CreateSample(
-      aSample, aSize,
+      aSample, size.value(),
       mInputStreamInfo.cbAlignment > 0 ? mInputStreamInfo.cbAlignment - 1 : 0);
 }
 
