@@ -389,6 +389,32 @@ add_task(async function test_multiple_match_longest_prefix() {
   equal(find("/abc/d/efgh").id, ttABCD.id, "/abc/d/efgh matches /abc/d/");
 }).skip(); // TODO bug 2000948
 
+add_task(async function test_scope_of_other_site() {
+  const registry = createInMemoryRegistry();
+  const url = Services.io.newURI("https://example.com/app/page");
+  const otherUrl = Services.io.newURI("https://example.org/");
+
+  let tt = createTaskbarTab(registry, url, 0, {
+    manifest: { scope: otherUrl.spec },
+  });
+  deepEqual(
+    tt.scopes,
+    [{ hostname: "example.com" }],
+    "The scope of another site is ignored."
+  );
+  equal(registry.findTaskbarTab(otherUrl, 0), null, "No match for that site.");
+  registry.removeTaskbarTab(tt.id);
+
+  tt = createTaskbarTab(registry, url, 0, {
+    manifest: { scope: "https://example.com/app/" },
+  });
+  deepEqual(
+    tt.scopes,
+    [{ hostname: "example.com", prefix: "/app/" }],
+    "The scope of the same site is used."
+  );
+});
+
 add_task(async function test_empty_manifest_name_falls_back() {
   const registry = createInMemoryRegistry();
   const url = Services.io.newURI("https://play.example.com/discover");

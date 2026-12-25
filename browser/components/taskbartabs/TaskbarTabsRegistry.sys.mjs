@@ -215,23 +215,21 @@ export class TaskbarTabsRegistry {
       };
     }
 
+    // We don't trust the URLs passed in from the manifest - re-parse them.
+    const url = URL.fromURI(aUri);
     let scope = { hostname: aUri.host };
-    if ("scope" in manifest) {
+    const manifestScope = parseSameOriginUrlFromManifest(manifest.scope, url);
+    if (manifestScope) {
       // Note: manifest.scope will not be set unless the start_url is
       // within scope. As such, this scope always contains the start_url.
       // If a manifest is used but there isn't a scope, it uses the parent
       // of the start_url; e.g. '/a/b/c.html' --> '/a/b'.
-      const scopeUri = Services.io.newURI(manifest.scope);
-      scope = {
-        hostname: scopeUri.host,
-        prefix: scopeUri.filePath,
-      };
+      scope.prefix = manifestScope.pathname;
     }
 
-    // We don't trust the url passed in from the manifest - re-parse it.
     const manifestStartUrl = parseSameOriginUrlFromManifest(
       manifest.start_url,
-      URL.fromURI(aUri)
+      url
     );
     let startUrl;
     if (manifestStartUrl) {
