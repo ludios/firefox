@@ -1405,12 +1405,15 @@ bool XrayTraits::getExpandoObject(JSContext* cx, HandleObject target,
                                   MutableHandleObject expandoObject) {
   // Return early if no expando object has ever been attached, which is
   // usually the case.
+  bool isExclusive = CompartmentHasExclusiveExpandos(consumer);
+  if (isExclusive && !GetCachedXrayExpando(consumer)) {
+    return true;
+  }
   JSObject* chain = getExpandoChain(target);
   if (!chain) {
     return true;
   }
 
-  bool isExclusive = CompartmentHasExclusiveExpandos(consumer);
   return getExpandoObjectInternal(cx, chain, isExclusive ? consumer : nullptr,
                                   WrapperPrincipal(consumer), expandoObject);
 }
