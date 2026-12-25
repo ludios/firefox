@@ -38,6 +38,7 @@
 #include "nsDirectoryServiceDefs.h"
 #include "nsDirectoryServiceUtils.h"
 #include "nsHashKeys.h"
+#include "nsICryptoHash.h"
 #include "nsIDirectoryEnumerator.h"
 #include "nsIFile.h"
 #include "nsIObserverService.h"
@@ -1472,6 +1473,8 @@ nsresult WriteToFile(nsIFile* aPath, const nsACString& aFileName,
   return NS_OK;
 }
 
+constexpr uint32_t kMaxOriginLength = 4096;
+
 static nsresult ReadFromFile(nsIFile* aPath, const nsACString& aFileName,
                              nsACString& aOutData, int32_t aMaxLength) {
   nsCOMPtr<nsIFile> path;
@@ -1532,6 +1535,42 @@ GeckoMediaPluginServiceParent::IsPersistentStorageAllowed(
   return NS_OK;
 }
 
+static nsresult HashOriginPair(const nsACString& aOriginPair,
+                               nsACString& aOutHash) {
+  nsCOMPtr<nsICryptoHash> hasher;
+  nsresult rv = NS_NewCryptoHash(nsICryptoHash::SHA256, getter_AddRefs(hasher));
+  NS_ENSURE_SUCCESS(rv, rv);
+  rv = hasher->Update(reinterpret_cast<const uint8_t*>(aOriginPair.Data()),
+                      aOriginPair.Length());
+  NS_ENSURE_SUCCESS(rv, rv);
+  nsAutoCString digest;
+  rv = hasher->Finish(false, digest);
+  NS_ENSURE_SUCCESS(rv, rv);
+  // 128 bits are enough, and leave room for the length limit of paths on
+  // Windows.
+  aOutHash = ToHexString(reinterpret_cast<const uint8_t*>(digest.Data()), 16);
+  return NS_OK;
+}
+
+static bool IsNodeIdDirOf(nsIFile* aPath, const nsACString& aOrigin,
+                          const nsACString& aTopLevelOrigin) {
+  nsCOMPtr<nsIFile> saltFile;
+  bool exists = false;
+  if (NS_FAILED(aPath->Clone(getter_AddRefs(saltFile))) ||
+      NS_FAILED(saltFile->AppendNative("salt"_ns)) ||
+      NS_FAILED(saltFile->Exists(&exists)) || !exists) {
+    return false;
+  }
+  nsAutoCString origin;
+  nsAutoCString topLevelOrigin;
+  return NS_SUCCEEDED(
+             ReadFromFile(aPath, "origin"_ns, origin, kMaxOriginLength)) &&
+         origin == aOrigin &&
+         NS_SUCCEEDED(ReadFromFile(aPath, "topLevelOrigin"_ns, topLevelOrigin,
+                                   kMaxOriginLength)) &&
+         topLevelOrigin == aTopLevelOrigin;
+}
+
 nsresult GeckoMediaPluginServiceParent::GetNodeId(
     const nsAString& aOrigin, const nsAString& aTopLevelOrigin,
     const nsAString& aGMPName, nsACString& aOutId) {
@@ -1559,15 +1598,17 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
     return NS_OK;
   }
 
-  const uint32_t hash =
-      AddToHash(HashString(aOrigin), HashString(aTopLevelOrigin));
+  const NS_ConvertUTF16toUTF8 origin(aOrigin);
+  const NS_ConvertUTF16toUTF8 topLevelOrigin(aTopLevelOrigin);
+  const nsCString originPair = origin + "\n"_ns + topLevelOrigin;
 
-  if (OriginAttributes::IsPrivateBrowsing(NS_ConvertUTF16toUTF8(aOrigin))) {
+  if (OriginAttributes::IsPrivateBrowsing(origin)) {
     // For PB mode, we store the node id, indexed by the origin pair and GMP
     // name, so that if the same origin pair is opened for the same GMP in this
     // session, it gets the same node id.
-    const uint32_t pbHash = AddToHash(HashString(aGMPName), hash);
-    return mTempNodeIds.WithEntryHandle(pbHash, [&](auto&& entry) {
+    const nsCString pbKey =
+        NS_ConvertUTF16toUTF8(aGMPName) + "\n"_ns + originPair;
+    return mTempNodeIds.WithEntryHandle(pbKey, [&](auto&& entry) {
       if (!entry) {
         // No salt stored, generate and temporarily store some for this id.
         nsAutoCString newSalt;
@@ -1606,13 +1647,34 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
     return rv;
   }
 
-  nsAutoCString hashStr;
-  hashStr.AppendInt((int64_t)hash);
-
-  // $profileDir/gmp/$platform/$gmpName/id/$hash
-  rv = path->AppendNative(hashStr);
+  // Older versions named the directory by a 32-bit hash, which two sites can
+  // share.
+  nsAutoCString legacyHash;
+  legacyHash.AppendInt(
+      (int64_t)AddToHash(HashString(aOrigin), HashString(aTopLevelOrigin)));
+  nsCOMPtr<nsIFile> legacyPath;
+  rv = path->Clone(getter_AddRefs(legacyPath));
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
+  }
+  rv = legacyPath->AppendNative(legacyHash);
+  if (NS_WARN_IF(NS_FAILED(rv))) {
+    return rv;
+  }
+
+  // $profileDir/gmp/$platform/$gmpName/id/$hash
+  if (IsNodeIdDirOf(legacyPath, origin, topLevelOrigin)) {
+    path = std::move(legacyPath);
+  } else {
+    nsAutoCString hash;
+    rv = HashOriginPair(originPair, hash);
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
+    }
+    rv = path->AppendNative(hash);
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
+    }
   }
 
   rv = path->Create(nsIFile::DIRECTORY_TYPE, 0700);
@@ -1680,14 +1742,13 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
     }
 
     // $profileDir/gmp/$platform/$gmpName/id/$hash/origin
-    rv = WriteToFile(path, "origin"_ns, NS_ConvertUTF16toUTF8(aOrigin));
+    rv = WriteToFile(path, "origin"_ns, origin);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
 
     // $profileDir/gmp/$platform/$gmpName/id/$hash/topLevelOrigin
-    rv = WriteToFile(path, "topLevelOrigin"_ns,
-                     NS_ConvertUTF16toUTF8(aTopLevelOrigin));
+    rv = WriteToFile(path, "topLevelOrigin"_ns, topLevelOrigin);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
@@ -2041,8 +2102,6 @@ static bool ExtractHostName(const nsACString& aOrigin, nsACString& aOutData) {
   aOutData.Assign(host);
   return true;
 }
-
-constexpr uint32_t kMaxOriginLength = 4096;
 
 constexpr std::array<nsLiteralCString, 2> kFileNames = {"origin"_ns,
                                                         "topLevelOrigin"_ns};

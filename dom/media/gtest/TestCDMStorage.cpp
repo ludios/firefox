@@ -377,6 +377,66 @@ class CDMStorageTest {
     SetFinished();
   }
 
+  void TestGetNodeIdWithCollidingHashes() {
+    AssertIsOnGMPThread();
+    EXPECT_TRUE(IsCDMStorageIsEmpty());
+
+    const auto hash = [](const nsAString& aOrigin) {
+      return AddToHash(HashString(aOrigin), HashString(aOrigin));
+    };
+
+    const nsString pbOrigin1 = u"https://site78524.example"_ns;
+    const nsString pbOrigin2 = u"https://site143777.example"_ns;
+    EXPECT_EQ(hash(pbOrigin1 + u"^privateBrowsingId=1"_ns),
+              hash(pbOrigin2 + u"^privateBrowsingId=1"_ns));
+    EXPECT_NE(GetNodeId(pbOrigin1, pbOrigin1, true),
+              GetNodeId(pbOrigin2, pbOrigin2, true));
+
+    const nsString origin1 = u"https://site8254.example"_ns;
+    const nsString origin2 = u"https://site24756.example"_ns;
+    const uint32_t legacyHash = hash(origin1);
+    EXPECT_EQ(legacyHash, hash(origin2));
+    EXPECT_NE(GetNodeId(origin1, origin1, false),
+              GetNodeId(origin2, origin2, false));
+
+    nsCOMPtr<nsIThread> thread(GetGMPThread());
+    ClearCDMStorage(NewRunnableMethod<uint32_t>(
+                        "CDMStorageTest::TestLegacyNodeIdDir", this,
+                        &CDMStorageTest::TestLegacyNodeIdDir, legacyHash),
+                    thread);
+  }
+
+  void TestLegacyNodeIdDir(uint32_t aLegacyHash) {
+    EXPECT_TRUE(IsCDMStorageIsEmpty());
+    const nsString origin1 = u"https://site8254.example"_ns;
+    const nsString origin2 = u"https://site24756.example"_ns;
+
+    // $profileDir/gmp/$platform/gmp-fake/id/$hash
+    RefPtr<GeckoMediaPluginServiceParent> service =
+        GeckoMediaPluginServiceParent::GetSingleton();
+    nsCOMPtr<nsIFile> path;
+    EXPECT_NS_SUCCEEDED(service->GetStorageDir(getter_AddRefs(path)));
+    EXPECT_NS_SUCCEEDED(path->Append(u"gmp-fake"_ns));
+    EXPECT_NS_SUCCEEDED(path->Append(u"id"_ns));
+    nsAutoString name;
+    name.AppendInt(static_cast<int64_t>(aLegacyHash));
+    EXPECT_NS_SUCCEEDED(path->Append(name));
+    EXPECT_NS_SUCCEEDED(path->Create(nsIFile::DIRECTORY_TYPE, 0700));
+    const nsCString salt = "0123456789abcdef0123456789abcdef"_ns;
+    const NS_ConvertUTF16toUTF8 storedOrigin(origin1);
+    EXPECT_NS_SUCCEEDED(WriteToFile(path, "salt"_ns, salt));
+    EXPECT_NS_SUCCEEDED(WriteToFile(path, "origin"_ns, storedOrigin));
+    EXPECT_NS_SUCCEEDED(WriteToFile(path, "topLevelOrigin"_ns, storedOrigin));
+
+    EXPECT_EQ(GetNodeId(origin1, origin1, false), salt);
+    const nsCString nodeId2 = GetNodeId(origin2, origin2, false);
+    EXPECT_NE(nodeId2, salt);
+    EXPECT_EQ(GetNodeId(origin2, origin2, false), nodeId2);
+    EXPECT_EQ(GetNodeId(origin1, origin1, false), salt);
+
+    SetFinished();
+  }
+
   void CreateDecryptor(const nsAString& aOrigin,
                        const nsAString& aTopLevelOrigin, bool aInPBMode,
                        const nsCString& aUpdate) {
@@ -1330,6 +1390,12 @@ TEST(GeckoMediaPlugins, CDMStorageGetNodeId)
 {
   RefPtr<CDMStorageTest> runner = new CDMStorageTest();
   runner->DoTest(&CDMStorageTest::TestGetNodeId);
+}
+
+TEST(GeckoMediaPlugins, CDMStorageGetNodeIdWithCollidingHashes)
+{
+  RefPtr<CDMStorageTest> runner = new CDMStorageTest();
+  runner->DoTest(&CDMStorageTest::TestGetNodeIdWithCollidingHashes);
 }
 
 TEST(GeckoMediaPlugins, CDMStorageBasic)

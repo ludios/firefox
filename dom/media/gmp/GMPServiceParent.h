@@ -260,9 +260,9 @@ class GeckoMediaPluginServiceParent final
   // Set by InitStorage() on the main thread, readable from any thread.
   nsCOMPtr<nsIFile> mStorageBaseDir MOZ_GUARDED_BY(mMutex);
 
-  // Hashes of (origin,topLevelOrigin) to the node id for
+  // Maps the GMP name and the (origin,topLevelOrigin) pair to the node id for
   // non-persistent sessions.
-  nsClassHashtable<nsUint32HashKey, nsCString> mTempNodeIds;
+  nsClassHashtable<nsCStringHashKey, nsCString> mTempNodeIds;
 
   // Hashes node id to whether that node id is allowed to store data
   // persistently on disk.
