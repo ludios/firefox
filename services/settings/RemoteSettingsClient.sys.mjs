@@ -858,7 +858,6 @@ export class RemoteSettingsClient extends EventEmitter {
       let localRecords = hasLocalData
         ? (await this.db.list()).map(r => this._cleanLocalFields(r))
         : null;
-      const localMetadata = await this.db.getMetadata();
 
       // If there is no data currently in the collection, attempt to import
       // initial data from the application defaults.
@@ -883,6 +882,7 @@ export class RemoteSettingsClient extends EventEmitter {
           console.error(e);
         }
       }
+      const localMetadata = await this.db.getMetadata();
       let syncResult;
       try {
         // Is local timestamp up to date with the server?
@@ -899,18 +899,25 @@ export class RemoteSettingsClient extends EventEmitter {
               expectedTimestamp,
               expectedTimestamp
             ));
-            await this.db.importChanges(metadata);
-            // We don't bother validating the signature if the dump was just loaded. We do
-            // if the dump was loaded at some other point (eg. from .get()).
-            if (this.verifySignature && !importedFromDump.length) {
-              lazy.console.debug(
-                `${this.identifier} verify signature of local data`
-              );
+            lazy.console.debug(
+              `${this.identifier} verify signature of local data`
+            );
+            // Only store the metadata if its signature matches the local data,
+            // which would look corrupted otherwise.
+            try {
               await this.validateCollectionSignature(
                 localRecords,
                 collectionLastModified,
                 metadata
               );
+              await this.db.importChanges(metadata);
+            } catch (e) {
+              // We trust a dump that was just loaded, and still have to notify
+              // about its records.
+              if (!importedFromDump.length) {
+                throw e;
+              }
+              lazy.console.error(e);
             }
           }
 

@@ -818,6 +818,34 @@ add_task(
 );
 add_task(clear_state);
 
+add_task(
+  async function test_sync_does_not_store_invalid_metadata_of_loaded_dump() {
+    if (IS_ANDROID) {
+      // Skip test: we don't ship remote settings dumps on Android (see package-manifest).
+      return;
+    }
+    const backup = clientWithDump._verifier;
+    clientWithDump._verifier = {
+      asyncVerifyContentSignature: async () => false,
+    };
+    clientWithDump.verifySignature = true;
+    let received;
+    clientWithDump.on("sync", ({ data }) => (received = data));
+    const { timestamp } = await SharedUtils.loadJSONDump(
+      clientWithDump.bucketName,
+      clientWithDump.collectionName
+    );
+
+    await clientWithDump.maybeSync(timestamp, { loadDump: true });
+
+    equal(await clientWithDump.db.getLastModified(), timestamp);
+    equal(await clientWithDump.db.getMetadata(), null, "metadata is missing");
+    Assert.greater(received.created.length, 20, "dump records were notified");
+    clientWithDump._verifier = backup;
+  }
+);
+add_task(clear_state);
+
 add_task(async function test_sync_event_provides_information_about_records() {
   let eventData;
   client.on("sync", ({ data }) => (eventData = data));

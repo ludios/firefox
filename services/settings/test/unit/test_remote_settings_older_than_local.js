@@ -68,6 +68,15 @@ add_setup(() => {
         },
         changes: [{ id: "rid5", last_modified: 555 }],
       },
+    // Metadata with an invalid signature, when local data is up-to-date.
+    "/v1/buckets/main/collections/some-cid/changeset?_expected=666&_since=666":
+      {
+        timestamp: 666,
+        metadata: {
+          signatures: [{ signature: "bad", x5u: "data:text/plain;base64,pem" }],
+        },
+        changes: [],
+      },
     // A newer changeset with an invalid signature, also from scratch.
     "/v1/buckets/main/collections/some-cid/changeset?_expected=666&_since=333":
       {
@@ -321,6 +330,29 @@ add_task(
     Assert.deepEqual(
       (await client.db.list()).map(({ id }) => id),
       ["dumped"]
+    );
+  }
+);
+add_task(clear_state);
+
+add_task(
+  async function test_invalid_metadata_is_not_stored_if_data_is_up_to_date() {
+    // Eg. records loaded from a packaged dump.
+    await client.db.importChanges(null, 666, [
+      { id: "myid", last_modified: 1234 },
+    ]);
+
+    await Assert.rejects(
+      client.maybeSync(666),
+      RemoteSettingsClient.InvalidSignatureError,
+      "Sync fails because the signature is invalid"
+    );
+
+    Assert.equal(await client.db.getMetadata(), null);
+    Assert.equal(await client.db.getLastModified(), 666);
+    Assert.deepEqual(
+      (await client.db.list()).map(({ id }) => id),
+      ["myid"]
     );
   }
 );
