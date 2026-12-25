@@ -11,6 +11,7 @@
 
 ChromeUtils.defineESModuleGetters(this, {
   E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
+  getFailedURI: "moz-src:///toolkit/actors/NetErrorParent.sys.mjs",
 });
 
 // define a js object to implement nsITreeView
@@ -432,10 +433,11 @@ async function loadPageInfo(browsingContext, imageElement, browser) {
   browser = browser || window.opener.gBrowser.selectedBrowser;
   browsingContext = browsingContext || browser.browsingContext;
 
-  let actor = browsingContext.currentWindowGlobal.getActor("PageInfo");
+  let windowGlobal = browsingContext.currentWindowGlobal;
+  let actor = windowGlobal.getActor("PageInfo");
 
   let result = await actor.sendQuery("PageInfo:getData");
-  await onNonMediaPageInfoLoad(browsingContext, result, imageElement);
+  await onNonMediaPageInfoLoad(windowGlobal, result, imageElement);
 
   // Here, we are walking the frame tree via BrowsingContexts to collect all of the
   // media information for each frame
@@ -486,15 +488,15 @@ function createPreviewBrowserElement(browser, docInfo) {
  * onNonMediaPageInfoLoad is responsible for populating the page info
  * UI other than the media tab. This includes general, permissions, and security.
  */
-async function onNonMediaPageInfoLoad(
-  browsingContext,
-  pageInfoData,
-  imageInfo
-) {
+async function onNonMediaPageInfoLoad(windowGlobal, pageInfoData, imageInfo) {
+  let {
+    browsingContext,
+    documentURI: uri,
+    documentPrincipal: principal,
+  } = windowGlobal;
   let browser = browsingContext.top.embedderElement;
   const { docInfo, windowInfo } = pageInfoData;
-  let uri = Services.io.newURI(docInfo.documentURIObject.spec);
-  let principal = docInfo.principal;
+  docInfo.principal = principal;
   gDocInfo = docInfo;
 
   gImageElement = imageInfo;
@@ -517,11 +519,14 @@ async function onNonMediaPageInfoLoad(
     uri.spec.startsWith("about:certerror") ||
     uri.spec.startsWith("about:httpsonlyerror")
   ) {
-    uri = browser.currentURI;
-    principal = Services.scriptSecurityManager.createContentPrincipal(
-      uri,
-      browser.contentPrincipal.originAttributes
-    );
+    let failedURI = getFailedURI(windowGlobal);
+    if (failedURI) {
+      uri = failedURI;
+      principal = Services.scriptSecurityManager.createContentPrincipal(
+        uri,
+        principal.originAttributes
+      );
+    }
   }
   onLoadPermission(uri, principal);
   securityOnLoad(uri, windowInfo, browsingContext);

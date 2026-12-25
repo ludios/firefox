@@ -519,3 +519,33 @@ add_task(async function test_install_permission_container() {
   tab = null;
   await SpecialPowers.popPrefEnv();
 });
+
+// The page's process must not choose whose permissions are shown.
+add_task(async function test_forged_principal() {
+  await BrowserTestUtils.withNewTab(TEST_ORIGIN, async browser => {
+    await SpecialPowers.spawn(browser, [], () => {
+      let actor = content.windowGlobalChild.getActor("PageInfo");
+      let { receiveMessage } = actor;
+      actor.receiveMessage = async message => {
+        let data = await receiveMessage.call(actor, message);
+        if (data?.docInfo) {
+          let uri = Services.io.newURI("https://example.org/");
+          data.docInfo.documentURIObject = { spec: uri.spec };
+          data.docInfo.principal =
+            Services.scriptSecurityManager.createContentPrincipal(uri, {});
+        }
+        return data;
+      };
+    });
+
+    let pageInfo = BrowserCommands.pageInfo(TEST_ORIGIN, "permTab");
+    await BrowserTestUtils.waitForEvent(pageInfo, "load");
+    let hostText = pageInfo.document.getElementById("hostText");
+    await TestUtils.waitForCondition(
+      () => hostText.value,
+      "Waiting for a host"
+    );
+    is(hostText.value, TEST_ORIGIN, "The host is the one of the page");
+    pageInfo.close();
+  });
+});

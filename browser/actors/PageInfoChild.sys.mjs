@@ -95,14 +95,9 @@ export class PageInfoChild extends JSWindowActorChild {
     docInfo.contentType = document.contentType;
     docInfo.characterSet = document.characterSet;
     docInfo.lastModified = document.lastModified;
-    docInfo.principal = document.nodePrincipal;
     docInfo.cookieJarSettings = lazy.E10SUtils.serializeCookieJarSettings(
       document.cookieJarSettings
     );
-
-    let documentURIObject = {};
-    documentURIObject.spec = document.documentURIObject.spec;
-    docInfo.documentURIObject = documentURIObject;
 
     docInfo.isContentWindowPrivate =
       lazy.PrivateBrowsingUtils.isContentWindowPrivate(document.documentGlobal);
