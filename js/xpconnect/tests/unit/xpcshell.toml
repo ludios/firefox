@@ -437,6 +437,9 @@ skip-if = [
 
 ["test_xray_SavedFrame.js"]
 
+["test_xray_caches_random.js"]
+requesttimeoutfactor = 4
+
 ["test_xray_get_cached.js"]
 
 ["test_xray_instanceof.js"]
