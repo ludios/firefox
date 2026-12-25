@@ -4,8 +4,11 @@
 
 #include <vector>
 
+#include "gfxPlatform.h"
 #include "gtest/gtest.h"
+#include "mozilla/SyncRunnable.h"
 #include "mozilla/webrender/RenderTextureHostSWGL.h"
+#include "mozilla/webrender/RenderThread.h"
 #include "mozilla/webrender/webrender_ffi.h"
 
 namespace mozilla::wr {
@@ -45,10 +48,7 @@ class FakeTextureHostSWGL final : public RenderTextureHostSWGL {
   uint32_t mData[kWidth * kHeight] = {};
 };
 
-// SWGL reads whole rows, so a stride must not be smaller than a row. Strides
-// come from other processes for some kinds of surfaces.
-TEST(RenderTextureHostSWGL, RejectsShortStrides)
-{
+static void TestShortStrides() {
   const struct {
     gfx::SurfaceFormat mFormat;
     gfx::ColorDepth mColorDepth;
@@ -91,6 +91,21 @@ TEST(RenderTextureHostSWGL, RejectsShortStrides)
   }
 
   wr_swgl_destroy_context(context);
+}
+
+// SWGL reads whole rows, so a stride must not be smaller than a row. Strides
+// come from other processes for some kinds of surfaces.
+TEST(RenderTextureHostSWGL, RejectsShortStrides)
+{
+  gfxPlatform::GetPlatform();
+  if (!RenderThread::Get()) {
+    GTEST_SKIP() << "No render thread";
+  }
+  // Texture hosts can only be destroyed on the render thread.
+  nsCOMPtr<nsIThread> thread = RenderThread::GetRenderThread();
+  SyncRunnable::DispatchToThread(
+      thread, NS_NewRunnableFunction("RejectsShortStrides",
+                                     [] { TestShortStrides(); }));
 }
 
 }  // namespace mozilla::wr
