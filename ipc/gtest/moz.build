@@ -9,6 +9,7 @@ SOURCES += [
     "TestDataPipe.cpp",
     "TestLogging.cpp",
     "TestRandomAccessStreamUtils.cpp",
+    "TestRemoteLazyInputStream.cpp",
     "TestSharedMemory.cpp",
 ]
 

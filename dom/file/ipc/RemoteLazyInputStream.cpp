@@ -1368,7 +1368,7 @@ void RemoteLazyInputStream::IPCWrite(IPC::MessageWriter* aWriter) {
         }));
 
     IPC::WriteParam(aWriter, id);
-    IPC::WriteParam(aWriter, 0);
+    IPC::WriteParam(aWriter, uint64_t(0));
     IPC::WriteParam(aWriter, UINT64_MAX);
     IPC::WriteParam(aWriter, std::move(childEp));
     return;

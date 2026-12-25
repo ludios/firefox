@@ -1,0 +1,68 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ * You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+#include "gtest/gtest.h"
+
+#include "IPCTestUtils.h"
+#include "mozilla/RemoteLazyInputStream.h"
+#include "mozilla/RemoteLazyInputStreamStorage.h"
+#include "mozilla/SpinEventLoopUntil.h"
+#include "mozilla/gtest/MozAssertions.h"
+#include "nsStringStream.h"
+
+namespace mozilla::ipc {
+
+static already_AddRefed<nsIInputStream> DigitStream() {
+  nsCOMPtr<nsIInputStream> stream;
+  MOZ_ALWAYS_SUCCEEDS(
+      NS_NewCStringInputStream(getter_AddRefs(stream), "0123456789"_ns));
+  return stream.forget();
+}
+
+static nsCString ReadAll(nsIInputStream* aStream) {
+  nsCString result;
+  MOZ_ALWAYS_TRUE(SpinEventLoopUntil("ReadAll"_ns, [&] {
+    char buffer[16];
+    uint32_t read = 0;
+    nsresult rv = aStream->Read(buffer, sizeof(buffer), &read);
+    result.Append(buffer, read);
+    return rv != NS_BASE_STREAM_WOULD_BLOCK && read == 0;
+  }));
+  return result;
+}
+
+static RefPtr<RemoteLazyInputStream> Transfer(RemoteLazyInputStream* aStream,
+                                              uint64_t aStart,
+                                              uint64_t aLength) {
+  nsCOMPtr<nsIInputStream> clone;
+  MOZ_ALWAYS_SUCCEEDS(
+      aStream->CloneWithRange(aStart, aLength, getter_AddRefs(clone)));
+  nsCOMPtr<mozIRemoteLazyInputStream> lazy = do_QueryInterface(clone);
+  RefPtr<RemoteLazyInputStream> sent =
+      static_cast<RemoteLazyInputStream*>(lazy.get());
+  RefPtr<RemoteLazyInputStream> received;
+  MOZ_ALWAYS_TRUE(SerializeAndDeserialize(std::move(sent), &received));
+  return received;
+}
+
+static nsCString ReadByID(const RefPtr<RemoteLazyInputStream>& aStream,
+                          uint64_t aStart, uint64_t aLength) {
+  nsID id{};
+  MOZ_ALWAYS_SUCCEEDS(aStream->GetInternalStreamID(id));
+  nsCOMPtr<nsIInputStream> stream;
+  RemoteLazyInputStreamStorage::Get().unwrap()->GetStream(
+      id, aStart, aLength, getter_AddRefs(stream));
+  return stream ? ReadAll(stream) : "no stream"_ns;
+}
+
+TEST(RemoteLazyInputStream, StreamWithoutActor)
+{
+  nsCOMPtr<nsIInputStream> digits = DigitStream();
+  RefPtr<RemoteLazyInputStream> whole =
+      RemoteLazyInputStream::WrapStream(digits);
+  // An empty clone has a stream of its own, but no actor.
+  EXPECT_EQ(ReadByID(Transfer(whole, 3, 0), 0, UINT64_MAX), ""_ns);
+}
+
+}  // namespace mozilla::ipc
