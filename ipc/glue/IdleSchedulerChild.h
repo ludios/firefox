@@ -35,6 +35,10 @@ class IdleSchedulerChild final : public PIdleSchedulerChild {
   // Returns true if activity state dropped below cpu count.
   bool SetPaused();
 
+  // Whether so few other processes are active that asking the parent for idle
+  // time would be a waste of time.
+  bool HasSpareCycles() const;
+
   typedef MozPromise<bool, ResponseRejectReason, true> MayGCPromise;
 
   // Returns null if a GC or GC request is already in progress.

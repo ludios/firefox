@@ -30,6 +30,8 @@ namespace ipc {
  *   the idle list. Once idle time has been consumed or there are no tasks to
  *   process, child process informs the scheduler and the process is moved back
  *   to the default queue.
+ *   A child process doesn't ask while fewer other processes are active than
+ *   half of the number of CPUs.
  */
 async protocol PIdleScheduler {
   manager PBackground;

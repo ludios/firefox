@@ -164,6 +164,9 @@ TimeStamp IdlePeriodState::GetIdleToken(
     return mIdleToken < aLocalIdlePeriodHint ? mIdleToken
                                              : aLocalIdlePeriodHint;
   }
+  if (mIdleScheduler && mIdleScheduler->HasSpareCycles()) {
+    return aLocalIdlePeriodHint;
+  }
   return TimeStamp();
 }
 

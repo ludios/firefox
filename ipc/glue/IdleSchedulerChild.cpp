@@ -69,6 +69,18 @@ bool IdleSchedulerChild::SetPaused() {
   return false;
 }
 
+bool IdleSchedulerChild::HasSpareCycles() const {
+  if (!mChildId || !mActiveCounter) {
+    return false;
+  }
+  auto counters = mActiveCounter.DataAsSpan<Atomic<int32_t>>();
+  // Half of the CPUs is the limit in IdleSchedulerParent::HasSpareCycles while
+  // a process runs a prioritized operation, which only the parent knows.
+  return counters[NS_IDLE_SCHEDULER_INDEX_OF_ACTIVITY_COUNTER] -
+             counters[mChildId] <
+         counters[NS_IDLE_SCHEDULER_INDEX_OF_CPU_COUNTER] / 2;
+}
+
 RefPtr<IdleSchedulerChild::MayGCPromise> IdleSchedulerChild::MayGCNow() {
   if (mIsRequestingGC || mIsDoingGC) {
     return MayGCPromise::CreateAndResolve(false, __func__);

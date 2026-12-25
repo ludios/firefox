@@ -116,7 +116,8 @@ class IdlePeriodState {
   TimeStamp GetLocalIdleDeadline(bool& aShuttingDown,
                                  const MutexAutoUnlock& aProofOfUnlock);
 
-  // Gets the idle token, which is the end time of the idle period.
+  // Gets the idle token, which is the end time of the idle period, or the local
+  // hint for that if we don't need a token.
   //
   // aProofOfUnlock is the proof that our caller unlocked its mutex.
   TimeStamp GetIdleToken(TimeStamp aLocalIdlePeriodHint,
