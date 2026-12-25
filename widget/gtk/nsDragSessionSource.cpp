@@ -135,14 +135,27 @@ static void UTF16ToNewUTF8(const char16_t* aUTF16, uint32_t aUTF16Len,
   *aUTF8 = ToNewUTF8String(utf16, aUTF8Len);
 }
 
-// aURLData is text/x-moz-url data, where a title can follow after a newline.
-static bool CanExportAsURLTarget(nsITransferable* aItem,
-                                 const nsAString& aURLData) {
+static bool IsExternalDrop(GdkDragContext* aContext) {
+  GdkWindow* window = gdk_drag_context_get_dest_window(aContext);
+  return widget::GdkIsX11Display() ? !nsWindow::GetWindow(window) : !window;
+}
+
+// aText is text/x-moz-url data, where a title can follow after a newline.
+static bool GetURLText(nsITransferable* aItem, nsAString& aText) {
+  nsCOMPtr<nsISupports> data;
+  (void)aItem->GetTransferData(kURLMime, getter_AddRefs(data));
+  nsCOMPtr<nsISupportsString> string = do_QueryInterface(data);
+  return string && NS_SUCCEEDED(string->GetData(aText));
+}
+
+static bool CanExportURL(nsITransferable* aItem, const nsAString& aText) {
+  // Like SourceDataGetUriList, which ends the URL here.
   NS_ConvertUTF16toUTF8 url(
-      Substring(aURLData, 0, uint32_t(aURLData.FindChar('\n'))));
+      Substring(aText, 0, uint32_t(aText.FindCharInSet(u"\r\n"))));
   nsAutoCString scheme;
   if (NS_FAILED(net_ExtractURLScheme(url, scheme))) {
-    return true;
+    LOGDRAGSERVICESTATIC("rejected URL without a scheme\n");
+    return false;
   }
   for (const nsLiteralCString& disallowed : kDisallowedExportedSchemes) {
     if (StringBeginsWith(scheme, disallowed)) {
@@ -722,16 +735,9 @@ GtkTargetList* nsDragSessionSource::GetSourceList(void) {
           TargetArrayAddTarget(targetArray, gUTF8STRINGType);
           TargetArrayAddTarget(targetArray, gSTRINGType);
         } else if (requestedFlavor == sURLMimeAtom) {
-          nsCOMPtr<nsISupports> data;
-          if (NS_SUCCEEDED(currItem->GetTransferData(flavorStr.get(),
-                                                     getter_AddRefs(data)))) {
-            if (nsCOMPtr<nsISupportsString> string = do_QueryInterface(data)) {
-              nsAutoString text;
-              string->GetData(text);
-              if (CanExportAsURLTarget(currItem, text)) {
-                TargetArrayAddTarget(targetArray, gMozUrlType);
-              }
-            }
+          nsAutoString text;
+          if (GetURLText(currItem, text) && CanExportURL(currItem, text)) {
+            TargetArrayAddTarget(targetArray, gMozUrlType);
           }
         } else if (requestedFlavor == sFilePromiseURLMimeAtom) {
           TargetArrayAddTarget(targetArray, gTextUriListType);
@@ -929,7 +935,7 @@ bool nsDragSessionSource::SourceDataAppendURLItem(nsITransferable* aItem,
 
   nsAutoString text;
   string->GetData(text);
-  if (!aExternalDrop || CanExportAsURLTarget(aItem, text)) {
+  if (!aExternalDrop || CanExportURL(aItem, text)) {
     AppendUTF16toUTF8(text, aURI);
     return true;
   }
@@ -948,10 +954,7 @@ bool nsDragSessionSource::SourceDataAppendURLItem(nsITransferable* aItem,
 void nsDragSessionSource::SourceDataGetUriList(GdkDragContext* aContext,
                                                GtkSelectionData* aSelectionData,
                                                uint32_t aDragItems) {
-  const bool isExternalDrop =
-      widget::GdkIsX11Display()
-          ? !nsWindow::GetWindow(gdk_drag_context_get_dest_window(aContext))
-          : !gdk_drag_context_get_dest_window(aContext);
+  const bool isExternalDrop = IsExternalDrop(aContext);
 
   LOGDRAGSERVICE(
       "nsDragSessionSource::SourceDataGetUriLists() len %d external %d",
@@ -1206,6 +1209,12 @@ void nsDragSessionSource::SourceDataGet(GtkWidget* aWidget,
                           /* aNeedToDoConversionToPlainText */ true,
                           aSelectionData)) {
       LOGDRAGSERVICE("  Failed to send kURLMime data!");
+      return;
+    }
+  } else if (requestedFlavor == sURLMimeAtom && IsExternalDrop(aContext)) {
+    // Our own windows need this format for every URL, so it's always offered.
+    nsAutoString text;
+    if (!GetURLText(item, text) || !CanExportURL(item, text)) {
       return;
     }
   }
