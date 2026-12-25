@@ -130,8 +130,10 @@ pub fn is_main_thread() -> bool {
 }
 
 #[inline]
-fn schedule_deferred_data_drop(timeout_ms: u32) -> bool {
-    unsafe { bindings::Gecko_ScheduleIdle(Some(drop_deferred_style_data_slice), timeout_ms) }
+fn schedule_deferred_data_drop() -> bool {
+    unsafe {
+        bindings::Gecko_ScheduleIdle(Some(drop_deferred_style_data_slice), 1000 /* ms */)
+    }
 }
 
 /// Queues as many of `drops` as fit, and drops the rest right away.
@@ -155,7 +157,7 @@ where
     #[allow(static_mut_refs)]
     {
         let deferred = unsafe { DEFERRED_DROPS.get_mut() };
-        if !deferred.is_empty() || schedule_deferred_data_drop(1000) {
+        if !deferred.is_empty() || schedule_deferred_data_drop() {
             let room = MAX_DEFERRED_DROPS.saturating_sub(deferred.len());
             deferred.extend(drops.by_ref().take(room));
         }
@@ -205,11 +207,11 @@ fn drop_deferred_style_data_until(deadline: Option<Instant>) {
     debug_assert!(is_main_thread());
     // Similarly, as narrow of a borrow as it can get.
     #[allow(static_mut_refs)]
-    let mut old = unsafe { mem::take(DEFERRED_DROPS.get_mut()) };
+    let mut old = unsafe { mem::take(DEFERRED_DROPS.get_mut()) }.into_iter();
 
     let mut roots_to_gc = crate::FxHashSet::default();
-    while !old.is_empty() {
-        for item in old.drain(old.len().saturating_sub(32)..) {
+    while old.len() != 0 {
+        for item in old.by_ref().take(32) {
             if let Some(root) = item.rule_tree_root() {
                 roots_to_gc.insert(root);
             }
@@ -225,12 +227,12 @@ fn drop_deferred_style_data_until(deadline: Option<Instant>) {
         }
     }
 
-    if old.is_empty() || !schedule_deferred_data_drop(100) {
+    if old.len() == 0 || !schedule_deferred_data_drop() {
         return;
     }
     // Put the rest back, followed by what was queued in the meantime.
     #[allow(static_mut_refs)]
-    let queued = unsafe { mem::replace(DEFERRED_DROPS.get_mut(), old) };
+    let queued = unsafe { mem::replace(DEFERRED_DROPS.get_mut(), old.collect()) };
     unsafe { defer_drops(queued.into_iter()) };
 }
 
