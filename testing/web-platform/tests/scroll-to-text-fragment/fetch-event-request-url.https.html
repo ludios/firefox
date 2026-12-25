@@ -1,0 +1,27 @@
+<!doctype html>
+<title>The URL of a navigation request in a service worker doesn't contain the fragment directive</title>
+<meta charset=utf-8>
+<link rel="help" href="https://wicg.github.io/ScrollToTextFragment/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+<script>
+promise_test(async t => {
+  assert_implements(document.fragmentDirective, 'Text directive not implemented');
+
+  const scope = new URL('resources/fetch-event-request-url', location).href;
+  const registration = await service_worker_unregister_and_register(
+      t, 'resources/respond-with-request-url-sw.js', scope);
+  t.add_cleanup(() => registration.unregister());
+  await wait_for_state(t, registration.installing, 'activated');
+
+  for (const [fragment, expected] of [['#a:~:text=foo', '#a'],
+                                      ['#:~:text=foo', ''],
+                                      ['#a', '#a']]) {
+    const frame = await with_iframe(`${scope}?${encodeURIComponent(fragment)}${fragment}`);
+    t.add_cleanup(() => frame.remove());
+    assert_equals(new URL(frame.contentDocument.body.textContent).hash,
+                  expected, fragment);
+  }
+}, "The URL of a navigation request in a service worker doesn't contain the fragment directive");
+</script>

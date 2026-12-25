@@ -33,6 +33,7 @@
 #include "mozilla/dom/DOMTypes.h"
 #include "mozilla/dom/FetchEventOpChild.h"
 #include "mozilla/dom/FetchUtil.h"
+#include "mozilla/dom/FragmentDirective.h"
 #include "mozilla/dom/IndexedDatabaseManager.h"
 #include "mozilla/dom/InternalHeaders.h"
 #include "mozilla/dom/InternalRequest.h"
@@ -335,6 +336,13 @@ Result<IPCInternalRequest, nsresult> GetIPCInternalRequest(
 
   RequestMode requestMode =
       InternalRequest::MapChannelToRequestMode(underlyingChannel);
+
+  // Pages can't see the fragment directive of the URL they were opened with. In
+  // the URL of any other request, a page put it there.
+  if (requestMode == RequestMode::Navigate) {
+    FragmentDirective::ParseAndRemoveFragmentDirectiveFromFragmentString(
+        fragment);
+  }
 
   // This is safe due to static_asserts in ServiceWorkerManager.cpp
   uint32_t redirectMode;
