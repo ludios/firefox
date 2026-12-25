@@ -1,5 +1,3 @@
-// |jit-test| skip-if: !('oomTest' in this)
-
 for (let depth = 1; depth < 45; depth++) {
   for (let kind = 0; kind < 3; kind++) {
     let value = 7;
@@ -18,4 +16,6 @@ for (let depth = 1; depth < 45; depth++) {
   }
 }
 
-oomTest(() => JSON.stringify([[[[[[[[1]]]]]]]]));
+if ('oomTest' in this) {
+  oomTest(() => JSON.stringify([[[[[[[[1]]]]]]]]));
+}
