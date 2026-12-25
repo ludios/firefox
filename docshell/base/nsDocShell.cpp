@@ -9763,7 +9763,15 @@ bool nsDocShell::ShouldDoInitialAboutBlankSyncLoad(
   } else {
     if (XRE_IsContentProcess()) {
       RefPtr<LoadedOriginSet> loadedOrigins = CurrentLoadedOriginSet();
-      if (!loadedOrigins->ValidatePrincipal(aPrincipalToInherit)) {
+      // ValidatePrincipal accepts all extensions in a content process.
+      const bool isUnknownExtension =
+          aPrincipalToInherit->SchemeIs("moz-extension") &&
+          !loadedOrigins->GetRemoteType().IsExtension() &&
+          !loadedOrigins->Has(aPrincipalToInherit,
+                              LoadedOriginSet::Level::SiteOnly,
+                              OriginAttributes::STRIP_ALL);
+      if (isUnknownExtension ||
+          !loadedOrigins->ValidatePrincipal(aPrincipalToInherit)) {
         // We can't directly load this principal, so we need the normal load
         // path to do a process switch.
         return false;

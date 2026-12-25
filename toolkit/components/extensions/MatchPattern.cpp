@@ -517,6 +517,11 @@ bool MatchPatternCore::Overlaps(const MatchPatternCore& aPattern) const {
   return SubsumesDomain(aPattern) || aPattern.SubsumesDomain(*this);
 }
 
+bool MatchPatternCore::OverlapsSite(const nsACString& aHost) const {
+  return MatchesDomain(aHost) ||
+         (!aHost.IsEmpty() && StringEndsWith(mDomain, "."_ns + aHost));
+}
+
 /*****************************************************************************
  * MatchPattern
  *****************************************************************************/

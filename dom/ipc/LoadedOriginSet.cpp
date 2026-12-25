@@ -50,6 +50,17 @@ bool LoadedOriginSet::Has(nsIPrincipal* aPrincipal, Level aThreshold,
   return false;
 }
 
+nsTArray<nsCString> LoadedOriginSet::OriginsNoSuffix() {
+  nsTArray<nsCString> origins;
+  MutexAutoLock lock(mMutex);
+  for (const auto& bucket : mLoadedOrigins) {
+    for (const auto& origin : bucket.mOrigins.Keys()) {
+      origins.AppendElement(origin);
+    }
+  }
+  return origins;
+}
+
 bool LoadedOriginSet::AddInternal(nsIPrincipal* aPrincipal, bool aTentative) {
   nsAutoCString originNoSuffix;
   MOZ_ALWAYS_SUCCEEDS(aPrincipal->GetOriginNoSuffix(originNoSuffix));

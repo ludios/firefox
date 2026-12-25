@@ -1596,6 +1596,55 @@ bool IsIsolateHighValueSiteEnabled() {
              WebContentIsolationStrategy::IsolateHighValue;
 }
 
+// Whether an extension has, or had, a content script that may run in a process.
+static bool MayHaveContentScript(nsIPrincipal* aExtensionPrincipal,
+                                 const RemoteType& aRemoteType,
+                                 LoadedOriginSet* aLoadedOriginSet) {
+  MOZ_ASSERT(XRE_IsParentProcess());
+
+  nsAutoCString extensionHost;
+  MOZ_ALWAYS_SUCCEEDS(aExtensionPrincipal->GetAsciiHost(extensionHost));
+  auto patterns = ExtensionPolicyService::ContentScriptPatterns(extensionHost);
+
+  bool needsSites = false;
+  for (const auto& pattern : patterns) {
+    if (pattern->ContainsScheme(nsGkAtoms::file) && aRemoteType.IsFile()) {
+      return true;
+    }
+    if (pattern->ContainsScheme(nsGkAtoms::http) ||
+        pattern->ContainsScheme(nsGkAtoms::https)) {
+      if (pattern->DomainIsWildcard()) {
+        return true;
+      }
+      needsSites = true;
+    } else if (!pattern->ContainsScheme(nsGkAtoms::file)) {
+      // Only privileged add-ons can match about: and similar pages.
+      return true;
+    }
+  }
+  if (!needsSites) {
+    return false;
+  }
+
+  nsTArray<nsCString> origins = aLoadedOriginSet->OriginsNoSuffix();
+  if (aRemoteType.HasOrigin()) {
+    origins.AppendElement(aRemoteType.OriginNoSuffix());
+  }
+  for (const auto& origin : origins) {
+    nsCOMPtr<nsIURI> uri;
+    nsAutoCString host;
+    if (StringBeginsWith(origin, "http"_ns) &&
+        NS_SUCCEEDED(NS_NewURI(getter_AddRefs(uri), origin)) &&
+        NS_SUCCEEDED(uri->GetHost(host)) &&
+        std::any_of(patterns.begin(), patterns.end(), [&](const auto& pattern) {
+          return pattern->OverlapsSite(host);
+        })) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool ValidatePrincipalCouldPotentiallyBeLoadedBy(
     nsIPrincipal* aPrincipal, const RemoteType& aRemoteType,
     const EnumSet<ValidatePrincipalOptions>& aOptions,
@@ -1706,13 +1755,21 @@ bool ValidatePrincipalCouldPotentiallyBeLoadedBy(
   }
 
   // Web content can contain extension content frames and contain extension
-  // content scripts, so any content process may send us an extension's
-  // principal.
+  // content scripts, so a web process may send us the principal of an extension
+  // that has a page in it, that it was told to run a script of, or that has
+  // content scripts for one of its sites. Content processes don't know this.
+  // A null principal gives no access to the extension, and extensions can open
+  // about:blank in any process, so its precursor may be any extension.
   // NOTE: We don't check AddonPolicy here, as that can disappear if the add-on
-  // is disabled or uninstalled. As this is a lax check, looking at the scheme
-  // should be sufficient.
+  // is disabled or uninstalled.
   if (originScheme == "moz-extension"_ns) {
-    return true;
+    return !XRE_IsParentProcess() || aRemoteType.IsExtension() ||
+           aOptions.contains(
+               ValidatePrincipalOptions::Internal_ValidatingPrecursor) ||
+           aOptions.contains(ValidatePrincipalOptions::AllowAnyExtension) ||
+           aOptions.contains(ValidatePrincipalOptions::AllowNotLoadedOrigin) ||
+           isPrincipalLoaded(aPrincipal) ||
+           MayHaveContentScript(aPrincipal, aRemoteType, aLoadedOriginSet);
   }
 
   // All other content principal schemes are always loaded via. the parent

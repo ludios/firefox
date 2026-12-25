@@ -1,0 +1,162 @@
+/* Any copyright is dedicated to the Public Domain.
+   http://creativecommons.org/publicdomain/zero/1.0/ */
+"use strict";
+
+const EMPTY_PAGE = "/browser/toolkit/components/extensions/test/browser/";
+
+function contentScript() {
+  browser.storage.local
+    .set({ key: "value" })
+    .then(() => browser.storage.local.get("key"))
+    .then(({ key }) => browser.runtime.sendMessage(key));
+}
+
+function loadExtension(manifest) {
+  return ExtensionTestUtils.loadExtension({
+    manifest: { ...manifest, permissions: ["storage", "<all_urls>"] },
+    background() {
+      browser.runtime.onMessage.addListener(message => {
+        browser.test.sendMessage("stored", message);
+      });
+      browser.test.onMessage.addListener(async (message, host) => {
+        if (message == "register") {
+          await browser.contentScripts.register({
+            matches: [`*://${host}/*`],
+            js: [{ file: "script.js" }],
+          });
+        } else {
+          let [tab] = await browser.tabs.query({ active: true });
+          await browser.tabs.executeScript(tab.id, { file: "script.js" });
+        }
+        browser.test.sendMessage(message);
+      });
+    },
+    files: { "script.js": contentScript },
+  });
+}
+
+// A web process may use the principal of an extension, and thereby open its
+// storage, only if the extension can have a content script or a page there.
+add_task(async function test_principals_of_extensions_in_web_processes() {
+  let matching = loadExtension({
+    content_scripts: [{ matches: ["*://example.org/*"], js: ["script.js"] }],
+  });
+  let injecting = loadExtension({});
+  await matching.startup();
+  await injecting.startup();
+
+  function mayUse(browser, extension) {
+    let { principal } = WebExtensionPolicy.getByID(extension.id).extension;
+    let storagePrincipal = Services.scriptSecurityManager.principalWithOA(
+      principal,
+      { userContextId: -1 >>> 0 }
+    );
+    let { domProcess } = browser.browsingContext.currentWindowGlobal;
+    let result = domProcess.validatePrincipal(principal);
+    is(
+      domProcess.validatePrincipal(storagePrincipal),
+      result,
+      "The principal for the storage is treated in the same way"
+    );
+    return result;
+  }
+
+  await BrowserTestUtils.withNewTab(
+    `https://example.org${EMPTY_PAGE}`,
+    async browser => {
+      is(await matching.awaitMessage("stored"), "value", "Static script ran");
+      ok(mayUse(browser, matching), "Extension with a matching script");
+      ok(!mayUse(browser, injecting), "Extension without scripts");
+    }
+  );
+
+  await BrowserTestUtils.withNewTab(
+    `https://example.com${EMPTY_PAGE}`,
+    async browser => {
+      ok(!mayUse(browser, matching), "Extension with a script for other sites");
+      ok(!mayUse(browser, injecting), "Extension without scripts");
+
+      injecting.sendMessage("execute");
+      is(
+        await injecting.awaitMessage("stored"),
+        "value",
+        "Script was injected"
+      );
+      await injecting.awaitMessage("execute");
+      ok(mayUse(browser, injecting), "Extension that has injected a script");
+      ok(!mayUse(browser, matching), "Still not the other extension");
+    }
+  );
+
+  injecting.sendMessage("register", "example.net");
+  await injecting.awaitMessage("register");
+  await BrowserTestUtils.withNewTab(
+    `https://example.net${EMPTY_PAGE}`,
+    async browser => {
+      is(await injecting.awaitMessage("stored"), "value", "Registered script");
+      ok(mayUse(browser, injecting), "Extension with a registered script");
+      ok(!mayUse(browser, matching), "Extension with a script for other sites");
+    }
+  );
+
+  await matching.unload();
+  await injecting.unload();
+});
+
+// An extension without scripts and pages in web processes can still open
+// about:blank there. This must not look like a forged principal.
+add_task(async function test_about_blank_of_extension_without_scripts() {
+  let extension = ExtensionTestUtils.loadExtension({
+    async background() {
+      browser.test.onMessage.addListener(async (message, pageUrl) => {
+        let url = "about:blank";
+        if (message == "window") {
+          await browser.windows.create({ url });
+        } else {
+          let { id } = await browser.tabs.create({
+            url: pageUrl,
+            active: false,
+            discarded: true,
+          });
+          await browser.tabs.update(id, { url });
+        }
+        browser.test.sendMessage(message);
+      });
+    },
+  });
+  await extension.startup();
+  let { principal } = WebExtensionPolicy.getByID(extension.id).extension;
+
+  let newWindow = BrowserTestUtils.waitForNewWindow();
+  extension.sendMessage("window");
+  let win = await newWindow;
+  await extension.awaitMessage("window");
+  await TestUtils.waitForCondition(() => {
+    let { documentPrincipal } =
+      win.gBrowser.selectedBrowser.browsingContext.currentWindowGlobal;
+    return (
+      documentPrincipal.isNullPrincipal &&
+      documentPrincipal.precursorPrincipal?.origin == principal.origin
+    );
+  }, "about:blank in a new window has a null principal");
+  await BrowserTestUtils.closeWindow(win);
+
+  extension.sendMessage("tab", `https://example.com${EMPTY_PAGE}`);
+  await extension.awaitMessage("tab");
+  let tab = gBrowser.tabs.at(-1);
+  await TestUtils.waitForCondition(
+    () =>
+      tab.linkedBrowser.browsingContext?.currentWindowGlobal?.documentPrincipal.equals(
+        principal
+      ),
+    "about:blank in a discarded tab has the principal of the extension"
+  );
+  is(
+    tab.linkedBrowser.remoteType,
+    "extension",
+    "The extension's principal is used in the extension process"
+  );
+  BrowserTestUtils.removeTab(tab);
+
+  await extension.unload();
+});

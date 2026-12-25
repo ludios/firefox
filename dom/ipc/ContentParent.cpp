@@ -4801,12 +4801,14 @@ mozilla::ipc::IPCResult ContentParent::RecvLoadURIExternal(
     return IPC_OK();
   }
 
-  auto triggeringPrincipal = ValidatePrincipal(aTriggeringPrincipal);
+  auto triggeringPrincipal = ValidatePrincipal(
+      aTriggeringPrincipal, {ValidatePrincipalOptions::AllowAnyExtension});
   if (!triggeringPrincipal) {
     return PrincipalValidationIpcFail(aTriggeringPrincipal, this, __func__);
   }
   auto redirectPrincipal = ValidatePrincipal(
-      aRedirectPrincipal, {ValidatePrincipalOptions::AllowNullPtr});
+      aRedirectPrincipal, {ValidatePrincipalOptions::AllowNullPtr,
+                           ValidatePrincipalOptions::AllowAnyExtension});
   if (!redirectPrincipal) {
     return PrincipalValidationIpcFail(aRedirectPrincipal, this, __func__);
   }

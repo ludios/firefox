@@ -18,6 +18,11 @@ support-files = [
 
 ["browser_ext_notifications_useSystemBackend_false.js"]
 
+["browser_ext_principal_in_web_process.js"]
+run-if = [
+  "fission",
+]
+
 ["browser_ext_process_crash_handling.js"]
 run-if = [
   "crashreporter",

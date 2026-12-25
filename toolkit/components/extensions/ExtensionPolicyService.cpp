@@ -70,9 +70,14 @@ static const char kDocElementInserted[] = "initial-document-element-inserted";
 
 using CoreByHostMap = nsTHashMap<nsCStringASCIICaseInsensitiveHashKey,
                                  RefPtr<extensions::WebExtensionPolicyCore>>;
+using ContentScriptPatternsMap =
+    nsTHashMap<nsCStringASCIICaseInsensitiveHashKey,
+               nsTArray<RefPtr<extensions::MatchPatternCore>>>;
 
 static StaticRWLock sEPSLock;
 static StaticAutoPtr<CoreByHostMap> sCoreByHost MOZ_GUARDED_BY(sEPSLock);
+static StaticAutoPtr<ContentScriptPatternsMap> sContentScriptPatterns
+    MOZ_GUARDED_BY(sEPSLock);
 static StaticRefPtr<AtomSet> sRestrictedDomains MOZ_GUARDED_BY(sEPSLock);
 static StaticRefPtr<AtomSet> sQuarantinedDomains MOZ_GUARDED_BY(sEPSLock);
 
@@ -120,6 +125,38 @@ RefPtr<extensions::WebExtensionPolicyCore> ExtensionPolicyService::GetCoreByURL(
   return nullptr;
 }
 
+/* static */
+nsTArray<RefPtr<MatchPatternCore>>
+ExtensionPolicyService::ContentScriptPatterns(const nsACString& aHost) {
+  StaticAutoReadLock lock(sEPSLock);
+  if (sContentScriptPatterns) {
+    if (auto entry = sContentScriptPatterns->Lookup(aHost)) {
+      return entry->Clone();
+    }
+  }
+  return {};
+}
+
+/* static */
+void ExtensionPolicyService::AddContentScriptPatterns(
+    const nsACString& aHost, MatchPatternSetCore& aPatterns) {
+  MatchPatternSetCore::ArrayType added;
+  aPatterns.GetPatterns(added);
+
+  StaticAutoWriteLock lock(sEPSLock);
+  if (!sContentScriptPatterns) {
+    return;
+  }
+  auto& known = sContentScriptPatterns->LookupOrInsert(aHost);
+  for (auto& pattern : added) {
+    if (std::none_of(known.begin(), known.end(), [&](const auto& other) {
+          return other->Subsumes(*pattern);
+        })) {
+      known.AppendElement(std::move(pattern));
+    }
+  }
+}
+
 ExtensionPolicyService::ExtensionPolicyService() {
   mObs = services::GetObserverService();
   MOZ_RELEASE_ASSERT(mObs);
@@ -134,6 +171,7 @@ ExtensionPolicyService::ExtensionPolicyService() {
     MOZ_DIAGNOSTIC_ASSERT(!sCoreByHost,
                           "ExtensionPolicyService created twice?");
     sCoreByHost = new CoreByHostMap();
+    sContentScriptPatterns = new ContentScriptPatternsMap();
   }
 
   UpdateRestrictedDomains();
@@ -146,6 +184,7 @@ ExtensionPolicyService::~ExtensionPolicyService() {
   {
     StaticAutoWriteLock lock(sEPSLock);
     sCoreByHost = nullptr;
+    sContentScriptPatterns = nullptr;
     sRestrictedDomains = nullptr;
     sQuarantinedDomains = nullptr;
   }

@@ -76,6 +76,16 @@ class ExtensionPolicyService final : public nsIAddonPolicyService,
   static RefPtr<extensions::WebExtensionPolicyCore> GetCoreByURL(
       const extensions::URLInfo& aURL);
 
+  // The match patterns of all content scripts that the extension with the
+  // given moz-extension hostname had in this session, except those whose hosts
+  // another one covers. This includes removed scripts and extensions, because
+  // they may still be running. Only complete in the parent process. Safe to
+  // call from any thread.
+  static nsTArray<RefPtr<extensions::MatchPatternCore>> ContentScriptPatterns(
+      const nsACString& aHost);
+  static void AddContentScriptPatterns(
+      const nsACString& aHost, extensions::MatchPatternSetCore& aPatterns);
+
   WebExtensionPolicy* GetByID(nsAtom* aAddonId) {
     return mExtensions.GetWeak(aAddonId);
   }

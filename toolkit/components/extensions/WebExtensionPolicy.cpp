@@ -1021,6 +1021,11 @@ WebExtensionContentScript::WebExtensionContentScript(
   mJsPaths.Assign(aInit.mJsPaths);
   mExtension = &aExtension;
 
+  if (XRE_IsParentProcess() && mMatches) {
+    ExtensionPolicyService::AddContentScriptPatterns(
+        aExtension.MozExtensionHostname(), *mMatches->Core());
+  }
+
   // Origin permissions are optional in mv3, so always check them at runtime.
   if (mExtension->ManifestVersion() >= 3) {
     mCheckPermissions = true;

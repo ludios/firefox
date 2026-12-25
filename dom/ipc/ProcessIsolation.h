@@ -135,7 +135,8 @@ bool IsIsolateHighValueSiteEnabled();
  * 1. The principal must not be `nullptr`.
  * 2. The principal must be a null or content principal
  * 3. The principal must be in the target process' LoadedOriginSet.
- *   - There are some exceptions to this (e.g. extension, null principals).
+ *   - There are some exceptions to this (e.g. null principals, and extensions
+ *     that have content scripts for a loaded site).
  *   - Principals are added to the set by `ContentParent::AboutToLoadOrigin`.
  * 4. The principal must be "generally loadable" by the target remote type.
  *   - See the implementation of ValidatePrincipalCouldPotentiallyBeLoadedBy.
@@ -162,6 +163,11 @@ enum class ValidatePrincipalOptions {
 
   // Allow the system principal unconditionally, ignoring the LoadedOriginSet.
   AlwaysAllowSystem,
+
+  // Allow every extension's principal, even if the process can't have a page or
+  // a content script of the extension. For principals that only say who started
+  // a load.
+  AllowAnyExtension,
 
   // Internal flag used while validating null principal precursors.
   Internal_ValidatingPrecursor,

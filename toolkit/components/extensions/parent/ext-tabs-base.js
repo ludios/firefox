@@ -843,6 +843,10 @@ class TabBase {
       }
     }
 
+    for (let proc of byProcess.keys()) {
+      proc.aboutToLoadOrigin(this.extension.principal);
+    }
+
     let promises = Array.from(byProcess.entries(), ([proc, windows]) =>
       proc.getActor("ExtensionContent").sendQuery(message, { windows, options })
     );

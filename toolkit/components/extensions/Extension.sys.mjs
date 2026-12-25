@@ -3978,6 +3978,17 @@ export class Extension extends ExtensionData {
   }
 
   broadcast(msg, data) {
+    if (
+      msg === "Extension:RegisterContentScripts" ||
+      msg === "Extension:UpdateContentScripts"
+    ) {
+      // The parent process has to know where scripts can run before a content
+      // process runs them. It gets this message itself too, but maybe later.
+      for (let { options } of data.scripts) {
+        new WebExtensionContentScript(this.policy, options);
+      }
+    }
+
     return new Promise(resolve => {
       let { ppmm } = Services;
       let children = new Set();

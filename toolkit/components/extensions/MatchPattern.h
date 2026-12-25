@@ -186,6 +186,11 @@ class MatchPatternCore final {
 
   bool Overlaps(const MatchPatternCore& aPattern) const;
 
+  // Whether this could match a page in the process that is isolated for the
+  // given host, i.e. a page of this host or of a subdomain. Ignores the scheme
+  // and the path.
+  bool OverlapsSite(const nsACString& aHost) const;
+
   bool DomainIsWildcard() const { return mMatchSubdomain && mDomain.IsEmpty(); }
 
   void GetPattern(nsAString& aPattern) const { aPattern = mPattern; }

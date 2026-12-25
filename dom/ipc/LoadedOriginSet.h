@@ -58,6 +58,9 @@ class LoadedOriginSet {
   bool Has(nsIPrincipal* aPrincipal, Level aThreshold,
            uint32_t aStripAttributesFlags = OriginAttributes::STRIP_NONE);
 
+  // All origins and site-origins in the set, without origin attributes.
+  nsTArray<nsCString> OriginsNoSuffix();
+
   // Tentatively add a new principal to the loaded origin set from any thread.
   //
   // Must only be called if it is known that AboutToLoadOrigin has been, or will
