@@ -16,7 +16,6 @@
 #include "mozilla/gfx/2D.h"
 #include "mozilla/ipc/ProtocolUtils.h"
 #include "nsExceptionHandler.h"
-#include "nsString.h"
 
 namespace mozilla::webgl {
 
@@ -426,128 +425,6 @@ struct QueueParamTraits<webgl::TexUnpackBlobDesc> {
     }
     return true;
   }
-};
-
-// ---------------------------------------------------------------
-
-template <>
-struct QueueParamTraits<nsACString> {
-  using ParamType = nsACString;
-
-  template <typename U>
-  static bool Write(ProducerView<U>& aProducerView, const ParamType& aArg) {
-    if ((!aProducerView.WriteParam(aArg.IsVoid())) || aArg.IsVoid()) {
-      return false;
-    }
-
-    uint32_t len = aArg.Length();
-    if ((!aProducerView.WriteParam(len)) || (len == 0)) {
-      return false;
-    }
-
-    return aProducerView.Write(aArg.BeginReading(), len);
-  }
-
-  template <typename U>
-  static bool Read(ConsumerView<U>& aConsumerView, ParamType* aArg) {
-    bool isVoid = false;
-    if (!aConsumerView.ReadParam(&isVoid)) {
-      return false;
-    }
-    aArg->SetIsVoid(isVoid);
-    if (isVoid) {
-      return true;
-    }
-
-    uint32_t len = 0;
-    if (!aConsumerView.ReadParam(&len)) {
-      return false;
-    }
-
-    if (len == 0) {
-      *aArg = "";
-      return true;
-    }
-
-    char* buf = new char[len + 1];
-    if (!buf) {
-      return false;
-    }
-    if (!aConsumerView.Read(buf, len)) {
-      return false;
-    }
-    buf[len] = '\0';
-    aArg->Adopt(buf, len);
-    return true;
-  }
-};
-
-template <>
-struct QueueParamTraits<nsAString> {
-  using ParamType = nsAString;
-
-  template <typename U>
-  static bool Write(ProducerView<U>& aProducerView, const ParamType& aArg) {
-    if ((!aProducerView.WriteParam(aArg.IsVoid())) || (aArg.IsVoid())) {
-      return false;
-    }
-    // DLP: No idea if this includes null terminator
-    uint32_t len = aArg.Length();
-    if ((!aProducerView.WriteParam(len)) || (len == 0)) {
-      return false;
-    }
-    constexpr const uint32_t sizeofchar = sizeof(typename ParamType::char_type);
-    return aProducerView.Write(aArg.BeginReading(), len * sizeofchar);
-  }
-
-  template <typename U>
-  static bool Read(ConsumerView<U>& aConsumerView, ParamType* aArg) {
-    bool isVoid = false;
-    if (!aConsumerView.ReadParam(&isVoid)) {
-      return false;
-    }
-    aArg->SetIsVoid(isVoid);
-    if (isVoid) {
-      return true;
-    }
-
-    // DLP: No idea if this includes null terminator
-    uint32_t len = 0;
-    if (!aConsumerView.ReadParam(&len)) {
-      return false;
-    }
-
-    if (len == 0) {
-      *aArg = nsString();
-      return true;
-    }
-
-    uint32_t sizeofchar = sizeof(typename ParamType::char_type);
-    typename ParamType::char_type* buf = nullptr;
-    buf = static_cast<typename ParamType::char_type*>(
-        malloc((len + 1) * sizeofchar));
-    if (!buf) {
-      return false;
-    }
-
-    if (!aConsumerView.Read(buf, len * sizeofchar)) {
-      return false;
-    }
-
-    buf[len] = L'\0';
-    aArg->Adopt(buf, len);
-    return true;
-  }
-};
-
-template <>
-struct QueueParamTraits<nsCString> : public QueueParamTraits<nsACString> {
-  using ParamType = nsCString;
-};
-
-template <>
-struct QueueParamTraits<nsString> : public QueueParamTraits<nsAString> {
-  using ParamType = nsString;
 };
 
 // ---------------------------------------------------------------
