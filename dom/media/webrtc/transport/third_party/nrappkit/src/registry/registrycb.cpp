@@ -148,7 +148,7 @@ nr_reg_register_callback(NR_registry_name name, char action, void (*cb)(void *cb
         ABORT(r);
 
       if ((r=r_assoc_insert(nr_registry_callbacks, name, len, assoc, 0, nr_reg_assoc_destroy, R_ASSOC_NEW))) {
-        nr_reg_assoc_destroy(&assoc);
+        nr_reg_assoc_destroy(assoc);
         assoc = 0;
         create_assoc = 0;
         ABORT(r);
