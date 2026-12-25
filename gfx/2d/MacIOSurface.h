@@ -42,7 +42,6 @@ class MacIOSurface final
     : public mozilla::external::AtomicRefCounted<MacIOSurface> {
  public:
   MOZ_DECLARE_REFCOUNTED_VIRTUAL_TYPENAME(MacIOSurface)
-  typedef mozilla::gfx::SourceSurface SourceSurface;
   typedef mozilla::gfx::DrawTarget DrawTarget;
   typedef mozilla::gfx::BackendType BackendType;
   typedef mozilla::gfx::IntSize IntSize;
@@ -140,8 +139,6 @@ class MacIOSurface final
   // used to read-back the GL texture to an IOSurface.
   bool BindTexImage(mozilla::gl::GLContext* aGL, size_t aPlane,
                     mozilla::gfx::SurfaceFormat* aOutReadFormat = nullptr);
-
-  already_AddRefed<SourceSurface> GetAsSurface();
 
   // Creates a DrawTarget that wraps the data in the IOSurface. Rendering to
   // this DrawTarget directly manipulates the contents of the IOSurface.

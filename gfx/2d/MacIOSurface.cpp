@@ -443,48 +443,7 @@ void MacIOSurface::Unlock(bool aReadOnly) {
 
 using mozilla::gfx::ColorDepth;
 using mozilla::gfx::IntSize;
-using mozilla::gfx::SourceSurface;
 using mozilla::gfx::SurfaceFormat;
-
-static void MacIOSurfaceBufferDeallocator(void* aClosure) {
-  MOZ_ASSERT(aClosure);
-
-  delete[] static_cast<unsigned char*>(aClosure);
-}
-
-already_AddRefed<SourceSurface> MacIOSurface::GetAsSurface() {
-  if (NS_WARN_IF(!Lock())) {
-    return nullptr;
-  }
-
-  size_t bytesPerRow = GetBytesPerRow();
-  size_t ioWidth = GetDevicePixelWidth();
-  size_t ioHeight = GetDevicePixelHeight();
-
-  unsigned char* ioData = (unsigned char*)GetBaseAddress();
-  auto* dataCpy = new (
-      fallible) unsigned char[bytesPerRow * ioHeight / sizeof(unsigned char)];
-  if (NS_WARN_IF(!dataCpy)) {
-    Unlock();
-    return nullptr;
-  }
-
-  for (size_t i = 0; i < ioHeight; i++) {
-    memcpy(dataCpy + i * bytesPerRow, ioData + i * bytesPerRow, ioWidth * 4);
-  }
-
-  Unlock();
-
-  SurfaceFormat format = HasAlpha() ? mozilla::gfx::SurfaceFormat::B8G8R8A8
-                                    : mozilla::gfx::SurfaceFormat::B8G8R8X8;
-
-  RefPtr<mozilla::gfx::DataSourceSurface> surf =
-      mozilla::gfx::Factory::CreateWrappingDataSourceSurface(
-          dataCpy, bytesPerRow, IntSize(ioWidth, ioHeight), format,
-          &MacIOSurfaceBufferDeallocator, static_cast<void*>(dataCpy));
-
-  return surf.forget();
-}
 
 already_AddRefed<mozilla::gfx::DrawTarget> MacIOSurface::GetAsDrawTargetLocked(
     mozilla::gfx::BackendType aBackendType) {
