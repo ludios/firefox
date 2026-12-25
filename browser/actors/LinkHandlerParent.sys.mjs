@@ -81,6 +81,21 @@ function createICO(images) {
   return buffer;
 }
 
+// Places keeps one icon for each icon URL, whatever the sites of the pages are
+// that use it. As a page could send anything as the icon of another site, such
+// an icon gets a URL of its own.
+function getURIForStorage(iconURI, pageURI) {
+  if (!iconURI.schemeIs("http") && !iconURI.schemeIs("https")) {
+    return iconURI;
+  }
+  let site = Services.eTLD.getSchemelessSite(pageURI);
+  if (Services.eTLD.getSchemelessSite(iconURI) == site) {
+    return iconURI;
+  }
+  let ref = iconURI.hasRef ? `${iconURI.ref}#${site}` : site;
+  return iconURI.mutate().setRef(ref).finalize();
+}
+
 export class LinkHandlerParent extends JSWindowActorParent {
   static addListenerForTests(listener) {
     gTestListeners.add(listener);
@@ -272,10 +287,11 @@ export class LinkHandlerParent extends JSWindowActorParent {
     }
     if (canStoreIcon) {
       try {
+        let { documentURI } = this.manager;
         lazy.PlacesUtils.favicons
           .setFaviconForPage(
-            this.manager.documentURI,
-            Services.io.newURI(originalURL),
+            documentURI,
+            getURIForStorage(Services.io.newURI(originalURL), documentURI),
             iconURI,
             expiration && lazy.PlacesUtils.toPRTime(expiration),
             isRichIcon

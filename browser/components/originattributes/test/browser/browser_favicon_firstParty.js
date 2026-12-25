@@ -166,7 +166,11 @@ function waitOnFaviconResponse(aFaviconURL) {
   });
 }
 
-function waitOnFaviconLoaded(aFaviconURL) {
+function waitOnFaviconLoaded(aFaviconURL, aFirstPartyDomain) {
+  // Icons of other sites are stored for the site of the page.
+  if (new URL(aFaviconURL).hostname != aFirstPartyDomain) {
+    aFaviconURL += "#" + aFirstPartyDomain;
+  }
   return PlacesTestUtils.waitForNotification("favicon-changed", events =>
     events.some(e => e.faviconUrl == aFaviconURL)
   );
@@ -246,7 +250,7 @@ async function doTest(aTestPage, aExpectedCookies, aFaviconURL) {
   let secondPageURI = Services.io.newURI(TEST_SITE_TWO + aTestPage);
 
   // Start to observe the event of that favicon has been fully loaded.
-  let promiseFaviconLoaded = waitOnFaviconLoaded(aFaviconURL);
+  let promiseFaviconLoaded = waitOnFaviconLoaded(aFaviconURL, FIRST_PARTY_ONE);
 
   // Start to observe the favicon requests earlier in case we miss it.
   let promiseObserveFavicon = observeFavicon(
@@ -301,7 +305,7 @@ async function doTestForAllTabsFavicon(
   tabBrowser.setAttribute("overflow", true);
 
   // Start to observe the event of that the favicon has been fully loaded.
-  let promiseFaviconLoaded = waitOnFaviconLoaded(faviconURI);
+  let promiseFaviconLoaded = waitOnFaviconLoaded(faviconURI, FIRST_PARTY_ONE);
 
   // Open the tab for the first site.
   let tabInfo = await openTab(TEST_SITE_ONE + aTestPage);
@@ -343,7 +347,7 @@ async function doTestForAllTabsFavicon(
     : TEST_SITE_TWO + FAVICON_URI;
 
   // Start to observe the event of that favicon has been fully loaded.
-  promiseFaviconLoaded = waitOnFaviconLoaded(faviconURI);
+  promiseFaviconLoaded = waitOnFaviconLoaded(faviconURI, FIRST_PARTY_TWO);
 
   // Open the tab for the second site.
   tabInfo = await openTab(TEST_SITE_TWO + aTestPage);
@@ -455,7 +459,8 @@ add_task(async function test_favicon_cache_firstParty() {
 
   // Start to observer the event of that favicon has been fully loaded and cached.
   let promiseForFaviconLoaded = waitOnFaviconLoaded(
-    THIRD_PARTY_SITE + TEST_FAVICON_CACHE_URI
+    THIRD_PARTY_SITE + TEST_FAVICON_CACHE_URI,
+    FIRST_PARTY_ONE
   );
 
   // Start to observer for the favicon response of the first tab.

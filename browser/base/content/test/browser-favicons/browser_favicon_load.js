@@ -106,7 +106,11 @@ async function doTest(aTestPage, aFaviconURL, aTailingEnabled) {
   // Create the observer object for observing favion channels.
   let observer = new FaviconObserver(pageURI, aFaviconURL, aTailingEnabled);
 
-  let promiseWaitOnFaviconLoaded = waitOnFaviconLoaded(aFaviconURL);
+  // Icons of other sites are stored for the site of the page.
+  let storedURL = aFaviconURL.startsWith(TEST_SITE)
+    ? aFaviconURL
+    : aFaviconURL + "#example.net";
+  let promiseWaitOnFaviconLoaded = waitOnFaviconLoaded(storedURL);
 
   // Add the observer earlier in case we miss it.
   Services.obs.addObserver(observer, "http-on-modify-request");
