@@ -2,9 +2,11 @@
 #include "gtest/gtest.h"
 #include "mozilla/SpinEventLoopUntil.h"
 #include "nsBufferedStreams.h"
+#include "nsIPipe.h"
 #include "nsIThread.h"
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
+#include "nsStringStream.h"
 #include "nsThreadUtils.h"
 
 // Helper function for creating a testing::AsyncStringStream
@@ -248,4 +250,62 @@ TEST(TestBufferedInputStream, BrokenInputStreamToBuffer)
 
   nsresult rv = NS_ReadInputStreamToString(stream, out, -1);
   ASSERT_EQ(rv, NS_ERROR_CORRUPTED_CONTENT);
+}
+
+TEST(TestBufferedInputStream, CloneAfterRead)
+{
+  constexpr auto kData = "0123456789"_ns;
+
+  nsCOMPtr<nsIInputStream> source;
+  ASSERT_EQ(NS_OK, NS_NewCStringInputStream(getter_AddRefs(source), kData));
+  RefPtr<nsBufferedInputStream> bis = new nsBufferedInputStream();
+  ASSERT_EQ(NS_OK, bis->Init(source, 6));
+
+  char buf[3];
+  uint32_t count;
+  ASSERT_EQ(NS_OK, bis->Read(buf, sizeof(buf), &count));
+  ASSERT_EQ(3u, count);
+
+  const auto readClone = [&bis] {
+    bool cloneable = false;
+    EXPECT_EQ(NS_OK, bis->GetCloneable(&cloneable));
+    EXPECT_TRUE(cloneable);
+    nsCOMPtr<nsIInputStream> clone;
+    EXPECT_EQ(NS_OK, bis->Clone(getter_AddRefs(clone)));
+    nsCString data;
+    EXPECT_EQ(NS_OK, NS_ReadInputStreamToString(clone, data, -1));
+    return data;
+  };
+
+  EXPECT_TRUE(readClone().EqualsLiteral("3456789"));
+  ASSERT_EQ(NS_OK, bis->Seek(nsISeekableStream::NS_SEEK_SET, 0));
+  EXPECT_TRUE(readClone().Equals(kData));
+
+  nsCOMPtr<nsIInputStream> stream = bis->GetInputStream();
+  nsCString rest;
+  EXPECT_EQ(NS_OK, NS_ReadInputStreamToString(stream, rest, -1));
+  EXPECT_TRUE(rest.Equals(kData));
+}
+
+TEST(TestBufferedInputStream, CloneAfterReadNotSeekable)
+{
+  nsCOMPtr<nsIAsyncInputStream> source;
+  nsCOMPtr<nsIAsyncOutputStream> sink;
+  NS_NewPipe2(getter_AddRefs(source), getter_AddRefs(sink), true, true);
+  uint32_t count;
+  ASSERT_EQ(NS_OK, sink->Write("0123456789", 10, &count));
+
+  RefPtr<nsBufferedInputStream> bis = new nsBufferedInputStream();
+  ASSERT_EQ(NS_OK, bis->Init(source, 6));
+
+  bool cloneable = false;
+  EXPECT_EQ(NS_OK, bis->GetCloneable(&cloneable));
+  EXPECT_TRUE(cloneable);
+
+  char buf[3];
+  ASSERT_EQ(NS_OK, bis->Read(buf, sizeof(buf), &count));
+  EXPECT_EQ(NS_OK, bis->GetCloneable(&cloneable));
+  EXPECT_FALSE(cloneable);
+  nsCOMPtr<nsIInputStream> clone;
+  EXPECT_NE(NS_OK, bis->Clone(getter_AddRefs(clone)));
 }

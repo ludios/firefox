@@ -772,7 +772,8 @@ nsBufferedInputStream::GetCloneable(bool* aCloneable) {
   // If we don't have the buffer, the inputStream has been already closed.
   // If mBufferStartOffset is not 0, the stream has been seeked or read.
   // In both case the cloning is not supported.
-  if (!mBuffer || mBufferStartOffset) {
+  // The clone doesn't get what is in the buffer, but reads it again.
+  if (!mBuffer || mBufferStartOffset || (mFillPoint && !mSeekable)) {
     return NS_OK;
   }
 
@@ -798,6 +799,17 @@ nsBufferedInputStream::Clone(nsIInputStream** aResult) {
   nsCOMPtr<nsIInputStream> clonedStream;
   nsresult rv = stream->Clone(getter_AddRefs(clonedStream));
   NS_ENSURE_SUCCESS(rv, rv);
+
+  if (mFillPoint) {
+    nsCOMPtr<nsISeekableStream> source = do_QueryInterface(mStream);
+    nsCOMPtr<nsISeekableStream> clone = do_QueryInterface(clonedStream);
+    NS_ENSURE_TRUE(source && clone, NS_ERROR_FAILURE);
+    int64_t position;
+    rv = source->Tell(&position);
+    NS_ENSURE_SUCCESS(rv, rv);
+    rv = clone->Seek(NS_SEEK_SET, position - (mFillPoint - mCursor));
+    NS_ENSURE_SUCCESS(rv, rv);
+  }
 
   nsCOMPtr<nsIBufferedInputStream> bis = new nsBufferedInputStream();
   rv = bis->Init(clonedStream, mBufferSize);
