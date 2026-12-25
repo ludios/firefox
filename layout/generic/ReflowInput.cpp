@@ -43,13 +43,12 @@ using namespace mozilla::layout;
 AnchorPosResolutionParams AnchorPosResolutionParams::From(
     const mozilla::SizeComputationInput* aSizingInput,
     bool aIgnorePositionArea) {
-  auto override = AutoResolutionOverrideParams{
-      aSizingInput->mFrame, aSizingInput->mAnchorPosResolutionCache};
+  auto params =
+      From(aSizingInput->mFrame, aSizingInput->mAnchorPosResolutionCache);
   if (aIgnorePositionArea) {
-    override.mPositionAreaInUse = false;
+    params.mAutoResolutionOverrideParams.mPositionAreaInUse = false;
   }
-  return {aSizingInput->mFrame, aSizingInput->mFrame->StyleDisplay()->mPosition,
-          aSizingInput->mAnchorPosResolutionCache, override};
+  return params;
 }
 
 static bool CheckNextInFlowParenthood(nsIFrame* aFrame, nsIFrame* aParent) {

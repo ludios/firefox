@@ -6090,8 +6090,13 @@ inline nsIFrame* nsFrameList::BackwardFrameTraversal::Prev(nsIFrame* aFrame) {
 inline AnchorPosResolutionParams AnchorPosResolutionParams::From(
     const nsIFrame* aFrame,
     mozilla::AnchorPosResolutionCache* aAnchorPosResolutionCache) {
+  AutoResolutionOverrideParams overrides;
+  if (aAnchorPosResolutionCache &&
+      aFrame->HasAnyStateBits(NS_FRAME_OUT_OF_FLOW)) {
+    overrides = AutoResolutionOverrideParams{aFrame, aAnchorPosResolutionCache};
+  }
   return {aFrame, aFrame->StyleDisplay()->mPosition, aAnchorPosResolutionCache,
-          AutoResolutionOverrideParams{aFrame, aAnchorPosResolutionCache}};
+          overrides};
 }
 
 #endif /* nsIFrame_h_ */
