@@ -59,8 +59,8 @@ bool IsModuleSCCEvaluated(ModuleObject* module);
 
 void AsyncModuleExecutionFulfilled(JSContext* cx, Handle<ModuleObject*> module);
 
-// This function recusively calls AsyncModuleExecutionRejected on async parent
-// modules. It returns false if the stack recusion limit is exceeded.
+// This function also rejects the async parent modules, directly and indirectly.
+// It returns false on OOM.
 bool AsyncModuleExecutionRejected(JSContext* cx, Handle<ModuleObject*> module,
                                   HandleValue error);
 

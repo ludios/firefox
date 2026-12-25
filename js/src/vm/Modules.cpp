@@ -2896,7 +2896,7 @@ static void RejectExecutionWithPendingException(JSContext* cx,
     cx->clearPendingException();
   }
   if (!AsyncModuleExecutionRejected(cx, module, exception)) {
-    MOZ_ASSERT(cx->isThrowingOverRecursed());
+    MOZ_ASSERT(cx->isThrowingOutOfMemory());
     cx->clearPendingException();
   }
 }
@@ -3039,14 +3039,12 @@ void js::AsyncModuleExecutionFulfilled(JSContext* cx,
 
 // https://tc39.es/ecma262/#sec-async-module-execution-rejected
 // ES2023 16.2.1.5.2.5 AsyncModuleExecutionRejected
-bool js::AsyncModuleExecutionRejected(JSContext* cx,
-                                      Handle<ModuleObject*> module,
-                                      HandleValue error) {
-  AutoCheckRecursionLimit recursion(cx);
-  if (!recursion.check(cx)) {
-    return false;
-  }
-
+//
+// Appends the async parent modules to |pending| instead of recursing in step
+// 10.
+static bool RejectAsyncModule(JSContext* cx, Handle<ModuleObject*> module,
+                              HandleValue error,
+                              MutableHandle<ModuleVector> pending) {
   // Step 1. If module.[[Status]] is evaluated, then:
   if (module->status() == ModuleStatus::Evaluated) {
     // Step 1.a. Assert: module.[[EvaluationError]] is not empty
@@ -3091,18 +3089,37 @@ bool js::AsyncModuleExecutionRejected(JSContext* cx,
 
   // Step 10. For each Cyclic Module Record m of module.[[AsyncParentModules]],
   //         do:
-  Rooted<ListObject*> parents(cx, module->asyncParentModules());
-  Rooted<ModuleObject*> parent(cx);
-  for (uint32_t i = 0; i < parents->length(); i++) {
-    parent = &parents->get(i).toObject().as<ModuleObject>();
-
+  //
+  // The last element of |pending| is taken first, so append them in reverse.
+  ListObject* parents = module->asyncParentModules();
+  for (uint32_t i = parents->length(); i > 0; i--) {
     // Step 10.a. Perform AsyncModuleExecutionRejected(m, error).
-    if (!AsyncModuleExecutionRejected(cx, parent, error)) {
+    if (!pending.append(&parents->get(i - 1).toObject().as<ModuleObject>())) {
+      ReportOutOfMemory(cx);
       return false;
     }
   }
 
   // Step 11. Return unused.
+  return true;
+}
+
+bool js::AsyncModuleExecutionRejected(JSContext* cx,
+                                      Handle<ModuleObject*> module,
+                                      HandleValue error) {
+  Rooted<ModuleVector> pending(cx);
+  if (!RejectAsyncModule(cx, module, error, &pending)) {
+    return false;
+  }
+
+  Rooted<ModuleObject*> parent(cx);
+  while (!pending.empty()) {
+    parent = pending.popCopy();
+    if (!RejectAsyncModule(cx, parent, error, &pending)) {
+      return false;
+    }
+  }
+
   return true;
 }
 
