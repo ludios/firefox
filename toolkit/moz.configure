@@ -1227,6 +1227,7 @@ option(
     help="Enable telemetry reporting",
 )
 
+set_config("MOZ_TELEMETRY_REPORTING", True, when="MOZ_TELEMETRY_REPORTING")
 set_define("MOZ_TELEMETRY_REPORTING", True, when="MOZ_TELEMETRY_REPORTING")
 
 

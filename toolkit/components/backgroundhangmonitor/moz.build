@@ -7,6 +7,7 @@
 
 # BHR disabled outside of Nightly builds due to expected high ping frequency.
 # BHR disabled for Release builds because of bug 965392.
+# BHR disabled without telemetry reporting, as nothing would send its reports.
 # BHR disabled for debug builds because of bug 979069.
 # BHR disabled for TSan builds because of bug 1121216.
 # BHR disabled for ASan builds because of bug 1445441.
@@ -14,6 +15,7 @@
 # tools/profiler/public/ProfilerLabels.h and xpcom/threads/moz.build.
 if (
     CONFIG["NIGHTLY_BUILD"]
+    and CONFIG["MOZ_TELEMETRY_REPORTING"]
     and not CONFIG["MOZ_DEBUG"]
     and not CONFIG["MOZ_TSAN"]
     and not CONFIG["MOZ_ASAN"]

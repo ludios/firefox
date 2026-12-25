@@ -140,6 +140,7 @@ if CONFIG["OS_ARCH"] == "WINNT":
 # Should match the conditions in toolkit/components/backgroundhangmonitor/moz.build
 if (
     CONFIG["NIGHTLY_BUILD"]
+    and CONFIG["MOZ_TELEMETRY_REPORTING"]
     and not CONFIG["MOZ_DEBUG"]
     and not CONFIG["MOZ_TSAN"]
     and not CONFIG["MOZ_ASAN"]
