@@ -2515,11 +2515,7 @@
 # 2 = bail if there are pending events
 - name: content.sink.pending_event_mode
   type: int32_t
-#ifdef XP_WIN
-  value: 1
-#else
   value: 0
-#endif
   mirror: always
 
 # How often to probe for pending events. 1 = every token.
