@@ -73,6 +73,7 @@ use servo_arc::{Arc, ArcBorrow};
 use std::cell::{Cell, UnsafeCell};
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
 use std::{fmt, mem, ptr};
 
 #[inline]
@@ -119,6 +120,9 @@ static mut DEFERRED_DROPS: UnsafeCell<Vec<DeferredDrop>> = UnsafeCell::new(Vec::
 /// style data is dropped right away.
 const MAX_DEFERRED_DROPS: usize = 20000;
 
+/// How long one idle task may spend dropping style data.
+const DEFERRED_DROP_SLICE: Duration = Duration::from_millis(1);
+
 /// Whether the current thread is the main thread.
 #[inline]
 pub fn is_main_thread() -> bool {
@@ -126,10 +130,8 @@ pub fn is_main_thread() -> bool {
 }
 
 #[inline]
-fn schedule_deferred_data_drop() -> bool {
-    unsafe {
-        bindings::Gecko_ScheduleIdle(Some(drop_deferred_style_data), 1000 /* ms */)
-    }
+fn schedule_deferred_data_drop(timeout_ms: u32) -> bool {
+    unsafe { bindings::Gecko_ScheduleIdle(Some(drop_deferred_style_data_slice), timeout_ms) }
 }
 
 /// Queues as many of `drops` as fit, and drops the rest right away.
@@ -153,7 +155,7 @@ where
     #[allow(static_mut_refs)]
     {
         let deferred = unsafe { DEFERRED_DROPS.get_mut() };
-        if !deferred.is_empty() || schedule_deferred_data_drop() {
+        if !deferred.is_empty() || schedule_deferred_data_drop(1000) {
             let room = MAX_DEFERRED_DROPS.saturating_sub(deferred.len());
             deferred.extend(drops.by_ref().take(room));
         }
@@ -186,27 +188,50 @@ pub unsafe fn release_computed_style_with_deferred_drop(style: Arc<ComputedValue
     }
 }
 
-/// Drops the style data queued for a deferred drop. Meant to be called when the
-/// main thread is idle, so that freeing it doesn't happen in the middle of a
-/// restyle.
-pub extern "C" fn drop_deferred_style_data() {
+/// Drops all the style data queued for a deferred drop.
+pub fn drop_deferred_style_data() {
+    drop_deferred_style_data_until(None);
+}
+
+/// Drops some of the style data queued for a deferred drop. Called when the main
+/// thread is idle, so that freeing it doesn't happen in the middle of a restyle.
+extern "C" fn drop_deferred_style_data_slice() {
+    drop_deferred_style_data_until(Some(Instant::now() + DEFERRED_DROP_SLICE));
+}
+
+/// Drops the style data queued for a deferred drop until `deadline`, and
+/// schedules another idle task for the rest.
+fn drop_deferred_style_data_until(deadline: Option<Instant>) {
     debug_assert!(is_main_thread());
     // Similarly, as narrow of a borrow as it can get.
     #[allow(static_mut_refs)]
-    let old = unsafe { mem::take(DEFERRED_DROPS.get_mut()) };
+    let mut old = unsafe { mem::take(DEFERRED_DROPS.get_mut()) };
 
     let mut roots_to_gc = crate::FxHashSet::default();
-    for item in old {
-        if let Some(root) = item.rule_tree_root() {
-            roots_to_gc.insert(root);
+    while !old.is_empty() {
+        for item in old.drain(old.len().saturating_sub(32)..) {
+            if let Some(root) = item.rule_tree_root() {
+                roots_to_gc.insert(root);
+            }
+            drop(item);
         }
-        drop(item);
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            break;
+        }
     }
     for root in roots_to_gc {
         unsafe {
             root.maybe_gc();
         }
     }
+
+    if old.is_empty() || !schedule_deferred_data_drop(100) {
+        return;
+    }
+    // Put the rest back, followed by what was queued in the meantime.
+    #[allow(static_mut_refs)]
+    let queued = unsafe { mem::replace(DEFERRED_DROPS.get_mut(), old) };
+    unsafe { defer_drops(queued.into_iter()) };
 }
 
 /// A simple wrapper over `Document`.
