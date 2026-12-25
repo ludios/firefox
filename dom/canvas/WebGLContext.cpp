@@ -1105,10 +1105,7 @@ void WebGLContext::BlitThroughColorLut(const GLuint srcTex, const GLuint destFb,
 
   gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, destFb);
 
-  gl->fUseProgram(blitter.mProg);
-  const auto cleanupProg =
-      MakeScopeExit([&]() { gl->fUseProgram(GLNameOrZero(mCurrentProgram)); });
-
+  const gl::ScopedBindProgram bindProg(gl, blitter.mProg);
   gl->fUniform1i(blitter.mLoc_uColorLut, texUnit_lut);
 
   blitter.Draw({

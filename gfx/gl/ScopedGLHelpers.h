@@ -271,10 +271,13 @@ struct ScopedBindPBO final {
   ~ScopedBindPBO();
 };
 
+// Also pauses transform feedback: while it is active, no other program can be
+// bound, and it would capture the draws made in this scope.
 struct ScopedBindProgram final {
  private:
   GLContext* const mGL;
   const GLuint mOld;
+  const bool mPausedTransformFeedback;
 
  public:
   explicit ScopedBindProgram(GLContext* aGL);

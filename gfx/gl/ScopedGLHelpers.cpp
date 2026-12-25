@@ -515,15 +515,32 @@ ScopedBindPBO::~ScopedBindPBO() {
 
 // ScopedBindProgram
 
+static bool PauseTransformFeedbackIfActive(GLContext* const gl) {
+  if (!gl->IsSupported(GLFeature::transform_feedback2) ||
+      !gl->GetIntAs<GLint>(LOCAL_GL_TRANSFORM_FEEDBACK_ACTIVE) ||
+      gl->GetIntAs<GLint>(LOCAL_GL_TRANSFORM_FEEDBACK_PAUSED)) {
+    return false;
+  }
+  gl->fPauseTransformFeedback();
+  return true;
+}
+
 ScopedBindProgram::ScopedBindProgram(GLContext* aGL)
-    : mGL(aGL), mOld(mGL->GetIntAs<GLuint>(LOCAL_GL_CURRENT_PROGRAM)) {}
+    : mGL(aGL),
+      mOld(mGL->GetIntAs<GLuint>(LOCAL_GL_CURRENT_PROGRAM)),
+      mPausedTransformFeedback(PauseTransformFeedbackIfActive(mGL)) {}
 
 ScopedBindProgram::ScopedBindProgram(GLContext* aGL, GLuint aNewProg)
     : ScopedBindProgram(aGL) {
   mGL->fUseProgram(aNewProg);
 }
 
-ScopedBindProgram::~ScopedBindProgram() { mGL->fUseProgram(mOld); }
+ScopedBindProgram::~ScopedBindProgram() {
+  mGL->fUseProgram(mOld);
+  if (mPausedTransformFeedback) {
+    mGL->fResumeTransformFeedback();
+  }
+}
 
 } /* namespace gl */
 } /* namespace mozilla */

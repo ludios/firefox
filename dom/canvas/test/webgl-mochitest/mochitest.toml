@@ -232,6 +232,11 @@ skip-if = [
   "os == 'android'", # bug 865443- seperate suite - the non_conf* tests pass except for one on armv6 tests
 ]
 
+["test_webgl2_copy_tex_image_transform_feedback.html"]
+skip-if = [
+  "os == 'android'", # bug 865443- seperate suite - the non_conf* tests pass except for one on armv6 tests
+]
+
 ["test_webgl2_invalidate_framebuffer.html"]
 skip-if = [
   "os == 'android'", # bug 865443- seperate suite - the non_conf* tests pass except for one on armv6 tests
