@@ -149,6 +149,7 @@ interface MozArrowScrollbox extends XULElement {
   readonly _scrollButtonUp: Element;
   readonly _scrollButtonDown: Element;
   _getScrollableElements(): Element[];
+  _getFirstAndLastScrollableElement(): [Element?, Element?];
   _canScrollToElement(element: Element): boolean;
   ensureElementIsVisible(element: Element, aInstant?: boolean): void;
   cancelEnsureElementIsVisible(): void;

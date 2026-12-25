@@ -124,22 +124,53 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
 
     // Override arrowscrollbox.js method, since our scrollbox's children are
     // inherited from the scrollbox binding parent (this).
+    let overflowContainerAfter = item =>
+      isTab(item) && item.selected && item.group?.collapsed
+        ? item.group.overflowContainer
+        : null;
     this.arrowScrollbox._getScrollableElements = () => {
       return this.ariaFocusableItems.reduce((elements, item) => {
         if (this.arrowScrollbox._canScrollToElement(item)) {
           elements.push(item);
-          if (
-            isTab(item) &&
-            item.group &&
-            item.group.collapsed &&
-            item.selected
-          ) {
+          let overflowContainer = overflowContainerAfter(item);
+          if (overflowContainer) {
             // overflow container is scrollable, but not in focus order
-            elements.push(item.group.overflowContainer);
+            elements.push(overflowContainer);
           }
         }
         return elements;
       }, []);
+    };
+    // Looks from both ends of the strip, because listing all items takes some
+    // milliseconds with thousands of tabs.
+    this.arrowScrollbox._getFirstAndLastScrollableElement = () => {
+      let { firstElementChild, lastElementChild } = this.arrowScrollbox;
+      let last = scrollableItemsFrom(
+        lastElementChild,
+        "previousElementSibling"
+      ).at(-1);
+      return [
+        scrollableItemsFrom(firstElementChild, "nextElementSibling").at(0),
+        overflowContainerAfter(last) ?? last,
+      ];
+    };
+    /**
+     * @param {Element} child
+     * @param {"nextElementSibling"|"previousElementSibling"} sibling
+     * @returns {FocusableItem[]}
+     *   The scrollable items in `child`, or in the first of its siblings in
+     *   that direction that has any.
+     */
+    let scrollableItemsFrom = (child, sibling) => {
+      for (; child; child = child[sibling]) {
+        let items = this.#focusableItemsIn(child).filter(
+          this.arrowScrollbox._canScrollToElement
+        );
+        if (items.length) {
+          return items;
+        }
+      }
+      return [];
     };
     this.arrowScrollbox._canScrollToElement = element => {
       if (isTab(element)) {
@@ -1146,24 +1177,29 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
       return this.#focusableItems;
     }
 
-    let focusableItems = [];
-    for (let child of this.#tabStripChildren) {
-      if (isTab(child) && (child.pinned || child.visible)) {
-        focusableItems.push(child);
-      } else if (isTabGroup(child)) {
-        focusableItems.push(child.labelElement);
-
-        let visibleTabsInGroup = child.tabs.filter(tab => tab.visible);
-        focusableItems.push(...visibleTabsInGroup);
-      } else if (isSplitViewWrapper(child)) {
-        let visibleTabsInSplitView = child.tabs.filter(tab => tab.visible);
-        focusableItems.push(...visibleTabsInSplitView);
-      }
-    }
-
-    this.#focusableItems = focusableItems;
+    this.#focusableItems = this.#tabStripChildren.flatMap(child =>
+      this.#focusableItemsIn(child)
+    );
 
     return this.#focusableItems;
+  }
+
+  /**
+   * @param {Element} child
+   *   A child of the pinned tabs container or of the scrollbox
+   * @returns {FocusableItem[]}
+   */
+  #focusableItemsIn(child) {
+    if (isTab(child)) {
+      return child.pinned || child.visible ? [child] : [];
+    }
+    if (isTabGroup(child)) {
+      return [child.labelElement, ...child.tabs.filter(tab => tab.visible)];
+    }
+    if (isSplitViewWrapper(child)) {
+      return child.tabs.filter(tab => tab.visible);
+    }
+    return [];
   }
 
   /**

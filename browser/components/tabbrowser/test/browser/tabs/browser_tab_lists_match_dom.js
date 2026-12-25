@@ -28,8 +28,8 @@ function pick(array) {
 }
 
 function describe(element) {
-  if (element.localName != "tab") {
-    return `<${element.localName}>`;
+  if (element?.localName != "tab") {
+    return `<${element?.localName}>`;
   }
   let flags = ["pinned", "hidden", "selected"].filter(flag => element[flag]);
   return [element.label, ...flags].join(" ");
@@ -105,6 +105,12 @@ function checkLists(step) {
     tabContainer.dragAndDropElements,
     draggable,
     `${step}: dragAndDropElements`
+  );
+  let scrollable = tabContainer.arrowScrollbox._getScrollableElements();
+  assertSameElements(
+    tabContainer.arrowScrollbox._getFirstAndLastScrollableElement(),
+    [scrollable.at(0), scrollable.at(-1)],
+    `${step}: first and last scrollable elements`
   );
 
   assertSameElements(

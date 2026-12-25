@@ -397,6 +397,11 @@
       return Array.prototype.filter.call(nodes, this._canScrollToElement, this);
     }
 
+    _getFirstAndLastScrollableElement() {
+      let elements = this._getScrollableElements();
+      return [elements.at(0), elements.at(-1)];
+    }
+
     _elementFromPoint(aX, aPhysicalScrollDir) {
       var elements = this._getScrollableElements();
       if (!elements.length) {
@@ -567,10 +572,8 @@
 
       if (!targetElement) {
         // scroll to the first resp. last element
-        let elements = this._getScrollableElements();
-        targetElement = scrollBack
-          ? elements[0]
-          : elements[elements.length - 1];
+        let [first, last] = this._getFirstAndLastScrollableElement();
+        targetElement = scrollBack ? first : last;
       }
 
       this.ensureElementIsVisible(targetElement);
@@ -644,11 +647,8 @@
           return elementEdge <= scrollEdge + EPSILON;
         };
 
-        let elements = this._getScrollableElements();
-        let [startElement, endElement] = [
-          elements[0],
-          elements[elements.length - 1],
-        ];
+        let [startElement, endElement] =
+          this._getFirstAndLastScrollableElement();
         if (this.isRTLScrollbox) {
           [startElement, endElement] = [endElement, startElement];
         }
