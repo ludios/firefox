@@ -292,7 +292,7 @@ impl DlResolve<NormalBorderKey> for NormalBorderTemplate {
 ////////////////////////////////////////////////////////////////////////////////
 
 // `ImageBorder` and its key live in `webrender_api::interned_prims` (with the
-// image request inlined as key/rendering/tile so the value is api-resident),
+// image request inlined as key/rendering so the value is api-resident),
 // since the content display list builder interns them. The frame-time
 // `ImageBorderData` below rebuilds the `ImageRequest`.
 pub use api::interned_prims::ImageBorderKey;
@@ -359,7 +359,7 @@ impl DlResolve<ImageBorderKey> for ImageBorderTemplate {
                 request: ImageRequest {
                     key: image_key,
                     rendering: key.kind.rendering,
-                    tile: key.kind.tile,
+                    tile: None,
                 },
                 nine_patch: key.kind.nine_patch.clone(),
             }
@@ -380,7 +380,7 @@ fn test_struct_sizes() {
     assert_eq!(mem::size_of::<api::interned_prims::NormalBorderPrim>(), 116, "NormalBorderPrim size changed");
     assert_eq!(mem::size_of::<NormalBorderTemplate>(), 200, "NormalBorderTemplate size changed");
     assert_eq!(mem::size_of::<NormalBorderKey>(), 152, "NormalBorderKey size changed");
-    assert_eq!(mem::size_of::<api::interned_prims::ImageBorder>(), 68, "ImageBorder size changed");
+    assert_eq!(mem::size_of::<api::interned_prims::ImageBorder>(), 56, "ImageBorder size changed");
     assert_eq!(mem::size_of::<ImageBorderTemplate>(), 104, "ImageBorderTemplate size changed");
-    assert_eq!(mem::size_of::<ImageBorderKey>(), 104, "ImageBorderKey size changed");
+    assert_eq!(mem::size_of::<ImageBorderKey>(), 92, "ImageBorderKey size changed");
 }

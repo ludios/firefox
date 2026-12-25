@@ -2187,7 +2187,6 @@ impl DisplayListBuilder {
                             ImageBorder {
                                 key,
                                 rendering,
-                                tile: None,
                                 nine_patch: nine_patch.clone(),
                             },
                         );

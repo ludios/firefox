@@ -26,7 +26,7 @@ use crate::key_types::{
     NormalBorderAu, PointKey, PolygonKey, PrimKeyCommonData, RadialGradientParams, SizeKey,
     StretchSizeKey, SubRectKey, VectorKey,
 };
-use crate::units::{AuHelpers, LayoutSideOffsets, LayoutSideOffsetsAu, TileOffset};
+use crate::units::{AuHelpers, LayoutSideOffsets, LayoutSideOffsetsAu};
 use app_units::Au;
 use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 
@@ -166,7 +166,6 @@ pub type NormalBorderKey = PrimKey<NormalBorderPrim>;
 pub struct ImageBorder {
     pub key: ImageKey,
     pub rendering: ImageRendering,
-    pub tile: Option<TileOffset>,
     pub nine_patch: NinePatchDescriptor,
 }
 
