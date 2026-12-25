@@ -1024,8 +1024,10 @@ set_config("RUST_PGO_LDFLAGS", rust_pgo_ldflags)
 # cross-language LTO.
 # Never enable when sancov is enabled to work around https://github.com/rust-lang/rust/issues/90300.
 # Never enable when coverage is enabled to work around https://github.com/rust-lang/rust/issues/90045.
+# Instrumented builds don't need it: the counters are added before LTO.
 rust_lto_eligible = (
     ~developer_options
+    & ~enable_profile_generate
     & ~debug_rust
     & ~lto.rust_lto
     & ~rust_sancov_flags
