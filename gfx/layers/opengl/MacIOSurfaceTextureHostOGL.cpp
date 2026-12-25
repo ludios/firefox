@@ -95,6 +95,10 @@ void MacIOSurfaceTextureHostOGL::CreateRenderTexture(
     const wr::ExternalImageId& aExternalImageId) {
   MOZ_ASSERT(mExternalImageId.isSome());
 
+  if (!mSurface) {
+    return;
+  }
+
   RefPtr texture = MakeRefPtr<wr::RenderMacIOSurfaceTextureHost>(
       GetMacIOSurface(), mDescriptor.fencesHolderId());
 
