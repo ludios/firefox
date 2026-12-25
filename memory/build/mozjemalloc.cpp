@@ -3391,8 +3391,10 @@ void* arena_t::RallocHuge(void* aPtr, size_t aSize, size_t aOldSize) {
       if (psize < aOldSize) {
         pages_decommit((void*)((uintptr_t)aPtr + psize), aOldSize - psize);
       } else if (psize > aOldSize) {
-        if (!pages_commit((void*)((uintptr_t)aPtr + aOldSize),
-                          psize - aOldSize)) {
+        void* added = (void*)((uintptr_t)aPtr + aOldSize);
+        if (!pages_commit(added, psize - aOldSize)) {
+          // On Windows, this commits one chunk at a time.
+          pages_decommit(added, psize - aOldSize);
           return nullptr;
         }
       }

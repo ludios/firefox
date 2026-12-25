@@ -454,6 +454,10 @@ TEST(Jemalloc, HugeGrowsInPlace)
 
   jemalloc_stats_t before;
   jemalloc_stats(&before);
+  const uint8_t fresh = before.opt_junk ? 0xe4 : 0;
+
+  // Avoid death tests adding some unnecessary (long) delays.
+  SAVE_GDB_SLEEP_LOCAL();
 
   arena_id_t arena = moz_create_arena();
   auto* ptr = static_cast<uint8_t*>(moz_arena_malloc(arena, 1_MiB));
@@ -470,9 +474,8 @@ TEST(Jemalloc, HugeGrowsInPlace)
   EXPECT_EQ(moz_malloc_usable_size(moved), 16_MiB);
   EXPECT_EQ(moved[0], 1);
   EXPECT_EQ(moved[2_MiB - 1], 2);
-  // Memory that was committed in place starts out as zeroes.
-  EXPECT_EQ(moved[2_MiB], 0);
-  EXPECT_EQ(moved[16_MiB - 1], 0);
+  EXPECT_EQ(moved[2_MiB], fresh);
+  EXPECT_EQ(moved[16_MiB - 1], fresh);
   memset(moved + 2_MiB, 3, 14_MiB);
 
   jemalloc_stats_t during;
@@ -483,14 +486,14 @@ TEST(Jemalloc, HugeGrowsInPlace)
   // There is an inaccessible page after the allocation.
   ASSERT_DEATH_WRAP(moved[16_MiB] = 1, "");
 
-  // Shrinking gives the memory back, and growing again gives zeroes.
+  // Shrinking gives the memory back, and growing again gives new memory.
   moved = static_cast<uint8_t*>(moz_arena_realloc(arena, moved, 3_MiB));
   EXPECT_EQ(ptr, moved);
   ASSERT_DEATH_WRAP(moved[3_MiB] = 1, "");
   moved = static_cast<uint8_t*>(moz_arena_realloc(arena, moved, 8_MiB));
   EXPECT_EQ(ptr, moved);
   EXPECT_EQ(moved[3_MiB - 1], 3);
-  EXPECT_EQ(moved[3_MiB], 0);
+  EXPECT_EQ(moved[3_MiB], fresh);
 
   // Outgrowing the address range moves the allocation, with its contents.
   moved = static_cast<uint8_t*>(moz_arena_realloc(arena, moved, 40_MiB));
@@ -502,6 +505,8 @@ TEST(Jemalloc, HugeGrowsInPlace)
 
   moz_arena_free(arena, moved);
   moz_dispose_arena(arena);
+
+  RESTORE_GDB_SLEEP_LOCAL();
 }
 #endif
 
