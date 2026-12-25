@@ -1116,6 +1116,10 @@ impl PropertyId {
         property_name: &str,
         use_counters: Option<&UseCounters>,
     ) -> Result<Self, ()> {
+        if let Ok(name) = crate::custom_properties::parse_name(property_name) {
+            return Ok(PropertyId::Custom(crate::custom_properties::Name::from(name)));
+        }
+
         // A special id for css use counters. ShorthandAlias is not used in the Servo build.
         // That's why we need to allow dead_code.
         pub enum StaticId {
@@ -1135,21 +1139,15 @@ impl PropertyId {
             }
         }
 
-        if let Some(id) = static_ids::get(property_name) {
-            return Ok(match *id {
-                StaticId::NonCustom(id) => PropertyId::NonCustom(id),
-                StaticId::CountedUnknown(unknown_prop) => {
-                    if let Some(counters) = use_counters {
-                        counters.counted_unknown_properties.record(unknown_prop);
-                    }
-                    // Always return Err(()) because these aren't valid custom property names.
-                    return Err(());
+        match *static_ids::get(property_name).ok_or(())? {
+            StaticId::NonCustom(id) => Ok(PropertyId::NonCustom(id)),
+            StaticId::CountedUnknown(unknown_prop) => {
+                if let Some(counters) = use_counters {
+                    counters.counted_unknown_properties.record(unknown_prop);
                 }
-            });
+                Err(())
+            }
         }
-
-        let name = crate::custom_properties::parse_name(property_name)?;
-        Ok(PropertyId::Custom(crate::custom_properties::Name::from(name)))
     }
 }
 
