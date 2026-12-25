@@ -802,8 +802,10 @@ nsresult NS_NewNotificationCallbacksAggregation(
 bool NS_IsOffline();
 
 /**
- * Whether aFile's path is inside /proc. Symlinks aren't resolved. Always false
- * when network.file.block_proc.enabled is off.
+ * Whether aFile's path is inside /proc or is one of the /dev names for the file
+ * descriptors in /proc/self/fd. Other symlinks aren't resolved, except where
+ * they are followed by "..". Always false when network.file.block_proc.enabled
+ * is off.
  */
 bool NS_IsProcFilePath(nsIFile* aFile);
 

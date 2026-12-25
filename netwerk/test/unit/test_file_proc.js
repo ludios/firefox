@@ -3,6 +3,10 @@
 
 "use strict";
 
+const { Subprocess } = ChromeUtils.importESModule(
+  "resource://gre/modules/Subprocess.sys.mjs"
+);
+
 const PREF = "network.file.block_proc.enabled";
 
 registerCleanupFunction(() => {
@@ -74,16 +78,58 @@ add_task(function test_file_proc_blocked() {
     "file:///proc",
     "file:////proc/self/status",
     "file:///tmp/../proc/self/status",
+    "file:///.%2fproc/self/status",
+    "file:///%2fproc/self/status",
+    "file:///tmp%2f..%2fproc/self/status",
+    "file:///tmp%2f..%2f..%2f.%2f%2fproc/self/status",
+    // Symlinks to something that isn't in /proc
+    "file:///proc/self/exe",
+    "file:///proc/self/root",
+    "file:///tmp%2f..%2fproc/self/cwd",
+    "file:///dev/fd",
+    "file:///dev/fd/0",
+    "file:///dev/.%2ffd/0",
+    "file:///dev/stdin",
+    "file:///dev/stdout",
+    "file:///dev/stderr",
   ]) {
     assertBlocked(spec, /NS_ERROR_FILE_ACCESS_DENIED/);
   }
 });
 
+add_task(async function test_symlink_followed_by_parent() {
+  const dir = `${tmpDir.path}/dir`;
+  await IOUtils.makeDirectory(`${dir}/dir`);
+  await IOUtils.writeUTF8(`${dir}/file.txt`, "hello");
+  const ln = async (target, name) => {
+    const { exitCode } = await Subprocess.call({
+      command: await Subprocess.pathSearch("ln"),
+      arguments: ["-s", target, `${tmpDir.path}/${name}`],
+    }).then(process => process.wait());
+    Assert.equal(exitCode, 0);
+  };
+  await ln("/tmp", "to-tmp");
+  await ln("/proc/self", "to-proc");
+  await ln(`${dir}/dir`, "to-dir");
+
+  const base = `file://${tmpDir.path}`;
+  for (const spec of [
+    `${base}/to-tmp%2f..%2fproc/self/status`,
+    `${base}/to-proc%2f..%2fself/status`,
+  ]) {
+    assertBlocked(spec, /NS_ERROR_FILE_ACCESS_DENIED/);
+  }
+  Assert.equal(await load(`${base}/to-dir%2f..%2ffile.txt`), "hello");
+  Assert.equal(await load(`${base}/dir%2f..%2fdir/file.txt`), "hello");
+});
+
 add_task(function test_jar_proc_blocked() {
-  assertBlocked(
-    `jar:file:///proc/self/root${zipFile.path}!/hello.txt`,
-    /NS_ERROR_UNSAFE_CONTENT_TYPE/
-  );
+  for (const root of ["/proc/self/root", "/tmp%2f..%2fproc/self/root"]) {
+    assertBlocked(
+      `jar:file://${root}${zipFile.path}!/hello.txt`,
+      /NS_ERROR_UNSAFE_CONTENT_TYPE/
+    );
+  }
 });
 
 add_task(async function test_non_proc_allowed() {

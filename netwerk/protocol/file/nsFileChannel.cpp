@@ -260,6 +260,8 @@ nsresult nsFileChannel::Init() {
   nsCOMPtr<nsIFileURL> fileURL = do_QueryInterface(mFileURI);
   if (fileURL && NS_SUCCEEDED(fileURL->GetFile(getter_AddRefs(file))) &&
       NS_SUCCEEDED(file->IsSymlink(&symLink)) && symLink &&
+      // OpenContentStream refuses these, wherever they lead to.
+      !NS_IsProcFilePath(file) &&
 #ifdef XP_WIN
       NS_SUCCEEDED(file->GetTarget(fileTarget)) &&
 #else

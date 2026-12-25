@@ -103,6 +103,10 @@
 #ifndef XP_IOS
 #  include "nsIconURI.h"
 #endif
+#ifdef XP_UNIX
+#  include <limits.h>
+#  include <stdlib.h>
+#endif
 #include "DecoderTraits.h"
 #include "MediaContainerType.h"
 #include "imgLoader.h"
@@ -3409,14 +3413,45 @@ bool NS_IsProcFilePath(nsIFile* aFile) {
     return false;
   }
   auto isProcPath = [](const nsACString& aPath) {
-    nsDependentCSubstring path(aPath);
-    while (StringBeginsWith(path, "//"_ns)) {
-      path.Rebind(path, 1);
-    }
-    return path.EqualsLiteral("/proc") || StringBeginsWith(path, "/proc/"_ns);
+    return aPath.EqualsLiteral("/proc") ||
+           StringBeginsWith(aPath, "/proc/"_ns) ||
+           aPath.EqualsLiteral("/dev/fd") ||
+           aPath.EqualsLiteral("/dev/stdin") ||
+           aPath.EqualsLiteral("/dev/stdout") ||
+           aPath.EqualsLiteral("/dev/stderr");
   };
   nsAutoCString path;
-  return NS_SUCCEEDED(aFile->GetNativePath(path)) && isProcPath(path);
+  if (NS_FAILED(aFile->GetNativePath(path))) {
+    return false;
+  }
+
+  // "%2f" in a URL becomes a slash after the URL parser has removed the "."
+  // and ".." segments, so they can still be in the path.
+  nsAutoCString resolved;
+  for (const auto& segment : path.Split('/')) {
+    if (segment.IsEmpty() || segment.EqualsLiteral(".")) {
+      continue;
+    }
+    if (segment.EqualsLiteral("..")) {
+      if (resolved.IsEmpty()) {
+        continue;
+      }
+      // After a symlink, ".." is the parent of its target: /var/run/.. is /.
+      char target[PATH_MAX];
+      if (!realpath(resolved.get(), target)) {
+        return false;
+      }
+      resolved.Assign(target);
+      resolved.Truncate(resolved.RFindChar('/'));
+    } else {
+      resolved.Append('/');
+      resolved.Append(segment);
+    }
+    if (isProcPath(resolved)) {
+      return true;
+    }
+  }
+  return false;
 #else
   return false;
 #endif
