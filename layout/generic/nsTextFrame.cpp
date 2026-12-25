@@ -4168,18 +4168,22 @@ static bool HasCJKGlyphRun(const gfxTextRun* aTextRun) {
 }
 
 bool nsTextFrame::PropertyProvider::CanAddLetterSpacingAfter(
-    uint32_t aSkippedOffset, int32_t aClusterFloor) const {
+    uint32_t aSkippedOffset, int32_t aOriginalOffset,
+    int32_t aClusterFloor) const {
   if (!CanAddSpacingAfter(mTextRun, aSkippedOffset,
                           mTextStyle->NewlineIsSignificant(mFrame))) {
     return false;
   }
   // End of a cluster, not in a ligature: letter-spacing can go after it,
   // unless the base char of the cluster belongs to a cursive script.
-  gfxSkipCharsIterator iter(mStart);
-  iter.SetSkippedOffset(aSkippedOffset);
-  FindClusterStart(mTextRun, aClusterFloor, &iter);
+  if (!mTextRun->IsClusterStart(aSkippedOffset)) {
+    gfxSkipCharsIterator iter(mStart);
+    iter.SetOriginalOffset(aOriginalOffset);
+    FindClusterStart(mTextRun, aClusterFloor, &iter);
+    aOriginalOffset = iter.GetOriginalOffset();
+  }
   return !intl::UnicodeProperties::IsCursiveScript(
-      mCharacterDataBuffer.ScalarValueAt(iter.GetOriginalOffset()));
+      mCharacterDataBuffer.ScalarValueAt(aOriginalOffset));
 }
 
 bool nsTextFrame::PropertyProvider::GetSpacingInternal(Range aRange,
@@ -4260,11 +4264,10 @@ bool nsTextFrame::PropertyProvider::GetSpacingInternal(Range aRange,
         start, nsSkipCharsRunIterator::LENGTH_UNSKIPPED_ONLY, aRange.Length());
     while (run.NextRun()) {
       uint32_t runOffsetInSubstring = run.GetSkippedOffset() - aRange.start;
-      gfxSkipCharsIterator iter = run.GetPos();
       for (int32_t i = 0; i < run.GetRunLength(); ++i) {
         auto currScalar = [&]() -> char32_t {
-          iter.SetSkippedOffset(run.GetSkippedOffset() + i);
-          return mCharacterDataBuffer.ScalarValueAt(iter.GetOriginalOffset());
+          return mCharacterDataBuffer.ScalarValueAt(run.GetOriginalOffset() +
+                                                    i);
         };
         if (!atStart && before != 0 &&
             CanAddSpacingBefore(mTextRun, run.GetSkippedOffset() + i,
@@ -4275,6 +4278,7 @@ bool nsTextFrame::PropertyProvider::GetSpacingInternal(Range aRange,
         // Any letter-spacing after the last character of the line is trimmed.
         if (after != 0 && run.GetSkippedOffset() + i + 1 != mEndOfLineOffset &&
             CanAddLetterSpacingAfter(run.GetSkippedOffset() + i,
+                                     run.GetOriginalOffset() + i,
                                      run.GetOriginalOffset())) {
           aSpacing[runOffsetInSubstring + i].mAfter += after;
         }
@@ -4283,7 +4287,8 @@ bool nsTextFrame::PropertyProvider::GetSpacingInternal(Range aRange,
                                                   mFrame, mTextStyle)) {
           // It kinda sucks, but space characters can be part of clusters,
           // and even still be whitespace (I think!)
-          iter.SetSkippedOffset(run.GetSkippedOffset() + i);
+          gfxSkipCharsIterator iter = run.GetPos();
+          iter.AdvanceSkipped(i);
           FindClusterEnd(mTextRun, run.GetOriginalOffset() + run.GetRunLength(),
                          &iter);
           uint32_t runOffset = iter.GetSkippedOffset() - aRange.start;
@@ -4597,7 +4602,10 @@ nscoord nsTextFrame::PropertyProvider::GetTrimmedLetterSpacingAtEnd(
   if (aEnd <= mStart.GetSkippedOffset()) {
     return 0;
   }
-  return CanAddLetterSpacingAfter(aEnd - 1, mStart.GetOriginalOffset())
+  gfxSkipCharsIterator last(mStart);
+  last.SetSkippedOffset(aEnd - 1);
+  return CanAddLetterSpacingAfter(aEnd - 1, last.GetOriginalOffset(),
+                                  mStart.GetOriginalOffset())
              ? trimmable
              : 0;
 }

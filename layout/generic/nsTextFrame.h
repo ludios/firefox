@@ -181,9 +181,11 @@ class nsTextFrame : public nsIFrame {
                             bool aIgnoreTabs) const;
 
     // Whether letter-spacing is applied after the cluster that ends at
-    // aSkippedOffset. aClusterFloor is the original offset that the search for
-    // the start of the cluster must not go beyond.
+    // aSkippedOffset, which is aOriginalOffset in the original string.
+    // aClusterFloor is the original offset that the search for the start of the
+    // cluster must not go beyond.
     bool CanAddLetterSpacingAfter(uint32_t aSkippedOffset,
+                                  int32_t aOriginalOffset,
                                   int32_t aClusterFloor) const;
 
     // Returns the letter-spacing that is dropped from the end of the cluster
