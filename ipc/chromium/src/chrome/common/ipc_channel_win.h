@@ -133,6 +133,10 @@ class ChannelWin : public Channel, public MessageLoopForIO::IOHandler {
   // Will be set to `true` until `Connect()` has been called.
   bool waiting_connect_ MOZ_GUARDED_BY(chan_cap_) = true;
 
+  // If true, reads and writes that succeed immediately don't lead to a call of
+  // `OnIOCompleted()`.
+  bool skip_completion_on_success_ MOZ_GUARDED_BY(chan_cap_) = false;
+
   // This flag is set when processing incoming messages.  It is used to
   // avoid recursing through ProcessIncomingMessages, which could cause
   // problems.  TODO(darin): make this unnecessary

@@ -290,6 +290,8 @@ bool ChannelWin::Connect(Listener* listener) {
   listener_ = listener;
 
   MessageLoopForIO::current()->RegisterIOHandler(pipe_, this);
+  skip_completion_on_success_ = SetFileCompletionNotificationModes(
+      pipe_, FILE_SKIP_COMPLETION_PORT_ON_SUCCESS);
   waiting_connect_ = false;
 
   DCHECK(!input_state_.is_pending);
@@ -371,8 +373,13 @@ bool ChannelWin::ProcessIncomingMessages(MessageLoopForIO::IOContext* context,
         }
         return false;
       }
-      input_state_.is_pending = this;
-      return true;
+      if (!skip_completion_on_success_) {
+        input_state_.is_pending = this;
+        return true;
+      }
+      if (!bytes_read) {
+        return false;
+      }
     }
     DCHECK(bytes_read);
 
@@ -499,40 +506,49 @@ bool ChannelWin::ProcessOutgoingMessages(MessageLoopForIO::IOContext* context,
     DidWrite(bytes_written);
   }
 
-  if (!output_buf_size_ && output_queue_.IsEmpty()) return true;
+  while (output_buf_size_ || !output_queue_.IsEmpty()) {
+    if (INVALID_HANDLE_VALUE == pipe_) {
+      return false;
+    }
 
-  if (INVALID_HANDLE_VALUE == pipe_) return false;
+    if (!FillOutputBuffer()) {
+      return false;
+    }
+    const char* data = output_buf_.get();
+    size_t size = output_buf_size_;
+    if (!size) {
+      data = partial_write_iter_->Data();
+      size = partial_write_iter_->RemainingInSegment();
+    }
 
-  if (!FillOutputBuffer()) {
-    return false;
-  }
-  const char* data = output_buf_.get();
-  size_t size = output_buf_size_;
-  if (!size) {
-    data = partial_write_iter_->Data();
-    size = partial_write_iter_->RemainingInSegment();
-  }
+    // Don't count this write for the purposes of late write checking. If this
+    // message results in a legitimate file write, that will show up when it
+    // happens.
+    mozilla::PushSuspendLateWriteChecks();
+    BOOL ok = WriteFile(pipe_, data, size, &bytes_written,
+                        &output_state_.context.overlapped);
+    mozilla::PopSuspendLateWriteChecks();
 
-  // Don't count this write for the purposes of late write checking. If this
-  // message results in a legitimate file write, that will show up when it
-  // happens.
-  mozilla::PushSuspendLateWriteChecks();
-  BOOL ok = WriteFile(pipe_, data, size, &bytes_written,
-                      &output_state_.context.overlapped);
-  mozilla::PopSuspendLateWriteChecks();
-
-  if (!ok) {
-    DWORD err = GetLastError();
-    if (err != ERROR_IO_PENDING) {
+    if (!ok) {
+      DWORD err = GetLastError();
+      if (err == ERROR_IO_PENDING) {
+        output_state_.is_pending = this;
+        return true;
+      }
       if (err != ERROR_BROKEN_PIPE && err != ERROR_NO_DATA) {
         CHROMIUM_LOG(ERROR)
             << "pipe error in connection to " << other_pid_ << ": " << err;
       }
       return false;
     }
+
+    if (!skip_completion_on_success_) {
+      output_state_.is_pending = this;
+      return true;
+    }
+    DidWrite(bytes_written);
   }
 
-  output_state_.is_pending = this;
   return true;
 }
 
