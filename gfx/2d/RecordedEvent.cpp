@@ -181,8 +181,10 @@ void Translator::DrawDependentSurface(uint64_t aKey, const Rect& aRect) {
     return;
   }
 
-  RefPtr<RecordedDependentSurface> recordedSurface =
-      mDependentSurfaces->Get(aKey);
+  // Take the surface out of the table while its recording is replayed, so that
+  // it can't draw itself, directly or through another surface.
+  RefPtr<RecordedDependentSurface> recordedSurface;
+  mDependentSurfaces->Remove(aKey, getter_AddRefs(recordedSurface));
   if (!recordedSurface) {
     return;
   }
@@ -209,6 +211,8 @@ void Translator::DrawDependentSurface(uint64_t aKey, const Rect& aRect) {
     translator.TranslateRecording((char*)recordedSurface->mRecording.mData,
                                   recordedSurface->mRecording.mLen);
   }
+
+  mDependentSurfaces->InsertOrUpdate(aKey, std::move(recordedSurface));
 
   mCurrentDT->SetTransform(oldTransform);
   mCurrentDT->PopClip();

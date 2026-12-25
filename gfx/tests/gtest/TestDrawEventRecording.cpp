@@ -18,7 +18,9 @@
 #include "mozilla/gfx/DrawEventRecorder.h"
 #include "mozilla/gfx/Filters.h"
 #include "mozilla/gfx/InlineTranslator.h"
+#include "mozilla/ipc/ByteBuf.h"
 #include "mozilla/layers/WebRenderDrawEventRecorder.h"
+#include "nsRefPtrHashtable.h"
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -476,4 +478,78 @@ TEST(Moz2D, BlobWithoutItems)
   EXPECT_FALSE(recorder->Finish());
   EXPECT_TRUE(recorder->mOutputStream.mValid);
   EXPECT_EQ(recorder->mOutputStream.mLength, sizeof(size_t));
+}
+
+static already_AddRefed<DrawEventRecorderMemory> RecordToMemory(
+    const std::function<void(DrawEventRecorderMemory*, DrawTarget*)>& aDraw) {
+  gfxPlatform::GetPlatform();
+  RefPtr<DrawTarget> referenceDT = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(1, 1), SurfaceFormat::B8G8R8A8);
+  RefPtr<DrawEventRecorderMemory> recorder =
+      MakeAndAddRef<DrawEventRecorderMemory>();
+  RefPtr<DrawTarget> dt = Factory::CreateRecordingDrawTarget(
+      recorder, referenceDT, IntRect(IntPoint(), kSize));
+  aDraw(recorder, dt);
+  return recorder.forget();
+}
+
+static bool ReplayOnto(
+    DrawTarget* aDT, DrawEventRecorderMemory* aRecorder,
+    nsRefPtrHashtable<nsUint64HashKey, RecordedDependentSurface>* aSurfaces =
+        nullptr) {
+  InlineTranslator translator(aDT);
+  translator.SetDependentSurfaces(aSurfaces);
+  return translator.TranslateRecording(aRecorder->mOutputStream.mData,
+                                       aRecorder->mOutputStream.mLength);
+}
+
+static RefPtr<RecordedDependentSurface> MakeDependentSurface(
+    DrawEventRecorderMemory* aRecorder) {
+  ipc::ByteBuf bytes;
+  MOZ_RELEASE_ASSERT(bytes.Allocate(aRecorder->mOutputStream.mLength));
+  memcpy(bytes.mData, aRecorder->mOutputStream.mData, bytes.mLen);
+  return MakeRefPtr<RecordedDependentSurface>(kSize, std::move(bytes));
+}
+
+// Recordings come from content processes, and one that is compromised can name
+// its own surface, or one that draws it, as the surface to draw.
+TEST(Moz2D, DependentSurfacesThatDrawEachOther)
+{
+  const DeviceColor green(0.0f, 1.0f, 0.0f, 1.0f);
+  const Rect whole(0, 0, 64, 64);
+  RefPtr<DrawEventRecorderMemory> first =
+      RecordToMemory([&](DrawEventRecorderMemory*, DrawTarget* aDT) {
+        aDT->FillRect(Rect(0, 0, 32, 32), ColorPattern(green));
+        aDT->DrawDependentSurface(1, whole);
+        aDT->DrawDependentSurface(2, whole);
+      });
+  RefPtr<DrawEventRecorderMemory> second =
+      RecordToMemory([&](DrawEventRecorderMemory*, DrawTarget* aDT) {
+        aDT->DrawDependentSurface(1, whole);
+      });
+  // Like a document that is split over two pages or columns.
+  RefPtr<DrawEventRecorderMemory> root =
+      RecordToMemory([&](DrawEventRecorderMemory*, DrawTarget* aDT) {
+        aDT->DrawDependentSurface(1, Rect(0, 0, 32, 32));
+        aDT->DrawDependentSurface(1, Rect(32, 32, 32, 32));
+      });
+  nsRefPtrHashtable<nsUint64HashKey, RecordedDependentSurface> surfaces;
+  surfaces.InsertOrUpdate(1, MakeDependentSurface(first));
+  surfaces.InsertOrUpdate(2, MakeDependentSurface(second));
+
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(BackendType::SKIA, kSize,
+                                                    SurfaceFormat::B8G8R8A8);
+  EXPECT_TRUE(ReplayOnto(dt, root, &surfaces));
+  EXPECT_EQ(surfaces.Count(), 2u);
+
+  RefPtr<SourceSurface> snapshot = dt->Snapshot();
+  RefPtr<DataSourceSurface> data = snapshot->GetDataSurface();
+  DataSourceSurface::ScopedMap map(data, DataSourceSurface::READ);
+  auto pixelAt = [&](int32_t aX, int32_t aY) {
+    return reinterpret_cast<const uint32_t*>(map.GetData() +
+                                             aY * map.GetStride())[aX];
+  };
+  EXPECT_EQ(pixelAt(16, 16), 0xff00ff00);
+  EXPECT_EQ(pixelAt(48, 48), 0xff00ff00);
+  EXPECT_EQ(pixelAt(48, 16), 0u);
 }
