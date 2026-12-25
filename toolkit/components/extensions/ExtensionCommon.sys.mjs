@@ -13,6 +13,7 @@ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 
 const lazy = XPCOMUtils.declareLazy({
+  CommonUtils: "resource://services-common/utils.sys.mjs",
   ConsoleAPI: "resource://gre/modules/Console.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   SchemaRoot: "resource://gre/modules/Schemas.sys.mjs",
@@ -20,6 +21,10 @@ const lazy = XPCOMUtils.declareLazy({
   styleSheetService: {
     service: "@mozilla.org/content/style-sheet-service;1",
     iid: Ci.nsIStyleSheetService,
+  },
+  identityRedirectDomain: {
+    pref: "extensions.webextensions.identity.redirectDomain",
+    default: "",
   },
   wptEnabled: {
     pref: "extensions.wpt.enabled",
@@ -3126,6 +3131,30 @@ function updateAllowedOrigins(policy, origins, isAdd) {
   policy.allowedOrigins = new MatchPatternSet(Array.from(patternMap.values()));
 }
 
+/**
+ * Computes the URLs that identity.launchWebAuthFlow can redirect to. A redirect
+ * URL of an extension has to start with one of them.
+ *
+ * @param {string} extensionId
+ * @returns {{ base: string, loopback: string }}
+ */
+function getIdentityRedirectURLs(extensionId) {
+  let bytes = new TextEncoder().encode(extensionId);
+  let sha1 = Cc["@mozilla.org/security/hash;1"].createInstance(
+    Ci.nsICryptoHash
+  );
+  sha1.init(Ci.nsICryptoHash.SHA1);
+  sha1.update(bytes, bytes.length);
+  let hash = lazy.CommonUtils.bytesAsHex(sha1.finish(false));
+  return {
+    base: `https://${hash}.${lazy.identityRedirectDomain}/`,
+    // Allow using loopback address for native OAuth flows as some
+    // providers do not accept the URL provided by getRedirectURL.
+    // For more context, see bug 1635344.
+    loopback: `http://127.0.0.1/mozoauth2/${hash}`,
+  };
+}
+
 export var ExtensionCommon = {
   BaseContext,
   CanOfAPIs,
@@ -3142,6 +3171,7 @@ export var ExtensionCommon = {
   checkLoadURI,
   checkLoadURL,
   defineLazyGetter,
+  getIdentityRedirectURLs,
   redefineGetter,
   getConsole,
   ignoreEvent,

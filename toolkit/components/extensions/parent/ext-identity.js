@@ -128,7 +128,27 @@ this.identity = class extends ExtensionAPI {
   getAPI(context) {
     return {
       identity: {
-        launchWebAuthFlowInParent: function (details, redirectURI) {
+        launchWebAuthFlowInParent: function (details) {
+          let url = URL.parse(details.url);
+          if (url?.protocol !== "https:" && url?.protocol !== "http:") {
+            return Promise.reject({ message: "details.url is invalid" });
+          }
+          let { base, loopback } = ExtensionCommon.getIdentityRedirectURLs(
+            context.extension.id
+          );
+          let redirectURI = URL.parse(
+            url.searchParams.get("redirect_uri") || base
+          )?.href;
+          if (!redirectURI) {
+            return Promise.reject({ message: "redirect_uri is invalid" });
+          }
+          if (
+            !redirectURI.startsWith(base) &&
+            !redirectURI.startsWith(loopback)
+          ) {
+            return Promise.reject({ message: "redirect_uri not allowed" });
+          }
+
           // If the request is automatically redirected the user has already
           // authorized and we do not want to show the window.
           let promise = checkRedirected(details.url, redirectURI).catch(
