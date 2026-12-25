@@ -470,8 +470,8 @@ class LinkPreviewCard extends MozLitElement {
   render() {
     const articleData = this.pageData?.article || {};
     const pageUrl = this.pageData?.url || "about:blank";
-    const siteName =
-      articleData.siteName || this.pageData?.urlComponents?.domain || "";
+    // Not articleData.siteName, which the linked page can set to any name.
+    const domain = this.pageData?.urlComponents?.domain || "";
 
     const { title, description, imageUrl } = this.pageData.meta;
 
@@ -528,10 +528,10 @@ class LinkPreviewCard extends MozLitElement {
           ${imageUrl.startsWith("https://")
             ? html` <img class="og-card-img" src=${ogImageUrl} alt=${title} /> `
             : ""}
-          ${siteName
+          ${domain
             ? html`
                 <div class="page-info-and-card-setting-container">
-                  <span class="site-name">${siteName}</span>
+                  <span class="site-name">${domain}</span>
                 </div>
               `
             : ""}

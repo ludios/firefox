@@ -1154,3 +1154,41 @@ add_task(async function test_key_points_in_supported_locale() {
   localeStub.restore();
   generateStub.restore();
 });
+
+/**
+ * The linked page can claim any site name, so the card has to show the domain.
+ */
+add_task(async function test_link_preview_shows_domain() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.ml.linkPreview.enabled", true]],
+  });
+  const generateStub = sinon.stub(LinkPreviewModel, "generateTextAI");
+
+  LinkPreview.keyboardComboActive = true;
+  XULBrowserWindow.setOverLink(
+    "https://example.com/browser/browser/components/genai/tests/browser/data/readableEn.html",
+    {}
+  );
+
+  const panel = await TestUtils.waitForCondition(() =>
+    document.getElementById("link-preview-panel")
+  );
+  await BrowserTestUtils.waitForEvent(panel, "popupshown");
+
+  const card = panel.querySelector("link-preview-card");
+  const { pageData } = card;
+  card.pageData = {
+    ...pageData,
+    article: { ...pageData.article, siteName: "example.org" },
+  };
+  await card.updateComplete;
+  is(
+    card.shadowRoot.querySelector(".site-name").textContent,
+    "example.com",
+    "The card shows the domain of the link"
+  );
+
+  panel.remove();
+  LinkPreview.keyboardComboActive = false;
+  generateStub.restore();
+});
