@@ -4,9 +4,11 @@
 
 include protocol PBackground;
 include protocol PBackgroundSessionStorageCache;
-include PBackgroundSharedTypes;
 
+include "mozilla/dom/PermissionMessageUtils.h";
 include "mozilla/dom/quota/SerializationHelpers.h";
+
+[RefCounted, Tainted] using class nsIPrincipal from "nsIPrincipal.h";
 
 using mozilla::OriginAttributesPattern
   from "mozilla/OriginAttributes.h";
@@ -24,7 +26,7 @@ sync protocol PBackgroundSessionStorageManager
  manages PBackgroundSessionStorageCache;
 
  parent:
-  async PBackgroundSessionStorageCache([NoTaint="Bug 2043810"] PrincipalInfo aPrincipalInfo, nsCString aOriginKey);
+  async PBackgroundSessionStorageCache(nsIPrincipal aPrincipal, nsCString aOriginKey);
 
   async ClearStorages(OriginAttributesPattern aPattern, nsCString aOriginScope, DomainMatchingMode aMode);
 

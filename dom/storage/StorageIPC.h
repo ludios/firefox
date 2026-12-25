@@ -31,7 +31,6 @@ class OriginAttributesPattern;
 namespace ipc {
 
 class BackgroundChildImpl;
-class PrincipalInfo;
 
 }  // namespace ipc
 
@@ -509,22 +508,20 @@ class SessionStorageObserverParent final : public PSessionStorageObserverParent,
 class SessionStorageCacheParent final
     : public PBackgroundSessionStorageCacheParent {
   friend class PBackgroundSessionStorageCacheParent;
-  const mozilla::ipc::PrincipalInfo mPrincipalInfo;
+  const nsCOMPtr<nsIPrincipal> mPrincipal;
   const nsCString mOriginKey;
 
   RefPtr<SessionStorageManagerParent> mManagerActor;
   FlippedOnce<false> mLoadReceived;
 
  public:
-  SessionStorageCacheParent(const mozilla::ipc::PrincipalInfo& aPrincipalInfo,
+  SessionStorageCacheParent(nsIPrincipal* aPrincipal,
                             const nsACString& aOriginKey,
                             SessionStorageManagerParent* aActor);
 
   NS_INLINE_DECL_REFCOUNTING(mozilla::dom::SessionStorageCacheParent, override)
 
-  const mozilla::ipc::PrincipalInfo& PrincipalInfo() const {
-    return mPrincipalInfo;
-  }
+  nsIPrincipal* Principal() const { return mPrincipal; }
   const nsACString& OriginKey() const { return mOriginKey; }
 
  private:
@@ -555,7 +552,7 @@ class SessionStorageManagerParent final
 
   already_AddRefed<PBackgroundSessionStorageCacheParent>
   AllocPBackgroundSessionStorageCacheParent(
-      const PrincipalInfo& aPrincipalInfo,
+      Tainted<NotNull<RefPtr<nsIPrincipal>>>& aPrincipal,
       const nsACString& aOriginKey) override;
 
   BackgroundSessionStorageManager* GetManager() const;
@@ -601,11 +598,6 @@ bool RecvPSessionStorageObserverConstructor(
 
 bool DeallocPSessionStorageObserverParent(
     PSessionStorageObserverParent* aActor);
-
-already_AddRefed<PBackgroundSessionStorageCacheParent>
-AllocPBackgroundSessionStorageCacheParent(
-    const mozilla::ipc::PrincipalInfo& aPrincipalInfo,
-    const nsACString& aOriginKey);
 
 already_AddRefed<PBackgroundSessionStorageManagerParent>
 AllocPBackgroundSessionStorageManagerParent(const uint64_t& aTopContextId);

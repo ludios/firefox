@@ -364,17 +364,10 @@ SessionStorageCacheChild* SessionStorageManager::EnsureCache(
     return aCache.Actor();
   }
 
-  mozilla::ipc::PrincipalInfo info;
-  nsresult rv = PrincipalToPrincipalInfo(&aPrincipal, &info);
-
-  if (NS_FAILED(rv)) {
-    return nullptr;
-  }
-
   RefPtr<SessionStorageCacheChild> actor =
       new SessionStorageCacheChild(&aCache);
-  if (!mActor->SendPBackgroundSessionStorageCacheConstructor(actor, info,
-                                                             aOriginKey)) {
+  if (!mActor->SendPBackgroundSessionStorageCacheConstructor(
+          actor, WrapNotNull(&aPrincipal), aOriginKey)) {
     return nullptr;
   }
 
@@ -858,11 +851,7 @@ void BackgroundSessionStorageManager::GetData(
     for (auto* cacheActor :
          managerActor->ManagedPBackgroundSessionStorageCacheParent()) {
       auto* cache = static_cast<SessionStorageCacheParent*>(cacheActor);
-      auto principalOrErr = PrincipalInfoToPrincipal(cache->PrincipalInfo());
-      if (NS_WARN_IF(principalOrErr.isErr())) {
-        continue;
-      }
-      RefPtr<nsIPrincipal> principal = principalOrErr.unwrap().forget();
+      RefPtr<nsIPrincipal> principal = cache->Principal();
 
       nsAutoCString originAttrs;
       principal->OriginAttributesRef().CreateSuffix(originAttrs);

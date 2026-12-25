@@ -10,7 +10,6 @@
 #include "SessionStorageObserver.h"
 #include "StorageCommon.h"
 #include "StorageUtils.h"
-#include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/LocalStorageCommon.h"
 #include "mozilla/ipc/BackgroundChild.h"
@@ -1325,11 +1324,9 @@ nsresult SessionStorageObserverParent::Observe(
 }
 
 SessionStorageCacheParent::SessionStorageCacheParent(
-    const mozilla::ipc::PrincipalInfo& aPrincipalInfo,
-    const nsACString& aOriginKey, SessionStorageManagerParent* aActor)
-    : mPrincipalInfo(aPrincipalInfo),
-      mOriginKey(aOriginKey),
-      mManagerActor(aActor) {
+    nsIPrincipal* aPrincipal, const nsACString& aOriginKey,
+    SessionStorageManagerParent* aActor)
+    : mPrincipal(aPrincipal), mOriginKey(aOriginKey), mManagerActor(aActor) {
   ::mozilla::ipc::AssertIsOnBackgroundThread();
   MOZ_ASSERT(mManagerActor);
 }
@@ -1352,12 +1349,8 @@ mozilla::ipc::IPCResult SessionStorageCacheParent::RecvLoad(
   RefPtr<BackgroundSessionStorageManager> manager = mManagerActor->GetManager();
   MOZ_ASSERT(manager);
 
-  OriginAttributes attrs;
-  MOZ_ALWAYS_TRUE(
-      StoragePrincipalHelper::GetOriginAttributes(mPrincipalInfo, attrs));
-
   nsAutoCString originAttrs;
-  attrs.CreateSuffix(originAttrs);
+  mPrincipal->OriginAttributesRef().CreateSuffix(originAttrs);
 
   manager->CopyDataToContentProcess(originAttrs, mOriginKey, *aData);
 
@@ -1372,11 +1365,8 @@ mozilla::ipc::IPCResult SessionStorageCacheParent::RecvCheckpoint(
   RefPtr<BackgroundSessionStorageManager> manager = mManagerActor->GetManager();
   MOZ_ASSERT(manager);
 
-  OriginAttributes attrs;
-  StoragePrincipalHelper::GetOriginAttributes(mPrincipalInfo, attrs);
-
   nsAutoCString originAttrs;
-  attrs.CreateSuffix(originAttrs);
+  mPrincipal->OriginAttributesRef().CreateSuffix(originAttrs);
 
   manager->UpdateData(originAttrs, mOriginKey, aWriteInfos);
 
@@ -1419,9 +1409,21 @@ void SessionStorageManagerParent::ActorDestroy(ActorDestroyReason aWhy) {
 
 already_AddRefed<PBackgroundSessionStorageCacheParent>
 SessionStorageManagerParent::AllocPBackgroundSessionStorageCacheParent(
-    const PrincipalInfo& aPrincipalInfo, const nsACString& aOriginKey) {
-  return MakeAndAddRef<SessionStorageCacheParent>(aPrincipalInfo, aOriginKey,
-                                                  this);
+    Tainted<NotNull<RefPtr<nsIPrincipal>>>& aPrincipal,
+    const nsACString& aOriginKey) {
+  auto principal = ::mozilla::ipc::BackgroundParent::ValidatePrincipal(
+      Manager(), aPrincipal);
+  if (!principal) {
+    return nullptr;
+  }
+
+  nsAutoCString originKey;
+  if (NS_FAILED((*principal)->GetStorageOriginKey(originKey)) ||
+      originKey != aOriginKey) {
+    return nullptr;
+  }
+
+  return MakeAndAddRef<SessionStorageCacheParent>(*principal, aOriginKey, this);
 }
 
 BackgroundSessionStorageManager* SessionStorageManagerParent::GetManager()
