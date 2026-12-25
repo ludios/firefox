@@ -827,10 +827,11 @@ struct ContainingRuleState {
     containing_scope_rule_state: ContainingScopeRuleState,
     ancestor_selector_lists: SmallVec<[SelectorList<SelectorImpl>; 2]>,
     nested_declarations_context: NestedDeclarationsContext,
-    /// Set by an `@scope` rule with no start selector, whose root belongs to the
-    /// sheet rather than to its shared contents. Latches for the whole sheet, so
-    /// it is deliberately not part of the saved/restored state.
-    saw_implicit_scope_root: bool,
+    /// Set by rules that belong to the sheet rather than to its shared contents:
+    /// an `@scope` rule with no start selector, because of its root, and one with
+    /// an anonymous layer, which is another layer in each sheet. Latches for the
+    /// whole sheet, so it is deliberately not part of the saved/restored state.
+    saw_sheet_specific_rule: bool,
 }
 
 impl Default for ContainingRuleState {
@@ -843,7 +844,7 @@ impl Default for ContainingRuleState {
             ancestor_selector_lists: Default::default(),
             containing_scope_rule_state: Default::default(),
             nested_declarations_context: NestedDeclarationsContext::Style,
-            saw_implicit_scope_root: false,
+            saw_sheet_specific_rule: false,
         }
     }
 }
@@ -3476,8 +3477,8 @@ struct SheetData {
     /// Whether it has rules that we can only remove by rebuilding everything.
     is_irremovable: bool,
 
-    /// See `ContainingRuleState::saw_implicit_scope_root`.
-    saw_implicit_scope_root: bool,
+    /// See `ContainingRuleState::saw_sheet_specific_rule`.
+    saw_sheet_specific_rule: bool,
 
     num_selectors: usize,
     num_declarations: usize,
@@ -3501,7 +3502,7 @@ impl SheetData {
             contents: None,
             is_duplicate: false,
             is_irremovable: false,
-            saw_implicit_scope_root: false,
+            saw_sheet_specific_rule: false,
             num_selectors: 0,
             num_declarations: 0,
             layers: Vec::new(),
@@ -3938,7 +3939,7 @@ impl CascadeData {
             let (max_source_order, new_sheet_count) = limits.pop().unwrap();
             if let Some(data) = data {
                 if data.is_effective() {
-                    prev_sheet = (!data.saw_implicit_scope_root)
+                    prev_sheet = (!data.saw_sheet_specific_rule)
                         .then(|| std::ptr::from_ref(entry.sheet.contents(guard)));
                 }
                 self.sheets.push(data);
@@ -4878,6 +4879,7 @@ impl CascadeData {
                 let name = match name {
                     Some(name) => name,
                     None => {
+                        containing_rule_state.saw_sheet_specific_rule = true;
                         anon_name = LayerName::new_anonymous();
                         &anon_name
                     },
@@ -4975,7 +4977,7 @@ impl CascadeData {
                         // Would be unused, but use the default as fallback.
                         StylistImplicitScopeRoot::default()
                     } else {
-                        containing_rule_state.saw_implicit_scope_root = true;
+                        containing_rule_state.saw_sheet_specific_rule = true;
                         // Removing or moving a sheet with `is_irremovable` triggers a complete
                         // flush, so saving the implicit root here should be safe.
                         if let Some(root) = stylesheet.implicit_scope_root() {
@@ -5170,11 +5172,11 @@ impl CascadeData {
         data.source_order.end = end;
         data.num_selectors = num_selectors;
         data.num_declarations = num_declarations;
-        data.saw_implicit_scope_root = state.saw_implicit_scope_root;
+        data.saw_sheet_specific_rule = state.saw_sheet_specific_rule;
 
         // Only a sheet whose rules don't depend on which sheet they came from can
-        // stand in for a later copy; an implicitly scoped rule's root does.
-        *prev_sheet = (!state.saw_implicit_scope_root).then_some(std::ptr::from_ref(contents));
+        // stand in for a later copy.
+        *prev_sheet = (!state.saw_sheet_specific_rule).then_some(std::ptr::from_ref(contents));
 
         Ok(())
     }

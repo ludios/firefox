@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<title>Anonymous layers in two identical style sheets</title>
+<link rel="help" href="https://drafts.csswg.org/css-cascade-5/#layer-names">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>@layer { #target { color: green } } @layer named { #target { color: red } }</style>
+<style>@layer { #target { color: green } } @layer named { #target { color: red } }</style>
+<p id="target">This should be green.</p>
+<script>
+test(() => {
+  assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+}, "The anonymous layer of the second sheet comes last");
+</script>
