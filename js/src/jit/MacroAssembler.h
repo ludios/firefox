@@ -2020,6 +2020,11 @@ class MacroAssembler : public MacroAssemblerSpecific {
                                 const JS::Compartment* compartment,
                                 Register scratch, Label* label);
 
+  void branchTestObjRealm(Condition cond, Register obj, const Address& realm,
+                          Register scratch, Label* label);
+  void branchTestObjRealm(Condition cond, Register obj, const JS::Realm* realm,
+                          Register scratch, Label* label);
+
   void branchIfNonNativeObj(Register obj, Register scratch, Label* label);
 
   void branchIfObjectNotExtensible(Register obj, Register scratch,

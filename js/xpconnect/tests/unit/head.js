@@ -18,6 +18,8 @@ function createContentWindow(uri) {
   const principal = Services.scriptSecurityManager
     .createContentPrincipalFromOrigin(uri);
   const webnav = Services.appShell.createWindowlessBrowser(false);
+  // Without a reference to webnav, a GC would close it.
+  registerCleanupFunction(() => webnav.close());
   const docShell = webnav.docShell;
   docShell.createAboutBlankDocumentViewer(principal, principal);
   return webnav.document.defaultView;

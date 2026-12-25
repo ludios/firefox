@@ -6356,6 +6356,26 @@ void MacroAssembler::branchTestObjCompartment(
   branchPtr(cond, scratch, ImmPtr(compartment), label);
 }
 
+void MacroAssembler::branchTestObjRealm(Condition cond, Register obj,
+                                        const Address& realm, Register scratch,
+                                        Label* label) {
+  MOZ_ASSERT(obj != scratch);
+  loadPtr(Address(obj, JSObject::offsetOfShape()), scratch);
+  loadPtr(Address(scratch, Shape::offsetOfBaseShape()), scratch);
+  loadPtr(Address(scratch, BaseShape::offsetOfRealm()), scratch);
+  branchPtr(cond, realm, scratch, label);
+}
+
+void MacroAssembler::branchTestObjRealm(Condition cond, Register obj,
+                                        const JS::Realm* realm,
+                                        Register scratch, Label* label) {
+  MOZ_ASSERT(obj != scratch);
+  loadPtr(Address(obj, JSObject::offsetOfShape()), scratch);
+  loadPtr(Address(scratch, Shape::offsetOfBaseShape()), scratch);
+  loadPtr(Address(scratch, BaseShape::offsetOfRealm()), scratch);
+  branchPtr(cond, scratch, ImmPtr(realm), label);
+}
+
 void MacroAssembler::branchIfNonNativeObj(Register obj, Register scratch,
                                           Label* label) {
   loadPtr(Address(obj, JSObject::offsetOfShape()), scratch);

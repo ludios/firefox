@@ -433,6 +433,8 @@ skip-if = [
 
 ["test_xray_SavedFrame.js"]
 
+["test_xray_get_cached.js"]
+
 ["test_xray_instanceof.js"]
 
 ["test_xray_named_element_access.js"]

@@ -486,6 +486,19 @@
     global: ObjectField
     compartment: RawPointerField
 
+# Guard obj's realm is |realm|. |keepAlive| is a wrapper, in the current
+# compartment, of an object in that realm (not of a WindowProxy, which changes
+# its realm); while it has not been nuked its target keeps the realm alive, so
+# the raw realm pointer cannot be reused.
+- name: GuardRealm
+  shared: false
+  transpile: false
+  cost_estimate: 2
+  args:
+    obj: ObjId
+    keepAlive: ObjectField
+    realm: RawPointerField
+
 - name: GuardIsExtensible
   shared: true
   transpile: true

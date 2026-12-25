@@ -1590,6 +1590,21 @@ static bool GetXrayExpandoShapeWrapper(JSContext* cx, HandleObject xray,
   return true;
 }
 
+static bool IsWrapperForRealm(JSObject* obj, JS::Realm* realm) {
+  return obj && IsCrossCompartmentWrapper(obj) &&
+         UncheckedUnwrap(obj)->nonCCWRealm() == realm;
+}
+
+// The attributes and methods of a window stay on its xray's holder, even if a
+// lookup wouldn't find them any more. But the first navigation from an initial
+// about:blank can clear the holder and yet keep the inner window.
+static void EmitGuardXrayHolder(CacheIRWriter& writer, ObjOperandId xrayId,
+                                JSObject* xray) {
+  uint32_t slot = GetXrayJitInfo()->xrayHolderSlot;
+  writer.guardFixedSlotValue(xrayId, ProxyObject::offsetOfReservedSlot(slot),
+                             GetProxyReservedSlot(xray, slot));
+}
+
 AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
     HandleObject obj, ObjOperandId objId, HandleId id,
     ValOperandId receiverId) {
@@ -1654,6 +1669,18 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
     return AttachDecision::NoAction;
   }
 
+  // The realm guard below needs a wrapper of something in the target's realm.
+  RootedObject keepAlive(cx_);
+  if (!prototypes.empty()) {
+    keepAlive = prototypes[0];
+  } else if (!GetPrototype(cx_, obj, &keepAlive)) {
+    cx_->clearPendingException();
+    return AttachDecision::NoAction;
+  }
+  if (!IsWrapperForRealm(keepAlive, target->nonCCWRealm())) {
+    return AttachDecision::NoAction;
+  }
+
   maybeEmitIdGuard(id);
   writer.guardIsProxy(objId);
   writer.guardHasProxyHandler(objId, GetProxyHandler(obj));
@@ -1663,9 +1690,16 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
       writer.loadWrapperTarget(objId, /*fallible = */ false);
 
   // Test the wrapped object's class. The properties held by xrays or their
-  // prototypes will be invariant for objects of a given class, except for
-  // changes due to xray expandos or xray prototype mutations.
+  // prototypes will be invariant for objects of a given class and realm, except
+  // for changes due to xray expandos or xray prototype mutations.
   writer.guardAnyClass(wrapperTargetId, target->getClass());
+
+  // Objects in other realms have other xray prototypes, and windows there can
+  // have other attributes.
+  writer.guardRealm(wrapperTargetId, keepAlive, target->nonCCWRealm());
+  if (holder == obj && IsWindowProxy(target)) {
+    EmitGuardXrayHolder(writer, objId, obj);
+  }
 
   // Make sure the expandos on the xray and its prototype chain match up with
   // what we expect. The expando shape needs to be consistent, to ensure it

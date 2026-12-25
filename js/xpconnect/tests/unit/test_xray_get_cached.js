@@ -1,0 +1,102 @@
+/* Any copyright is dedicated to the Public Domain.
+ * http://creativecommons.org/publicdomain/zero/1.0/ */
+
+"use strict";
+
+// Tests that the GetProp.XrayCCW* CacheIR stubs, which cache getters, methods
+// and missing properties of DOM xrays, notice every change that the interpreter
+// notices. The interpreter also reads the property once before the change, since
+// that caches methods and attributes on the xray's holder.
+
+const WARMUP = 10000;
+
+function readWith({
+  expr,
+  target = "div",
+  uri = "http://example.com/",
+  setup = "",
+  script = "",
+  change,
+  reads,
+}) {
+  const browser = Services.appShell.createWindowlessBrowser(false);
+  const principal =
+    Services.scriptSecurityManager.createContentPrincipalFromOrigin(uri);
+  browser.docShell.createAboutBlankDocumentViewer(principal, principal);
+  const window = browser.document.defaultView;
+  const { document } = window;
+  document.body.innerHTML = `<div id="d"></div><object id="o"></object><form id="f"></form>`;
+  const sandbox = Cu.Sandbox(["http://example.com/", uri], {
+    sandboxPrototype: window,
+    sameZoneAs: window,
+    wantXrays: true,
+    isWebExtensionContentScript: true,
+  });
+  Cu.evalInSandbox(
+    `
+    var targets = {
+      div: document.getElementById("d"),
+      object: document.getElementById("o"),
+      form: document.getElementById("f"),
+      document,
+      window,
+    };
+    function read(x) { return ${expr}; }
+    function warm(x) {
+      for (let i = 0; i < ${reads}; i++) {
+        read(x);
+      }
+    }
+  `,
+    sandbox
+  );
+  Cu.evalInSandbox(setup, sandbox);
+  sandbox.warm(sandbox.targets[target]);
+  Cu.evalInSandbox(script, sandbox);
+  const other = change?.(sandbox, window);
+  // Unlike String(), "" + doesn't resolve a property of the sandbox's global.
+  const result = Cu.evalInSandbox(
+    `(x, name) => "" + read(x ?? targets[name])`,
+    sandbox
+  )(other, target);
+  browser.close();
+  return result;
+}
+
+const CASES = [
+  {
+    name: "attribute of a window that isn't a secure context",
+    target: "window",
+    expr: "typeof x.cookieStore",
+    uri: "https://example.com/",
+    change: s => {
+      s.other = createContentWindow("http://example.com/");
+      return Cu.evalInSandbox("other", s);
+    },
+    expected: "undefined",
+  },
+  {
+    name: "attribute disabled by a pref",
+    expr: "typeof x.headingReset",
+    before: () => Services.prefs.setBoolPref("dom.headingoffset.enabled", true),
+    change: () => {
+      Services.prefs.setBoolPref("dom.headingoffset.enabled", false);
+    },
+  },
+];
+
+for (const { name, before, expected, ...options } of CASES) {
+  add_task(function test_case() {
+    info(name);
+    before?.();
+    const cold = readWith({ ...options, reads: 1 });
+    before?.();
+    const warm = readWith({ ...options, reads: WARMUP });
+    Services.prefs.clearUserPref("dom.pointer-lock.enabled");
+    Services.prefs.clearUserPref("dom.headingoffset.enabled");
+    if (expected !== undefined) {
+      Assert.equal(cold, expected, `${name}: the interpreter's result`);
+    }
+    Assert.equal(warm, cold, `${name}: the cached result`);
+  });
+}

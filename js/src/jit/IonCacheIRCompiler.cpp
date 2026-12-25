@@ -781,6 +781,30 @@ bool IonCacheIRCompiler::emitGuardCompartment(ObjOperandId objId,
   return true;
 }
 
+bool IonCacheIRCompiler::emitGuardRealm(ObjOperandId objId,
+                                        uint32_t keepAliveOffset,
+                                        uint32_t realmOffset) {
+  JitSpew(JitSpew_Codegen, "%s", __FUNCTION__);
+  Register obj = allocator.useRegister(masm, objId);
+  JSObject* keepAlive = objectStubField(keepAliveOffset);
+  JS::Realm* realm = realmStubField(realmOffset);
+  AutoScratchRegister scratch(allocator, masm);
+
+  FailurePath* failure;
+  if (!addFailurePath(&failure)) {
+    return false;
+  }
+
+  masm.movePtr(ImmGCPtr(keepAlive), scratch);
+  Address handlerAddr(scratch, ProxyObject::offsetOfHandler());
+  masm.branchPtr(Assembler::Equal, handlerAddr,
+                 ImmPtr(&DeadObjectProxy::singleton), failure->label());
+
+  masm.branchTestObjRealm(Assembler::NotEqual, obj, realm, scratch,
+                          failure->label());
+  return true;
+}
+
 bool IonCacheIRCompiler::emitGuardAnyClass(ObjOperandId objId,
                                            uint32_t claspOffset) {
   JitSpew(JitSpew_Codegen, "%s", __FUNCTION__);
