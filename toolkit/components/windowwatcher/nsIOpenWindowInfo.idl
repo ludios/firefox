@@ -122,6 +122,13 @@ interface nsIOpenWindowInfo : nsISupports {
   [notxpcom, nostdcall, binaryname(CoepToInheritForAboutBlank)]
   MaybeCOEPRef binaryGetCoepToInheritForAboutBlank();
 
+  /**
+   * The sandbox flags of the new window and of its initial about:blank: those
+   * of the opener's document, unless its popups may escape the sandbox.
+   */
+  [notxpcom, nostdcall, binaryname(SandboxFlags)]
+  unsigned long binaryGetSandboxFlags();
+
   /** BrowserParent instance to use in the new window */
   [notxpcom, nostdcall]
   BrowserParent getNextRemoteBrowser();

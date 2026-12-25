@@ -2283,6 +2283,8 @@ nsresult nsFrameLoader::MaybeCreateDocShell() {
   HTMLIFrameElement* iframe = HTMLIFrameElement::FromNode(mOwnerContent);
   if (iframe) {
     sandboxFlags = iframe->GetSandboxFlags();
+  } else if (mOpenWindowInfo) {
+    sandboxFlags = mOpenWindowInfo->SandboxFlags();
   }
   ApplySandboxFlags(sandboxFlags);
   MOZ_ALWAYS_SUCCEEDS(mPendingBrowsingContext->SetInitialSandboxFlags(

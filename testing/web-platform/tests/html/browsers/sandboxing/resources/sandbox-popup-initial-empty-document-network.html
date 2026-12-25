@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<body>
+<script src="sandbox-popup-initial-empty-document-helper.js"></script>
+<script>
+new BroadcastChannel(location.search.slice(1)).postMessage(canSubmitForms(window));
+if (window === top) {
+  setTimeout(() => window.close(), 100);
+}
+</script>

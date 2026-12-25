@@ -29,5 +29,7 @@ support-files = [
 
 ["browser_popup_features_shift_click.js"]
 
+["browser_sandboxed_popup_in_parent_process.js"]
+
 ["browser_suppress_initial_fullscreen.js"]
 skip-if = ["os != 'mac'"] # The control case depends on the window manager granting fullscreen

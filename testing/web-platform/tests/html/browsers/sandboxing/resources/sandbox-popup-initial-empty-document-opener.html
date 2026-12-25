@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<body>
+<script src="sandbox-popup-initial-empty-document-helper.js"></script>
+<script>
+const name = location.search.slice(1).split("&")[0];
+const channel = new BroadcastChannel(name);
+const windows = [];
+
+channel.onmessage = event => {
+  if (event.data === "close") {
+    windows.forEach(w => w.close());
+    window.close();
+  }
+};
+
+function openWindow(opener, ...args) {
+  const w = opener.open(...args);
+  if (w) {
+    windows.push(w);
+  }
+  return w;
+}
+
+// Resolves with whether a form can be submitted in a document from the network
+// that `load` loads from the URL that it is given.
+function networkDocument(load) {
+  const reply = `${name}-${Math.random()}`;
+  const replies = new BroadcastChannel(reply);
+  return new Promise(resolve => {
+    replies.onmessage = event => {
+      replies.close();
+      resolve(event.data);
+    };
+    load(new URL(`sandbox-popup-initial-empty-document-network.html?${reply}`, location).href);
+  });
+}
+
+onload = async () => {
+  const result = {};
+
+  const popup = openWindow(window, "", `${name}-popup`);
+  result["popup"] = canSubmitForms(popup);
+
+  openWindow(window, "", `${name}-popup`);
+  result["popup, opened again by its name"] = canSubmitForms(popup);
+
+  result["about:blank popup"] = canSubmitForms(openWindow(window, "about:blank"));
+
+  const frame = popup.document.createElement("iframe");
+  popup.document.body.append(frame);
+  result["frame in the popup"] = canSubmitForms(frame.contentWindow);
+
+  result["network document in a frame in the popup"] = await networkDocument(url => {
+    const networkFrame = popup.document.createElement("iframe");
+    networkFrame.src = url;
+    popup.document.body.append(networkFrame);
+  });
+
+  result["popup of the popup"] = canSubmitForms(openWindow(popup, ""));
+
+  result["network document in a popup of the popup"] =
+      await networkDocument(url => openWindow(popup, url));
+
+  result["network document in a noopener popup of the popup"] =
+      await networkDocument(url => openWindow(popup, url, "_blank", "noopener"));
+
+  result["network document behind a link in the popup"] = await networkDocument(url => {
+    const link = popup.document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    popup.document.body.append(link);
+    link.click();
+  });
+
+  result["network document in a popup"] =
+      await networkDocument(url => openWindow(window, url));
+
+  channel.postMessage(result);
+};
+</script>

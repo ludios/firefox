@@ -992,6 +992,7 @@ nsresult ContentChild::ProvideWindowCommon(
           .isPopupRequested = aIsPopupRequested,
           .topLevelCreatedByWebContent = true,
           .isForPrinting = aOpenWindowInfo->GetIsForPrinting(),
+          .sandboxFlags = aOpenWindowInfo->SandboxFlags(),
       });
   MOZ_ALWAYS_SUCCEEDS(browsingContext->SetRemoteTabs(true));
   MOZ_ALWAYS_SUCCEEDS(browsingContext->SetRemoteSubframes(

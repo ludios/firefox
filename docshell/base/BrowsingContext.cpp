@@ -513,6 +513,8 @@ already_AddRefed<BrowsingContext> BrowsingContext::CreateDetached(
   fields.Get<IDX_IsPopupRequested>() = aOptions.isPopupRequested;
   fields.Get<IDX_TopLevelCreatedByWebContent>() =
       aOptions.topLevelCreatedByWebContent;
+  fields.Get<IDX_SandboxFlags>() = aOptions.sandboxFlags;
+  fields.Get<IDX_InitialSandboxFlags>() = aOptions.sandboxFlags;
 
   if (parentWC) {
     // XXX(farre): Can/Should we check aParent->IsLoading() here? (Bug

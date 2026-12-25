@@ -438,6 +438,7 @@ class BrowsingContext : public nsILoadContext,
     bool topLevelCreatedByWebContent = false;
     bool isForPrinting = false;
     bool windowless = false;
+    uint32_t sandboxFlags = 0;
   };
 
   // Create a brand-new BrowsingContext object, but does not immediately attach

@@ -956,8 +956,13 @@ nsresult nsWindowWatcher::OpenWindowInternal(
     // If the parent trying to open a new window is sandboxed
     // without 'allow-popups', this is not allowed and we fail here.
     if (parentDoc) {
-      // Save sandbox flags for copying to new browsing context (docShell).
+      // The new browsing context needs the sandbox flags from the start,
+      // because its initial about:blank keeps the ones that it is created with.
       activeDocsSandboxFlags = parentDoc->GetSandboxFlags();
+      if (activeDocsSandboxFlags &
+          SANDBOX_PROPAGATES_TO_AUXILIARY_BROWSING_CONTEXTS) {
+        openWindowInfo->mSandboxFlags = activeDocsSandboxFlags;
+      }
 
       if (!aForceNoOpener) {
         // Inherit from the entry global, e.g. for window.open and fall
@@ -1172,15 +1177,11 @@ nsresult nsWindowWatcher::OpenWindowInternal(
   // definition, always in-process.
   MOZ_DIAGNOSTIC_ASSERT(!isNewToplevelWindow || targetDocShell);
 
-  // Copy sandbox flags to the new window if activeDocsSandboxFlags says to do
-  // so.  Note that it's only nonzero if the window is new, so clobbering
-  // sandbox flags on the window makes sense in that case.
-  if (activeDocsSandboxFlags &
-      SANDBOX_PROPAGATES_TO_AUXILIARY_BROWSING_CONTEXTS) {
-    MOZ_ASSERT(windowIsNew, "Should only get here for new windows");
-    MOZ_ALWAYS_SUCCEEDS(targetBC->SetSandboxFlags(activeDocsSandboxFlags));
+  // The window provider may have chosen an existing window (see
+  // browser.link.open_newwindow), which doesn't have the sandbox flags yet.
+  if (!windowIsNew && openWindowInfo->mSandboxFlags) {
     MOZ_ALWAYS_SUCCEEDS(
-        targetBC->SetInitialSandboxFlags(targetBC->GetSandboxFlags()));
+        targetBC->SetSandboxFlags(openWindowInfo->mSandboxFlags));
   }
 
   RefPtr<nsGlobalWindowOuter> targetOuterWin(

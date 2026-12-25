@@ -30,6 +30,7 @@ class nsOpenWindowInfo : public nsIOpenWindowInfo {
   bool mIsTopLevelCreatedByWebContent = false;
   bool mHasValidUserGestureActivation = false;
   bool mTextDirectiveUserActivation = false;
+  uint32_t mSandboxFlags = 0;
   RefPtr<mozilla::dom::BrowserParent> mNextRemoteBrowser;
   RefPtr<mozilla::dom::BrowsingContext> mParent;
   RefPtr<nsIBrowsingContextReadyCallback> mBrowsingContextReadyCallback;

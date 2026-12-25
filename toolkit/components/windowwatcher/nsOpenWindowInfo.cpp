@@ -22,6 +22,7 @@ nsOpenWindowInfo::nsOpenWindowInfo(const nsOpenWindowInfo& aOther)
       mIsTopLevelCreatedByWebContent(aOther.mIsTopLevelCreatedByWebContent),
       mHasValidUserGestureActivation(aOther.mHasValidUserGestureActivation),
       mTextDirectiveUserActivation(aOther.mTextDirectiveUserActivation),
+      mSandboxFlags(aOther.mSandboxFlags),
       mNextRemoteBrowser(aOther.mNextRemoteBrowser),
       mParent(aOther.mParent),
       mBrowsingContextReadyCallback(aOther.mBrowsingContextReadyCallback),
@@ -112,6 +113,8 @@ const mozilla::Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>&
 nsOpenWindowInfo::CoepToInheritForAboutBlank() {
   return mCoepToInheritForAboutBlank;
 }
+
+uint32_t nsOpenWindowInfo::SandboxFlags() { return mSandboxFlags; }
 
 const mozilla::OriginAttributes& nsOpenWindowInfo::GetOriginAttributes() {
   return mPrincipalToInheritForAboutBlank->OriginAttributesRef();
