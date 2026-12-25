@@ -135,8 +135,13 @@ IPCResult RemoteMediaDataEncoderParent::RecvEncode(
     LOGV("[{}] recv {} audio frames", fmt::ptr(this),
          remoteAudioArray->Count());
     for (size_t i = 0; i < remoteAudioArray->Count(); i++) {
-      frames.AppendElement(
-          remoteAudioArray->ElementAt(i).downcast<MediaData>());
+      RefPtr<AudioData> frame = remoteAudioArray->ElementAt(i);
+      if (!frame) {
+        LOGE("[{}] invalid audio frame at index {}", fmt::ptr(this), i);
+        aResolver(MediaResult(NS_ERROR_INVALID_ARG, __func__));
+        return IPC_OK();
+      }
+      frames.AppendElement(std::move(frame));
     }
   } else if (mConfig.IsVideo() &&
              aData.type() == EncodedInputIPDL::TArrayOfRemoteVideoData) {
