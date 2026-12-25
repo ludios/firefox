@@ -2167,7 +2167,7 @@ void ReadDrawOptions(S& aStream, DrawOptions& aDrawOptions) {
   }
 
   if (aDrawOptions.mCompositionOp < CompositionOp::OP_CLEAR ||
-      aDrawOptions.mCompositionOp > CompositionOp::OP_COUNT) {
+      aDrawOptions.mCompositionOp >= CompositionOp::OP_COUNT) {
     aStream.SetIsBad();
   }
 }
@@ -2755,8 +2755,12 @@ inline bool RecordedFill::PlayEvent(Translator* aTranslator) const {
     return false;
   }
 
-  dt->Fill(aTranslator->LookupPath(mPath),
-           *GenericPattern(mPattern, aTranslator), mOptions);
+  Path* path = aTranslator->LookupPath(mPath);
+  if (!path) {
+    return false;
+  }
+
+  dt->Fill(path, *GenericPattern(mPattern, aTranslator), mOptions);
   return true;
 }
 
@@ -3219,7 +3223,7 @@ RecordedPushLayerWithBlend::RecordedPushLayerWithBlend(S& aStream)
   ReadElement(aStream, mBounds);
   ReadElement(aStream, mCopyBackground);
   ReadElementConstrained(aStream, mCompositionOp, CompositionOp::OP_OVER,
-                         CompositionOp::OP_COUNT);
+                         CompositionOp::OP_LUMINOSITY);
 }
 
 inline void RecordedPushLayerWithBlend::OutputSimpleEventInfo(
@@ -3547,7 +3551,7 @@ RecordedDrawSurfaceWithShadow::RecordedDrawSurfaceWithShadow(S& aStream)
   ReadElement(aStream, mDest);
   ReadElement(aStream, mShadow);
   ReadElementConstrained(aStream, mOp, CompositionOp::OP_OVER,
-                         CompositionOp::OP_COUNT);
+                         CompositionOp::OP_LUMINOSITY);
 }
 
 inline void RecordedDrawSurfaceWithShadow::OutputSimpleEventInfo(

@@ -553,3 +553,70 @@ TEST(Moz2D, DependentSurfacesThatDrawEachOther)
   EXPECT_EQ(pixelAt(48, 48), 0xff00ff00);
   EXPECT_EQ(pixelAt(48, 16), 0u);
 }
+
+TEST(Moz2D, ReplayRefusesInvalidCompositionOp)
+{
+  const auto replays =
+      [](CompositionOp aOp,
+         void (*aDraw)(DrawTarget*, SourceSurface*, CompositionOp)) {
+        RefPtr<DataSourceSurface> surface = MakeCheckerboard();
+        RefPtr<DrawEventRecorderMemory> recording =
+            RecordToMemory([&](DrawEventRecorderMemory*, DrawTarget* aDT) {
+              aDraw(aDT, surface, aOp);
+            });
+        RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+            BackendType::SKIA, kSize, SurfaceFormat::B8G8R8A8);
+        return ReplayOnto(dt, recording);
+      };
+  const auto fill = [](DrawTarget* aDT, SourceSurface*, CompositionOp aOp) {
+    aDT->FillRect(Rect(0, 0, 8, 8), ColorPattern(DeviceColor()),
+                  DrawOptions(1.0f, aOp));
+  };
+  const auto shadow = [](DrawTarget* aDT, SourceSurface* aSurface,
+                         CompositionOp aOp) {
+    aDT->DrawSurfaceWithShadow(aSurface, Point(),
+                               ShadowOptions(DeviceColor(), Point(1, 1), 1.0f),
+                               aOp);
+  };
+  const auto layer = [](DrawTarget* aDT, SourceSurface*, CompositionOp aOp) {
+    aDT->PushLayerWithBlend(false, 1.0f, nullptr, Matrix(), IntRect(), false,
+                            aOp);
+    aDT->PopLayer();
+  };
+
+  EXPECT_TRUE(replays(CompositionOp::OP_LUMINOSITY, fill));
+  EXPECT_FALSE(replays(CompositionOp::OP_COUNT, fill));
+  EXPECT_TRUE(replays(CompositionOp::OP_LUMINOSITY, shadow));
+  EXPECT_FALSE(replays(CompositionOp::OP_COUNT, shadow));
+  EXPECT_TRUE(replays(CompositionOp::OP_LUMINOSITY, layer));
+  EXPECT_FALSE(replays(CompositionOp::OP_COUNT, layer));
+}
+
+TEST(Moz2D, ReplayRefusesFillWithUnknownPath)
+{
+  size_t pathStart = 0;
+  size_t pathEnd = 0;
+  RefPtr<DrawEventRecorderMemory> recording =
+      RecordToMemory([&](DrawEventRecorderMemory* aRecorder, DrawTarget* aDT) {
+        RefPtr<PathBuilder> builder = aDT->CreatePathBuilder();
+        builder->LineTo(Point(8, 0));
+        builder->LineTo(Point(8, 8));
+        builder->Close();
+        RefPtr<Path> path = builder->Finish();
+        const ColorPattern color{DeviceColor()};
+        pathStart = aRecorder->mOutputStream.mLength;
+        aDT->Fill(path, color);
+        pathEnd = aRecorder->mOutputStream.mLength;
+        aDT->Fill(path, color);
+      });
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(BackendType::SKIA, kSize,
+                                                    SurfaceFormat::B8G8R8A8);
+  EXPECT_TRUE(ReplayOnto(dt, recording));
+
+  // Without the first fill, the path of the second one was never created.
+  MemStream& stream = recording->mOutputStream;
+  memmove(stream.mData + pathStart, stream.mData + pathEnd,
+          stream.mLength - pathEnd);
+  stream.mLength -= pathEnd - pathStart;
+  EXPECT_FALSE(ReplayOnto(dt, recording));
+}
