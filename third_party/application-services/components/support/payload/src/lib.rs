@@ -74,36 +74,24 @@ pub fn compute_serialized_size<T: Serialize + ?Sized>(value: &T) -> serde_json::
 /// Calculates the maximum number of items that can fit within
 /// `max_payload_size` when serialized to JSON.
 pub fn try_fit_items<T: Serialize>(items: &[T], max_payload_size: usize) -> Fit {
-    let size = match compute_serialized_size(&items) {
-        Ok(size) => size,
-        Err(e) => return Fit::Err(e),
-    };
     // See bug 535326 comment 8 for an explanation of the estimation
     let max_serialized_size = match ((max_payload_size / 4) * 3).checked_sub(1500) {
         Some(max_serialized_size) => max_serialized_size,
         None => return Fit::None,
     };
-    if size > max_serialized_size {
-        // Estimate a little more than the direct fraction to maximize packing
-        let mut cutoff = (items.len() * max_serialized_size - 1) / size + 1;
-        // Keep dropping off the last entry until the data fits.
-        while cutoff > 0 {
-            let size = match compute_serialized_size(&items[..cutoff]) {
-                Ok(size) => size,
-                Err(e) => return Fit::Err(e),
-            };
-            if size <= max_serialized_size {
-                break;
-            }
-            cutoff -= 1;
+    // The brackets around the items.
+    let mut size = 2;
+    for (count, item) in items.iter().enumerate() {
+        let separator = usize::from(count > 0);
+        size += match compute_serialized_size(item) {
+            Ok(item_size) => separator + item_size,
+            Err(e) => return Fit::Err(e),
+        };
+        if size > max_serialized_size {
+            return NonZeroUsize::new(count).map_or(Fit::None, Fit::Some);
         }
-        match NonZeroUsize::new(cutoff) {
-            Some(count) => Fit::Some(count),
-            None => Fit::None,
-        }
-    } else {
-        Fit::All
     }
+    Fit::All
 }
 
 #[cfg(test)]
