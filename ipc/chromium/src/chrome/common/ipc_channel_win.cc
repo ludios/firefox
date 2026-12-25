@@ -59,8 +59,11 @@ inline bool DuplicateRealHandle(HANDLE source_process, HANDLE source_handle,
 namespace IPC {
 //------------------------------------------------------------------------------
 
-// As much as the pipe can buffer.
-static constexpr size_t kWriteBufferSize = Channel::kReadBufferSize;
+static constexpr size_t kWriteBufferSize = 4 * 1024;
+
+// How much data a pipe takes in each direction before a write has to wait until
+// the other process has read some of it.
+static constexpr DWORD kPipeBufferSize = 64 * 1024;
 
 ChannelWin::State::State(ChannelWin* channel) {
   memset(&context.overlapped, 0, sizeof(context.overlapped));
@@ -850,11 +853,11 @@ bool ChannelWin::CreateRawPipe(ChannelHandle* server, ChannelHandle* client) {
   const DWORD kPipeMode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE;
   auto& serverHandle = server->emplace<mozilla::UniqueFileHandle>(
       ::CreateNamedPipeW(pipe_name.c_str(), kOpenMode, kPipeMode,
-                         1,                         // Max instances.
-                         Channel::kReadBufferSize,  // Output buffer size.
-                         Channel::kReadBufferSize,  // Input buffer size.
-                         5000,                      // Timeout in ms.
-                         nullptr));  // Default security descriptor.
+                         1,                // Max instances.
+                         kPipeBufferSize,  // Output buffer size.
+                         kPipeBufferSize,  // Input buffer size.
+                         5000,             // Timeout in ms.
+                         nullptr));        // Default security descriptor.
   if (!serverHandle) {
     NS_WARNING(
         nsPrintfCString("CreateNamedPipeW Failed %lu", ::GetLastError()).get());
