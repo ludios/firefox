@@ -123,7 +123,6 @@ class WinIOAutoObservation : public mozilla::IOInterposeObserver::Observation {
       : mozilla::IOInterposeObserver::Observation(
             aOp, sReference, !mozilla::IsDebugFile(aFileHandle)),
         mFileHandle(aFileHandle),
-        mFileHandleType(GetFileType(aFileHandle)),
         mHasQueriedFilename(false) {
     if (mShouldReport) {
       mOffset.QuadPart = aOffset ? aOffset->QuadPart : 0;
@@ -134,7 +133,6 @@ class WinIOAutoObservation : public mozilla::IOInterposeObserver::Observation {
                        nsAString& aFilename)
       : mozilla::IOInterposeObserver::Observation(aOp, sReference),
         mFileHandle(nullptr),
-        mFileHandleType(FILE_TYPE_UNKNOWN),
         mHasQueriedFilename(false) {
     if (mShouldReport) {
       nsAutoString dosPath;
@@ -151,15 +149,10 @@ class WinIOAutoObservation : public mozilla::IOInterposeObserver::Observation {
 
   void SetHandle(HANDLE aFileHandle) {
     mFileHandle = aFileHandle;
-    if (aFileHandle) {
-      // Note: `GetFileType()` is fast enough that we don't need to cache it.
-      mFileHandleType = GetFileType(aFileHandle);
-
-      if (mHasQueriedFilename) {
-        // `mHasQueriedFilename` indicates we already have a filename, add it to
-        // the cache with the now-known handle.
-        sHandleToFilenameCache->Add(aFileHandle, mFilename);
-      }
+    if (aFileHandle && mHasQueriedFilename) {
+      // `mHasQueriedFilename` indicates we already have a filename, add it to
+      // the cache with the now-known handle.
+      sHandleToFilenameCache->Add(aFileHandle, mFilename);
     }
   }
 
@@ -171,7 +164,6 @@ class WinIOAutoObservation : public mozilla::IOInterposeObserver::Observation {
 
  private:
   HANDLE mFileHandle;
-  DWORD mFileHandleType;
   LARGE_INTEGER mOffset;
   bool mHasQueriedFilename;
   nsString mFilename;
@@ -207,7 +199,7 @@ void WinIOAutoObservation::Filename(nsAString& aFilename) {
 
 const char* WinIOAutoObservation::FileType() const {
   if (mFileHandle) {
-    switch (mFileHandleType) {
+    switch (GetFileType(mFileHandle)) {
       case FILE_TYPE_CHAR:
         return "Char";
       case FILE_TYPE_DISK:
