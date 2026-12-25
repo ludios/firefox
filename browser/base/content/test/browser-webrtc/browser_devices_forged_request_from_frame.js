@@ -53,6 +53,7 @@ add_task(async function test_forged_requests() {
     set: [
       [PREF_PERMISSION_FAKE, true],
       [PREF_FAKE_STREAMS, true],
+      ["media.getdisplaymedia.previews.enabled", false],
     ],
   });
 
@@ -60,8 +61,8 @@ add_task(async function test_forged_requests() {
   let principal = browser.contentPrincipal;
   clearDevicePermissionsAtEnd(principal);
   PermissionTestUtils.add(principal, "camera", Services.perms.ALLOW_ACTION);
-  let hasOneShotPermission = () =>
-    PermissionTestUtils.testExactPermission(principal, "MediaManagerVideo") ==
+  let hasOneShotPermission = (type = "MediaManagerVideo") =>
+    PermissionTestUtils.testExactPermission(principal, type) ==
     Services.perms.ALLOW_ACTION;
 
   info("A frame without an allow attribute");
@@ -96,6 +97,21 @@ add_task(async function test_forged_requests() {
   answer = promiseAnswer(bc);
   await activateSecondaryAction(kActionDeny);
   is(await answer, "webrtc:Deny", "The user can deny the request");
+
+  info("Sharing the screen");
+  shown = promisePopupNotificationShown("webRTC-shareDevices");
+  bc = browser.browsingContext;
+  await forgeRequest(bc, { sharingScreen: true });
+  await shown;
+  let menulist = document.getElementById("webRTC-selectWindow-menulist");
+  menulist.getItemAtIndex(menulist.itemCount - 1).doCommand();
+  answer = promiseAnswer(bc);
+  let { button } = PopupNotifications.panel.firstElementChild;
+  await button.updateComplete;
+  EventUtils.synthesizeMouseAtCenter(button, {});
+  is(await answer, "webrtc:Allow", "The user can allow the request");
+  ok(hasOneShotPermission("MediaManagerScreen"), "The screen can be captured");
+  ok(!hasOneShotPermission(), "The camera can't be opened");
 
   BrowserTestUtils.removeTab(gBrowser.getTabForBrowser(browser));
 });

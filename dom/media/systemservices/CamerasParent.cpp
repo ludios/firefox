@@ -1270,15 +1270,16 @@ static bool HasCameraPermission(const uint64_t& aWindowId,
 
   MOZ_ASSERT(principal->GetIsContentPrincipal());
 
+  bool isCamera = aCapEngine == CameraEngine;
   if (!dom::PermissionsPolicyUtils::IsFeatureAllowed(
-          requestingWindow,
-          aCapEngine == CameraEngine ? u"camera"_ns : u"display-capture"_ns)) {
+          requestingWindow, isCamera ? u"camera"_ns : u"display-capture"_ns)) {
     return false;
   }
 
   nsresult rv;
   // Name used with nsIPermissionManager
-  static const nsLiteralCString cameraPermission = "MediaManagerVideo"_ns;
+  const nsLiteralCString cameraPermission =
+      isCamera ? "MediaManagerVideo"_ns : "MediaManagerScreen"_ns;
   nsCOMPtr<nsIPermissionManager> mgr =
       do_GetService(NS_PERMISSIONMANAGER_CONTRACTID, &rv);
   if (NS_WARN_IF(NS_FAILED(rv))) {

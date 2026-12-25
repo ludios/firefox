@@ -701,14 +701,20 @@ async function getBrowsingContextsAndFrameIdsForSubFrames(
 
 // Remove, at the end of the test, the permissions left behind by granting device
 // access, so they don't affect the next tests: the persisted camera and
-// microphone "Always Ask" permissions, and the one-shot MediaManagerVideo
-// permission, which only opening a real camera would consume.
+// microphone "Always Ask" permissions, and the one-shot MediaManagerVideo and
+// MediaManagerScreen permissions, which only opening a real device would
+// consume.
 let gPrincipalsRequestingDevices = new Map();
 function clearDevicePermissionsAtEnd(principal) {
   if (!gPrincipalsRequestingDevices.size) {
     registerCleanupFunction(() => {
       for (let p of gPrincipalsRequestingDevices.values()) {
-        for (let type of ["camera", "microphone", "MediaManagerVideo"]) {
+        for (let type of [
+          "camera",
+          "microphone",
+          "MediaManagerVideo",
+          "MediaManagerScreen",
+        ]) {
           Services.perms.removeFromPrincipal(p, type);
         }
       }

@@ -1228,7 +1228,7 @@ function prompt(aActor, aBrowser, aRequest) {
             // (it's really one-shot, not for the entire session)
             perms.addFromPrincipal(
               principal,
-              "MediaManagerVideo",
+              sharingScreen ? "MediaManagerScreen" : "MediaManagerVideo",
               perms.ALLOW_ACTION,
               perms.EXPIRE_SESSION
             );
