@@ -375,6 +375,12 @@ void CookieStoreParent::GetRequestOnMainThread(
     return;
   }
 
+  if (aPartitionedOriginAttributes &&
+      !aOriginAttributes.EqualsIgnoringPartitionKey(
+          *aPartitionedOriginAttributes)) {
+    return;
+  }
+
   nsAutoCString hostName;
   rv = nsContentUtils::GetHostOrIPv6WithBrackets(aCookieURI, hostName);
   if (NS_FAILED(rv)) {
