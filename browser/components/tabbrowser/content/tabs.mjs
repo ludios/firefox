@@ -124,10 +124,18 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
 
     // Override arrowscrollbox.js method, since our scrollbox's children are
     // inherited from the scrollbox binding parent (this).
-    let overflowContainerAfter = item =>
-      isTab(item) && item.selected && item.group?.collapsed
-        ? item.group.overflowContainer
+    // A collapsed group with the active tab shows how many more tabs it has
+    // after the last tab that it shows (see tabs.css).
+    let overflowContainerAfter = item => {
+      let group = isTab(item) ? item.group : null;
+      return group?.collapsed &&
+        group.hasActiveTab &&
+        group.hasAttribute("hasmultipletabs") &&
+        !this.#isMovingTab() &&
+        item == group.tabs.findLast(tab => tab.visible)
+        ? group.overflowContainer
         : null;
+    };
     this.arrowScrollbox._getScrollableElements = () => {
       return this.ariaFocusableItems.reduce((elements, item) => {
         if (this.arrowScrollbox._canScrollToElement(item)) {

@@ -106,7 +106,27 @@ function checkLists(step) {
     draggable,
     `${step}: dragAndDropElements`
   );
-  let scrollable = tabContainer.arrowScrollbox._getScrollableElements();
+  // Collapsed groups can show how many more tabs they have. Mutation observers
+  // remove empty groups.
+  let counters = groups
+    .filter(group => group.tabs.length)
+    .map(group => group.overflowContainer)
+    .filter(
+      counter =>
+        tabContainer.documentGlobal.getComputedStyle(counter).display != "none"
+    );
+  let scrollable = [
+    ...tabContainer.querySelectorAll("tab, .tab-group-label, vbox"),
+  ].filter(
+    element =>
+      counters.includes(element) ||
+      (focusable.includes(element) && !element.pinned)
+  );
+  assertSameElements(
+    tabContainer.arrowScrollbox._getScrollableElements(),
+    scrollable,
+    `${step}: scrollable elements`
+  );
   assertSameElements(
     tabContainer.arrowScrollbox._getFirstAndLastScrollableElement(),
     [scrollable.at(0), scrollable.at(-1)],
