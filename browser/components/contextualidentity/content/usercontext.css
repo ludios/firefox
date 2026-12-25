@@ -9,150 +9,166 @@
 
    Under nova every container surface (tab stroke, selected tab outline, icons,
    URL-bar button, container editor color swatches) uses --identity-color,
-   a per-color light/dark shade. */
-.identity-color-blue {
+   a per-color light/dark shade.
+
+   Without nova, no rule here matches a tab itself, because its other descendants
+   would inherit the properties, and tabs in different containers couldn't share
+   the styles of these then. */
+.identity-color-blue:not(.tabbrowser-tab),
+.identity-color-blue .tab-context-line {
   --identity-tab-color: #37adff;
   --identity-icon-color: #37adff;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: light-dark(var(--color-blue-50), var(--color-blue-40));
-  }
 }
 
-.identity-color-cyan {
+.identity-color-cyan:not(.tabbrowser-tab),
+.identity-color-cyan .tab-context-line {
   --identity-tab-color: #00c79a;
   --identity-icon-color: #00c79a;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: var(--color-cyan-40);
-  }
 }
 
-.identity-color-green {
+.identity-color-green:not(.tabbrowser-tab),
+.identity-color-green .tab-context-line {
   --identity-tab-color: #51cd00;
   --identity-icon-color: #51cd00;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: light-dark(var(--color-green-50), var(--color-green-40));
-  }
 }
 
-.identity-color-yellow {
+.identity-color-yellow:not(.tabbrowser-tab),
+.identity-color-yellow .tab-context-line {
   --identity-tab-color: #ffcb00;
   --identity-icon-color: #ffcb00;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: var(--color-yellow-30);
-  }
 }
 
-.identity-color-orange {
+.identity-color-orange:not(.tabbrowser-tab),
+.identity-color-orange .tab-context-line {
   --identity-tab-color: #ff9f00;
   --identity-icon-color: #ff9f00;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: var(--color-orange-40);
-  }
 }
 
-.identity-color-red {
+.identity-color-red:not(.tabbrowser-tab),
+.identity-color-red .tab-context-line {
   --identity-tab-color: #ff613d;
   --identity-icon-color: #ff613d;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: var(--color-red-40);
-  }
 }
 
-.identity-color-pink {
+.identity-color-pink:not(.tabbrowser-tab),
+.identity-color-pink .tab-context-line {
   --identity-tab-color: #ff4bda;
   --identity-icon-color: #ff4bda;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: var(--color-pink-40);
-  }
 }
 
-.identity-color-purple {
+.identity-color-purple:not(.tabbrowser-tab),
+.identity-color-purple .tab-context-line {
   --identity-tab-color: #af51f5;
   --identity-icon-color: #af51f5;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: var(--color-purple-40);
-  }
 }
 
-.identity-color-violet {
+.identity-color-violet:not(.tabbrowser-tab),
+.identity-color-violet .tab-context-line {
   --identity-tab-color: #764edd;
   --identity-icon-color: #764edd;
-
-  @media -moz-pref("browser.nova.enabled") {
-    --identity-color: var(--color-violet-50);
-  }
 }
 
-.identity-color-gray {
+.identity-color-gray:not(.tabbrowser-tab),
+.identity-color-gray .tab-context-line {
   --identity-tab-color: currentColor;
   --identity-icon-color: currentColor;
+}
 
-  @media -moz-pref("browser.nova.enabled") {
+@media -moz-pref("browser.nova.enabled") {
+  .identity-color-blue {
+    --identity-color: light-dark(var(--color-blue-50), var(--color-blue-40));
+  }
+
+  .identity-color-cyan {
+    --identity-color: var(--color-cyan-40);
+  }
+
+  .identity-color-green {
+    --identity-color: light-dark(var(--color-green-50), var(--color-green-40));
+  }
+
+  .identity-color-yellow {
+    --identity-color: var(--color-yellow-30);
+  }
+
+  .identity-color-orange {
+    --identity-color: var(--color-orange-40);
+  }
+
+  .identity-color-red {
+    --identity-color: var(--color-red-40);
+  }
+
+  .identity-color-pink {
+    --identity-color: var(--color-pink-40);
+  }
+
+  .identity-color-purple {
+    --identity-color: var(--color-purple-40);
+  }
+
+  .identity-color-violet {
+    --identity-color: var(--color-violet-50);
+  }
+
+  .identity-color-gray {
     --identity-color: light-dark(var(--color-gray-40), var(--color-gray-15));
   }
 }
 
-.identity-icon-fence {
+.identity-icon-fence:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/fence.svg");
 }
 
-.identity-icon-fingerprint {
+.identity-icon-fingerprint:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/fingerprint.svg");
 }
 
-.identity-icon-briefcase {
+.identity-icon-briefcase:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/briefcase.svg");
 }
 
-.identity-icon-dollar {
+.identity-icon-dollar:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/dollar.svg");
 }
 
-.identity-icon-cart {
+.identity-icon-cart:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/cart.svg");
 }
 
-.identity-icon-circle {
+.identity-icon-circle:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/circle.svg");
 }
 
-.identity-icon-vacation {
+.identity-icon-vacation:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/vacation.svg");
 }
 
-.identity-icon-gift {
+.identity-icon-gift:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/gift.svg");
 }
 
-.identity-icon-food {
+.identity-icon-food:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/food.svg");
 }
 
-.identity-icon-fruit {
+.identity-icon-fruit:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/fruit.svg");
 }
 
-.identity-icon-pet {
+.identity-icon-pet:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/pet.svg");
 }
 
-.identity-icon-tree {
+.identity-icon-tree:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/tree.svg");
 }
 
-.identity-icon-chill {
+.identity-icon-chill:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/chill.svg");
 }
 
-.identity-icon-robot {
+.identity-icon-robot:not(.tabbrowser-tab) {
   --identity-icon: url("resource://usercontext-content/robot.svg");
 }
 

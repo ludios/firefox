@@ -40,3 +40,42 @@ add_task(async function test_tab_color_updates() {
 
   BrowserTestUtils.removeTab(tab);
 });
+
+/**
+ * The line that marks a tab as belonging to a container has the container's
+ * color.
+ */
+add_task(async function test_context_line_color() {
+  for (const nova of [false, true]) {
+    await SpecialPowers.pushPrefEnv({ set: [["browser.nova.enabled", nova]] });
+    // The style sheets notice the change of the pref in the next frame.
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    for (const {
+      userContextId,
+      color,
+    } of ContextualIdentityService.getPublicIdentities()) {
+      const tab = BrowserTestUtils.addTab(gBrowser, "about:blank", {
+        userContextId,
+      });
+      const reference = document.createXULElement("box");
+      reference.className = `identity-color-${color}`;
+      reference.style.backgroundColor = nova
+        ? "var(--identity-color)"
+        : "var(--identity-tab-color)";
+      tab.append(reference);
+      is(
+        getComputedStyle(tab.querySelector(".tab-context-line"))
+          .backgroundColor,
+        getComputedStyle(reference).backgroundColor,
+        `The line of a ${color} tab has the right color with nova=${nova}`
+      );
+      isnot(
+        getComputedStyle(reference).backgroundColor,
+        "rgba(0, 0, 0, 0)",
+        "The reference has a color"
+      );
+      BrowserTestUtils.removeTab(tab);
+    }
+    await SpecialPowers.popPrefEnv();
+  }
+});
