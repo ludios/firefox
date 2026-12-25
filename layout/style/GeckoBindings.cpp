@@ -1742,10 +1742,6 @@ nsAtom** Gecko_Element_ExportedParts(const nsAttrValue* aValue,
   return reinterpret_cast<nsAtom**>(parts->Elements());
 }
 
-uint64_t Gecko_Element_GetSubtreeBloomFilter(const Element* aElement) {
-  return aElement->GetSubtreeBloomFilter();
-}
-
 uint64_t Gecko_Element_GetRandomSeed(const Element* aElement) {
   return aElement->GetRandomSeed();
 }

@@ -42,17 +42,7 @@ class AttrArray {
   friend class mozilla::dom::ElementInternals;
 
  public:
-  AttrArray() {
-    // Initialize bloom filter.
-    SetTaggedBloom(0x1ULL);
-  }
-  ~AttrArray() {
-    // If mImpl contains a tagged bloom filter (bit 0 = 1), we must clear it
-    // before the BindgenUniquePtr destructor tries to free it as a pointer.
-    if (HasTaggedBloom()) {
-      mImpl.release();
-    }
-  }
+  AttrArray() = default;
 
   bool HasAttrs() const { return !!AttrCount(); }
 
@@ -211,15 +201,7 @@ class AttrArray {
   bool GrowBy(uint32_t aGrowSize);
   bool GrowTo(uint32_t aCapacity);
 
-  void Clear() {
-    // If mImpl contains a tagged bloom filter there's nothing to really clear.
-    if (HasTaggedBloom()) {
-      return;
-    }
-    auto bloom = mImpl->mSubtreeBloomFilter;
-    mImpl.reset();
-    SetTaggedBloom(bloom);
-  }
+  void Clear() { mImpl.reset(); }
 
   // For the HTML parser to call only after ensuring capacity.
   // Moves out of the arguments and returns a pointer to the
@@ -271,14 +253,6 @@ class AttrArray {
     // have), and are pending an update to recompute our declaration.
     uintptr_t mMappedAttributeBits = 0;
 
-    // Combined bloom filter (63 bits) for both classes and attributes
-    //   Bit 0: Always 1 to match tagged pointer implementation.
-    //   Bits 1-63: Combined bloom filter (63 bits)
-    uint64_t mSubtreeBloomFilter;
-
-   public:
-    Impl() : mSubtreeBloomFilter(0xFFFFFFFFFFFFFFFFULL) {}
-
     // Allocated in the same buffer as `Impl`.
     InternalAttr mBuffer[0];
   };
@@ -291,14 +265,7 @@ class AttrArray {
     return HasImpl() ? GetImpl()->Attrs() : mozilla::Span<const InternalAttr>();
   }
 
-  bool HasTaggedBloom() const {
-    return (reinterpret_cast<uintptr_t>(mImpl.get()) & 1) != 0;
-  }
-
-  bool HasImpl() const {
-    MOZ_ASSERT(mImpl.get() != nullptr);
-    return !HasTaggedBloom();
-  }
+  bool HasImpl() const { return !!mImpl; }
 
   Impl* GetImpl() {
     MOZ_ASSERT(HasImpl());
@@ -310,88 +277,31 @@ class AttrArray {
     return mImpl.get();
   }
 
-  uint64_t GetTaggedBloom() const {
-    MOZ_ASSERT(HasTaggedBloom());
-    return reinterpret_cast<uint64_t>(mImpl.get());
-  }
-
-  void SetTaggedBloom(uint64_t aBloom) {
-    // If we already have a tagged bloom, release it first
-    if (HasTaggedBloom()) {
-      mImpl.release();
-    }
-    // Ensure bit 0 is set (tag bit) and upper bit is clear (valid pointer
-    // range)
-    MOZ_ASSERT((aBloom & 1) != 0);
-    mImpl.reset(reinterpret_cast<Impl*>(static_cast<uintptr_t>(aBloom)));
-  }
-
-  void SetImpl(Impl* aImpl) {
-    MOZ_ASSERT(aImpl != nullptr &&
-               (reinterpret_cast<uintptr_t>(aImpl) & 1) == 0);
-    // If we currently have a tagged bloom filter, release it first to prevent
-    // unique_ptr from trying to delete it as a pointer
-    if (HasTaggedBloom()) {
-      mImpl.release();
-    }
-    mImpl.reset(aImpl);
-  }
-
  public:
   // Set bloom filter directly from 64-bit value
-  void SetSubtreeBloomFilter(uint64_t aBloom) {
-    if (HasImpl()) {
-      GetImpl()->mSubtreeBloomFilter = aBloom;
-    } else {
-      SetTaggedBloom(aBloom);
-    }
-  }
+  void SetSubtreeBloomFilter(uint64_t aBloom) { mSubtreeBloomFilter = aBloom; }
 
   // Get bloom filter, used for fast querySelector
-  uint64_t GetSubtreeBloomFilter() const {
-    if (HasImpl()) {
-      return GetImpl()->mSubtreeBloomFilter;
-    } else if (HasTaggedBloom()) {
-      return GetTaggedBloom();
-    }
-    MOZ_ASSERT_UNREACHABLE("Bloom filter should never be nullptr");
-    return 0xFFFFFFFFFFFFFFFFULL;
-  }
+  uint64_t GetSubtreeBloomFilter() const { return mSubtreeBloomFilter; }
 
   // Update bloom filter with new 64-bit hash
   void UpdateSubtreeBloomFilter(uint64_t aHash) {
-    if (HasImpl()) {
-      GetImpl()->mSubtreeBloomFilter |= aHash;
-    } else {
-      uint64_t current = GetSubtreeBloomFilter();
-      SetTaggedBloom(current | aHash);
-    }
+    mSubtreeBloomFilter |= aHash;
   }
 
   // Check if bloom may contain the given hash
   bool BloomMayHave(uint64_t aHash) const {
-    uint64_t bloom = GetSubtreeBloomFilter();
-    return (bloom & aHash) == aHash;
+    return (mSubtreeBloomFilter & aHash) == aHash;
   }
 
-  // Hash function for bloom filter (k=2). Returns a 64-bit value with bit 0
-  // set to 1 (tag bit) and 2 bits set in the available bloom range.
+  // Hash function for bloom filter (k=2). This must match
+  // selectors::subtree_filter::hash_for_subtree_filter.
   static uint64_t HashForBloomFilter(const nsAtom* aAtom) {
     if (!aAtom) {
-      return 1ULL;  // Just the tag bit
+      return 0;
     }
-    // On 32-bit platforms, we have 31 bits for bloom + 1 tag bit
-    // On 64-bit platforms, we have 63 bits for bloom + 1 tag bit
-    constexpr int kAttrBloomBits = sizeof(uintptr_t) == 4 ? 31 : 63;
-
     uint32_t hash = aAtom->hash();
-    uint64_t filter = 1ULL;
-    // Set 2 bits in the available range (bits 1-31 on 32-bit, 1-63 on 64-bit)
-    uint32_t bit1 = hash % kAttrBloomBits;
-    uint32_t bit2 = (hash >> 6) % kAttrBloomBits;
-    filter |= 1ULL << (1 + bit1);
-    filter |= 1ULL << (1 + bit2);
-    return filter;
+    return (1ULL << (hash >> 26)) | (1ULL << ((hash >> 20) & 63));
   }
 
  private:
@@ -408,19 +318,12 @@ class AttrArray {
                           bool* aHadValue,
                           mozilla::dom::IsKnownNewAttr aIsKnownNew);
 
-  // mImpl serves dual purposes using pointer tagging:
-  //
-  // 1. When the element has no attributes:
-  //    - Stores a "tagged bloom filter" (bit 0 is 1). The remaining
-  //      bits are used as a bloomfilter to identify the existence of
-  //      attribute & class names in this subtree for querySelector.
-  //
-  // 2. When the element has attributes:
-  //    - Points to an Impl struct (bit 0 is 0).
-  //    - Contains actual attribute storage and the bloom filter
-  //      is now copied as a member of Impl.
-  //
-  // Use HasTaggedBloom() vs HasImpl() to distinguish.
+  // Which local names, classes and attribute names may appear in this element
+  // or its descendants. It is not in Impl, so that querySelector doesn't have
+  // to read each element's attributes.
+  uint64_t mSubtreeBloomFilter = 0;
+
+  // Null until there's an attribute, but it can stay when all are removed.
   mozilla::BindgenUniquePtr<Impl> mImpl;
 };
 

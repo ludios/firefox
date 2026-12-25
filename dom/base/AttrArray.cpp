@@ -327,8 +327,8 @@ nsresult AttrArray::EnsureCapacityToClone(const AttrArray& aOther) {
   impl->mMappedAttributeBits = 0;
   impl->mCapacity = attrCount;
   impl->mAttrCount = 0;
-  impl->mSubtreeBloomFilter = aOther.GetSubtreeBloomFilter();
-  SetImpl(impl);
+  mImpl.reset(impl);
+  mSubtreeBloomFilter = aOther.mSubtreeBloomFilter;
 
   return NS_OK;
 }
@@ -383,26 +383,12 @@ bool AttrArray::GrowTo(uint32_t aCapacity) {
              Impl::AllocationSizeForAttributes(aCapacity));
 
   const bool needToInitialize = !HasImpl();
-  uint64_t oldBloom = 0xFFFFFFFFFFFFFFFFULL;
-  Impl* oldImpl = nullptr;
-
-  if (HasImpl()) {
-    // We have a real Impl pointer, extract it for realloc
-    oldImpl = mImpl.release();
-  } else if (HasTaggedBloom()) {
-    // Preserve bloom filter from the tagged value
-    oldBloom = GetTaggedBloom();
-  }
-
+  Impl* oldImpl = mImpl.release();
   Impl* newImpl =
       static_cast<Impl*>(oldImpl ? realloc(oldImpl, sizeInBytes.value())
                                  : AllocateImpl(sizeInBytes.value()));
   if (!newImpl) {
-    if (oldImpl) {
-      SetImpl(oldImpl);
-    } else if (HasTaggedBloom()) {
-      SetTaggedBloom(oldBloom);
-    }
+    mImpl.reset(oldImpl);
     return false;
   }
 
@@ -410,11 +396,10 @@ bool AttrArray::GrowTo(uint32_t aCapacity) {
   if (needToInitialize) {
     newImpl->mMappedAttributeBits = 0;
     newImpl->mAttrCount = 0;
-    newImpl->mSubtreeBloomFilter = oldBloom;
   }
 
   newImpl->mCapacity = aCapacity;
-  SetImpl(newImpl);
+  mImpl.reset(newImpl);
   return true;
 }
 

@@ -1,0 +1,108 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>querySelectorAll in a tree with random changes</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<div id="root"></div>
+<script>
+let seed = 1;
+function random(n) {
+  seed = Math.imul(seed, 1103515245) + 12345 | 0;
+  return (seed >>> 8) % n;
+}
+const pick = list => list[random(list.length)];
+
+const names = Array.from({ length: 80 }, (_, i) => `n${i}`);
+const attributes = [...names.slice(0, 40), "dataFoo", "viewBox", "Bar"];
+const namespaces = [
+  "http://www.w3.org/1999/xhtml",
+  "http://www.w3.org/2000/svg",
+  "urn:test",
+];
+const xmlDoc = document.implementation.createDocument(null, "x");
+
+function create() {
+  const doc = random(4) ? document : xmlDoc;
+  return doc.createElementNS(pick(namespaces), pick([...names, "Upper", "linearGradient"]));
+}
+
+function change(e) {
+  switch (random(9)) {
+    case 0:
+      e.setAttribute("class", `${pick(names)} ${pick(names)}`);
+      break;
+    case 1:
+      e.classList.add(pick(names));
+      break;
+    case 2:
+      e.setAttribute(pick(attributes), "1");
+      break;
+    case 3:
+      e.setAttributeNS(null, pick(attributes), "2");
+      break;
+    case 4:
+      e.removeAttribute(pick(e.getAttributeNames()));
+      break;
+    case 5:
+      e.append(create());
+      break;
+    case 6:
+      e.prepend(e.cloneNode(random(2)));
+      break;
+    case 7: {
+      const other = pick(root.querySelectorAll("*"));
+      if (!other.contains(e)) {
+        e.append(other);
+      }
+      break;
+    }
+    case 8:
+      if (e.namespaceURI == namespaces[0] && e.ownerDocument == document) {
+        e.innerHTML = `<${pick(names)} class=${pick(names)} ${pick(attributes)}><b></b>`;
+      }
+      break;
+  }
+}
+
+function selector() {
+  const simple = () =>
+    pick([
+      () => pick([...names, "Upper", "linearGradient"]),
+      () => `.${pick(names)}`,
+      () => `[${pick(attributes)}]`,
+      () => `[${pick(attributes)}="1"]`,
+    ])();
+  return pick([
+    simple,
+    () => `${simple()}, ${simple()}, ${simple()}`,
+    () => `${simple()} ${simple()}`,
+    () => `* > ${simple()}`,
+  ])();
+}
+
+for (let i = 0; i < 20; i++) {
+  root.append(document.createElement("div"));
+}
+for (let step = 0; step < 150; step++) {
+  for (let i = 0; i < 20; i++) {
+    change(pick(root.querySelectorAll("*")));
+  }
+  const all = [...root.querySelectorAll("*")];
+  const errors = [];
+  for (let i = 0; i < 30; i++) {
+    const s = selector();
+    const expected = all.filter(e => e.matches(s));
+    const actual = [...root.querySelectorAll(s)];
+    if (actual.length != expected.length || actual.some((e, j) => e != expected[j])) {
+      errors.push(`${s}: ${actual.length} instead of ${expected.length}`);
+    }
+    if (root.querySelector(s) != (expected[0] ?? null)) {
+      errors.push(`querySelector("${s}")`);
+    }
+  }
+  is(errors.join(), "", `Step ${step}, ${all.length} elements`);
+  if (all.length > 1500) {
+    root.replaceChildren(...[...root.children].slice(0, 10));
+  }
+}
+</script>

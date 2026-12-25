@@ -2696,9 +2696,6 @@ class Element : public FragmentOrElement {
   void PropagateBloomFilterToParents();
   void UpdateSubtreeBloomFilterForClass(const nsAttrValue* aClassValue);
   void UpdateSubtreeBloomFilterForAttribute(nsAtom* aAttribute);
-  uint64_t GetSubtreeBloomFilter() const {
-    return mAttrs.GetSubtreeBloomFilter();
-  }
 #ifdef DEBUG
   void VerifySubtreeBloomFilter() const;
 #endif

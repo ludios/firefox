@@ -11,13 +11,6 @@
 //! that a match remains possible. Zero never rejects. Removed names may leave
 //! stale bits, so a hit cannot prove that a selector matches.
 
-// Bit 0 is the DOM's inline-filter tag. Match AttrArray::HashForBloomFilter.
-#[cfg(target_pointer_width = "32")]
-const BLOOM_BITS: u32 = 31;
-
-#[cfg(target_pointer_width = "64")]
-const BLOOM_BITS: u32 = 63;
-
 /// Turn a 32-bit atom hash into the bits it occupies in the subtree filter
 /// (k = 2 hash functions).
 ///
@@ -25,8 +18,5 @@ const BLOOM_BITS: u32 = 63;
 /// reject subtrees that do contain the name we're looking for.
 #[inline]
 pub fn hash_for_subtree_filter(hash: u32) -> u64 {
-    let mut filter = 1u64;
-    filter |= 1u64 << (1 + (hash % BLOOM_BITS));
-    filter |= 1u64 << (1 + ((hash >> 6) % BLOOM_BITS));
-    filter
+    (1 << (hash >> 26)) | (1 << ((hash >> 20) & 63))
 }

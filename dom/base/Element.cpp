@@ -250,15 +250,15 @@ namespace mozilla::dom {
                     opt_size_32 + EXTRA_DOM_NODE_BYTES>               \
       g##type##CES;
 
-// Note that mozjemalloc uses a 16 byte quantum, so 64, 80 and 128 are
-// bucket sizes.
-ASSERT_NODE_SIZE(Element, 136, 84);
-ASSERT_NODE_SIZE(HTMLDivElement, 136, 84);
-ASSERT_NODE_SIZE(HTMLElement, 136, 84);
-ASSERT_NODE_SIZE(HTMLParagraphElement, 136, 84);
-ASSERT_NODE_SIZE(HTMLPreElement, 136, 84);
-ASSERT_NODE_SIZE(HTMLSpanElement, 136, 84);
-ASSERT_NODE_SIZE(HTMLTableCellElement, 136, 84);
+// Note that mozjemalloc uses a 16 byte quantum, so 64, 80, 128
+// and 144 are bucket sizes.
+ASSERT_NODE_SIZE(Element, 144, 96);
+ASSERT_NODE_SIZE(HTMLDivElement, 144, 96);
+ASSERT_NODE_SIZE(HTMLElement, 144, 96);
+ASSERT_NODE_SIZE(HTMLParagraphElement, 144, 96);
+ASSERT_NODE_SIZE(HTMLPreElement, 144, 96);
+ASSERT_NODE_SIZE(HTMLSpanElement, 144, 96);
+ASSERT_NODE_SIZE(HTMLTableCellElement, 144, 96);
 ASSERT_NODE_SIZE(Text, 128, 84);
 
 #undef ASSERT_NODE_SIZE
@@ -2892,7 +2892,7 @@ void Element::PropagateBloomFilterToParents() {
 // Hashes all class names in a class attribute value for the bloom filter.
 // Handles both single class (eAtom) and multiple classes (eAtomArray).
 static uint64_t HashClassesForBloom(const nsAttrValue* aValue) {
-  uint64_t filter = 1ULL;  // Start with tag bit
+  uint64_t filter = 0;
   if (!aValue) {
     return filter;
   }
@@ -2929,7 +2929,7 @@ static uint64_t HashClassesForBloom(const nsAttrValue* aValue) {
 // Asserts that the bloom filter contains all expected bits from
 // current attributes, classes, and descendant bloom filters.
 void Element::VerifySubtreeBloomFilter() const {
-  uint64_t expectedBloom = 1ULL;
+  uint64_t expectedBloom = 0;
 
   // Hash all attribute names in kNameSpaceID_None namespace
   uint32_t attrCount = GetAttrCount();
