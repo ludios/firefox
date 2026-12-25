@@ -2726,12 +2726,20 @@ bool SharedContextWebgl::UploadSurface(DataSourceSurface* aData,
     if (!mZeroBuffer || size.value() > mZeroSize) {
       ClearZeroBuffer();
       mZeroBuffer = mWebgl->CreateBuffer();
+      if (!mZeroBuffer) {
+        return false;
+      }
       mZeroSize = size.value();
       mWebgl->BindBuffer(LOCAL_GL_PIXEL_UNPACK_BUFFER, mZeroBuffer);
       // WebGL will zero initialize the empty buffer, so we don't send zero data
       // explicitly.
       mWebgl->BufferData(LOCAL_GL_PIXEL_UNPACK_BUFFER, mZeroSize, nullptr,
                          LOCAL_GL_STATIC_DRAW);
+      if (!mZeroBuffer->ByteLength()) {
+        mWebgl->BindBuffer(LOCAL_GL_PIXEL_UNPACK_BUFFER, nullptr);
+        mZeroBuffer = nullptr;
+        return false;
+      }
       AddUntrackedTextureMemory(mZeroBuffer);
     } else {
       mWebgl->BindBuffer(LOCAL_GL_PIXEL_UNPACK_BUFFER, mZeroBuffer);
