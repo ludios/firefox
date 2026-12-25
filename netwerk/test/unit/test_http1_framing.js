@@ -1,0 +1,279 @@
+/* Any copyright is dedicated to the Public Domain.
+ * http://creativecommons.org/publicdomain/zero/1.0/ */
+
+// Both ends of an HTTP/1 connection have to agree on where a message ends,
+// whatever the child or an extension put into the request headers, and
+// whatever the server sends. Otherwise a part of one message is taken for the
+// next one, which can belong to another site.
+
+"use strict";
+
+const SMUGGLED = "GET /smuggled HTTP/1.1\r\n\r\n";
+const BODY = "AAAAA" + SMUGGLED;
+const OK = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK";
+
+// Requests in the order of arrival, as a server without tolerance for
+// ambiguous framing sees them: {connection, method, path, headers, body}.
+let requests = [];
+// Path to the response, which is a string or an array of strings to be sent
+// one after the other. Defaults to OK.
+const responses = new Map();
+let serverSocket;
+let base;
+
+function readRequest(data) {
+  const end = data.indexOf("\r\n\r\n");
+  if (end < 0) {
+    return null;
+  }
+  const [requestLine, ...lines] = data.slice(0, end).split("\r\n");
+  const [method, path] = requestLine.split(" ");
+  const headers = lines.map(line => {
+    const colon = line.indexOf(":");
+    return [line.slice(0, colon).toLowerCase(), line.slice(colon + 2)];
+  });
+  const lengths = headers.filter(([name]) => name == "content-length");
+  Assert.lessOrEqual(lengths.length, 1, "at most one Content-Length");
+  Assert.ok(
+    !headers.some(([name]) => name == "transfer-encoding"),
+    "no Transfer-Encoding"
+  );
+  let length = 0;
+  if (lengths.length) {
+    Assert.ok(/^\d+$/.test(lengths[0][1]), `valid length ${lengths[0][1]}`);
+    length = Number(lengths[0][1]);
+  }
+  const start = end + 4;
+  if (data.length < start + length) {
+    return null;
+  }
+  return {
+    size: start + length,
+    method,
+    path,
+    headers: new Map(headers),
+    body: data.slice(start, start + length),
+  };
+}
+
+async function respond(output, path) {
+  for (const part of [responses.get(path) ?? OK].flat()) {
+    output.write(part, part.length);
+    // Let the client read this part before the next one arrives.
+    await new Promise(resolve => do_timeout(100, resolve));
+  }
+}
+
+add_setup(function () {
+  Services.prefs.setIntPref("network.http.speculative-parallel-limit", 0);
+  registerCleanupFunction(() => {
+    Services.prefs.clearUserPref("network.http.speculative-parallel-limit");
+    serverSocket.close();
+  });
+
+  let connections = 0;
+  serverSocket = Cc["@mozilla.org/network/server-socket;1"].createInstance(
+    Ci.nsIServerSocket
+  );
+  serverSocket.init(-1, true, -1);
+  serverSocket.asyncListen({
+    onSocketAccepted(socket, transport) {
+      const connection = ++connections;
+      const input = transport
+        .openInputStream(0, 0, 0)
+        .QueryInterface(Ci.nsIAsyncInputStream);
+      const output = transport.openOutputStream(
+        Ci.nsITransport.OPEN_BLOCKING,
+        0,
+        0
+      );
+      let data = "";
+      const callback = {
+        onInputStreamReady(stream) {
+          try {
+            data += NetUtil.readInputStreamToString(stream, stream.available());
+          } catch (e) {
+            output.close();
+            return;
+          }
+          let request;
+          while ((request = readRequest(data))) {
+            data = data.slice(request.size);
+            requests.push({ connection, ...request });
+            respond(output, request.path);
+          }
+          input.asyncWait(callback, 0, 0, Services.tm.mainThread);
+        },
+      };
+      input.asyncWait(callback, 0, 0, Services.tm.mainThread);
+    },
+    onStopListening() {},
+  });
+  base = `http://127.0.0.1:${serverSocket.port}`;
+});
+
+function makeChannel(url, body = null, headers = {}) {
+  const channel = NetUtil.newChannel({
+    uri: url,
+    loadUsingSystemPrincipal: true,
+  }).QueryInterface(Ci.nsIHttpChannel);
+  channel.loadFlags |=
+    Ci.nsIRequest.LOAD_BYPASS_CACHE | Ci.nsIRequest.INHIBIT_CACHING;
+  if (body !== null) {
+    const stream = Cc["@mozilla.org/io/string-input-stream;1"].createInstance(
+      Ci.nsIStringInputStream
+    );
+    stream.setByteStringData(body);
+    channel
+      .QueryInterface(Ci.nsIUploadChannel2)
+      .explicitSetUploadStream(stream, "text/plain", body.length, "POST", false);
+  }
+  for (const [name, value] of Object.entries(headers)) {
+    channel.setRequestHeader(name, value, false);
+  }
+  return channel;
+}
+
+async function load(channel) {
+  const [request, data] = await new Promise(resolve =>
+    channel.asyncOpen(
+      new ChannelListener((...args) => resolve(args), null, CL_ALLOW_UNKNOWN_CL)
+    )
+  );
+  Assert.equal(request.status, Cr.NS_OK);
+  return data;
+}
+
+// Loads the channel and then another one, which shows whether the server took
+// a part of the first request for a request of its own.
+async function requestsFor(channel) {
+  requests = [];
+  Assert.equal(await load(channel), "OK");
+  Assert.equal(await load(makeChannel(`${base}/next`)), "OK");
+  const next = requests.pop();
+  Assert.equal(next.path, "/next");
+  Assert.ok(
+    !requests.some(({ path }) => path == "/smuggled"),
+    "no smuggled request"
+  );
+  return requests;
+}
+
+const HEADERS = [
+  { headers: {}, expected: BODY },
+  // An empty value removes the header.
+  { headers: { "Content-Length": "" }, expected: BODY },
+  { headers: { "Content-Length": "5" }, expected: "AAAAA" },
+  { headers: { "Content-Length": "5, 5" }, expected: BODY },
+  { headers: { "Content-Length": "5\t" }, expected: BODY },
+  { headers: { "Transfer-Encoding": "chunked" }, expected: BODY },
+  {
+    headers: { "Content-Length": "", "Transfer-Encoding": "chunked" },
+    expected: BODY,
+  },
+];
+
+add_task(async function test_request_with_body() {
+  for (const { headers, expected } of HEADERS) {
+    info(JSON.stringify(headers));
+    const [request, ...rest] = await requestsFor(
+      makeChannel(`${base}/post`, BODY, headers)
+    );
+    Assert.equal(rest.length, 0);
+    Assert.equal(request.method, "POST");
+    Assert.equal(request.headers.get("content-length"), expected.length);
+    Assert.equal(request.body, expected);
+  }
+});
+
+add_task(async function test_request_with_chunked_body() {
+  const body = "0\r\n\r\n" + SMUGGLED;
+  const [request, ...rest] = await requestsFor(
+    makeChannel(`${base}/post`, body, { "Transfer-Encoding": "chunked" })
+  );
+  Assert.equal(rest.length, 0);
+  Assert.equal(request.body, body);
+});
+
+add_task(async function test_request_without_body() {
+  for (const method of ["GET", "POST", "DELETE"]) {
+    for (const headers of [
+      { "Content-Length": "40" },
+      { "Transfer-Encoding": "chunked" },
+    ]) {
+      info(`${method} ${JSON.stringify(headers)}`);
+      const channel = makeChannel(`${base}/nobody`, null, headers);
+      channel.requestMethod = method;
+      const [request, ...rest] = await requestsFor(channel);
+      Assert.equal(rest.length, 0);
+      Assert.equal(request.method, method);
+      Assert.equal(
+        request.headers.get("content-length"),
+        method == "POST" ? "0" : undefined
+      );
+    }
+  }
+});
+
+// As an extension does it with webRequest.
+add_task(async function test_headers_changed_by_observer() {
+  for (const { headers, expected } of HEADERS) {
+    info(JSON.stringify(headers));
+    const observer = channel => {
+      channel.QueryInterface(Ci.nsIHttpChannel);
+      for (const [name, value] of Object.entries(headers)) {
+        channel.setRequestHeader(name, value, false);
+      }
+    };
+    const channel = makeChannel(`${base}/post`, BODY);
+    Services.obs.addObserver(observer, "http-on-before-connect");
+    const promise = requestsFor(channel);
+    const [request, ...rest] = await promise.finally(() =>
+      Services.obs.removeObserver(observer, "http-on-before-connect")
+    );
+    Assert.equal(rest.length, 0);
+    Assert.equal(request.body, expected);
+  }
+});
+
+add_task(async function test_body_sent_again() {
+  responses.set(
+    "/redirect",
+    "HTTP/1.1 307 Temporary Redirect\r\nLocation: /target\r\n" +
+      "Content-Length: 0\r\n\r\n"
+  );
+  let sent = await requestsFor(makeChannel(`${base}/redirect`, BODY));
+  Assert.deepEqual(
+    sent.map(({ path, body }) => [path, body]),
+    [
+      ["/redirect", BODY],
+      ["/target", BODY],
+    ]
+  );
+
+  responses.set(
+    "/auth",
+    "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=a\r\n" +
+      "Content-Length: 0\r\n\r\n"
+  );
+  Services.obs.addObserver(function observer(subject) {
+    if (subject.QueryInterface(Ci.nsIHttpChannel).responseStatus == 401) {
+      responses.delete("/auth");
+      Services.obs.removeObserver(observer, "http-on-examine-response");
+    }
+  }, "http-on-examine-response");
+  sent = await requestsFor(
+    makeChannel(`${base.replace("//", "//user:pass@")}/auth`, BODY)
+  );
+  Assert.deepEqual(
+    sent.map(({ path, body, headers }) => [
+      path,
+      body,
+      headers.has("authorization"),
+    ]),
+    [
+      ["/auth", BODY, false],
+      ["/auth", BODY, true],
+    ]
+  );
+});

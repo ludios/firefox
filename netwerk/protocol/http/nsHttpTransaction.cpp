@@ -63,6 +63,7 @@
 #include "nsMultiplexInputStream.h"
 #include "nsNetCID.h"
 #include "nsNetUtil.h"
+#include "nsPrintfCString.h"
 #include "nsQueryObject.h"
 #include "nsSocketTransportService2.h"
 #include "nsStringStream.h"
@@ -264,6 +265,30 @@ nsresult nsHttpTransaction::Init(
   // grab a weak reference to the request head
   mRequestHead = requestHead;
 
+  // The request headers can come from a content process or an extension. The
+  // server must not see the body end anywhere else than where we stop writing
+  // it, or it takes the rest for the next request on the connection. So the
+  // framing headers are always written here: a valid Content-Length still wins
+  // over the channel's length (the body is capped to it below), and we never
+  // use a transfer coding.
+  rv = requestHead->ClearHeader(nsHttp::Transfer_Encoding);
+  NS_ENSURE_SUCCESS(rv, rv);
+  if (requestBody && !mRequestBodyIsStreaming) {
+    nsAutoCString declaredLength;
+    int64_t parsedLength;
+    if (NS_SUCCEEDED(
+            requestHead->GetHeader(nsHttp::Content_Length, declaredLength)) &&
+        nsHttp::ParseInt64(declaredLength.get(), &parsedLength)) {
+      requestContentLength = parsedLength;
+    }
+    rv = requestHead->SetHeader(
+        nsHttp::Content_Length,
+        nsPrintfCString("%" PRIu64, requestContentLength));
+  } else {
+    rv = requestHead->ClearHeader(nsHttp::Content_Length);
+  }
+  NS_ENSURE_SUCCESS(rv, rv);
+
   mReqHeaderBuf = nsHttp::ConvertRequestHeadToString(
       *requestHead, !!requestBody, false, cinfo->UsingConnect());
 
@@ -296,18 +321,6 @@ nsresult nsHttpTransaction::Init(
   rv = NS_NewByteInputStream(getter_AddRefs(headers), mReqHeaderBuf,
                              NS_ASSIGNMENT_DEPEND);
   if (NS_FAILED(rv)) return rv;
-
-  // The body written on the wire must match the declared Content-Length, so
-  // the header wins over the channel's length if the two disagree.
-  if (requestBody && !mRequestBodyIsStreaming) {
-    nsAutoCString declaredLength;
-    int64_t parsedLength;
-    if (NS_SUCCEEDED(
-            requestHead->GetHeader(nsHttp::Content_Length, declaredLength)) &&
-        nsHttp::ParseInt64(declaredLength.get(), &parsedLength)) {
-      requestContentLength = parsedLength;
-    }
-  }
 
   mHasRequestBody = !!requestBody;
   // A streaming upload body has no length known up front, so a zero length
