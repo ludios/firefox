@@ -5605,8 +5605,11 @@ pub unsafe extern "C" fn Servo_DeclarationBlock_GetPropertyIsImportant(
     declarations: &LockedDeclarationBlock,
     property: &nsACString,
 ) -> bool {
-    let property_id = get_property_id_from_property!(property, false);
     read_locked_arc(declarations, |decls: &PropertyDeclarationBlock| {
+        if !decls.any_important() {
+            return false;
+        }
+        let property_id = get_property_id_from_property!(property, false);
         decls.property_priority(&property_id).important()
     })
 }
