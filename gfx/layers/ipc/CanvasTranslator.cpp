@@ -220,6 +220,10 @@ ipc::IPCResult CanvasTranslator::RecvRestartTranslation() {
     return IPC_OK();
   }
 
+  if (!mHeader) {
+    return IPC_FAIL(this, "RecvRestartTranslation before RecvInitTranslator.");
+  }
+
   if (UsePendingCanvasTranslatorEvents()) {
     MutexAutoLock lock(mCanvasTranslatorEventsLock);
     mPendingCanvasTranslatorEvents.push_back(
@@ -239,6 +243,10 @@ ipc::IPCResult CanvasTranslator::RecvAddBuffer(
   if (mDeactivated) {
     // The other side might have sent a resume message before we deactivated.
     return IPC_OK();
+  }
+
+  if (!mHeader) {
+    return IPC_FAIL(this, "RecvAddBuffer before RecvInitTranslator.");
   }
 
   if (UsePendingCanvasTranslatorEvents()) {
@@ -301,6 +309,11 @@ ipc::IPCResult CanvasTranslator::RecvSetDataSurfaceBuffer(
   if (mDeactivated) {
     // The other side might have sent a resume message before we deactivated.
     return IPC_OK();
+  }
+
+  if (!mHeader) {
+    return IPC_FAIL(this,
+                    "RecvSetDataSurfaceBuffer before RecvInitTranslator.");
   }
 
   if (UsePendingCanvasTranslatorEvents()) {
@@ -517,7 +530,7 @@ CanvasTranslator::TryResolveExportedSurface(
     uintptr_t aExportId,
     Maybe<layers::SurfaceDescriptor>* aOutSharedSurfaceDesc) {
   if (!gfx::gfxVars::UseAcceleratedCanvas2D() ||
-      !UsePendingCanvasTranslatorEvents() || !IsInTaskQueue()) {
+      !UsePendingCanvasTranslatorEvents() || !IsInTaskQueue() || !mHeader) {
     return nullptr;
   }
 
@@ -788,11 +801,10 @@ bool CanvasTranslator::ReadNextEvent(EventType& aEventType) {
 
   if (mReaderSemaphore->Wait(Some(mNextEventTimeout))) {
     MOZ_ASSERT(HasPendingEvent());
-    if (!HasPendingEvent()) {
+    if (!HasPendingEvent() || mHeader->readerState != State::Processing) {
       mHeader->readerState = State::Failed;
       return false;
     }
-    MOZ_RELEASE_ASSERT(mHeader->readerState == State::Processing);
     return ReadPendingEvent(aEventType);
   }
 
@@ -800,11 +812,10 @@ bool CanvasTranslator::ReadNextEvent(EventType& aEventType) {
   // state if we are waiting.
   if (!mHeader->readerState.compareExchange(State::Waiting, State::Stopped)) {
     MOZ_ASSERT(HasPendingEvent());
-    if (!HasPendingEvent()) {
+    if (!HasPendingEvent() || mHeader->readerState != State::Processing) {
       mHeader->readerState = State::Failed;
       return false;
     }
-    MOZ_RELEASE_ASSERT(mHeader->readerState == State::Processing);
     // The writer has just signaled us, so consume it before returning
     if (!mReaderSemaphore->Wait()) {
       gfxCriticalNoteOnce << "Reader semaphore wait failed.";
