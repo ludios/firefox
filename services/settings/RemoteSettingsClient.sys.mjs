@@ -1320,30 +1320,28 @@ export class RemoteSettingsClient extends EventEmitter {
     // On retry, we fully re-fetch the collection (no `?_since`).
     const since = retry || !hasLocalData ? undefined : localTimestamp;
 
-    // Define an executor that will verify the signature of the local data.
-    const verifySignatureLocalData = (resolve, reject) => {
-      if (!hasLocalData) {
-        resolve(false);
-        return;
+    // Whether the local data doesn't match its signature. If that can't be told
+    // (eg. the signature is missing, or its cert chain could not be fetched),
+    // the local data gets the benefit of the doubt.
+    const isLocalDataCorrupted = async () => {
+      lazy.console.debug(`${this.identifier} verify local data`);
+      try {
+        await this.validateCollectionSignature(
+          localRecords,
+          localTimestamp,
+          localMetadata
+        );
+        return false;
+      } catch (e) {
+        if (
+          e instanceof InvalidSignatureError &&
+          !(e instanceof MissingSignatureError)
+        ) {
+          return true;
+        }
+        lazy.console.error(e);
+        return false;
       }
-      lazy.console.debug(
-        `${this.identifier} verify local data before importing remote`
-      );
-      this.validateCollectionSignature(
-        localRecords,
-        localTimestamp,
-        localMetadata
-      )
-        .then(() => resolve(true))
-        .catch(err => {
-          if (err instanceof InvalidSignatureError) {
-            lazy.console.debug(`${this.identifier} previous data was invalid`);
-            resolve(false);
-          } else {
-            // If it fails for other reason, keep original error and give up.
-            reject(err);
-          }
-        });
     };
 
     // Fetch collection metadata and list of changes from server.
@@ -1359,24 +1357,7 @@ export class RemoteSettingsClient extends EventEmitter {
 
     if (remoteTimestamp < localTimestamp) {
       // This should never happen. Unless the CDN serves stale data.
-      // Let's check whether the local data has valid signature.
-      let localSignatureMismatch = false;
-      try {
-        await this.validateCollectionSignature(
-          localRecords,
-          localTimestamp,
-          localMetadata
-        );
-      } catch (exc) {
-        localSignatureMismatch =
-          exc instanceof InvalidSignatureError &&
-          !(exc instanceof MissingSignatureError);
-        if (!localSignatureMismatch) {
-          lazy.console.error(exc);
-        }
-      }
-      if (!localSignatureMismatch) {
-        // Verifying the local data failed for another reason than an invalid signature.
+      if (!(await isLocalDataCorrupted())) {
         lazy.console.info(`${this.identifier} CDN served staled data, ignore.`);
         return {
           syncResult: {
@@ -1413,24 +1394,16 @@ export class RemoteSettingsClient extends EventEmitter {
           `${this.identifier} Signature failed ${retry ? "again" : ""} ${e}`
         );
 
-        let localTrustworthy = false;
-        if (hasLocalData) {
-          try {
-            localTrustworthy = await new Promise(verifySignatureLocalData);
-          } catch (_) {
-            // Verifying the data we had before syncing failed for another
-            // reason than an invalid signature (eg. its cert chain could not
-            // be fetched). Consider it untrustworthy, and fall back to the
-            // dump or an empty database below.
-          }
-        }
-
-        if (localTrustworthy) {
-          // The data we had before syncing is valid, and was left untouched.
+        // On retry, the local data may have been cleared already.
+        if (
+          (await this.db.getLastModified()) !== null &&
+          !(await isLocalDataCorrupted())
+        ) {
+          // Nothing shows that the data we had before syncing is bad.
           lazy.console.debug(`${this.identifier} keep previous local data`);
         } else if (!retry) {
-          // Signature failed, and the local data is not trustworthy either:
-          // clear local DB.
+          // Signature failed, and the local data is missing or corrupted: clear
+          // local DB.
           lazy.console.debug(`${this.identifier} clear local data`);
           await this.db.clear();
           // Local data was tampered, throw and it will retry from empty DB.

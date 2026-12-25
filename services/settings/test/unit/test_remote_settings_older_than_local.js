@@ -57,6 +57,33 @@ add_setup(() => {
       },
       changes: [{ id: "rid1", last_modified: 11 }],
     },
+    // A newer changeset whose certificate chain can't be fetched.
+    "/v1/buckets/main/collections/some-cid/changeset?_expected=555&_since=333":
+      {
+        timestamp: 555,
+        metadata: {
+          signatures: [
+            { signature: "abc", x5u: "http://localhost:1/unreachable.pem" },
+          ],
+        },
+        changes: [{ id: "rid5", last_modified: 555 }],
+      },
+    // A newer changeset with an invalid signature, also from scratch.
+    "/v1/buckets/main/collections/some-cid/changeset?_expected=666&_since=333":
+      {
+        timestamp: 666,
+        metadata: {
+          signatures: [{ signature: "bad", x5u: "data:text/plain;base64,pem" }],
+        },
+        changes: [{ id: "rid6", last_modified: 666 }],
+      },
+    "/v1/buckets/main/collections/some-cid/changeset?_expected=666": {
+      timestamp: 666,
+      metadata: {
+        signatures: [{ signature: "bad", x5u: "data:text/plain;base64,pem" }],
+      },
+      changes: [{ id: "rid6", last_modified: 666 }],
+    },
   };
   const handler = (request, response) => {
     const body = bodies[`${request.path}?${request.queryString}`];
@@ -201,4 +228,69 @@ add_task(
     );
   }
 );
+add_task(clear_state);
+
+add_task(
+  async function test_local_data_is_kept_if_no_chain_is_reachable_for_newer_changeset() {
+    await client.db.importChanges(
+      {
+        signatures: [
+          { signature: "abc", x5u: "http://localhost:1/unreachable.pem" },
+        ],
+      },
+      333,
+      [{ id: "myid", last_modified: 1234 }]
+    );
+
+    await Assert.rejects(
+      client.maybeSync(555),
+      RemoteSettingsClient.CertFetchError,
+      "Sync fails because the newer changeset can't be verified"
+    );
+
+    Assert.equal(await client.db.getLastModified(), 333);
+    Assert.deepEqual(
+      (await client.db.list()).map(({ id }) => id),
+      ["myid"]
+    );
+  }
+);
+add_task(clear_state);
+
+add_task(
+  async function test_local_data_without_metadata_is_kept_if_newer_changeset_is_invalid() {
+    await client.db.importChanges({}, 333, [
+      { id: "myid", last_modified: 1234 },
+    ]);
+
+    await Assert.rejects(
+      client.maybeSync(666),
+      RemoteSettingsClient.InvalidSignatureError,
+      "Sync fails because the newer changeset is invalid"
+    );
+
+    Assert.equal(await client.db.getLastModified(), 333);
+    Assert.deepEqual(
+      (await client.db.list()).map(({ id }) => id),
+      ["myid"]
+    );
+  }
+);
+add_task(clear_state);
+
+add_task(async function test_corrupted_local_data_is_cleared() {
+  await client.db.importChanges(
+    { signatures: [{ signature: "abc", x5u: "data:text/plain;base64,pem" }] },
+    333,
+    [{ id: "myid", last_modified: 1234 }]
+  );
+
+  await Assert.rejects(
+    client.maybeSync(666),
+    RemoteSettingsClient.InvalidSignatureError,
+    "Sync fails because the newer changeset is invalid"
+  );
+
+  Assert.equal(await client.db.getLastModified(), null);
+});
 add_task(clear_state);
