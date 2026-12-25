@@ -7841,7 +7841,8 @@ mozilla::ipc::IPCResult ContentParent::RecvSynchronizeNavigationAPIState(
 
 mozilla::ipc::IPCResult ContentParent::RecvRemoveFromBFCache(
     const MaybeDiscarded<BrowsingContext>& aContext) {
-  if (aContext.IsNullOrDiscarded()) {
+  if (aContext.IsNullOrDiscarded() ||
+      !aContext.get_canonical()->IsKnownInSubTree(ChildID())) {
     return IPC_OK();
   }
 
@@ -7933,7 +7934,9 @@ ContentParent::RecvRemoveDynEntriesFromActiveSessionHistoryEntry(
 
 mozilla::ipc::IPCResult ContentParent::RecvRemoveFromSessionHistory(
     const MaybeDiscarded<BrowsingContext>& aContext, const nsID& aChangeID) {
-  if (!aContext.IsNullOrDiscarded()) {
+  if (!aContext.IsNullOrDiscarded() &&
+      CheckBrowsingContextEmbedder(aContext.get_canonical(),
+                                   "remove from session history")) {
     aContext.get_canonical()->RemoveFromSessionHistory(aChangeID);
   }
   return IPC_OK();
@@ -7958,7 +7961,8 @@ mozilla::ipc::IPCResult ContentParent::RecvHistoryReload(
 
 mozilla::ipc::IPCResult ContentParent::RecvConsumeHistoryActivation(
     const MaybeDiscarded<BrowsingContext>& aTop) {
-  if (aTop.IsNullOrDiscarded()) {
+  if (aTop.IsNullOrDiscarded() ||
+      !aTop.get_canonical()->IsKnownInSubTree(ChildID())) {
     return IPC_OK();
   }
   aTop->Group()->EachOtherParent(this, [aTop](ContentParent* aParent) {
