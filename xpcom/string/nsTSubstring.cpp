@@ -751,6 +751,14 @@ bool nsTSubstring<T>::Append(const char_type* aData, size_type aLength,
     return true;
   }
 
+  // The usual case: a mutable buffer with enough room. aData may point into it.
+  if (const size_type capacity = Capacity();
+      capacity >= this->mLength && capacity - this->mLength >= aLength) {
+    char_traits::move(this->mData + this->mLength, aData, aLength);
+    FinishBulkWriteImpl(this->mLength + aLength);
+    return true;
+  }
+
   if (MOZ_UNLIKELY(this->IsDependentOn(aData, aData + aLength))) {
     return Append(string_type(aData, aLength), mozilla::fallible);
   }
