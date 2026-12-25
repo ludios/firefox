@@ -17,7 +17,9 @@ The user wants this file committed (2026-12-25) and said the websites listed so 
 ## Setup (all outside Syncthing)
 
 - `~/tmp/ffperf-src`: `git clone --shared` of this repo, branch `perf`, objdir `obj-perf`. Edit and build there; commit onto `prime` here with the patch recipe from AGENTS.md.
-- `~/tmp/ffperf-dev`: second clone with batch 1 applied and all later work; build it with `MOZCONFIG=/home/at/tmp/ffperf/mozconfig-dev` set. Logs: `~/tmp/ffperf/build-dev.log`.
+- `~/tmp/ffperf-dev`: second clone, **the one with all the work**, one local commit per logical change; build it with `MOZCONFIG=/home/at/tmp/ffperf/mozconfig-dev` set. Logs: `~/tmp/ffperf/build-dev2.log`. `ffperf-src` is now only the baseline's objdir.
+- Subagents (the user said on 2026-12-25 that more Opus 5.6 subagents are fine where they get things done faster and no less accurately): brief in `~/tmp/ffperf/AGENT-BRIEF.md`; each has a reflinked copy of `ffperf-dev` in `~/tmp/ffperf-wk/NAME`, and `~/tmp/ffperf/wk NAME CMD` mounts it at `~/tmp/ffperf-dev` so that the objdir works. They commit there; review their commits, cherry-pick into `ffperf-dev`, then move them to `prime`. Started 2026-12-25 02:33: `stylo` (cascade data rebuilds, custom properties, querySelectorAll), `gccc` (GC marking, cycle collector), `xray` (Xrays, proxies, bindings), `parent` (session store, clones, SQLite, Sync), `alloc` (mozjemalloc, locks, Windows flags), `gfx` (WebRender, text), `layout` (reflow, unlanded upstream patches).
+- Benchmarks hold `flock ~/tmp/ffperf/bench.lock` and run on CPUs 0-7,16-23; builds and tests run on 8-15,24-31.
 - Profiling: `node bench/prof.mjs OUT.data BIN load PAGE` (see its first line), then `bench/incl.sh OUT.data "Isolated Web Co" N REGEX`. Only the baseline has frame pointers.
 - `~/tmp/ffperf/env.bash CMD`: runs CMD with nixpkgs' Firefox toolchain (clang 23.1.6, rustc 1.99.1) and `~/tmp/ffperf/mozconfig` (opt, no LTO/PGO, `-g1`, `--enable-profiling`, tests on, haswell).
 - Build: `cd ~/tmp/ffperf-src && bash ../ffperf/env.bash ./mach build > ../ffperf/build.log 2>&1`
@@ -93,12 +95,12 @@ Build idea for the user: bug 2105717 added context-sensitive PGO (`--enable-cs-p
 
 ### Plan
 
-All work is now in `~/tmp/ffperf-dev` (branch `perf`), one local commit per logical change (`git log c5ebe668a3f3..`): batch 1; to_css; ComputeRanges; querySelector lists; LeaveMutationHandling; TransformWhiteSpaces; GetPropertyIsImportant; crc32c SSE4.2; dirty pages (bug 2067590); ::before/::after without content (bug 2107203); curly quotes (bug 2095510); pending_event_mode (bug 2086182); GetName IC for Xrays (bug 2075624, D329223); Xray gets look up once; Xray IC for methods and missing properties. `bin/b1` = batch 1 only. Results in `~/tmp/ffperf/results/`.
+All work is now in `~/tmp/ffperf-dev` (branch `perf`), one local commit per logical change (`git log c5ebe668a3f3..`): batch 1; to_css; ComputeRanges; querySelector lists; LeaveMutationHandling; TransformWhiteSpaces; GetPropertyIsImportant; crc32c SSE4.2; dirty pages (bug 2067590); ::before/::after without content (bug 2107203); curly quotes (bug 2095510); pending_event_mode (bug 2086182); GetName IC for Xrays (bug 2075624, D329223); Xray gets look up once; Xray IC for methods and missing properties; payload: compute how many items fit in one pass (Sync's `TabsRecordTab` item in the user's profile: it serialized all the tabs again for each tab that it dropped). `bin/b1` = batch 1 only. Results in `~/tmp/ffperf/results/`.
 
 Measured on live chatgpt.com (baseline build): 64% of the page's main thread, about 4.9 s, is in Dark Reader's MutationObserver callbacks, mostly uncached Xray lookups and `cssText`. Dropped because they are <= 0.2% on real pages: FontFaceSet work, line breaking, mutation receiver filtering.
 
 
-Batch 2 (being written in `~/tmp/ffperf-src`, branch `perf`, uncommitted): Astra 1, 2, 3, 4, 5, 17, CRC32C, then the small Bugzilla fixes. Batch 3: Stylo rebuilds. (a) `rule_changed` on a sheet that isn't committed yet should only mark the collection dirty; (b) gaps in `source_order` (`SOURCE_ORDER_BITS` in applicable_declarations.rs limits it) so a sheet inserted in the middle doesn't rebuild the cascade data; fall back if the sheet has layers, keyframes or other order-dependent at-rules. First count what triggers rebuilds on real pages. Batch 4: maybe a thread cache for mozjemalloc.
+Batch 3: Stylo rebuilds. (a) `rule_changed` on a sheet that isn't committed yet should only mark the collection dirty; (b) gaps in `source_order` (`SOURCE_ORDER_BITS` in applicable_declarations.rs limits it) so a sheet inserted in the middle doesn't rebuild the cascade data; fall back if the sheet has layers, keyframes or other order-dependent at-rules. First count what triggers rebuilds on real pages. Batch 4: maybe a thread cache for mozjemalloc.
 
 Profile queries: `bench/pq.py FILE.data --self N --incl N --grep RE --callers RE --callees RE --under RE`.
 
