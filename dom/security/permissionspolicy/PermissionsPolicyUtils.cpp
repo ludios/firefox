@@ -209,6 +209,21 @@ bool PermissionsPolicyUtils::IsFeatureAllowed(Document* aDocument,
 }
 
 /* static */
+bool PermissionsPolicyUtils::IsFeatureAllowedInContainer(
+    const PermissionsPolicyInfo& aContainerPolicy, nsIPrincipal* aPrincipal,
+    const nsAString& aFeatureName) {
+  // aContainerPolicy comes from a content process.
+  if (!aPrincipal || !aContainerPolicy.mSelfOrigin) {
+    return false;
+  }
+
+  auto policy = MakeRefPtr<PermissionsPolicy>(nullptr);
+  policy->SetDefaultOrigin(aPrincipal);
+  policy->InheritPolicy(aContainerPolicy);
+  return policy->AllowsFeatureInternal(aFeatureName, aPrincipal);
+}
+
+/* static */
 void PermissionsPolicyUtils::ReportViolation(Document* aDocument,
                                              const nsAString& aFeatureName) {
   MOZ_ASSERT(aDocument);

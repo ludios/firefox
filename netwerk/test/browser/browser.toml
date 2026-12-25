@@ -278,6 +278,7 @@ support-files = [
   "page_with_non_trackers.html^headers^",
   "lna_feature_policy_parent.html",
   "lna_feature_policy_iframe_same_origin.html",
+  "lna_feature_policy_frameset.html",
   "lna_feature_policy_iframe_cross_origin.html",
   "lna_feature_policy_nested.html",
 ]

@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Frameset Container</title>
+  <script type="text/javascript">
+    // Pass the rand parameter to the frame, which is same-origin with this
+    // document.
+    document.write(`
+      <frameset>
+        <frame src="lna_feature_policy_iframe_cross_origin.html${location.search}">
+      </frameset>`);
+  </script>
+</head>
+</html>

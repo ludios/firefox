@@ -40,6 +40,10 @@ class LNAPermissionRequest final : public dom::ContentPermissionRequestBase {
 
  private:
   ~LNAPermissionRequest() = default;
+
+  // The principal of the document whose permissions policy applies.
+  already_AddRefed<nsIPrincipal> GetRequestingDocumentPrincipal() const;
+
   nsCOMPtr<nsILoadInfo> mLoadInfo;
   RefPtr<mozilla::dom::BrowsingContext> mBrowsingContext;
   PermissionPromptCallback mPermissionPromptCallback;

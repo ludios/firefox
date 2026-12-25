@@ -9,7 +9,7 @@
 #include "mozilla/dom/CanonicalBrowsingContext.h"
 #include "mozilla/dom/ClientInfo.h"
 #include "mozilla/dom/Document.h"
-#include "mozilla/dom/PermissionsPolicy.h"
+#include "mozilla/dom/PermissionsPolicyUtils.h"
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "mozilla/glean/NetwerkMetrics.h"
 #include "nsContentUtils.h"
@@ -146,6 +146,35 @@ LNAPermissionRequest::NotifyShown() {
   return NS_OK;
 }
 
+already_AddRefed<nsIPrincipal>
+LNAPermissionRequest::GetRequestingDocumentPrincipal() const {
+  nsCOMPtr<nsIPrincipal> principal = mLoadInfo->GetLoadingPrincipal();
+  RefPtr<dom::WindowGlobalParent> window =
+      dom::WindowGlobalParent::GetByInnerWindowId(
+          mLoadInfo->GetInnerWindowID());
+
+  // A worker made from a data: URL has a principal of its own, but the policy
+  // of its document.
+  Maybe<dom::ClientInfo> clientInfo = mLoadInfo->GetClientInfo();
+  if (!window && principal && principal->GetIsNullPrincipal() &&
+      clientInfo.isSome() && clientInfo->Type() == dom::ClientType::Worker) {
+    window = mBrowsingContext->Canonical()->GetCurrentWindowGlobal();
+  }
+
+  // The document's own principal is also right for a content script, which
+  // loads with an expanded principal.
+  if (window && window->GetBrowsingContext() == mBrowsingContext) {
+    principal = window->DocumentPrincipal();
+  }
+
+  // A top-level load that a subframe started in a new tab has no loading
+  // principal.
+  if (!principal) {
+    principal = mPrincipal;
+  }
+  return principal.forget();
+}
+
 nsresult LNAPermissionRequest::RequestPermission() {
   MOZ_ASSERT(NS_IsMainThread());
 
@@ -169,18 +198,10 @@ nsresult LNAPermissionRequest::RequestPermission() {
       return Cancel();
     }
   } else {
-    Maybe<dom::PermissionsPolicyInfo> fpInfo =
-        bc->GetContainerPermissionsPolicy();
-    // Permissions Policy is populated in the canonical browsing context via
-    // HTMLIFrameElement::MaybeStoreCrossOriginPermissionsPolicy() (for
-    // <iframe>)
-    // nsObjectLoadingContent::MaybeStoreCrossOriginPermissionsPolicy() (for
-    // <object>/<embed>)
-    // Hence, it's safe to ignore permissions policy when it's missing as that
-    // would only mean the request is from a top-level document, which should
-    // be allowed to request local network access without being blocked by
-    // permissions policy.
-    if (fpInfo.isSome()) {
+    // Every element that embeds a content subframe stores its policy with
+    // PermissionsPolicy::StoreForContext(). A top-level document has no
+    // container policy and is allowed to ask.
+    if (bc->IsContentSubframe()) {
       nsAutoString featureName;
       if (mType.Equals(LOOPBACK_NETWORK_PERMISSION_KEY)) {
         featureName = u"loopback-network"_ns;
@@ -188,7 +209,12 @@ nsresult LNAPermissionRequest::RequestPermission() {
         featureName = u"local-network"_ns;
       }
 
-      if (fpInfo->mInheritedDeniedFeatureNames.Contains(featureName)) {
+      const Maybe<dom::PermissionsPolicyInfo>& containerPolicy =
+          bc->GetContainerPermissionsPolicy();
+      nsCOMPtr<nsIPrincipal> principal = GetRequestingDocumentPrincipal();
+      if (!containerPolicy ||
+          !dom::PermissionsPolicyUtils::IsFeatureAllowedInContainer(
+              *containerPolicy, principal, featureName)) {
         NS_WARNING("Permissions policy denying the request");
         return Cancel();
       }

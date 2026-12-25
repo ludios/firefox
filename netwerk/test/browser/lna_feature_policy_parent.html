@@ -31,6 +31,7 @@
 
       const sameOriginURL = "https://example.com/browser/netwerk/test/browser/lna_feature_policy_iframe_same_origin.html";
       const crossOriginURL = "https://example.org/browser/netwerk/test/browser/lna_feature_policy_iframe_cross_origin.html";
+      const framesetURL = "https://example.org/browser/netwerk/test/browser/lna_feature_policy_frameset.html";
       const nestedURL = "https://example.com/browser/netwerk/test/browser/lna_feature_policy_nested.html";
 
       // Append rand parameter to iframe URLs
@@ -63,6 +64,17 @@
         case "nested":
           iframe.src = nestedURL + randParam;
           iframe.setAttribute("allow", "loopback-network");
+          break;
+
+        case "same-origin-navigates-cross-origin":
+          iframe.src = sameOriginURL;
+          iframe.addEventListener("load", () => {
+            iframe.contentWindow.location = crossOriginURL + randParam;
+          }, { once: true });
+          break;
+
+        case "cross-origin-frameset":
+          iframe.src = framesetURL + randParam;
           break;
 
         default:

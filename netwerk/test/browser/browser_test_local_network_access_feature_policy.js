@@ -5,6 +5,10 @@ Services.scriptloader.loadSubScript(
   this
 );
 
+const { PermissionTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/PermissionTestUtils.sys.mjs"
+);
+
 add_setup(async function () {
   await setupLnaPrefs();
   await setupLnaServer();
@@ -538,4 +542,59 @@ add_task(async function test_feature_policy_nested_iframes() {
 
   gBrowser.removeTab(tab);
   await SpecialPowers.popPrefEnv();
+});
+
+/**
+ * Loads lna_feature_policy_parent.html in a tab that already has the permission,
+ * and checks that the request from the given type of iframe is blocked by
+ * Permissions Policy anyway.
+ */
+async function checkBlockedDespitePermission(iframeType, message) {
+  await restorePermissions();
+  await SpecialPowers.pushPrefEnv({
+    set: [["network.lna.address_space.public.override", "127.0.0.1:4443"]],
+  });
+  PermissionTestUtils.add(
+    LNA_BASE_URL,
+    "loopback-network",
+    Services.perms.ALLOW_ACTION
+  );
+
+  const rand = Math.random();
+  const promise = observeAndCheck(
+    "fetch",
+    rand,
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+    message
+  );
+  const tab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    `${LNA_BASE_URL}lna_feature_policy_parent.html?iframe=${iframeType}&rand=${rand}`
+  );
+  await promise;
+
+  gBrowser.removeTab(tab);
+  await restorePermissions();
+  await SpecialPowers.popPrefEnv();
+}
+
+/**
+ * The src of the iframe is same-origin, so it needs no allow attribute, but
+ * that doesn't extend to a cross-origin document that is loaded later.
+ */
+add_task(async function test_feature_policy_navigated_iframe() {
+  await checkBlockedDespitePermission(
+    "same-origin-navigates-cross-origin",
+    "Cross-origin document in an iframe with a same-origin src should be blocked"
+  );
+});
+
+/**
+ * Only an iframe can delegate, but a frame inherits like an iframe does.
+ */
+add_task(async function test_feature_policy_frame_in_cross_origin_iframe() {
+  await checkBlockedDespitePermission(
+    "cross-origin-frameset",
+    "Frame in a cross-origin iframe without allow should be blocked"
+  );
 });
