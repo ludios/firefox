@@ -149,10 +149,11 @@ class _OpenSearchManager {
    */
   updateOpenSearchBadge(win) {
     let engines = this.getInstallableEngines(win.gBrowser.selectedBrowser);
-    for (let urlbar of /** @type {NodeListOf<UrlbarInputBase>} */ (
-      win.document.querySelectorAll(".urlbar")
-    )) {
-      if (!urlbar.controller) {
+    for (let id of ["urlbar", "searchbar-new"]) {
+      let urlbar = /** @type {UrlbarInputBase} */ (
+        win.document.getElementById(id)
+      );
+      if (!urlbar?.controller) {
         // This means it is not initialized and happens
         // if the new searchbar is disabled.
         continue;
