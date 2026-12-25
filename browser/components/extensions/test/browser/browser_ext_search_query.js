@@ -3,6 +3,11 @@
 const { SearchService } = ChromeUtils.importESModule(
   "moz-src:///toolkit/components/search/SearchService.sys.mjs"
 );
+const { SearchTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/SearchTestUtils.sys.mjs"
+);
+
+SearchTestUtils.init(this);
 
 add_task(async function test_query() {
   async function background() {
@@ -175,4 +180,69 @@ add_task(async function test_query() {
   await extension.awaitFinish("disposition");
   await extension.unload();
   await searchExtension.unload();
+});
+
+add_task(async function test_without_private_browsing_access() {
+  await SearchTestUtils.installSearchExtension(
+    {
+      name: "MozSearchPrivate",
+      search_url: "https://example.org/",
+      search_url_get_params: "q={searchTerms}",
+    },
+    { setAsDefault: true }
+  );
+  let extension = ExtensionTestUtils.loadExtension({
+    manifest: {
+      permissions: ["search"],
+    },
+    background() {
+      browser.test.onMessage.addListener(async (method, properties) => {
+        let error = await browser.search[method](properties).then(
+          () => null,
+          e => e.message
+        );
+        browser.test.sendMessage("done", error);
+      });
+    },
+  });
+  await extension.startup();
+
+  let privateWindow = await BrowserTestUtils.openNewBrowserWindow({
+    private: true,
+  });
+  let {
+    Management: {
+      global: { tabTracker },
+    },
+  } = ChromeUtils.importESModule("resource://gre/modules/Extension.sys.mjs");
+  let tabId = tabTracker.getId(privateWindow.gBrowser.selectedTab);
+
+  extension.sendMessage("query", { text: "tab", tabId });
+  is(
+    await extension.awaitMessage("done"),
+    `Invalid tab ID: ${tabId}`,
+    "search.query can't use a private tab"
+  );
+  extension.sendMessage("search", { query: "tab", tabId });
+  is(
+    await extension.awaitMessage("done"),
+    `Invalid tab ID: ${tabId}`,
+    "search.search can't use a private tab"
+  );
+
+  let tabPromise = BrowserTestUtils.waitForNewTab(
+    gBrowser,
+    "https://example.org/?q=window"
+  );
+  extension.sendMessage("query", { text: "window", disposition: "NEW_TAB" });
+  is(await extension.awaitMessage("done"), null, "The search succeeded");
+  BrowserTestUtils.removeTab(await tabPromise);
+  is(
+    privateWindow.gBrowser.tabs.length,
+    1,
+    "The search didn't use the private window"
+  );
+
+  await BrowserTestUtils.closeWindow(privateWindow);
+  await extension.unload();
 });

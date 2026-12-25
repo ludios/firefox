@@ -27,11 +27,16 @@ this.search = class extends ExtensionAPI {
         }
         where = dispositionMap[disposition];
       } else if (tabId) {
-        tab = tabTracker.getTab(tabId);
+        tab = context.extension.tabManager.get(tabId).nativeTab;
       } else {
         where = dispositionMap[defaultDisposition];
       }
-      return { tab, where };
+
+      const window = windowTracker.getTopWindow(context);
+      if (!window) {
+        throw new ExtensionError("No accessible window");
+      }
+      return { tab, where, window };
     }
 
     return {
@@ -82,14 +87,14 @@ this.search = class extends ExtensionAPI {
             }
           }
 
-          let { tab, where } = getTarget({
+          let { tab, where, window } = getTarget({
             tabId: searchProperties.tabId,
             disposition: searchProperties.disposition,
             defaultDisposition: "NEW_TAB",
           });
 
           await SearchUIUtils.loadSearch({
-            window: windowTracker.topWindow,
+            window,
             searchText: searchProperties.query,
             where,
             engine,
@@ -102,14 +107,14 @@ this.search = class extends ExtensionAPI {
         async query(queryProperties) {
           await SearchService.promiseInitialized;
 
-          let { tab, where } = getTarget({
+          let { tab, where, window } = getTarget({
             tabId: queryProperties.tabId,
             disposition: queryProperties.disposition,
             defaultDisposition: "CURRENT_TAB",
           });
 
           await SearchUIUtils.loadSearch({
-            window: windowTracker.topWindow,
+            window,
             searchText: queryProperties.text,
             where,
             tab,
