@@ -377,24 +377,6 @@ class AnonymousDecoderImpl final : public AnonymousDecoder {
              this, size.width, size.height, mMetadataResult.mRepetitions,
              mMetadataResult.mAnimated));
 
-    if (mOutputSize && !mMetadataResult.mAnimated && mFramesTask &&
-        !mFramesTaskRunning) {
-      if (mOutputSize->width <= size.width &&
-          mOutputSize->height <= size.height) {
-        MOZ_LOG(
-            sLog, LogLevel::Debug,
-            ("[%p] AnonymousDecoderImpl::OnMetadata -- use output size %dx%d",
-             this, mOutputSize->width, mOutputSize->height));
-        mFramesTask->SetOutputSize(
-            OrientedIntSize::FromUnknownSize(*mOutputSize));
-      } else {
-        MOZ_LOG(sLog, LogLevel::Debug,
-                ("[%p] AnonymousDecoderImpl::OnMetadata -- cannot use output "
-                 "size %dx%d, exceeds metadata size",
-                 this, mOutputSize->width, mOutputSize->height));
-      }
-    }
-
     if (mFrameCountTask && !mFrameCountTaskRunning) {
       MOZ_LOG(
           sLog, LogLevel::Debug,
@@ -453,6 +435,26 @@ class AnonymousDecoderImpl final : public AnonymousDecoder {
 
     if (mMetadataTask) {
       mMetadataTask = nullptr;
+
+      // Animations can't be downscaled while decoding, and only the frame count
+      // tells for certain whether the image is one.
+      if (mOutputSize && !mMetadataResult.mAnimated && mFramesTask) {
+        if (mOutputSize->width <= mMetadataResult.mWidth &&
+            mOutputSize->height <= mMetadataResult.mHeight) {
+          MOZ_LOG(sLog, LogLevel::Debug,
+                  ("[%p] AnonymousDecoderImpl::OnFrameCount -- use output size "
+                   "%dx%d",
+                   this, mOutputSize->width, mOutputSize->height));
+          mFramesTask->SetOutputSize(
+              OrientedIntSize::FromUnknownSize(*mOutputSize));
+        } else {
+          MOZ_LOG(sLog, LogLevel::Debug,
+                  ("[%p] AnonymousDecoderImpl::OnFrameCount -- cannot use "
+                   "output size %dx%d, exceeds metadata size",
+                   this, mOutputSize->width, mOutputSize->height));
+        }
+      }
+
       if (mFramesTask && mFramesToDecode > 0 && !mFramesTaskRunning) {
         MOZ_LOG(
             sLog, LogLevel::Debug,

@@ -34,6 +34,36 @@ async function test(desiredWidth, desiredHeight, expectedWidth, expectedHeight) 
   return Promise.resolve();
 }
 
+// Two frames, the first 4x4 green without a delay, the second one blue pixel in
+// the top left corner.
+const kAnimationWithoutFirstDelay =
+  "R0lGODlhBAAEAIEAAAAAAAD/AAAA//8AACH5BAQAAAAALAAAAAAEAAQAAAIKTJgwYcKECRMmBQAh+QQECgAAACwAAAAAAQABAAACAlQBADs=";
+
+async function testAnimation() {
+  const decoder = new ImageDecoder({
+    data: Uint8Array.fromBase64(kAnimationWithoutFirstDelay),
+    type: "image/gif",
+    desiredWidth: 2,
+    desiredHeight: 2,
+  });
+  await decoder.completed;
+  await decoder.tracks.ready;
+  is(decoder.tracks[0].frameCount, 2, "Should have two frames");
+
+  const { image } = await decoder.decode({ frameIndex: 1 });
+  is(image.displayWidth, 4, "Should not scale the width of an animation");
+  is(image.displayHeight, 4, "Should not scale the height of an animation");
+
+  const canvas = new OffscreenCanvas(4, 4);
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  const pixel = (x, y) => context.getImageData(x, y, 1, 1).data.join();
+  is(pixel(0, 0), "0,0,255,255", "Should have the pixel of the second frame");
+  is(pixel(3, 3), "0,255,0,255", "Should keep the rest of the first frame");
+  image.close();
+  decoder.close();
+}
+
 async function initTest() {
   SimpleTest.waitForExplicitFinish();
   try {
@@ -41,6 +71,7 @@ async function initTest() {
     await test(100, 300, 100, 100);
     await test(500, 40, 100, 100);
     await test(500, 300, 100, 100);
+    await testAnimation();
   } catch (e) {
     ok(false, "Unexpected error " + e);
   } finally {
