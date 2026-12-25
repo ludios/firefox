@@ -40,7 +40,7 @@ already_AddRefed<PCacheOpParent> CacheParent::AllocPCacheOpParent(
       aOpArgs.type() != CacheOpArgs::TCachePutAllArgs &&
       aOpArgs.type() != CacheOpArgs::TCacheDeleteArgs &&
       aOpArgs.type() != CacheOpArgs::TCacheKeysArgs) {
-    MOZ_CRASH("Invalid operation sent to Cache actor!");
+    return nullptr;
   }
 
   return MakeAndAddRef<CacheOpParent>(mManagingActor, aOpArgs, mCacheId);

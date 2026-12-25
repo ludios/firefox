@@ -69,7 +69,7 @@ PCacheOpParent* CacheStorageParent::AllocPCacheOpParent(
       aOpArgs.type() != CacheOpArgs::TStorageOpenArgs &&
       aOpArgs.type() != CacheOpArgs::TStorageDeleteArgs &&
       aOpArgs.type() != CacheOpArgs::TStorageKeysArgs) {
-    MOZ_CRASH("Invalid operation sent to CacheStorage actor!");
+    return nullptr;
   }
 
   return new CacheOpParent(mBoundStorageKeyActor
