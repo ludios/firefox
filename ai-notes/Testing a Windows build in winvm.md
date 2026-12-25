@@ -12,3 +12,14 @@ The user may drop a Windows installer in `~/trash/` and suggest testing it in wi
 - To put chosen formats on the guest clipboard, compile a small Win32 C program in the guest with `gcc ... -luser32` and run it over `winvm ssh` (its sshd runs in the desktop session, so it shares the clipboard): create a message-only window (`CreateWindowEx` with parent `HWND_MESSAGE`) as owner, `OpenClipboard(hwnd)`, `EmptyClipboard`, `SetClipboardData` per format, `CloseClipboard`. With no owner, `SetClipboardData` fails after `EmptyClipboard`. Windows still synthesizes related formats (e.g. `CF_BITMAP` and `CF_DIBV5` from `CF_DIB`).
 - Windows PowerShell's `Add-Type` over `winvm ssh` tries to write in `C:\WINDOWS` unless the guest shell that starts `powershell` sets the temp directory: `winvm ssh 'export TEMP=/tmp TMP=/tmp; powershell -NoProfile -ExecutionPolicy Bypass -File …'` (Cygwin converts both to `C:\cygwin64\tmp`). `cmd /c start "" ShareX.exe` over `winvm ssh` kept the ssh command open until ShareX exited (it holds ssh's output); start GUI programs with `winvm gui` instead.
 - Plain Print Screen opens Windows' Snipping Tool. ShareX's defaults are Ctrl+Print Screen for a region capture (clicking a window captures that window) and `ShareX.exe -PrintScreen` for a full-screen capture (which also raised its main window).
+
+## Cross-building on Linux and testing the result (2026-12-25)
+
+The scripts are in `~/tmp/ffperf/win` (on xclank and aclank; the usage is at the top of each) and need Microsoft's headers in `win/vs`.
+
+- `win/check -s COPY FILE...` compiles single C++ files, `OBJ=DIR win/full SRC CMD` makes a whole build (once before: `full-rust`). Leave `--enable-release` out of `mozconfig-full`, or `rustc` needs 25 GB of RAM for the fat LTO of gkrust.
+- `win/wt/vminstall BUILD SRC OBJ [HOST]` installs it in the guest. Don't copy `dist/bin` outside `full`'s mounts: its links then point into another checkout, and the front-end files are wrong without any error.
+- `win/wt/vmall BUILD` runs all functional checks (`STEPS` in `vmdrive.mjs`; exit code 3: another session took the desktop), `B=BUILD vmgtest FILTER LOG` the gtests. Over ssh, gtests need `TEMP` and `TMP`, or death tests fail. Run Nightly as a control before blaming a commit.
+- DLLs without the execute bit fail with 0xC0000022, which Cygwin shows as exit code 127 without a message.
+- Marionette needs `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1` for chrome code, and `remote.prefs.recommended=false` to keep occlusion tracking on.
+- An injected two-finger touch arrives as one finger; use `sendNativeTouchPoint` with the pref `apz.test.fails_with_native_injection`.
