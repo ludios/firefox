@@ -692,3 +692,28 @@ add_task(async function test_download_http_details() {
   remove("post-log");
   await extension.unload();
 });
+
+// The extension's process can call the parent's part of the API directly.
+add_task(async function test_download_url_checked_in_parent_process() {
+  const extension = ExtensionTestUtils.loadExtension({
+    background() {
+      browser.test.sendMessage("ready");
+    },
+    manifest: {
+      permissions: ["downloads"],
+    },
+  });
+  await extension.startup();
+  await extension.awaitMessage("ready");
+
+  const [context] = extension.extension.views;
+  const download = await context.apiCan.asyncFindAPIPath("downloads.download");
+  const { spec } = Services.io.newFileURI(do_get_file("data/" + FILE_NAME));
+  await Assert.rejects(
+    download({ url: spec }),
+    /Access denied for URL file:/,
+    "An extension can't download local files"
+  );
+
+  await extension.unload();
+});

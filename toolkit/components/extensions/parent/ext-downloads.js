@@ -672,6 +672,10 @@ this.downloads = class extends ExtensionAPIPersistent {
         async download(options) {
           const isHandlingUserInput =
             context.callContextData?.isHandlingUserInput;
+          if (!context.checkLoadURL(options.url)) {
+            throw new ExtensionError(`Access denied for URL ${options.url}`);
+          }
+
           let { filename } = options;
           if (filename && AppConstants.platform === "win") {
             // cross platform javascript code uses "/"
