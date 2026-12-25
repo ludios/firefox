@@ -117,7 +117,13 @@ VideoEncoderConfigInternal::VideoEncoderConfigInternal(
       mBitrateMode(aConfig.mBitrateMode),
       mLatencyMode(aConfig.mLatencyMode),
       mContentHint(OptionalToMaybe(aConfig.mContentHint)),
-      mAvc(OptionalToMaybe(aConfig.mAvc)) {}
+      mAvc(OptionalToMaybe(aConfig.mAvc)) {
+  // A side of the display size that isn't given is that of the frame.
+  if (mDisplayWidth.isSome() != mDisplayHeight.isSome()) {
+    mDisplayWidth = Some(mDisplayWidth.valueOr(mWidth));
+    mDisplayHeight = Some(mDisplayHeight.valueOr(mHeight));
+  }
+}
 
 nsCString VideoEncoderConfigInternal::ToString() const {
   nsCString rv;

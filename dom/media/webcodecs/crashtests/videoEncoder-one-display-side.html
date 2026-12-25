@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<script>
+(async () => {
+  for (const side of [{ displayWidth: 32 }, { displayHeight: 32 }]) {
+    const encoder = new VideoEncoder({ output() {}, error() {} });
+    const config = { codec: "vp8", width: 64, height: 64 };
+    encoder.configure(config);
+    encoder.configure({ ...config, ...side });
+    try {
+      await encoder.flush();
+      encoder.close();
+    } catch (e) {}
+  }
+  document.documentElement.className = "";
+})();
+</script>
+</html>
