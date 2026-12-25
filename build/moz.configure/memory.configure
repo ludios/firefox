@@ -35,11 +35,9 @@ def check_redist(jemalloc, debug, win32_redist_dir):
         )
 
 
-@depends(milestone, build_project)
-def replace_malloc_default(milestone, build_project):
+@depends(build_project)
+def replace_malloc_default(build_project):
     if build_project == "memory":
-        return True
-    if milestone.is_nightly and build_project != "js":
         return True
 
 
@@ -69,33 +67,11 @@ set_config("MOZ_REPLACE_MALLOC_STATIC", replace_malloc_static)
 # ==============================================================
 
 
-# In general, it only makes sense for PHC to run on the platforms that have a
-# crash reporter.
-@depends(
-    build_project,
-    milestone,
-    target,
-    when="--enable-jemalloc",
-)
-def phc_default(build_project, milestone, target):
-    if build_project == "js":
-        return False
-
-    # Win32 has frequent crashes when stack tracing (for unclear reasons),
-    # so PHC is enabled only on 64-bit.  MacOS doesn't have a 32-bit version.
-    # Therefore we've only been testing on 64bit processors.
-    return (target.cpu in ("x86_64", "aarch64")) and (
-        (target.os == "GNU" and target.kernel == "Linux")
-        or (target.kernel == "WINNT")
-        or (target.os == "OSX")
-        or (target.os == "Android" and milestone.is_nightly)
-    )
-
-
+# Off by default, as its reports go to a crash reporter. In general, it only makes
+# sense for PHC to run on 64-bit platforms that have one.
 option(
     "--enable-phc",
     env="MOZ_PHC",
-    default=phc_default,
     when="--enable-jemalloc",
     help="{Enable|Disable} PHC (Probabilistic Memory Checker). "
     "Also enables frame pointers when needed",
