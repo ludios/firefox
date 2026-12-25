@@ -657,15 +657,20 @@ class ResourceCommand {
     let includesDocumentEventWillNavigate = false;
     let includesDocumentEventDomLoading = false;
     for (const [resourceType, resources] of array) {
+      if (!watcherFront && WATCHER_RESOURCE_TYPES.includes(resourceType)) {
+        logger.warn(
+          `Ignored unexpected ${resourceType} resource from ${targetFront.actorID}`
+        );
+        continue;
+      }
+
       const isAlreadyExistingResource =
         this._processingExistingResources.has(resourceType);
       const transformer = ResourceTransformers[resourceType];
 
       for (let i = 0; i < resources.length; i++) {
         let resource = resources[i];
-        if (!("resourceType" in resource)) {
-          resource.resourceType = resourceType;
-        }
+        resource.resourceType = resourceType;
 
         if (watcherFront) {
           try {
@@ -691,10 +696,7 @@ class ResourceCommand {
         }
 
         // Put the targetFront on the resource for easy retrieval.
-        // (Resources from the legacy listeners may already have the attribute set)
-        if (!resource.targetFront) {
-          resource.targetFront = targetFront;
-        }
+        resource.targetFront = targetFront;
 
         if (transformer) {
           resource = transformer({
@@ -776,9 +778,7 @@ class ResourceCommand {
   async _onResourceUpdatedArray(context, array) {
     for (const [resourceType, resources] of array) {
       for (const resource of resources) {
-        if (!("resourceType" in resource)) {
-          resource.resourceType = resourceType;
-        }
+        resource.resourceType = resourceType;
       }
       await this._onResourceUpdated(context, resources);
     }
@@ -885,7 +885,18 @@ class ResourceCommand {
         continue;
       }
 
+      // Targets can only update their own resources.
+      if (!watcherFront && existingResource.targetFront !== targetFront) {
+        logger.warn(
+          `Ignored update of ${resourceType} ${resourceId} from ${targetFront.actorID}`
+        );
+        continue;
+      }
+
       if (resourceUpdates) {
+        for (const attribute of IMMUTABLE_ATTRIBUTES) {
+          delete resourceUpdates[attribute];
+        }
         Object.assign(existingResource, resourceUpdates);
       }
 
@@ -922,14 +933,29 @@ class ResourceCommand {
    *        Depending on the resource Type, it can be an Array composed of
    *        either JSON objects or Fronts, which describes the resource.
    */
-  async _onResourceDestroyed({ targetFront }, resources) {
+  async _onResourceDestroyed({ targetFront, watcherFront }, resources) {
     for (const resource of resources) {
       const { resourceType, resourceId } = resource;
       logger.debug(
         `Received resource destroyed from backend: type=${resourceType}, resourceId=${resourceId}`
       );
 
-      this._cache.delete(cacheKey(resourceType, resourceId));
+      const key = cacheKey(resourceType, resourceId);
+      const existingResource = this._cache.get(key);
+
+      // Targets can only destroy their own resources.
+      if (
+        !watcherFront &&
+        existingResource &&
+        existingResource.targetFront !== targetFront
+      ) {
+        logger.warn(
+          `Ignored destruction of ${resourceType} ${resourceId} from ${targetFront.actorID}`
+        );
+        continue;
+      }
+
+      this._cache.delete(key);
       if (!resource.targetFront) {
         resource.targetFront = targetFront;
       }
@@ -1359,6 +1385,26 @@ const WORKER_RESOURCE_TYPES = [
 const TRANSIENT_RESOURCE_TYPES = [
   ResourceCommand.TYPES.JSTRACER_TRACE,
   ResourceCommand.TYPES.JSTRACER_STATE,
+];
+
+// List of resource types which are only observed from the parent process,
+// and so are only notified by the Watcher actor, never by a target.
+const WATCHER_RESOURCE_TYPES = [
+  ResourceCommand.TYPES.COOKIE,
+  ResourceCommand.TYPES.EXTENSION_STORAGE,
+  ResourceCommand.TYPES.INDEXED_DB,
+  ResourceCommand.TYPES.LAST_PRIVATE_CONTEXT_EXIT,
+  ResourceCommand.TYPES.SESSION_HISTORY,
+];
+
+// Attributes identifying a resource and where requests about it are sent.
+// These are never changed by an update.
+const IMMUTABLE_ATTRIBUTES = [
+  "actor",
+  "actorID",
+  "resourceId",
+  "resourceType",
+  "targetFront",
 ];
 
 // Backward compat code for each type of resource.

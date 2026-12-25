@@ -115,6 +115,8 @@ support-files = [
 
 ["browser_resources_thread_states_parent_worker.js"]
 
+["browser_resources_unrelated_target.js"]
+
 ["browser_resources_unwatch_early.js"]
 
 ["browser_resources_watch_unwatch_multiple.js"]
