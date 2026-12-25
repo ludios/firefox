@@ -1254,7 +1254,7 @@ void nsJSContext::EndCycleCollectionCallback(
               std::min(ccNowDuration, kMaxICCDuration);
     }
 
-    sScheduler->PokeGC(JS::GCReason::CC_FINISHED, nullptr, delay);
+    sScheduler->PokeGCAfterCC(endCCTimeStamp, delay);
   }
 #if defined(MOZ_MEMORY)
   else if (

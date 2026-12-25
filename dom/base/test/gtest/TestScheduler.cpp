@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "gtest/gtest.h"
+#include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/TimeStamp.h"
 #include "mozilla/dom/CCGCScheduler.h"
 
@@ -349,4 +350,88 @@ TEST(TestScheduler, Idle)
 TEST(TestScheduler, NonIdle)
 {
   EXPECT_TRUE(BasicScenario(scheduler, &gc, &ccNonIdle));
+}
+
+TEST(TestScheduler, GCAfterCCInterval)
+{
+  CCGCScheduler scheduler;
+  auto runGC = [&](TimeDuration aSliceDuration) {
+    scheduler.NoteGCBegin(JS::GCReason::API);
+    for (int i = 0; i < 2; i++) {
+      TimeStamp start = Now();
+      scheduler.NoteGCSliceEnd(start, AdvanceTime(aSliceDuration));
+      AdvanceTime(kOneSecond);
+    }
+    scheduler.NoteGCEnd();
+    return Now() - kOneSecond;
+  };
+  auto runCC = [&](uint32_t aFreedGCed, uint32_t aFreedJSZones,
+                   uint32_t aFreedRefCounted = 0) {
+    CycleCollectorResults results;
+    results.mFreedGCed = aFreedGCed;
+    results.mFreedJSZones = aFreedJSZones;
+    results.mFreedRefCounted = aFreedRefCounted;
+    scheduler.NoteCCEnd(results, Now());
+    EXPECT_TRUE(scheduler.NeedsGCAfterCC());
+  };
+
+  // The interval depends on the time that the slices took.
+  TimeStamp gcEnd = runGC(TimeDuration::FromMilliseconds(25));
+  runCC(300, 0);
+  EXPECT_EQ(scheduler.EarliestGCAfterCC(Now()), gcEnd + kOneSecond * 10);
+
+  gcEnd = runGC(kOneSecond);
+  runCC(300, 0);
+  EXPECT_EQ(scheduler.EarliestGCAfterCC(Now()), gcEnd + kMaxGCAfterCCInterval);
+
+  // Lots of garbage doesn't have to wait.
+  runGC(kOneSecond);
+  runCC(kCCollectedLimit + 1, 0);
+  EXPECT_EQ(scheduler.EarliestGCAfterCC(Now()), Now());
+
+  runGC(kOneSecond);
+  runCC(300, 0, kCCollectedLimit + 1);
+  runCC(300, 0);
+  EXPECT_EQ(scheduler.EarliestGCAfterCC(Now()), Now());
+
+  // Neither does a dead zone.
+  runGC(kOneSecond);
+  runCC(0, 1);
+  EXPECT_EQ(scheduler.EarliestGCAfterCC(Now()), Now());
+
+  // A GC that was put off starts by itself.
+  runGC(TimeDuration::FromMilliseconds(2.75));
+  runCC(300, 0);
+  scheduler.PokeGCAfterCC(Now(), TimeDuration());
+  EXPECT_EQ(scheduler.GetNextGCRunnerAction(TimeStamp()).mAction,
+            GCRunnerAction::None);
+  MOZ_ALWAYS_TRUE(SpinEventLoopUntil("GCAfterCCInterval"_ns, [&] {
+    return scheduler.GetNextGCRunnerAction(TimeStamp()).mAction !=
+           GCRunnerAction::None;
+  }));
+  GCRunnerStep step = scheduler.GetNextGCRunnerAction(TimeStamp());
+  EXPECT_EQ(step.mAction, GCRunnerAction::StartMajorGC);
+  EXPECT_EQ(step.mReason, JS::GCReason::CC_FINISHED);
+
+  scheduler.Shutdown();
+}
+
+TEST(TestScheduler, PokeGCWithRunner)
+{
+  CCGCScheduler scheduler;
+  scheduler.PokeMinorGC(JS::GCReason::EAGER_NURSERY_COLLECTION);
+  EXPECT_EQ(scheduler.GetNextGCRunnerAction(Now()).mAction,
+            GCRunnerAction::MinorGC);
+
+  // A runner for a minor GC doesn't absorb the request for a major GC.
+  scheduler.PokeGC(JS::GCReason::SET_DOC_SHELL, nullptr);
+  GCRunnerStep step = scheduler.GetNextGCRunnerAction(TimeStamp());
+  EXPECT_EQ(step.mAction, GCRunnerAction::StartMajorGC);
+  EXPECT_EQ(step.mReason, JS::GCReason::SET_DOC_SHELL);
+
+  scheduler.PokeGC(JS::GCReason::CC_FINISHED, nullptr);
+  EXPECT_EQ(scheduler.GetNextGCRunnerAction(TimeStamp()).mReason,
+            JS::GCReason::SET_DOC_SHELL);
+
+  scheduler.Shutdown();
 }

@@ -60,6 +60,13 @@ extern const TimeDuration kMaxCCLockedoutTime;
 // Trigger a CC if the purple buffer exceeds this size when we check it.
 constexpr uint32_t kCCPurpleLimit = 200;
 
+// A GC that's only needed because of what CCs have found isn't scheduled
+// earlier after the last GC than this many times the main thread time of that
+// one, up to kMaxGCAfterCCInterval. EarliestGCAfterCC has the exceptions.
+constexpr uint32_t kGCAfterCCIntervalFactor = 200;
+extern const TimeDuration kMaxGCAfterCCInterval;
+constexpr uint32_t kCCollectedLimit = 10000;
+
 // Actions performed by the GCRunner state machine.
 enum class GCRunnerAction {
   MinorGC,        // Run a minor GC (nursery collection)
@@ -169,12 +176,16 @@ class CCGCScheduler {
   void MaybePokeCC(TimeStamp aNow, uint32_t aSuspectedCCObjects);
   void PokeMinorGC(JS::GCReason aReason);
 
+  // Poke the GC because of what CCs have found, now or later.
+  void PokeGCAfterCC(TimeStamp aNow, TimeDuration aDelay);
+
   void UserIsInactive();
   void UserIsActive();
   bool IsUserActive() const { return mUserIsActive; }
 
   void KillShrinkingGCTimer();
   void KillFullGCTimer();
+  void KillGCAfterCCTimer();
   void KillGCRunner();
   void KillCCRunner();
   void KillAllTimersAndRunners();
@@ -393,6 +404,19 @@ class CCGCScheduler {
            mLikelyShortLivingObjectsNeedingGC > 2500 || mNeedsGCAfterCC;
   }
 
+  // When a GC for which NeedsGCAfterCC() is the only reason may start without
+  // taking too large a part of the main thread's time.
+  TimeStamp EarliestGCAfterCC(TimeStamp aNow) const {
+    if (!mLastGCSliceEndTime || mCCollectedWaitingForGC > kCCollectedLimit ||
+        mCCollectedZonesWaitingForGC > 0 || mLargeCCWaitingForGC ||
+        mLikelyShortLivingObjectsNeedingGC > 2500 || mNeedsGCAfterCC) {
+      return aNow;
+    }
+    return mLastGCSliceEndTime +
+           std::min(mGCDuration * kGCAfterCCIntervalFactor,
+                    kMaxGCAfterCCInterval);
+  }
+
   bool IsLastEarlyCCTimer(int32_t aCurrentFireCount) const {
     int32_t numEarlyTimerFires =
         std::max(int32_t(mCCDelay / kCCSkippableDelay) - 2, 1);
@@ -499,6 +523,10 @@ class CCGCScheduler {
   TimeStamp mLastCCEndTime;
   TimeStamp mLastForgetSkippableCycleEndTime;
 
+  // The total duration of the slices of the current or last major GC.
+  TimeDuration mGCDuration;
+  TimeStamp mLastGCSliceEndTime;
+
   CCRunnerState mCCRunnerState = CCRunnerState::Inactive;
   int32_t mCCRunnerEarlyFireCount = 0;
   TimeDuration mCCDelay = kCCDelay;
@@ -523,6 +551,8 @@ class CCGCScheduler {
   RefPtr<IdleTaskRunner> mCCRunner;
   nsITimer* mShrinkingGCTimer = nullptr;
   nsITimer* mFullGCTimer = nullptr;
+  // Exists while a GC that a CC asked for is put off.
+  nsITimer* mGCAfterCCTimer = nullptr;
 
   mozilla::CCReason mCCReason = mozilla::CCReason::NO_REASON;
   JS::GCReason mMajorGCReason = JS::GCReason::NO_REASON;
@@ -535,6 +565,9 @@ class CCGCScheduler {
 
   bool mCurrentCollectionHasSeenNonIdle = false;
   bool mPreferFasterCollection = false;
+  // One of the CCs since the last GC has freed more than kCCollectedLimit
+  // objects of a kind.
+  bool mLargeCCWaitingForGC = false;
 
  public:
   uint32_t mCCollectedWaitingForGC = 0;

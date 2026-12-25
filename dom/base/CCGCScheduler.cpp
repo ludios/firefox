@@ -35,6 +35,8 @@ MOZ_RUNINIT const TimeDuration kMinSliceBudget =
     TimeDuration::FromMilliseconds(2);
 
 MOZ_RUNINIT const TimeDuration kCCForced = kOneMinute * 2;
+MOZ_RUNINIT const TimeDuration kMaxGCAfterCCInterval =
+    TimeDuration::FromSeconds(30);
 MOZ_RUNINIT const TimeDuration kMaxCCLockedoutTime =
     TimeDuration::FromSeconds(30);
 }  // namespace mozilla
@@ -69,6 +71,9 @@ MOZ_RUNINIT const TimeDuration kMaxCCLockedoutTime =
  *
  * The delay can allow other calls to PokeGC to add their zones so they can
  * be collected together.
+ *
+ * After a cycle collection, PokeGCAfterCC calls PokeGC. If the last GC took
+ * long, it does so later, from a timer (see EarliestGCAfterCC).
  *
  * See below for what happens when mGCRunner fires.
  *
@@ -159,6 +164,7 @@ void CCGCScheduler::NoteGCBegin(JS::GCReason aReason) {
   MOZ_ASSERT(aReason != JS::GCReason::NO_REASON);
   mMajorGCReason = aReason;
   mEagerMajorGCReason = JS::GCReason::NO_REASON;
+  mGCDuration = TimeDuration();
 }
 
 void CCGCScheduler::NoteGCEnd() {
@@ -177,7 +183,9 @@ void CCGCScheduler::NoteGCEnd() {
   mCleanupsSinceLastGC = 0;
   mCCollectedWaitingForGC = 0;
   mCCollectedZonesWaitingForGC = 0;
+  mLargeCCWaitingForGC = false;
   mLikelyShortLivingObjectsNeedingGC = 0;
+  KillGCAfterCCTimer();
 
   using mozilla::ipc::IdleSchedulerChild;
   IdleSchedulerChild* child = IdleSchedulerChild::GetMainThreadIdleScheduler();
@@ -201,6 +209,8 @@ void CCGCScheduler::NoteGCSliceEnd(TimeStamp aStart, TimeStamp aEnd) {
   MOZ_ASSERT(aEnd >= aStart);
   TimeDuration sliceDuration = aEnd - aStart;
   PerfStats::RecordMeasurement(PerfStats::Metric::MajorGC, sliceDuration);
+  mGCDuration += sliceDuration;
+  mLastGCSliceEndTime = aEnd;
 
   // Compute how much GC time was spent in predicted-to-be-idle time. In the
   // unlikely event that the slice started after the deadline had already
@@ -244,9 +254,10 @@ void CCGCScheduler::NoteCCEnd(const CycleCollectorResults& aResults,
   mIsCollectingCycles = false;
   mLastCCEndTime = aWhen;
   mNeedsFullCC = CCReason::NO_REASON;
-  mPreferFasterCollection =
-      mCurrentCollectionHasSeenNonIdle &&
-      (aResults.mFreedGCed > 10000 || aResults.mFreedRefCounted > 10000);
+  bool isLargeCC = aResults.mFreedGCed > kCCollectedLimit ||
+                   aResults.mFreedRefCounted > kCCollectedLimit;
+  mLargeCCWaitingForGC |= isLargeCC;
+  mPreferFasterCollection = mCurrentCollectionHasSeenNonIdle && isLargeCC;
   mCurrentCollectionHasSeenNonIdle = false;
 }
 
@@ -507,6 +518,11 @@ void CCGCScheduler::PokeGC(JS::GCReason aReason, JSObject* aObj,
     SetNeedsFullGC();
   }
 
+  if (mGCRunner && mMajorGCReason == JS::GCReason::NO_REASON) {
+    // The runner only waits for idle time to do a minor GC.
+    KillGCRunner();
+  }
+
   if (mGCRunner || mHaveAskedParent) {
     // There's already a GC runner, or there will be, so just return.
     return;
@@ -531,6 +547,30 @@ void CCGCScheduler::PokeGC(JS::GCReason aReason, JSObject* aObj,
                          : StaticPrefs::javascript_options_gc_delay());
   first = false;
   EnsureGCRunner(delay);
+}
+
+void CCGCScheduler::PokeGCAfterCC(TimeStamp aNow, TimeDuration aDelay) {
+  TimeDuration wait = EarliestGCAfterCC(aNow) - aNow;
+  if (wait <= aDelay) {
+    PokeGC(JS::GCReason::CC_FINISHED, nullptr, aDelay);
+    return;
+  }
+
+  // Don't use the GC runner to wait, because eager minor GCs would have to wait
+  // for it, too.
+  if (!mGCAfterCCTimer && !mDidShutdown) {
+    NS_NewTimerWithFuncCallback(
+        &mGCAfterCCTimer,
+        [](nsITimer* aTimer, void* aClosure) {
+          CCGCScheduler* s = static_cast<CCGCScheduler*>(aClosure);
+          s->KillGCAfterCCTimer();
+          s->PokeGC(JS::GCReason::CC_FINISHED, nullptr,
+                    TimeDuration::FromMilliseconds(
+                        StaticPrefs::javascript_options_gc_delay_interslice()));
+        },
+        this, wait, nsITimer::TYPE_ONE_SHOT_LOW_PRIORITY,
+        "GCAfterCCTimerFired"_ns);
+  }
 }
 
 void CCGCScheduler::PokeMinorGC(JS::GCReason aReason) {
@@ -628,6 +668,13 @@ void CCGCScheduler::KillFullGCTimer() {
   }
 }
 
+void CCGCScheduler::KillGCAfterCCTimer() {
+  if (mGCAfterCCTimer) {
+    mGCAfterCCTimer->Cancel();
+    NS_RELEASE(mGCAfterCCTimer);
+  }
+}
+
 void CCGCScheduler::KillGCRunner() {
   // If we're in an incremental GC then killing the timer is only okay if
   // we're shutting down.
@@ -687,6 +734,7 @@ void CCGCScheduler::KillAllTimersAndRunners() {
   KillShrinkingGCTimer();
   KillCCRunner();
   KillFullGCTimer();
+  KillGCAfterCCTimer();
   KillGCRunner();
 }
 
