@@ -7833,6 +7833,19 @@ bool nsCSSFrameConstructor::MaybeRecreateContainerForFrameRemoval(
     return true;
   }
 
+  // Removing a block may move the inlines after it to the ::first-line.
+  if (parent->IsBlockFrameOrSubclass() && !inFlowFrame->IsInlineOutside()) {
+    nsIFrame* prevSibling = inFlowFrame->GetPrevSibling();
+    nsIFrame* nextSibling = inFlowFrame->LastContinuation()->GetNextSibling();
+    if (nextSibling && nextSibling->IsInlineOutside() &&
+        (!prevSibling || prevSibling->IsLineFrame()) &&
+        ShouldHaveFirstLineStyle(parent->GetContent(), parent->Style())) {
+      TRACE("First line");
+      RecreateFramesForContent(parent->GetContent(), InsertionKind::Async);
+      return true;
+    }
+  }
+
   // Might need to reconstruct things if this frame's nextSibling is a table
   // or ruby pseudo, since removal of this frame might mean that this pseudo
   // needs to get merged with the frame's prevSibling if that's also a table

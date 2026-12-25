@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Removing a block before inline content updates ::first-line</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-line-pseudo">
+<link rel="match" href="first-line-remove-block-ref.html">
+<style>
+.first-line::first-line { color: green; }
+.first-line { text-align: right; width: 200px; }
+</style>
+<div class="first-line">aaa<div></div>bbb</div>
+<div class="first-line"><div></div>ccc</div>
+<div class="first-line">ddd<div></div><i>eee</i> fff</div>
+<script>
+  document.body.offsetTop;
+  for (const block of document.querySelectorAll("div > div")) {
+    block.remove();
+  }
+</script>
