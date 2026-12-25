@@ -34,6 +34,7 @@ use crate::values::{
     specified::{font::SystemFont, length::LineHeightBase, color::ColorSchemeFlags},
 };
 use std::cell::Cell;
+use std::sync::LazyLock;
 use super::{
     PropertyDeclarationId, PropertyId, NonCustomPropertyId,
     NonCustomPropertyIdSet, PrioritaryPropertyIdSet, PropertyFlags, SourcePropertyDeclaration,
@@ -41,6 +42,7 @@ use super::{
     WideKeywordDeclaration, NonCustomPropertyIterator, TransitionPropertyIterator,
 };
 use debug_unreachable::debug_unreachable;
+use num_traits::FromPrimitive;
 
 /// Conversion with fewer impls than From/Into
 pub trait MaybeBoxed<Out> {
@@ -347,12 +349,7 @@ impl NonCustomPropertyId {
     /// Get the property name.
     #[inline]
     pub fn name(self) -> &'static str {
-        static MAP: [&str; property_counts::NON_CUSTOM] = [
-            % for property in data.longhands + data.shorthands + data.all_aliases():
-            "${property.name}",
-            % endfor
-        ];
-        MAP[self.0 as usize]
+        PROPERTY_NAMES[self.0 as usize]
     }
 
     /// Returns whether this property is animatable.
@@ -1109,6 +1106,24 @@ impl CountedUnknownProperty {
     }
 }
 
+/// The names of all non-custom properties, followed by those of the counted
+/// unknown ones.
+static PROPERTY_NAMES: [&str; property_counts::NON_CUSTOM + property_counts::COUNTED_UNKNOWN] = [
+    % for property in data.longhands + data.shorthands + data.all_aliases() + data.counted_unknown_properties:
+    "${property.name}",
+    % endfor
+];
+
+/// The indices of the names in `PROPERTY_NAMES`. This takes a third of the time
+/// of a `phf::Map`, which uses SipHash.
+static PROPERTY_INDICES: LazyLock<crate::FxHashMap<&str, u16>> = LazyLock::new(|| {
+    PROPERTY_NAMES
+        .iter()
+        .enumerate()
+        .map(|(index, name)| (*name, index as u16))
+        .collect()
+});
+
 impl PropertyId {
     /// Returns a given property from the given name, _regardless of whether it
     /// is enabled or not_, or Err(()) for unknown properties.
@@ -1120,34 +1135,24 @@ impl PropertyId {
             return Ok(PropertyId::Custom(crate::custom_properties::Name::from(name)));
         }
 
-        // A special id for css use counters. ShorthandAlias is not used in the Servo build.
-        // That's why we need to allow dead_code.
-        pub enum StaticId {
-            NonCustom(NonCustomPropertyId),
-            CountedUnknown(CountedUnknownProperty),
-        }
-        ::cssparser::ascii_case_insensitive_phf_map! {
-            static_ids -> StaticId = {
-                % for i, property in enumerate(data.longhands + data.shorthands + data.all_aliases()):
-                "${property.name}" => StaticId::NonCustom(NonCustomPropertyId(${i})),
-                % endfor
-                % for property in data.counted_unknown_properties:
-                "${property.name}" => {
-                    StaticId::CountedUnknown(CountedUnknownProperty::${property.camel_case})
-                },
-                % endfor
+        let index = PROPERTY_INDICES.get(property_name).copied().or_else(|| {
+            if !property_name.bytes().any(|b| b.is_ascii_uppercase()) {
+                return None;
             }
-        }
+            let lowercase = property_name.to_ascii_lowercase();
+            PROPERTY_INDICES.get(lowercase.as_str()).copied()
+        });
+        let index = index.ok_or(())?;
 
-        match *static_ids::get(property_name).ok_or(())? {
-            StaticId::NonCustom(id) => Ok(PropertyId::NonCustom(id)),
-            StaticId::CountedUnknown(unknown_prop) => {
-                if let Some(counters) = use_counters {
-                    counters.counted_unknown_properties.record(unknown_prop);
-                }
-                Err(())
-            }
+        let Some(unknown_index) = (index as usize).checked_sub(property_counts::NON_CUSTOM) else {
+            return Ok(PropertyId::NonCustom(NonCustomPropertyId(index)));
+        };
+        if let Some(counters) = use_counters
+            && let Some(unknown_prop) = CountedUnknownProperty::from_usize(unknown_index)
+        {
+            counters.counted_unknown_properties.record(unknown_prop);
         }
+        Err(())
     }
 }
 
