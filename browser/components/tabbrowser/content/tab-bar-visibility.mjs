@@ -25,12 +25,14 @@ export const TabBarVisibility = {
 
     // When `gBrowser` has not been initialized, we're opening a new window and
     // assume only a single tab is loading.
-    let hasSingleTab = !gBrowser || gBrowser.visibleTabs.length == 1;
+    // Finding the visible tabs takes time in a window with many tabs, and
+    // doesn't matter in a normal one.
+    let isSingleTabWindowWithOneTab =
+      isSingleTabWindow && (!gBrowser || gBrowser.visibleTabs.length == 1);
 
     // To prevent tabs being lost, hiding the tabs toolbar should only work
     // when only a single tab is visible or tabs are displayed elsewhere.
-    let hideTabsToolbar =
-      (isSingleTabWindow && hasSingleTab) || hasVerticalTabs;
+    let hideTabsToolbar = isSingleTabWindowWithOneTab || hasVerticalTabs;
 
     // We only want a non-customized titlebar for popups, except for Document
     // Picture-in-Picture. Bug 2103322 tracks enabling this for popups too.
@@ -39,7 +41,8 @@ export const TabBarVisibility = {
     let customTitlebar = lazy.CustomTitlebar.forWindow(window);
     customTitlebar.allowedBy(
       "non-popup",
-      !(isPopup && hasSingleTab) || window.browsingContext.isDocumentPiP
+      !(isPopup && isSingleTabWindowWithOneTab) ||
+        window.browsingContext.isDocumentPiP
     );
 
     // Update the browser chrome.
@@ -80,6 +83,6 @@ export const TabBarVisibility = {
     // disambiguate from closing the window.
     /** @type {XULElement} */ (
       document.getElementById("menu_closeWindow")
-    ).hidden = isSingleTabWindow && hasSingleTab;
+    ).hidden = isSingleTabWindowWithOneTab;
   },
 };
