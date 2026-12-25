@@ -17,8 +17,8 @@ function validRequest() {
   };
 }
 
-// Send directly through the all-frame PdfJs actor, as a compromised content
-// process could.
+// Send directly through the PdfJs actor, as a compromised content process
+// could.
 function mlGuess(browser, data) {
   return SpecialPowers.spawn(browser, [data], payload =>
     content.windowGlobalChild
@@ -30,8 +30,10 @@ function mlGuess(browser, data) {
 // Only pixel data with matching geometry may reach the ML pipeline.
 add_task(async function test_mlGuess_only_accepts_raw_pixels() {
   await BrowserTestUtils.withNewTab(
-    { gBrowser, url: TESTROOT + "file_pdf_download_link.html" },
+    { gBrowser, url: "about:blank" },
     async function (browser) {
+      await waitForPdfJS(browser, TESTROOT + "file_pdfjs_test.pdf");
+
       // Accepted requests return the automation stub response; rejected
       // requests return null.
       Assert.deepEqual(
@@ -98,6 +100,8 @@ add_task(async function test_mlGuess_only_accepts_raw_pixels() {
           `mlGuess with ${description} is rejected`
         );
       }
+
+      await waitForPdfJSClose(browser);
     }
   );
 });

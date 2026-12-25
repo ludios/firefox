@@ -22,6 +22,7 @@ const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
   createEngine: "chrome://global/content/ml/EngineProcess.sys.mjs",
+  E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   IndexedDB: "resource://gre/modules/IndexedDB.sys.mjs",
   MLUninstallService: "chrome://global/content/ml/Utils.sys.mjs",
   MultiProgressAggregator: "chrome://global/content/ml/Utils.sys.mjs",
@@ -224,6 +225,9 @@ export class PdfJsParent extends JSWindowActorParent {
   }
 
   receiveMessage(aMsg) {
+    if (this.manager.documentPrincipal.originNoSuffix !== "resource://pdf.js") {
+      return undefined;
+    }
     switch (aMsg.name) {
       case "PDFJS:Parent:updateControlState":
         return this._updateControlState(aMsg);
@@ -785,7 +789,15 @@ export class PdfJsParent extends JSWindowActorParent {
   }
 
   _saveURL(aMsg) {
-    const { blobUrl, originalUrl, filename, isModified } = aMsg.data;
+    const { filename, isModified } = aMsg.data;
+    const { documentURI, domProcess } = this.manager;
+    const documentUrl = documentURI.specIgnoringRef;
+    const blobUrl = aMsg.data.blobUrl.startsWith("blob:")
+      ? aMsg.data.blobUrl
+      : documentUrl;
+    // An attachment has its blob: URL as the original URL, too.
+    const originalUrl =
+      aMsg.data.originalUrl === blobUrl ? blobUrl : documentUrl;
     this.browser.documentGlobal.saveURL(
       blobUrl /* aURL */,
       originalUrl /* aOriginalURL */,
@@ -806,7 +818,9 @@ export class PdfJsParent extends JSWindowActorParent {
         }
         Services.obs.notifyObservers(null, "pdfjs:saveComplete");
       } /* aSaveCompleteCallback */,
-      isModified /* aPreferSourceDirectory */
+      isModified &&
+        domProcess?.remoteType ===
+          lazy.E10SUtils.FILE_REMOTE_TYPE /* aPreferSourceDirectory */
     );
   }
 
