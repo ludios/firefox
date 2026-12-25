@@ -513,11 +513,19 @@ class Loader final {
   void BlockOnload();
   void UnblockOnload(bool aFireSync);
 
+  enum class ReportFailure : bool { No, Yes };
   nsresult CheckContentPolicy(nsIPrincipal* aLoadingPrincipal,
                               nsIPrincipal* aTriggeringPrincipal,
                               nsIURI* aTargetURI, nsINode* aRequestingNode,
                               const nsAString& aNonce, StylePreloadKind,
-                              CORSMode aCORSMode, const nsAString& aIntegrity);
+                              CORSMode aCORSMode, const nsAString& aIntegrity,
+                              ReportFailure = ReportFailure::Yes);
+
+  // Whether our document may load everything that a sheet from the cache has
+  // @import-ed. The caller has checked the URI of the sheet itself, and one
+  // that was redirected isn't reused, see StreamLoader::AsyncOnChannelRedirect.
+  bool ImportsPassContentPolicy(const StyleSheet& aSheet,
+                                nsINode* aRequestingNode);
 
   bool MaybePutIntoLoadsPerformed(SheetLoadData& aLoadData);
 

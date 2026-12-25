@@ -1,0 +1,109 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>style-src applies to what a stylesheet from a cache redirected to and imports</title>
+<link rel="help" href="https://w3c.github.io/webappsec-csp/#directive-style-src">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+// Each test loads a stylesheet in a document without a policy, which may
+// populate in-memory caches, and then in a same-origin document whose policy
+// only allows same-origin stylesheets.
+
+const POLICY = "style-src 'self' 'unsafe-inline'";
+
+function styleUrl(origin, content) {
+  const url = new URL("/content-security-policy/style-src/support/echo-style.py", origin);
+  url.searchParams.set("content", content);
+  url.searchParams.set("token", token());
+  return url.href;
+}
+
+const crossOriginStyle = () =>
+  styleUrl(get_host_info().HTTP_REMOTE_ORIGIN, ":root { --style-applied: yes; }");
+const importing = url => styleUrl(location.origin, `@import "${url}";`);
+
+function settled(element) {
+  return new Promise(resolve => {
+    element.onload = element.onerror = resolve;
+  });
+}
+
+async function createFrame(t, policy) {
+  const frame = document.createElement("iframe");
+  frame.src = "/common/blank.html" +
+    (policy ? `?pipe=header(Content-Security-Policy,${encodeURIComponent(policy)})` : "");
+  t.add_cleanup(() => frame.remove());
+  const done = settled(frame);
+  document.body.append(frame);
+  await done;
+  return frame.contentDocument;
+}
+
+async function applies(doc, element) {
+  const done = settled(element);
+  doc.head.append(element);
+  await done;
+  const root = doc.documentElement;
+  return doc.defaultView.getComputedStyle(root).getPropertyValue("--style-applied") == "yes";
+}
+
+function link(doc, href) {
+  const element = doc.createElement("link");
+  element.rel = "stylesheet";
+  element.href = href;
+  return element;
+}
+
+function style(doc, content) {
+  const element = doc.createElement("style");
+  element.textContent = content;
+  return element;
+}
+
+function cached_style_test(createElement, source, name) {
+  promise_test(async t => {
+    const plain = await createFrame(t);
+    // The second load may come from the cache.
+    assert_true(await applies(plain, createElement(plain, source)));
+    assert_true(await applies(plain, createElement(plain, source)));
+
+    const restricted = await createFrame(t, POLICY);
+    const violations = [];
+    const violation = new Promise(resolve => {
+      restricted.addEventListener("securitypolicyviolation", e => {
+        violations.push(e.effectiveDirective);
+        resolve();
+      });
+    });
+    assert_false(await applies(restricted, createElement(restricted, source)));
+    await violation;
+    assert_array_equals(violations, ["style-src-elem"]);
+    // The blocked stylesheet must not replace the cached one.
+    assert_true(await applies(plain, createElement(plain, source)));
+  }, name);
+}
+
+cached_style_test(link, importing(crossOriginStyle()),
+  "Cross-origin @import in a cached stylesheet");
+
+cached_style_test(link, importing(importing(crossOriginStyle())),
+  "Nested cross-origin @import in a cached stylesheet");
+
+cached_style_test(link, `/common/redirect.py?location=${encodeURIComponent(crossOriginStyle())}`,
+  "Cached stylesheet that was redirected to another origin");
+
+cached_style_test(style, `@import "${crossOriginStyle()}";`,
+  "Cross-origin @import in a cached inline stylesheet");
+
+promise_test(async t => {
+  const source = importing(styleUrl(location.origin, ":root { --style-applied: yes; }"));
+  const plain = await createFrame(t);
+  assert_true(await applies(plain, link(plain, source)));
+  const restricted = await createFrame(t, POLICY);
+  assert_true(await applies(restricted, link(restricted, source)));
+}, "Same-origin @import in a cached stylesheet");
+</script>
+</body>

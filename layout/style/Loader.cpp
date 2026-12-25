@@ -911,7 +911,7 @@ nsresult Loader::CheckContentPolicy(
     nsIPrincipal* aLoadingPrincipal, nsIPrincipal* aTriggeringPrincipal,
     nsIURI* aTargetURI, nsINode* aRequestingNode, const nsAString& aNonce,
     StylePreloadKind aPreloadKind, CORSMode aCORSMode,
-    const nsAString& aIntegrity) {
+    const nsAString& aIntegrity, ReportFailure aReportFailure) {
   // When performing a system load don't consult content policies.
   if (!mDocument) {
     return NS_OK;
@@ -933,12 +933,17 @@ nsresult Loader::CheckContentPolicy(
 
   // Required for IntegrityPolicy checks.
   secCheckLoadInfo->SetIntegrityMetadata(aIntegrity);
+  secCheckLoadInfo->SetSendCSPViolationEvents(aReportFailure ==
+                                              ReportFailure::Yes);
 
   int16_t shouldLoad = nsIContentPolicy::ACCEPT;
   nsresult rv =
       NS_CheckContentLoadPolicy(aTargetURI, secCheckLoadInfo, &shouldLoad,
                                 nsContentUtils::GetContentPolicy());
   if (NS_FAILED(rv) || NS_CP_REJECTED(shouldLoad)) {
+    if (aReportFailure == ReportFailure::No) {
+      return NS_ERROR_CONTENT_BLOCKED;
+    }
     // Asynchronously notify observers (e.g devtools) of CSP failure.
     nsContentUtils::AddScriptRunner(NS_NewRunnableFunction(
         "Loader::NotifyOnFailedCheckPolicy",
@@ -962,6 +967,20 @@ nsresult Loader::CheckContentPolicy(
     return NS_ERROR_CONTENT_BLOCKED;
   }
   return NS_OK;
+}
+
+bool Loader::ImportsPassContentPolicy(const StyleSheet& aSheet,
+                                      nsINode* aRequestingNode) {
+  for (const StyleSheet* child : aSheet.ChildSheets()) {
+    if (NS_FAILED(CheckContentPolicy(
+            LoaderPrincipal(), aSheet.Principal(), child->GetOriginalURI(),
+            aRequestingNode, /* aNonce = */ u""_ns, StylePreloadKind::None,
+            CORS_NONE, /* aIntegrity = */ u""_ns, ReportFailure::No)) ||
+        !ImportsPassContentPolicy(*child, aRequestingNode)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 bool Loader::MaybePutIntoLoadsPerformed(SheetLoadData& aLoadData) {
@@ -1026,6 +1045,16 @@ Loader::CreateSheet(nsIURI* aURI, nsIContent* aLinkingContent,
                              GetEmbedderPolicy(*this), aPreloadKind,
                              sriMetadata);
     auto cacheResult = mSheets->Lookup(*this, key, aSyncLoad);
+    if (cacheResult.mCompleteValue && !IsPrivilegedURI(aURI) &&
+        !ImportsPassContentPolicy(*cacheResult.mCompleteValue,
+                                  aLinkingContent
+                                      ? static_cast<nsINode*>(aLinkingContent)
+                                      : mDocument)) {
+      // Load the sheet again, which blocks and reports what our policies don't
+      // allow.
+      mSheets->Evict(key);
+      cacheResult = mSheets->Lookup(*this, key, aSyncLoad);
+    }
     if (cacheResult.mState != CachedSubResourceState::Miss) {
       SheetState sheetState = SheetState::Complete;
       RefPtr<StyleSheet> sheet;
@@ -1950,12 +1979,13 @@ Result<Loader::LoadSheetResult, nsresult> Loader::LoadInlineStyle(
           new nsMainThreadPtrHolder<css::SheetLoadData>(__func__, data.get(),
                                                         true));
       completed = ParseSheet(aBuffer, holder, AllowAsyncParse::No);
-      if (completed == Completed::Yes) {
+      if (completed == Completed::No) {
+        data->mMustNotify = true;
+      } else if (sheet->ChildSheets().IsEmpty()) {
+        // Whether an @import-ed sheet may load depends on the document.
         aHandle.OrInsert().AppendElement(
             SharedStyleSheetCache::InlineSheetEntry{data->ValueForCache(),
                                                     asImage, asData});
-      } else {
-        data->mMustNotify = true;
       }
     }
   });
