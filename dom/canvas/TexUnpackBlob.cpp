@@ -665,6 +665,7 @@ bool TexUnpackBytes::TexOrSubImage(bool isSubImage, bool needsRespec,
     *out_error =
         DoTexOrSubImage(true, gl, target, level, dui, xOffset, yOffset, zOffset,
                         size.x, size.y, size.z - 1, uploadPtr);
+    if (*out_error) return true;
   }
 
   // Skip the images we uploaded.
@@ -675,6 +676,7 @@ bool TexUnpackBytes::TexOrSubImage(bool isSubImage, bool needsRespec,
     *out_error =
         DoTexOrSubImage(true, gl, target, level, dui, xOffset, yOffset,
                         zOffset + size.z - 1, size.x, size.y - 1, 1, uploadPtr);
+    if (*out_error) return true;
   }
 
   // -
