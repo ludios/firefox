@@ -1,0 +1,24 @@
+<!doctype html>
+<title>The URLs of a hashchange event don't contain the fragment directive</title>
+<meta charset=utf-8>
+<link rel="help" href="https://wicg.github.io/ScrollToTextFragment/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+promise_test(async t => {
+  assert_implements(document.fragmentDirective, 'Text directive not implemented');
+
+  const url = location.href;
+  const watcher = new EventWatcher(t, window, 'hashchange');
+
+  location.hash = 'a:~:text=foo';
+  let event = await watcher.wait_for('hashchange');
+  assert_equals(event.oldURL, url);
+  assert_equals(event.newURL, `${url}#a`);
+
+  location.hash = 'b';
+  event = await watcher.wait_for('hashchange');
+  assert_equals(event.oldURL, `${url}#a`);
+  assert_equals(event.newURL, `${url}#b`);
+}, "The URLs of a hashchange event don't contain the fragment directive");
+</script>

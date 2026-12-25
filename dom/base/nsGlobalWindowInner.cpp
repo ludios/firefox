@@ -122,6 +122,7 @@
 #include "mozilla/dom/EventTarget.h"
 #include "mozilla/dom/External.h"
 #include "mozilla/dom/Fetch.h"
+#include "mozilla/dom/FragmentDirective.h"
 #include "mozilla/dom/Gamepad.h"
 #include "mozilla/dom/GamepadHandle.h"
 #include "mozilla/dom/GamepadManager.h"
@@ -4786,10 +4787,13 @@ nsresult nsGlobalWindowInner::DispatchAsyncHashchange(nsIURI* aOldURI,
                   NS_SUCCEEDED(aNewURI->GetHasRef(&newHasHash)) &&
                   (oldHasHash != newHasHash || !oldHash.Equals(newHash)));
 
+  nsCOMPtr<nsIURI> oldURI = aOldURI;
+  nsCOMPtr<nsIURI> newURI = aNewURI;
   nsAutoCString oldSpec, newSpec;
-  nsresult rv = aOldURI->GetSpec(oldSpec);
+  nsresult rv =
+      FragmentDirective::GetSpecIgnoringFragmentDirective(oldURI, oldSpec);
   NS_ENSURE_SUCCESS(rv, rv);
-  rv = aNewURI->GetSpec(newSpec);
+  rv = FragmentDirective::GetSpecIgnoringFragmentDirective(newURI, newSpec);
   NS_ENSURE_SUCCESS(rv, rv);
 
   NS_ConvertUTF8toUTF16 oldWideSpec(oldSpec);
