@@ -8,15 +8,7 @@ import {
   cbHandleCompletion,
   cbHandleError,
   cbHandleResult,
-  safeCallback,
 } from "moz-src:///toolkit/components/contentprefs/ContentPrefUtils.sys.mjs";
-
-// We only need one bit of information out of the context.
-function contextArg(context) {
-  return context && context.usePrivateBrowsing
-    ? { usePrivateBrowsing: true }
-    : null;
-}
 
 function NYI() {
   throw new Error("Do not add any new users of these functions");
@@ -47,9 +39,6 @@ export class ContentPrefsChild extends JSProcessActorChild {
   constructor() {
     super();
 
-    // Map from pref name -> set of observers
-    this._observers = new Map();
-
     // Map from random ID string -> CallbackCaller, per request
     this._requests = new Map();
   }
@@ -77,102 +66,40 @@ export class ContentPrefsChild extends JSProcessActorChild {
         this._requests.delete(data.requestId);
         callback.handleCompletion(data.reason);
         break;
-
-      case "ContentPrefs:NotifyObservers": {
-        let observerList = this._observers.get(data.name);
-        if (!observerList) {
-          break;
-        }
-
-        for (let observer of observerList) {
-          safeCallback(observer, data.callback, data.args);
-        }
-
-        break;
-      }
     }
   }
 
-  callFunction(call, args, callback) {
+  callFunction(data, callback) {
     let requestId = this._getRandomId();
-    let data = { call, args, requestId };
 
     this._requests.set(requestId, new CallbackCaller(callback));
-    this.sendAsyncMessage("ContentPrefs:FunctionCall", data);
-  }
-
-  addObserverForName(name, observer) {
-    let set = this._observers.get(name);
-    if (!set) {
-      set = new Set();
-
-      // This is the first observer for this name. Start listening for changes
-      // to it.
-      this.sendAsyncMessage("ContentPrefs:AddObserverForName", {
-        name,
-      });
-      this._observers.set(name, set);
-    }
-
-    set.add(observer);
-  }
-
-  removeObserverForName(name, observer) {
-    let set = this._observers.get(name);
-    if (!set) {
-      return;
-    }
-
-    set.delete(observer);
-    if (set.size === 0) {
-      // This was the last observer for this name. Stop listening for changes.
-      this.sendAsyncMessage("ContentPrefs:RemoveObserverForName", {
-        name,
-      });
-
-      this._observers.delete(name);
-    }
+    this.sendAsyncMessage("ContentPrefs:FunctionCall", { ...data, requestId });
   }
 }
 
 export var ContentPrefServiceChild = {
   QueryInterface: ChromeUtils.generateQI(["nsIContentPrefService2"]),
 
-  addObserverForName: (name, observer) => {
-    ChromeUtils.domProcessChild
-      .getActor("ContentPrefs")
-      .addObserverForName(name, observer);
-  },
-  removeObserverForName: (name, observer) => {
-    ChromeUtils.domProcessChild
-      .getActor("ContentPrefs")
-      .removeObserverForName(name, observer);
-  },
-
+  addObserverForName: NYI,
+  removeObserverForName: NYI,
   getCachedByDomainAndName: NYI,
   getCachedBySubdomainAndName: NYI,
   getCachedGlobal: NYI,
   extractDomain: NYI,
 };
 
-function forwardMethodToParent(method, signature, ...args) {
-  // Ignore superfluous arguments
-  args = args.slice(0, signature.length);
-
-  // Process context argument for forwarding
-  let contextIndex = signature.indexOf("context");
-  if (contextIndex > -1) {
-    args[contextIndex] = contextArg(args[contextIndex]);
-  }
-  // Take out the callback argument, if present.
-  let callbackIndex = signature.indexOf("callback");
-  let callback = null;
-  if (callbackIndex > -1 && args.length > callbackIndex) {
-    callback = args.splice(callbackIndex, 1)[0];
-  }
+// The parent process finds out the domain and the private browsing state from
+// the window of the context, which has to be a docshell.
+function forwardMethodToParent(method, signature, ...values) {
+  let args = Object.fromEntries(signature.map((arg, i) => [arg, values[i]]));
+  let { name, value, context, callback } = args;
+  let innerWindowId =
+    context instanceof Ci.nsIDocShell
+      ? context.browsingContext.currentWindowContext?.innerWindowId
+      : undefined;
 
   let actor = ChromeUtils.domProcessChild.getActor("ContentPrefs");
-  actor.callFunction(method, args, callback);
+  actor.callFunction({ call: method, name, value, innerWindowId }, callback);
 }
 
 for (let [method, signature] of _methodsCallableFromChild) {

@@ -11,145 +11,71 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "moz-src:///toolkit/components/contentprefs/ContentPrefUtils.sys.mjs",
 });
 
+const NAMES_USABLE_FROM_CHILD = ["browser.upload.lastDir", "spellcheck.lang"];
+
 let loadContext = Cu.createLoadContext();
 let privateLoadContext = Cu.createPrivateLoadContext();
 
-function contextArg(context) {
-  return context && context.usePrivateBrowsing
-    ? privateLoadContext
-    : loadContext;
-}
-
 export class ContentPrefsParent extends JSProcessActorParent {
-  constructor() {
-    super();
-
-    // The names we're using this observer object for, used to keep track
-    // of the number of names we care about as well as for removing this
-    // observer if its associated process goes away.
-    this._prefsToObserve = new Set();
-    this._observer = null;
-  }
-
-  didDestroy() {
-    if (this._observer) {
-      for (let i of this._prefsToObserve) {
-        lazy.cps2.removeObserverForName(i, this._observer);
-      }
-      this._observer = null;
-    }
-  }
-
   receiveMessage(msg) {
-    switch (msg.name) {
-      case "ContentPrefs:AddObserverForName": {
-        // The child process is responsible for not adding multiple parent
-        // observers for the same name.
-        let actor = this;
-        if (!this._observer) {
-          this._observer = {
-            onContentPrefSet(group, name, value, isPrivate) {
-              actor.onContentPrefSet(group, name, value, isPrivate);
-            },
-            onContentPrefRemoved(group, name, isPrivate) {
-              actor.onContentPrefRemoved(group, name, isPrivate);
-            },
-          };
-        }
-
-        let prefName = msg.data.name;
-        this._prefsToObserve.add(prefName);
-        lazy.cps2.addObserverForName(prefName, this._observer);
-        break;
-      }
-
-      case "ContentPrefs:RemoveObserverForName": {
-        let prefName = msg.data.name;
-        this._prefsToObserve.delete(prefName);
-        if (this._prefsToObserve.size == 0) {
-          lazy.cps2.removeObserverForName(prefName, this._observer);
-          this._observer = null;
-        }
-        break;
-      }
-
-      case "ContentPrefs:FunctionCall": {
-        let data = msg.data;
-        let signature;
-
-        if (
-          !lazy._methodsCallableFromChild.some(([method, args]) => {
-            if (method == data.call) {
-              signature = args;
-              return true;
-            }
-            return false;
-          })
-        ) {
-          throw new Error(`Can't call ${data.call} from child!`);
-        }
-
-        let actor = this;
-        let args = data.args;
-
-        return new Promise(() => {
-          let listener = {
-            handleResult(pref) {
-              actor.sendAsyncMessage("ContentPrefs:HandleResult", {
-                requestId: data.requestId,
-                contentPref: {
-                  domain: pref.domain,
-                  name: pref.name,
-                  value: pref.value,
-                },
-              });
-            },
-
-            handleError(error) {
-              actor.sendAsyncMessage("ContentPrefs:HandleError", {
-                requestId: data.requestId,
-                error,
-              });
-            },
-            handleCompletion(reason) {
-              actor.sendAsyncMessage("ContentPrefs:HandleCompletion", {
-                requestId: data.requestId,
-                reason,
-              });
-            },
-          };
-          // Push our special listener.
-          args.push(listener);
-
-          // Process context argument for forwarding
-          let contextIndex = signature.indexOf("context");
-          if (contextIndex > -1) {
-            args[contextIndex] = contextArg(args[contextIndex]);
-          }
-
-          // And call the function.
-          lazy.cps2[data.call](...args);
-        });
-      }
+    if (msg.name != "ContentPrefs:FunctionCall") {
+      return;
     }
 
-    return undefined;
+    let { call, name, value, innerWindowId, requestId } = msg.data;
+    let signature = lazy._methodsCallableFromChild.get(call);
+    if (!signature || !NAMES_USABLE_FROM_CHILD.includes(name)) {
+      throw new Error(`Can't call ${call} for ${name} from child!`);
+    }
+
+    let callback = {
+      handleResult: pref => {
+        this.sendAsyncMessage("ContentPrefs:HandleResult", {
+          requestId,
+          contentPref: {
+            domain: pref.domain,
+            name: pref.name,
+            value: pref.value,
+          },
+        });
+      },
+      handleError: error => {
+        this.sendAsyncMessage("ContentPrefs:HandleError", { requestId, error });
+      },
+      handleCompletion: reason => {
+        this.sendAsyncMessage("ContentPrefs:HandleCompletion", {
+          requestId,
+          reason,
+        });
+      },
+    };
+
+    // The child only says which of its windows asks. The domain and the private
+    // browsing state are those that the parent process knows.
+    let window = WindowGlobalParent.getByInnerWindowId(innerWindowId);
+    let domain = window?.domProcess == this.manager && this.#getDomain(window);
+    if (!domain) {
+      callback.handleCompletion(Ci.nsIContentPrefCallback2.COMPLETE_ERROR);
+      return;
+    }
+
+    let args = {
+      domain,
+      name,
+      value,
+      context: window.browsingContext.usePrivateBrowsing
+        ? privateLoadContext
+        : loadContext,
+      callback,
+    };
+    lazy.cps2[call](...signature.map(arg => args[arg]));
   }
 
-  onContentPrefSet(group, name, value, isPrivate) {
-    this.sendAsyncMessage("ContentPrefs:NotifyObservers", {
-      name,
-      callback: "onContentPrefSet",
-      args: [group, name, value, isPrivate],
-    });
-  }
-
-  onContentPrefRemoved(group, name, isPrivate) {
-    this.sendAsyncMessage("ContentPrefs:NotifyObservers", {
-      name,
-      callback: "onContentPrefRemoved",
-      args: [group, name, isPrivate],
-    });
+  #getDomain({ documentPrincipal: principal }) {
+    if (principal.isNullPrincipal) {
+      principal = principal.precursorPrincipal;
+    }
+    return principal?.isContentPrincipal ? principal.spec : null;
   }
 }
 

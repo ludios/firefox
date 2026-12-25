@@ -108,10 +108,10 @@ export function onSpellCheck(editableElement, callback) {
   );
 }
 
-export async function getDictionaryContentPref() {
+export async function getDictionaryContentPref(win) {
   let dictionaries = await new Promise(resolve => {
     let value = "";
-    CP.getByDomainAndName("mochi.test", "spellcheck.lang", null, {
+    CP.getByDomainAndName("mochi.test", "spellcheck.lang", win.docShell, {
       handleResult(pref) {
         value = pref.value;
       },

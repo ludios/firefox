@@ -35,19 +35,8 @@ export function safeCallback(callbackObj, methodName, args) {
   }
 }
 
-export const _methodsCallableFromChild = Object.freeze([
-  ["getByName", ["name", "context", "callback"]],
+export const _methodsCallableFromChild = new Map([
   ["getByDomainAndName", ["domain", "name", "context", "callback"]],
-  ["getBySubdomainAndName", ["domain", "name", "context", "callback"]],
-  ["getGlobal", ["name", "context", "callback"]],
   ["set", ["domain", "name", "value", "context", "callback"]],
-  ["setGlobal", ["name", "value", "context", "callback"]],
   ["removeByDomainAndName", ["domain", "name", "context", "callback"]],
-  ["removeBySubdomainAndName", ["domain", "name", "context", "callback"]],
-  ["removeGlobal", ["name", "context", "callback"]],
-  ["removeByDomain", ["domain", "context", "callback"]],
-  ["removeBySubdomain", ["domain", "context", "callback"]],
-  ["removeByName", ["name", "context", "callback"]],
-  ["removeAllDomains", ["context", "callback"]],
-  ["removeAllGlobals", ["context", "callback"]],
 ]);

@@ -67,15 +67,15 @@ async function start() {
     // Setting the language to the language of the texteditor should not set the
     // content preference.
     await spellchecker.setCurrentDictionaries(["en-US"]);
-    let dictionaryContentPref = await getDictionaryContentPref();
+    let dictionaryContentPref = await getDictionaryContentPref(window);
     is(dictionaryContentPref, "", "Content pref should be empty");
 
     await spellchecker.setCurrentDictionaries(["en-US", "de-DE"]);
-    dictionaryContentPref = await getDictionaryContentPref();
+    dictionaryContentPref = await getDictionaryContentPref(window);
     is(dictionaryContentPref, "en-US,de-DE,", "Content pref should be en-US,de-DE,");
 
     await spellchecker.setCurrentDictionaries(["de-DE"]);
-    dictionaryContentPref = await getDictionaryContentPref();
+    dictionaryContentPref = await getDictionaryContentPref(window);
     is(dictionaryContentPref, "de-DE,", "Content pref should be de-DE,");
 
     // Remove the fake de_DE dictionary again.
@@ -83,7 +83,7 @@ async function start() {
 
     // This will clear the content preferences and reset "spellchecker.dictionary".
     await spellchecker.setCurrentDictionaries([]);
-    dictionaryContentPref = await getDictionaryContentPref();
+    dictionaryContentPref = await getDictionaryContentPref(window);
     is(dictionaryContentPref, "", "Content pref should be empty");
 
     SimpleTest.finish();

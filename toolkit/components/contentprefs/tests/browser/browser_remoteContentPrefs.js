@@ -1,239 +1,184 @@
 "use strict";
 
-const childFrameURL = Services.io.newURI(
-  "data:text/html,<!DOCTYPE HTML><html><body></body></html>"
+const NAME = "spellcheck.lang";
+const PAGE = "https://example.com/document-builder.sjs?html=page";
+const FRAME = "https://example.org/document-builder.sjs?html=frame";
+
+const gService = Cc["@mozilla.org/content-pref/service;1"].getService(
+  Ci.nsIContentPrefService2
 );
+const gLoadContext = Cu.createLoadContext();
+const gPrivateLoadContext = Cu.createPrivateLoadContext();
 
-async function runTestsForFrame(browser, isPrivate) {
-  let loadContext = Cu.createLoadContext();
-  let privateLoadContext = Cu.createPrivateLoadContext();
-
-  await SpecialPowers.spawn(browser, [], async () => {
-    var cps = Cc["@mozilla.org/content-pref/service;1"].getService(
-      Ci.nsIContentPrefService2
-    );
-    Assert.notStrictEqual(cps, null, "got the content pref service");
-
-    await new Promise(resolve => {
-      cps.setGlobal("testing", 42, null, {
-        handleCompletion(reason) {
-          Assert.equal(reason, 0, "set a pref?");
-          resolve();
-        },
-      });
-    });
-
-    let numResults = 0;
-    await new Promise(resolve => {
-      cps.getGlobal("testing", null, {
+function getInParent(domain, isPrivate) {
+  return new Promise(resolve => {
+    let value;
+    gService.getByDomainAndName(
+      domain,
+      NAME,
+      isPrivate ? gPrivateLoadContext : gLoadContext,
+      {
         handleResult(pref) {
-          numResults++;
-          Assert.equal(pref.name, "testing", "pref has the right name");
-          Assert.equal(pref.value, 42, "pref has the right value");
-        },
-
-        handleCompletion(reason) {
-          Assert.equal(reason, 0, "get a pref?");
-          Assert.equal(numResults, 1, "got the right number of prefs");
-          resolve();
-        },
-      });
-    });
-  });
-
-  await SpecialPowers.spawn(browser, [isPrivate], async isFramePrivate => {
-    var cps = Cc["@mozilla.org/content-pref/service;1"].getService(
-      Ci.nsIContentPrefService2
-    );
-
-    if (!content._result) {
-      content._result = [];
-    }
-
-    let observer;
-    cps.addObserverForName(
-      "testName",
-      (observer = {
-        onContentPrefSet(group, name, value, isPrivate) {
-          Assert.equal(group, null, "group should be null");
-          Assert.equal(name, "testName", "should only see testName");
-          Assert.equal(value, 42, "value should be correct");
-          Assert.equal(isPrivate, isFramePrivate, "privacy should match");
-
-          content._result.push("set");
-        },
-
-        onContentPrefRemoved(group, name, isPrivate) {
-          Assert.equal(group, null, "group should be null");
-          Assert.equal(name, "testName", "name should match");
-          Assert.equal(isPrivate, isFramePrivate, "privacy should match");
-
-          content._result.push("removed");
-        },
-      })
-    );
-    content._observer = observer;
-  });
-
-  for (let expectedResponse of ["set", "removed"]) {
-    var cps = Cc["@mozilla.org/content-pref/service;1"].getService(
-      Ci.nsIContentPrefService2
-    );
-
-    if (expectedResponse == "set") {
-      cps.setGlobal(
-        "testName",
-        42,
-        isPrivate ? privateLoadContext : loadContext
-      );
-    } else {
-      cps.removeGlobal(
-        "testName",
-        isPrivate ? privateLoadContext : loadContext
-      );
-    }
-
-    let response = await SpecialPowers.spawn(
-      browser,
-      [expectedResponse],
-      async expected => {
-        var cps = Cc["@mozilla.org/content-pref/service;1"].getService(
-          Ci.nsIContentPrefService2
-        );
-        await ContentTaskUtils.waitForCondition(
-          () => content._result.length == 1,
-          "expecting one notification"
-        );
-
-        if (expected == "removed") {
-          cps.removeObserverForName("testName", content._observer);
-        }
-
-        Assert.equal(
-          content._result.length,
-          1,
-          "correct number of notifications"
-        );
-        let result = content._result[0];
-        content._result = [];
-        return result;
-      }
-    );
-
-    is(response, expectedResponse, "got correct observer notification");
-  }
-
-  await SpecialPowers.spawn(browser, [], async () => {
-    var cps = Cc["@mozilla.org/content-pref/service;1"].getService(
-      Ci.nsIContentPrefService2
-    );
-
-    await new Promise(resolve => {
-      cps.setGlobal("testName", 42, null, {
-        handleCompletion(reason) {
-          Assert.equal(reason, 0, "set a pref");
-          cps.set("http://mochi.test", "testpref", "str", null, {
-            /* eslint no-shadow: 0 */
-            handleCompletion(reason) {
-              Assert.equal(reason, 0, "set a pref");
-              resolve();
-            },
-          });
-        },
-      });
-    });
-
-    await new Promise(resolve => {
-      cps.removeByDomain("http://mochi.test", null, {
-        handleCompletion(reason) {
-          Assert.equal(reason, 0, "remove succeeded");
-          cps.getByDomainAndName("http://mochi.test", "testpref", null, {
-            handleResult() {
-              throw new Error("got removed pref in test3");
-            },
-            handleCompletion() {
-              resolve();
-            },
-            handleError(rv) {
-              throw new Error(`got a pref error ${rv}`);
-            },
-          });
-        },
-      });
-    });
-  });
-
-  await SpecialPowers.spawn(browser, [], async () => {
-    var cps = Cc["@mozilla.org/content-pref/service;1"].getService(
-      Ci.nsIContentPrefService2
-    );
-
-    let event = await new Promise((resolve, reject) => {
-      let prefObserver = {
-        onContentPrefSet(group, name, value, isPrivate) {
-          resolve({ group, name, value, isPrivate });
-        },
-        onContentPrefRemoved() {
-          reject("got unexpected notification");
-        },
-      };
-
-      cps.addObserverForName("test", prefObserver);
-
-      let privateLoadContext = Cu.createPrivateLoadContext();
-      cps.set("http://mochi.test", "test", 42, privateLoadContext);
-
-      cps.addObserverForName("test", prefObserver);
-    });
-
-    Assert.equal(event.name, "test", "got the right event");
-    Assert.equal(event.isPrivate, true, "the event was for an isPrivate pref");
-  });
-
-  await SpecialPowers.spawn(browser, [], async () => {
-    var cps = Cc["@mozilla.org/content-pref/service;1"].getService(
-      Ci.nsIContentPrefService2
-    );
-
-    let results = [];
-    await new Promise(resolve => {
-      cps.getByDomainAndName("http://mochi.test", "test", null, {
-        handleResult(pref) {
-          info("received handleResult");
-          results.push(pref);
+          value = pref.value;
         },
         handleCompletion() {
-          resolve();
+          resolve(value);
         },
-        handleError(rv) {
-          ok(false, `failed to get pref ${rv}`);
-          throw new Error("got unexpected error");
-        },
-      });
-    });
-
-    Assert.equal(results.length, 0, "should not have seen the pb pref");
+      }
+    );
   });
 }
 
-async function runTest(isPrivate) {
-  /* globals Services */
-  info("testing with isPrivate=" + isPrivate);
+function setInParent(domain, value, context = gLoadContext) {
+  return new Promise(resolve => {
+    gService.set(domain, NAME, value, context, { handleCompletion: resolve });
+  });
+}
 
-  let newWindow = await BrowserTestUtils.openNewBrowserWindow({
-    private: isPrivate,
+function callInChild(browsingContext, method, ...args) {
+  return SpecialPowers.spawn(
+    browsingContext,
+    [method, args],
+    async (callee, values) => {
+      let service = Cc["@mozilla.org/content-pref/service;1"].getService(
+        Ci.nsIContentPrefService2
+      );
+      return new Promise(resolve => {
+        let results = [];
+        service[callee](...values, content.docShell, {
+          handleResult(pref) {
+            results.push([pref.domain, pref.name, pref.value]);
+          },
+          handleCompletion(reason) {
+            resolve({ results, reason });
+          },
+        });
+      });
+    }
+  );
+}
+
+async function runTest(isPrivate) {
+  let win = await BrowserTestUtils.openNewBrowserWindow({ private: isPrivate });
+  let tab = await BrowserTestUtils.openNewForegroundTab(
+    win.gBrowser,
+    `${PAGE}<iframe src="${encodeURIComponent(FRAME)}"></iframe>`
+  );
+  let page = tab.linkedBrowser.browsingContext;
+  let [frame] = page.children;
+  const { COMPLETE_OK } = Ci.nsIContentPrefCallback2;
+
+  info("The page can use its own preferences");
+  let { reason } = await callInChild(page, "set", PAGE, NAME, "a");
+  is(reason, COMPLETE_OK, "The preference is set");
+  is(await getInParent("example.com", isPrivate), "a", "It's in the parent");
+  if (isPrivate) {
+    is(await getInParent("example.com", false), undefined, "Only as private");
+  }
+  Assert.deepEqual(
+    await callInChild(page, "getByDomainAndName", PAGE, NAME),
+    { results: [["example.com", NAME, "a"]], reason: COMPLETE_OK },
+    "The page gets the preference"
+  );
+
+  info("The domain that the web process passes doesn't matter");
+  await callInChild(frame, "set", PAGE, NAME, "b");
+  is(await getInParent("example.com", isPrivate), "a", "The page keeps its own");
+  is(await getInParent("example.org", isPrivate), "b", "The frame has another");
+  Assert.deepEqual(
+    (await callInChild(frame, "getByDomainAndName", PAGE, NAME)).results,
+    [["example.org", NAME, "b"]],
+    "The frame only gets its own"
+  );
+  await callInChild(frame, "removeByDomainAndName", PAGE, NAME);
+  is(await getInParent("example.com", isPrivate), "a", "The page keeps its own");
+  is(await getInParent("example.org", isPrivate), undefined, "It's removed");
+
+  await callInChild(page, "removeByDomainAndName", PAGE, NAME);
+  is(await getInParent("example.com", isPrivate), undefined, "It's removed");
+
+  info("The private browsing state that the web process passes doesn't matter");
+  if (!isPrivate) {
+    await setInParent("example.com", "private", gPrivateLoadContext);
+    let results = await SpecialPowers.spawn(page, [NAME], async name => {
+      let actor = ChromeUtils.domProcessChild.getActor("ContentPrefs");
+      let received = [];
+      await new Promise(resolve => {
+        actor._requests.set("forged", {
+          handleResult: pref => received.push(pref.value),
+          handleCompletion: resolve,
+        });
+        actor.sendAsyncMessage("ContentPrefs:FunctionCall", {
+          call: "getByDomainAndName",
+          requestId: "forged",
+          args: ["example.com", name, { usePrivateBrowsing: true }],
+          name,
+          innerWindowId: content.windowGlobalChild.innerWindowId,
+        });
+      });
+      return received;
+    });
+    Assert.deepEqual(results, [], "The private preference isn't readable");
+    await new Promise(resolve => {
+      gService.removeByDomainAndName(
+        "example.com",
+        NAME,
+        gPrivateLoadContext,
+        { handleCompletion: resolve }
+      );
+    });
+  }
+
+  info("A process can't speak for the windows of another one");
+  await setInParent("example.com", "c");
+  let results = await SpecialPowers.spawn(
+    frame,
+    [NAME, page.currentWindowGlobal.innerWindowId],
+    async (name, innerWindowId) => {
+      let actor = ChromeUtils.domProcessChild.getActor("ContentPrefs");
+      return new Promise(resolve => {
+        let received = [];
+        actor._requests.set("forged", {
+          handleResult: pref => received.push(pref.value),
+          handleCompletion: () => resolve(received),
+        });
+        actor.sendAsyncMessage("ContentPrefs:FunctionCall", {
+          call: "getByDomainAndName",
+          requestId: "forged",
+          args: ["example.com", name, null],
+          name,
+          innerWindowId,
+        });
+      });
+    }
+  );
+  if (page.currentWindowGlobal.domProcess != frame.currentWindowGlobal.domProcess) {
+    Assert.deepEqual(results, [], "The page's preference isn't readable");
+  }
+  await new Promise(resolve => {
+    gService.removeByDomainAndName("example.com", NAME, gLoadContext, {
+      handleCompletion: resolve,
+    });
   });
 
-  const system = Services.scriptSecurityManager.getSystemPrincipal();
+  info("The other methods and names aren't available");
+  await SpecialPowers.spawn(page, [], () => {
+    let service = Cc["@mozilla.org/content-pref/service;1"].getService(
+      Ci.nsIContentPrefService2
+    );
+    Assert.throws(
+      () => service.getByName("browser.content.full-zoom", null, {}),
+      /./,
+      "getByName doesn't work"
+    );
+    Assert.throws(
+      () => service.addObserverForName("browser.content.full-zoom", {}),
+      /./,
+      "addObserverForName doesn't work"
+    );
+  });
 
-  let browser = newWindow.gBrowser.selectedBrowser;
-  let loadedPromise = BrowserTestUtils.browserLoaded(browser);
-  browser.loadURI(childFrameURL, { triggeringPrincipal: system });
-  await loadedPromise;
-
-  await runTestsForFrame(browser, isPrivate);
-
-  newWindow.close();
+  await BrowserTestUtils.closeWindow(win);
 }
 
 add_task(async function () {
