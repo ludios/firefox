@@ -553,7 +553,7 @@ void nsGeolocationRequest::SendLocation(nsIDOMGeoPosition* aPosition) {
     return;
   }
 
-  if (mOptions && mOptions->mMaximumAge > 0) {
+  if (aPosition && mOptions && mOptions->mMaximumAge > 0) {
     EpochTimeStamp positionTime_ms;
     aPosition->GetTimestamp(&positionTime_ms);
     const uint32_t maximumAge_ms = mOptions->mMaximumAge;

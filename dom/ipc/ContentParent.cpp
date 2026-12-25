@@ -4922,9 +4922,28 @@ mozilla::ipc::IPCResult ContentParent::RecvSetGeolocationHigherAccuracy(
   return IPC_OK();
 }
 
+bool ContentParent::MayGetGeolocation() {
+  // With this pref, content processes don't ask, see
+  // ContentPermissionRequestBase::CheckPromptPrefs.
+  if (Preferences::GetBool("geo.prompt.testing") &&
+      Preferences::GetBool("geo.prompt.testing.allow", true)) {
+    return true;
+  }
+
+  for (auto* browser : ManagedPBrowserParent()) {
+    for (auto* actor : browser->ManagedPWindowGlobalParent()) {
+      auto* window = static_cast<WindowGlobalParent*>(actor);
+      if (window->GeolocationAllowed() && window->IsCurrentGlobal()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 NS_IMETHODIMP
 ContentParent::HandleEvent(nsIDOMGeoPosition* postion) {
-  (void)SendGeolocationUpdate(postion);
+  (void)SendGeolocationUpdate(MayGetGeolocation() ? postion : nullptr);
   return NS_OK;
 }
 
@@ -5360,9 +5379,12 @@ ContentParent::AllocPContentPermissionRequestParent(
     }
   }
 
-  return nsContentPermissionUtils::CreateContentPermissionRequestParent(
-      element, principal, topPrincipal, aIsHandlingUserInput,
-      aMaybeUnsafePermissionDelegate, tabId, aIgnoreAllowSitePermission);
+  RefPtr<ContentPermissionRequestParent> actor =
+      nsContentPermissionUtils::CreateContentPermissionRequestParent(
+          element, principal, topPrincipal, aIsHandlingUserInput,
+          aMaybeUnsafePermissionDelegate, tabId, aIgnoreAllowSitePermission);
+  actor->mWindow = std::move(window);
+  return actor.forget();
 }
 
 mozilla::ipc::IPCResult ContentParent::RecvPContentPermissionRequestConstructor(

@@ -31,6 +31,7 @@ namespace mozilla::dom {
 class Element;
 class PermissionRequest;
 class ContentPermissionRequestParent;
+class WindowGlobalParent;
 
 class ContentPermissionType : public nsIContentPermissionType {
  public:
@@ -226,6 +227,8 @@ class ContentPermissionRequestParent final
   nsCOMPtr<nsIPrincipal> mPrincipal;
   nsCOMPtr<nsIPrincipal> mTopLevelPrincipal;
   nsCOMPtr<Element> mElement;
+  // The window that asks. Null only if the request gets canceled right away.
+  RefPtr<WindowGlobalParent> mWindow;
   bool mHasValidTransientUserGestureActivation;
 
   // See nsIPermissionDelegateHandler.maybeUnsafePermissionDelegate.

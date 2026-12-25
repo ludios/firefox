@@ -1067,6 +1067,10 @@ class ContentParent final : public PContentParent,
   mozilla::ipc::IPCResult RecvAsyncMessage(const nsAString& aMsg,
                                            NotNull<StructuredCloneData*> aData);
 
+  // Whether the process has a current window whose request for geolocation was
+  // allowed.
+  bool MayGetGeolocation();
+
   // MOZ_CAN_RUN_SCRIPT_BOUNDARY because we don't have MOZ_CAN_RUN_SCRIPT bits
   // in IPC code yet.
   MOZ_CAN_RUN_SCRIPT_BOUNDARY

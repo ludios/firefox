@@ -173,8 +173,8 @@ GeolocationService::Observe(nsISupports* aSubject, const char* aTopic,
 
 NS_IMETHODIMP
 GeolocationService::Update(nsIDOMGeoPosition* aSomewhere) {
+  mStarting.reset();
   if (aSomewhere) {
-    mStarting.reset();
     SetCachedPosition(aSomewhere);
   }
 

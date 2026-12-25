@@ -17,6 +17,7 @@
 #include "mozilla/dom/PContentPermission.h"
 #include "mozilla/dom/PermissionMessageUtils.h"
 #include "mozilla/dom/ScriptSettings.h"
+#include "mozilla/dom/WindowGlobalParent.h"
 #include "nsArrayUtils.h"
 #include "nsCOMPtr.h"
 #include "nsComponentManagerUtils.h"
@@ -768,6 +769,11 @@ nsContentPermissionRequestProxy::Allow(JS::Handle<JS::Value> aChoices) {
   nsresult rv = TranslateChoices(aChoices, mPermissionRequests, choices);
   if (NS_FAILED(rv)) {
     return rv;
+  }
+
+  if (mPermissionRequests.Length() == 1 &&
+      mPermissionRequests[0].type().EqualsLiteral("geolocation")) {
+    mParent->mWindow->SetGeolocationAllowed();
   }
 
   (void)mParent->SendNotifyResult(true, choices);

@@ -172,6 +172,10 @@ class WindowGlobalParent final : public WindowContext,
 
   bool IsCurrentGlobal();
 
+  // Set when this window's request for geolocation is allowed, for good.
+  void SetGeolocationAllowed() { mGeolocationAllowed = true; }
+  bool GeolocationAllowed() const { return mGeolocationAllowed; }
+
   bool IsActiveInTab();
 
   bool IsFeatureAllowed(const nsAString& aFeature);
@@ -673,6 +677,8 @@ class WindowGlobalParent final : public WindowContext,
   bool mFullscreen = false;
 
   bool mShouldReportHasBlockedOpaqueResponse = false;
+
+  bool mGeolocationAllowed = false;
 
   // The per-principal set of media resources for which an initial no-cors media
   // request has passed the Opaque Response Blocking media checks, shared
