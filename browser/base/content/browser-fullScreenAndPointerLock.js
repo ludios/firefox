@@ -1114,7 +1114,11 @@ var FullScreen = {
         () => window.windowUtils.getBoundsWithoutFlushing(gNavToolbox).height
       )
       .then(height => {
-        if (this._isChromeCollapsed) {
+        // The toolbox has no height in DOM fullscreen.
+        if (
+          this._isChromeCollapsed &&
+          !document.documentElement.hasAttribute("inDOMFullscreen")
+        ) {
           this._setCollapsedToolboxMargin(height);
         }
       })
