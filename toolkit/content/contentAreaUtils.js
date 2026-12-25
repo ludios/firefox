@@ -126,14 +126,21 @@ function saveBrowser(aBrowser, aSkipPrompt, aBrowsingContext = null) {
       // If we are downloading a document that is saving as a URL, we should use
       // a principal constructed from the document URL. This is important for
       // documents whose URL is different that their principal, e.g files in the
-      // JSON viewer.
+      // JSON viewer. The partition key has to match that principal, or the
+      // download would count as third-party.
       let principal = null;
+      let { cookieJarSettings } = document;
       if (document.principal?.spec == "resource://devtools/client/jsonview/") {
         let ssm = Services.scriptSecurityManager;
+        let uri = makeURI(document.documentURI);
         principal = ssm.createContentPrincipal(
-          makeURI(document.documentURI),
+          uri,
           document.principal.originAttributes
         );
+        cookieJarSettings = Cc[
+          "@mozilla.org/cookieJarSettings;1"
+        ].createInstance(Ci.nsICookieJarSettings);
+        cookieJarSettings.initWithURI(uri, document.isPrivate);
       }
 
       internalSave(
@@ -147,7 +154,7 @@ function saveBrowser(aBrowser, aSkipPrompt, aBrowsingContext = null) {
         null, // file picker title key
         null, // chosen file data
         document.referrerInfo,
-        document.cookieJarSettings,
+        cookieJarSettings,
         document,
         aSkipPrompt,
         document.cacheKey,
