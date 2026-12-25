@@ -276,38 +276,30 @@ function telemetryId(widgetId, obscureAddons = true) {
 }
 
 function getOpenTabsAndWinsCounts() {
-  let loadedTabCount = 0;
   let tabCount = 0;
-  let tabsInGroupsCount = 0;
   let winCount = 0;
 
   for (let win of Services.wm.getEnumerator("navigator:browser")) {
     winCount++;
     // Windows that are still opening don't have a gBrowser yet.
-    if (!win.gBrowser) {
-      continue;
-    }
-    tabCount += win.gBrowser.tabs.length;
-    for (const tab of win.gBrowser.tabs) {
+    tabCount += win.gBrowser?.tabs.length ?? 0;
+  }
+
+  return { tabCount, winCount };
+}
+
+function getLoadedTabCount() {
+  let loadedTabCount = 0;
+
+  for (let win of Services.wm.getEnumerator("navigator:browser")) {
+    for (const tab of win.gBrowser?.tabs ?? []) {
       if (tab.getAttribute("pending") !== "true") {
         loadedTabCount += 1;
-      }
-
-      if (tab.getAttribute("group")) {
-        tabsInGroupsCount += 1;
       }
     }
   }
 
-  let tabsNotInGroupsCount = tabCount - tabsInGroupsCount;
-
-  return {
-    loadedTabCount,
-    tabCount,
-    winCount,
-    tabsInGroupsCount,
-    tabsNotInGroupsCount,
-  };
+  return loadedTabCount;
 }
 
 function getPinnedTabsCount() {
@@ -447,7 +439,8 @@ export let URICountListener = {
     Glean.browserEngagement.uriCountNormalMode.add(1);
 
     // Update tab count
-    BrowserUsageTelemetry._recordTabCounts(getOpenTabsAndWinsCounts());
+    BrowserUsageTelemetry._recordTabCount();
+    BrowserUsageTelemetry._recordLoadedTabCount();
 
     // Unique domains should be aggregated by (eTLD + 1): x.test.com and y.test.com
     // are counted once as test.com.
@@ -724,8 +717,7 @@ export let BrowserUsageTelemetry = {
         let browser = event.target.linkedBrowser;
         URICountListener.addRestoredURI(browser, browser.currentURI);
 
-        const { loadedTabCount } = getOpenTabsAndWinsCounts();
-        this._recordTabCounts({ loadedTabCount });
+        this._recordLoadedTabCount();
         break;
       }
     }
@@ -1467,13 +1459,14 @@ export let BrowserUsageTelemetry = {
    * Update tab counts after opening multiple tabs.
    */
   _onTabsOpened() {
-    const { tabCount, loadedTabCount } = getOpenTabsAndWinsCounts();
+    const { tabCount } = getOpenTabsAndWinsCounts();
     if (tabCount > this.maxTabCount) {
       this.maxTabCount = tabCount;
       this.maxTabCountGleanQuantity.set(tabCount);
     }
 
-    this._recordTabCounts({ tabCount, loadedTabCount });
+    this._recordTabCount(tabCount);
+    this._recordLoadedTabCount();
   },
 
   /**
@@ -1871,33 +1864,36 @@ export let BrowserUsageTelemetry = {
   },
 
   /**
-   * Record telemetry about the given tab counts.
+   * Record the number of tabs in all browsers, unless that happened recently.
    *
-   * Telemetry for each count will only be recorded if the value isn't
-   * `undefined`.
-   *
-   * @param {object} [counts] The tab counts to register with telemetry.
-   * @param {number} [counts.tabCount] The number of tabs in all browsers.
-   * @param {number} [counts.loadedTabCount] The number of loaded (i.e., not
-   *                                         pending) tabs in all browsers.
+   * @param {number} [tabCount]
+   *   The number, if the caller has it already.
    */
-  _recordTabCounts({ tabCount, loadedTabCount }) {
+  _recordTabCount(tabCount) {
     let currentTime = Date.now();
     if (
-      tabCount !== undefined &&
-      currentTime > this._lastRecordTabCount + MINIMUM_TAB_COUNT_INTERVAL_MS
+      currentTime >
+      this._lastRecordTabCount + MINIMUM_TAB_COUNT_INTERVAL_MS
     ) {
-      Glean.browserEngagement.tabCount.accumulateSingleSample(tabCount);
+      Glean.browserEngagement.tabCount.accumulateSingleSample(
+        tabCount ?? getOpenTabsAndWinsCounts().tabCount
+      );
       this._lastRecordTabCount = currentTime;
     }
+  },
 
+  /**
+   * Record the number of loaded (i.e., not pending) tabs in all browsers,
+   * unless that happened recently.
+   */
+  _recordLoadedTabCount() {
+    let currentTime = Date.now();
     if (
-      loadedTabCount !== undefined &&
       currentTime >
-        this._lastRecordLoadedTabCount + MINIMUM_TAB_COUNT_INTERVAL_MS
+      this._lastRecordLoadedTabCount + MINIMUM_TAB_COUNT_INTERVAL_MS
     ) {
       Glean.browserEngagement.loadedTabCount.accumulateSingleSample(
-        loadedTabCount
+        getLoadedTabCount()
       );
       this._lastRecordLoadedTabCount = currentTime;
     }
