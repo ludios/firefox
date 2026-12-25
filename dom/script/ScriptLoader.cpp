@@ -1916,12 +1916,13 @@ bool ScriptLoader::ProcessExternalScript(nsIScriptElement* aElement,
     // The request has already been loaded and there are no pending style
     // sheets. If the script comes from the network stream, cheat for
     // performance reasons and avoid a trip through the event loop.
-    if (aElement->GetParserCreated() == FROM_PARSER_NETWORK) {
+    if (aElement->GetParserCreated() == FROM_PARSER_NETWORK &&
+        nsContentUtils::IsSafeToRunScript()) {
       return ProcessRequest(request) == NS_ERROR_HTMLPARSER_BLOCK;
     }
     // Otherwise, we've got a document.written script, make a trip through
     // the event loop to hide the preload effects from the scripts on the
-    // Web page.
+    // Web page. Do the same if scripts can't run right now.
     NS_ASSERTION(!mParserBlockingRequest,
                  "There can be only one parser-blocking script at a time");
     NS_ASSERTION(mXSLTRequests.isEmpty(),
