@@ -19,7 +19,7 @@ async function load(browser, options) {
   return SpecialPowers.spawn(
     browser,
     [options],
-    async ({ url, securityFlags, pretendURL, readCache }) => {
+    async ({ url, securityFlags, pretendURL, redirectFlags, readCache }) => {
       const { NetUtil } = ChromeUtils.importESModule(
         "resource://gre/modules/NetUtil.sys.mjs"
       );
@@ -33,6 +33,21 @@ async function load(browser, options) {
         const uri = Services.io.newURI(pretendURL);
         channel.originalURI = uri;
         channel.loadInfo.resultPrincipalURI = uri;
+      }
+      if (redirectFlags) {
+        channel.notificationCallbacks = {
+          QueryInterface: ChromeUtils.generateQI([
+            "nsIInterfaceRequestor",
+            "nsIChannelEventSink",
+          ]),
+          getInterface(iid) {
+            return this.QueryInterface(iid);
+          },
+          asyncOnChannelRedirect(oldChannel, newChannel, flags, callback) {
+            newChannel.loadFlags |= redirectFlags;
+            callback.onRedirectVerifyCallback(Cr.NS_OK);
+          },
+        };
       }
       return new Promise(resolve => {
         let body = "";
@@ -132,5 +147,31 @@ add_task(async function test_cache() {
     ok(result.fromCache, "The opaque response comes from the cache");
     is(result.body, "", "Can't read an opaque response");
     ok(!result.cached, "Can't read the cache entry of an opaque response");
+  });
+});
+
+add_task(async function test_redirect_flags() {
+  await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+    // The parent process sends the cookies for a channel with these flags.
+    const redirectFlags =
+      Ci.nsIChannel.LOAD_DOCUMENT_URI |
+      Ci.nsIRequest.LOAD_DOCUMENT_NEEDS_COOKIE;
+    const isRequest = channel =>
+      channel.QueryInterface(Ci.nsIChannel).URI.spec == OTHER;
+    const examined = TestUtils.topicObserved(
+      "http-on-examine-response",
+      isRequest
+    );
+    await load(browser, {
+      url: `${OWN}?redirect&${OTHER}`,
+      securityFlags: NO_CORS,
+      redirectFlags,
+    });
+    const [channel] = await examined;
+    is(
+      channel.loadFlags & redirectFlags,
+      0,
+      "A redirect can't make a navigation of a request"
+    );
   });
 });

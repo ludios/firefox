@@ -12,6 +12,11 @@ function handleRequest(request, response) {
     response.write("<!DOCTYPE html>");
     return;
   }
+  if (allowed === "redirect") {
+    response.setStatusLine(request.httpVersion, 302, "Found");
+    response.setHeader("Location", argument);
+    return;
+  }
   if (allowed) {
     response.setHeader("Access-Control-Allow-Origin", allowed);
     response.setHeader("Access-Control-Allow-Credentials", "true");

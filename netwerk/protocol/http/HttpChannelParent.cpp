@@ -413,6 +413,10 @@ void HttpChannelParent::InvokeEarlyHintPreloader(
   }
 }
 
+static constexpr nsLoadFlags kNavigationLoadFlags =
+    nsIChannel::LOAD_DOCUMENT_URI | nsIRequest::LOAD_DOCUMENT_NEEDS_COOKIE |
+    nsIRequest::LOAD_HTML_OBJECT_DATA;
+
 bool HttpChannelParent::DoAsyncOpen(
     nsIURI* aURI, nsIURI* aDocURI, nsIReferrerInfo* aReferrerInfo,
     nsIURI* aTopWindowURI, const uint32_t& aLoadFlags,
@@ -523,9 +527,7 @@ bool HttpChannelParent::DoAsyncOpen(
        extType == ExtContentPolicy::TYPE_WEBSOCKET ||
        extType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD ||
        extType == ExtContentPolicy::TYPE_WEB_IDENTITY ||
-       (aLoadFlags & (nsIChannel::LOAD_DOCUMENT_URI |
-                      nsIRequest::LOAD_DOCUMENT_NEEDS_COOKIE |
-                      nsIRequest::LOAD_HTML_OBJECT_DATA)))) {
+       (aLoadFlags & kNavigationLoadFlags))) {
     return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
   }
 
@@ -903,7 +905,11 @@ mozilla::ipc::IPCResult HttpChannelParent::RecvRedirect2Verify(
       // A successfully redirected channel must have the LOAD_REPLACE flag.
       MOZ_ASSERT(loadFlags & nsIChannel::LOAD_REPLACE);
       if (loadFlags & nsIChannel::LOAD_REPLACE) {
-        newHttpChannel->SetLoadFlags(loadFlags);
+        // The child can't turn the request into a navigation, see DoAsyncOpen.
+        nsLoadFlags ownFlags = nsIRequest::LOAD_NORMAL;
+        newHttpChannel->GetLoadFlags(&ownFlags);
+        newHttpChannel->SetLoadFlags((loadFlags & ~kNavigationLoadFlags) |
+                                     (ownFlags & kNavigationLoadFlags));
       }
 
       if (aCorsPreflightArgs.isSome()) {
