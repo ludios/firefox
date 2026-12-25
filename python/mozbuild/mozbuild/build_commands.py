@@ -328,8 +328,9 @@ def build(  # noqa: PLR0913
 
             def generate_profile(name, append_env, pgo_env):
                 """Make an instrumented build in the directory name of the
-                objdir, run the training corpus on it, and return the path of
-                the merged profile."""
+                objdir, run the training corpus on it, and return the exit
+                status and the path of the merged profile. GCC has no merged
+                profile, and then the path is None."""
                 instr = command_context._spawn(BuildDriver)
                 instr._topobjdir = mozpath.join(topobjdir, name)
                 status = instr.build(
@@ -378,7 +379,8 @@ def build(  # noqa: PLR0913
                     pgo_cmd.extend(["--extended-corpus", str(pgo_extended_corpus)])
 
                 subprocess.check_call(pgo_cmd, cwd=instr.topobjdir, env=pgo_env)
-                return 0, mozpath.join(instr.topobjdir, "merged.profdata")
+                profile = mozpath.join(instr.topobjdir, "merged.profdata")
+                return 0, profile if "LLVM_PROFDATA" in pgo_env else None
 
             status, profile = generate_profile(
                 "instrumented", {"MOZ_PROFILE_GENERATE": mode}, {}
@@ -398,7 +400,9 @@ def build(  # noqa: PLR0913
                     return status
 
             # Set the default build to MOZ_PROFILE_USE
-            append_env = {"MOZ_PROFILE_USE": mode, "MOZ_PGO_PROFILE_PATH": profile}
+            append_env = {"MOZ_PROFILE_USE": mode}
+            if profile:
+                append_env["MOZ_PGO_PROFILE_PATH"] = profile
 
         driver = command_context._spawn(BuildDriver)
         return driver.build(
