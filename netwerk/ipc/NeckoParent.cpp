@@ -236,15 +236,13 @@ PAltDataOutputStreamParent* NeckoParent::AllocPAltDataOutputStreamParent(
     mozilla::Maybe<mozilla::NotNull<mozilla::net::PHttpChannelParent*>>&
         channel,
     mozilla::Maybe<mozilla::NotNull<PCacheEntryWriteHandleParent*>>& handle) {
-  MOZ_ASSERT(channel || handle);
-
-  nsresult rv;
+  nsresult rv = NS_ERROR_INVALID_ARG;
   nsCOMPtr<nsIAsyncOutputStream> stream;
   if (channel) {
     HttpChannelParent* chan = static_cast<HttpChannelParent*>(channel->get());
     rv = chan->OpenAlternativeOutputStream(type, predictedSize,
                                            getter_AddRefs(stream));
-  } else {
+  } else if (handle) {
     CacheEntryWriteHandleParent* h =
         mozilla::ipc::ActorCast<CacheEntryWriteHandleParent>(handle->get());
     rv = h->OpenAlternativeOutputStream(type, predictedSize,
