@@ -406,11 +406,8 @@ class CDMStorageTest {
                     thread);
   }
 
-  void TestLegacyNodeIdDir(uint32_t aLegacyHash) {
-    EXPECT_TRUE(IsCDMStorageIsEmpty());
-    const nsString origin1 = u"https://site8254.example"_ns;
-    const nsString origin2 = u"https://site24756.example"_ns;
-
+  void WriteLegacyNodeIdRecord(uint32_t aHash, const nsACString& aSalt,
+                               const nsAString& aOrigin) {
     // $profileDir/gmp/$platform/gmp-fake/id/$hash
     RefPtr<GeckoMediaPluginServiceParent> service =
         GeckoMediaPluginServiceParent::GetSingleton();
@@ -419,20 +416,35 @@ class CDMStorageTest {
     EXPECT_NS_SUCCEEDED(path->Append(u"gmp-fake"_ns));
     EXPECT_NS_SUCCEEDED(path->Append(u"id"_ns));
     nsAutoString name;
-    name.AppendInt(static_cast<int64_t>(aLegacyHash));
+    name.AppendInt(static_cast<int64_t>(aHash));
     EXPECT_NS_SUCCEEDED(path->Append(name));
     EXPECT_NS_SUCCEEDED(path->Create(nsIFile::DIRECTORY_TYPE, 0700));
-    const nsCString salt = "0123456789abcdef0123456789abcdef"_ns;
-    const NS_ConvertUTF16toUTF8 storedOrigin(origin1);
-    EXPECT_NS_SUCCEEDED(WriteToFile(path, "salt"_ns, salt));
+    const NS_ConvertUTF16toUTF8 storedOrigin(aOrigin);
+    EXPECT_NS_SUCCEEDED(WriteToFile(path, "salt"_ns, aSalt));
     EXPECT_NS_SUCCEEDED(WriteToFile(path, "origin"_ns, storedOrigin));
     EXPECT_NS_SUCCEEDED(WriteToFile(path, "topLevelOrigin"_ns, storedOrigin));
+  }
+
+  void TestLegacyNodeIdDir(uint32_t aLegacyHash) {
+    EXPECT_TRUE(IsCDMStorageIsEmpty());
+    const nsString origin1 = u"https://site8254.example"_ns;
+    const nsString origin2 = u"https://site24756.example"_ns;
+    const nsCString salt = "0123456789abcdef0123456789abcdef"_ns;
+    WriteLegacyNodeIdRecord(aLegacyHash, salt, origin1);
 
     EXPECT_EQ(GetNodeId(origin1, origin1, false), salt);
     const nsCString nodeId2 = GetNodeId(origin2, origin2, false);
     EXPECT_NE(nodeId2, salt);
     EXPECT_EQ(GetNodeId(origin2, origin2, false), nodeId2);
     EXPECT_EQ(GetNodeId(origin1, origin1, false), salt);
+
+    // An empty salt is replaced.
+    const nsString origin3 = u"https://example3.com"_ns;
+    const uint32_t originHash = HashString(origin3);
+    WriteLegacyNodeIdRecord(AddToHash(originHash, originHash), ""_ns, origin3);
+    const nsCString nodeId3 = GetNodeId(origin3, origin3, false);
+    EXPECT_EQ(nodeId3.Length(), salt.Length());
+    EXPECT_EQ(GetNodeId(origin3, origin3, false), nodeId3);
 
     SetFinished();
   }
@@ -567,8 +579,7 @@ class CDMStorageTest {
   void TestForgetThisSite_CollectSiteInfo() {
     mozilla::OriginAttributesPattern pattern;
 
-    UniquePtr<NodeInfo> siteInfo(
-        new NodeInfo("http://example1.com"_ns, pattern));
+    UniquePtr<NodeInfo> siteInfo(new NodeInfo("example1.com"_ns, pattern));
     // Collect nodeIds that are expected to remain for later comparison.
     EnumerateCDMStorageDir("id"_ns, NodeIdCollector(siteInfo.get()));
     // Invoke "Forget this site" on the main thread.
@@ -734,6 +745,9 @@ class CDMStorageTest {
         new BaseDomainNodeInfo("example1.com"_ns));
     // Collect nodeIds that are expected to remain for later comparison.
     EnumerateCDMStorageDir("id"_ns, BaseDomainNodeIdCollector(siteInfo.get()));
+    // A record that lost its salt must not make us remove the storage of all
+    // sites.
+    WriteLegacyNodeIdRecord(1, ""_ns, u"http://www.example1.com"_ns);
     // Invoke "ForgetThisBaseDomain" on the main thread.
     SchedulerGroup::Dispatch(NewRunnableMethod<UniquePtr<BaseDomainNodeInfo>&&>(
         "CDMStorageTest::TestForgetThisBaseDomain_Forget", this,

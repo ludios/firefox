@@ -1494,7 +1494,7 @@ static nsresult ReadFromFile(nsIFile* aPath, const nsACString& aFileName,
   }
 
   PRFileDesc* f = nullptr;
-  rv = path->OpenNSPRFileDesc(PR_RDONLY | PR_CREATE_FILE, PR_IRWXU, &f);
+  rv = path->OpenNSPRFileDesc(PR_RDONLY, 0, &f);
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -1502,7 +1502,7 @@ static nsresult ReadFromFile(nsIFile* aPath, const nsACString& aFileName,
   auto size = PR_Seek(f, 0, PR_SEEK_END);
   PR_Seek(f, 0, PR_SEEK_SET);
 
-  if (size > aMaxLength) {
+  if (size < 0 || size > aMaxLength) {
     PR_Close(f);
     return NS_ERROR_FAILURE;
   }
@@ -1518,7 +1518,10 @@ static nsresult ReadFromFile(nsIFile* aPath, const nsACString& aFileName,
 }
 
 nsresult ReadSalt(nsIFile* aPath, nsACString& aOutData) {
-  return ReadFromFile(aPath, "salt"_ns, aOutData, NodeIdSaltLength);
+  nsresult rv = ReadFromFile(aPath, "salt"_ns, aOutData, NodeIdSaltLength);
+  NS_ENSURE_SUCCESS(rv, rv);
+  // The salt names a directory in the one that has the storage of all sites.
+  return aOutData.IsEmpty() ? NS_ERROR_FILE_CORRUPTED : NS_OK;
 }
 
 already_AddRefed<GMPStorage> GeckoMediaPluginServiceParent::GetMemoryStorageFor(
@@ -1703,6 +1706,14 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
   rv = saltFile->Exists(&exists);
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
+  }
+  if (exists) {
+    int64_t size = 0;
+    rv = saltFile->GetFileSize(&size);
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
+    }
+    exists = size != 0;
   }
 #ifdef MOZ_WMF_CDM
   if (exists && IsMFCDMGMPName(aGMPName)) {
@@ -1895,8 +1906,7 @@ static nsresult ReadAllSalts(nsIFile* aPluginDir, nsTArray<nsCString>& aSalts) {
   nsCOMPtr<nsIFile> entry;
   while (NS_SUCCEEDED(rv = entries->GetNextFile(getter_AddRefs(entry))) &&
          entry) {
-    // A record without a salt refers to no store. Checking first also keeps
-    // ReadSalt from creating an empty salt file.
+    // A record without a salt refers to no store.
     bool isDir = false;
     nsCOMPtr<nsIFile> saltFile = CloneAndAppend(entry, u"salt"_ns);
     bool hasSalt = false;
