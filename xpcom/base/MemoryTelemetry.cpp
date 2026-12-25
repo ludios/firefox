@@ -144,8 +144,10 @@ static StaticRefPtr<MemoryTelemetry> sInstance;
 }
 
 void MemoryTelemetry::DelayedInit() {
+#ifdef MOZ_TELEMETRY_REPORTING
   mCanRun = true;
   Poke();
+#endif
 }
 
 void MemoryTelemetry::Poke() {
