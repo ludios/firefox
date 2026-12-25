@@ -68,7 +68,8 @@ class ShmemPool final {
   // Get/GetIfAvailable differ in what thread they can run on. GetIfAvailable
   // can run anywhere but won't allocate if the right size isn't available.
   ShmemBuffer GetIfAvailable(size_t aSize);
-  void Put(ShmemBuffer&& aShmem);
+  // Returns false if no buffer is missing from the pool.
+  bool Put(ShmemBuffer&& aShmem);
 
   // We need to use the allocation/deallocation functions
   // of a specific IPC child/parent instance.

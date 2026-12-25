@@ -878,7 +878,9 @@ ipc::IPCResult CamerasParent::RecvReleaseFrame(const int& aCaptureId,
     return IPC_FAIL(this, "Shmem was already deallocated");
   }
   auto& [_, pool] = *it;
-  pool.Put(ShmemBuffer(aShmem));
+  if (!pool.Put(ShmemBuffer(aShmem))) {
+    return IPC_FAIL(this, "Released more frames than were delivered");
+  }
   return IPC_OK();
 }
 

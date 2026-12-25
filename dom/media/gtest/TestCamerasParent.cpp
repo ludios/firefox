@@ -11,6 +11,7 @@
 #include "fake_video_capture/device_info_fake.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "mozilla/ShmemPool.h"
 #include "mozilla/SyncRunnable.h"
 #include "mozilla/gtest/WaitFor.h"
 #include "mozilla/ipc/BackgroundParent.h"
@@ -596,5 +597,11 @@ TEST(TestVideoEngine, FakeCameraPrefFollowedByNewAndClearedEngines)
   }
 
   Preferences::ClearUser(kFakeForcePref);
+}
+
+TEST(TestCamerasParentShmemPool, RefusesSurplusBuffer)
+{
+  ShmemPool pool(1);
+  EXPECT_FALSE(pool.Put(ShmemBuffer()));
 }
 }  // namespace mozilla::camera
