@@ -25,6 +25,7 @@
  * @property {string[]} [cast]
  *
  * @property {any} [actor]
+ * @property {string[]} [targetKeys] The keys of this conduit in Hub.byTarget.
  * @property {boolean} [verified]
  * @property {string} [url]
  * @property {number} [frameId]
@@ -32,7 +33,6 @@
  * @property {number} [workerDescriptorId]
  * @property {string} [extensionId]
  * @property {string} [envType]
- * @property {string} [instanceId]
  * @property {number} [portId]
  * @property {boolean} [native]
  * @property {boolean} [source]
@@ -41,7 +41,7 @@
  *
  * Lists of recvX, sendX, queryX and castX methods this subject will use.
  *
- * @typedef {"messenger"|"port"|"tab"} BroadcastKind
+ * @typedef {"messenger"|"port"|"tab"|"frame"} BroadcastKind
  * Kinds of broadcast targeting filters.
  *
  * @example
@@ -101,6 +101,14 @@ const Hub = {
    * @type {WeakMap<ConduitsParent, Set<ConduitAddress>>}
    */
   byActor: new ExtensionUtils.DefaultWeakMap(() => new Set()),
+
+  /**
+   * Child conduits by broadcast kind and the property which targets them, as in
+   * "tab 12". Broadcasts still have to filter them.
+   *
+   * @type {Map<string, Set<ConduitAddress>>}
+   */
+  byTarget: new Map(),
 
   /** @type {Map<string, BroadcastConduit>} */
   reportOnOpened: new Map(),
@@ -256,6 +264,44 @@ const Hub = {
 
     this.remotes.set(address.id, address);
     this.byActor.get(actor).add(address);
+    address.targetKeys = this.getTargetKeys(address);
+    for (let key of address.targetKeys) {
+      this.byTarget.getOrInsertComputed(key, () => new Set()).add(address);
+    }
+  },
+
+  /**
+   * @param {ConduitAddress} remote
+   * @returns {string[]}
+   */
+  getTargetKeys({ actor, portId, verified, extensionId }) {
+    if (portId != null) {
+      return [`port ${portId}`];
+    }
+    let keys = [];
+    if (verified) {
+      keys.push(`messenger ${extensionId}`);
+    }
+    if (JSWindowActorParent.isInstance(actor)) {
+      keys.push(`tab ${actor.browsingContext?.top.id}`);
+      keys.push(`frame ${actor.manager.innerWindowId}`);
+    }
+    return keys;
+  },
+
+  /**
+   * Stops routing messages to a remote conduit.
+   *
+   * @param {ConduitAddress} remote
+   */
+  removeRemote(remote) {
+    this.remotes.delete(remote.id);
+    for (let key of remote.targetKeys) {
+      let targets = this.byTarget.get(key);
+      if (targets?.delete(remote) && !targets.size) {
+        this.byTarget.delete(key);
+      }
+    }
   },
 
   /**
@@ -264,7 +310,7 @@ const Hub = {
    * @param {ConduitAddress} remote
    */
   recvConduitClosed(remote) {
-    this.remotes.delete(remote.id);
+    this.removeRemote(remote);
     this.byActor.get(remote.actor).delete(remote);
 
     remote.actor = null;
@@ -284,7 +330,7 @@ const Hub = {
     for (let remote of this.byActor.get(actor)) {
       // When a Port is closed, we notify the other side, but it might share
       // an actor, so we shouldn't sendQeury() in that case (see bug 1623976).
-      this.remotes.delete(remote.id);
+      this.removeRemote(remote);
     }
     for (let remote of this.byActor.get(actor)) {
       this.recvConduitClosed(remote);
@@ -393,12 +439,16 @@ export class BroadcastConduit extends BaseConduit {
         remote.extensionId === arg.extensionId &&
         remote.actor.manager.innerWindowId === arg.innerWindowId &&
         remote.recv.includes(method),
-
-      // Target Messengers by extensionId.
-      extension: remote => remote.instanceId === arg.instanceId,
     };
 
-    let targets = Array.from(Hub.remotes.values()).filter(filters[kind]);
+    let key = {
+      port: arg.portId,
+      messenger: arg.extensionId,
+      tab: arg.topBC,
+      frame: arg.innerWindowId,
+    }[kind];
+    let candidates = Hub.byTarget.get(`${kind} ${key}`) ?? [];
+    let targets = Array.from(candidates).filter(filters[kind]);
     let promises = targets.map(c => this._send(method, !!arg.query, c.id, arg));
     return { targets, promises };
   }
