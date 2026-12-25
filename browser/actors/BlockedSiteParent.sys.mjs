@@ -2,7 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { EscapablePageParent } from "moz-src:///toolkit/actors/NetErrorParent.sys.mjs";
+import {
+  EscapablePageParent,
+  getFailedURI,
+} from "moz-src:///toolkit/actors/NetErrorParent.sys.mjs";
 
 let lazy = {};
 
@@ -167,13 +170,18 @@ export class BlockedSiteParent extends EscapablePageParent {
 
   ignoreWarningLink(reason, blockedInfo) {
     let { browsingContext } = this;
+    let failedURI = getFailedURI(this.manager);
+    if (!failedURI) {
+      return;
+    }
+
     // Add a notify bar before allowing the user to continue through to the
     // site, so that they don't lose track after, e.g., tab switching.
     // We can't use browser.contentPrincipal which is principal of about:blocked
     // Create one from uri with current principal origin attributes
 
     // Remove the query to avoid leaking sensitive data
-    let uri = browsingContext.currentURI.mutate().setQuery("").finalize();
+    let uri = failedURI.mutate().setQuery("").finalize();
     let principal = Services.scriptSecurityManager.createContentPrincipal(
       uri,
       browsingContext.currentWindowGlobal.documentPrincipal.originAttributes
