@@ -1083,9 +1083,11 @@ export class TabDragAndDrop {
    * @returns {number}
    */
   _getDropIndex(event) {
+    // This also updates the elementIndex of tab group labels.
+    let { dragAndDropElements } = this._tabbrowserTabs;
     let item = this._getDragTarget(event);
     if (!item) {
-      return this._tabbrowserTabs.dragAndDropElements.length;
+      return dragAndDropElements.length;
     }
     if (item.splitview) {
       item = item.splitview;
@@ -2971,7 +2973,7 @@ export class TabDragAndDrop {
       item.removeAttribute("tabdrop-samewindow");
     }
     // Drag code measures items without flushing, so settle them first.
-    animatingItems[0].getBoundingClientRect();
+    this._tabbrowserTabs.getBoundingClientRect();
   }
 
   // Drop
