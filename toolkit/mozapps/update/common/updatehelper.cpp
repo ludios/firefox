@@ -153,6 +153,11 @@ BOOL GetSecureOutputFileName(LPCWSTR patchDirPath, LPCWSTR fileExt,
 
   PathStripPathW(outBuf);
 
+  // PathStripPathW leaves the root of a drive as it is.
+  if (wcspbrk(outBuf, L":\\/")) {
+    return FALSE;
+  }
+
   size_t outBufLen = wcslen(outBuf);
   size_t fileExtLen = wcslen(fileExt);
   if (outBufLen + fileExtLen > MAX_PATH) {
