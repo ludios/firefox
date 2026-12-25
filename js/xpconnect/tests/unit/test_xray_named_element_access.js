@@ -16,6 +16,11 @@ add_task(async function() {
   equal(window.foo, undefined, "Should not have named X-ray property access");
   equal(typeof unwrapped.foo, "object", "Should always have non-X-ray named property access");
 
+  const namedProperties = Object.getPrototypeOf(Object.getPrototypeOf(window));
+  namedProperties.bar = 1;
+  equal(window.bar, 1, "Should have an expando");
+  equal(unwrapped.bar, undefined, "Should not show the expando to the page");
+
   webnav.close();
 });
 
