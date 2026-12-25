@@ -16,9 +16,11 @@
 #include "mozilla/LoadInfo.h"
 #include "mozilla/Logging.h"
 #include "mozilla/StaticPrefs_network.h"
+#include "mozilla/dom/ConnectionAllowlistsService.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/ReferrerInfo.h"
+#include "mozilla/dom/nsCSPService.h"
 #include "mozilla/dom/nsMixedContentBlocker.h"
 #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
 #include "mozilla/ipc/BackgroundUtils.h"
@@ -390,6 +392,8 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
     return;
   }
 
+  earlyHintPreloader->mPolicyLoadInfo = secCheckLoadInfo;
+
   NS_ENSURE_SUCCESS_VOID(earlyHintPreloader->OpenChannel(
       uri, aPrincipal, securityFlags, contentPolicyType, referrerInfo,
       aCookieJarSettings, aBrowsingContextID));
@@ -484,9 +488,28 @@ bool EarlyHintPreloader::IsFromContentParent(dom::ContentParentId aCpId) const {
   return aCpId == mCpId;
 }
 
-bool EarlyHintPreloader::MatchesRequest(nsIURI* aURI,
-                                        nsILoadInfo* aLoadInfo) const {
+/* static */
+nsresult EarlyHintPreloader::CheckRedirect(const Redirect& aRedirect,
+                                           nsILoadInfo* aLoadInfo) {
+  Maybe<nsresult> cancelCode;
+  nsresult rv = CSPService::ConsultCSPForRedirect(aRedirect.mOriginalURI,
+                                                  aRedirect.mNewURI, aLoadInfo,
+                                                  aRedirect.mFlags, cancelCode);
+  if (NS_SUCCEEDED(rv)) {
+    rv = dom::ConnectionAllowlistsService::ConsultForRedirect(
+        aRedirect.mOriginalURI, aRedirect.mNewURI, aLoadInfo, aRedirect.mFlags,
+        cancelCode);
+  }
+  return NS_FAILED(rv) ? cancelCode.valueOr(rv) : NS_OK;
+}
+
+bool EarlyHintPreloader::MatchesRequest(nsIURI* aURI, nsILoadInfo* aLoadInfo) {
   if (!mURI || !mLoadInfo || !aURI || !aLoadInfo) {
+    return false;
+  }
+
+  // The policies of the document may allow what those of the early hint didn't.
+  if (mRedirectBlocked) {
     return false;
   }
 
@@ -554,7 +577,21 @@ bool EarlyHintPreloader::MatchesRequest(nsIURI* aURI,
   nsAutoString otherPartitionKey;
   cjs->GetPartitionKey(partitionKey);
   otherCjs->GetPartitionKey(otherPartitionKey);
-  return partitionKey == otherPartitionKey;
+  if (partitionKey != otherPartitionKey) {
+    return false;
+  }
+
+  // Checked with a copy, because a refusal is noted in the load info, and this
+  // request then goes on without the preload.
+  nsCOMPtr<nsILoadInfo> policyLoadInfo =
+      static_cast<LoadInfo*>(aLoadInfo)->Clone();
+  for (const Redirect& redirect : mRedirects) {
+    if (NS_FAILED(CheckRedirect(redirect, policyLoadInfo))) {
+      return false;
+    }
+  }
+  mPolicyLoadInfo = std::move(policyLoadInfo);
+  return true;
 }
 
 bool EarlyHintPreloader::Register(dom::ContentParentId aCpId,
@@ -819,6 +856,18 @@ EarlyHintPreloader::AsyncOnChannelRedirect(
     callback->OnRedirectVerifyCallback(rv);
     return NS_OK;
   }
+
+  Redirect redirect{nullptr, newURI, aFlags};
+  rv = aOldChannel->GetOriginalURI(getter_AddRefs(redirect.mOriginalURI));
+  NS_ENSURE_SUCCESS(rv, rv);
+  rv = CheckRedirect(redirect, mPolicyLoadInfo);
+  if (NS_FAILED(rv)) {
+    LOG(("  blocked by policy [this=%p]", this));
+    mRedirectBlocked = true;
+    aOldChannel->Cancel(rv);
+    return rv;
+  }
+  mRedirects.AppendElement(std::move(redirect));
 
   // HTTP request headers are not automatically forwarded to the new channel.
   nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(aNewChannel);

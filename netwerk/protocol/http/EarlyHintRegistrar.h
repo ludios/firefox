@@ -57,10 +57,11 @@ class EarlyHintRegistrar final : public RefCounted<EarlyHintRegistrar> {
 
   /*
    * Returns true if an EarlyHintPreloader is registered for
-   * aEarlyHintPreloaderId and was started for the request described by aURI
-   * and aLoadInfo.
+   * aEarlyHintPreloaderId and aCpId, and was started for the request described
+   * by aURI and aLoadInfo.
    */
-  bool MatchesRequest(uint64_t aEarlyHintPreloaderId, nsIURI* aURI,
+  bool MatchesRequest(dom::ContentParentId aCpId,
+                      uint64_t aEarlyHintPreloaderId, nsIURI* aURI,
                       nsILoadInfo* aLoadInfo);
 
   /*

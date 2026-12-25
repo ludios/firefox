@@ -1,6 +1,10 @@
 "use strict";
 
-function handleRequest(request, response) {
+let { setTimeout } = ChromeUtils.importESModule(
+  "resource://gre/modules/Timer.sys.mjs"
+);
+
+async function handleRequest(request, response) {
   let qs = new URLSearchParams(request.queryString);
   let asset = qs.get("as");
   let hinted = qs.get("hinted") !== "0";
@@ -100,6 +104,10 @@ function handleRequest(request, response) {
     </body>
     </html>
   `;
+  }
+
+  if (qs.has("delay")) {
+    await new Promise(resolve => setTimeout(resolve, Number(qs.get("delay"))));
   }
 
   if (!httpCode) {

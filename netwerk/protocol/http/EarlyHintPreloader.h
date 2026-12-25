@@ -108,8 +108,10 @@ class EarlyHintPreloader final : public nsIStreamListener,
   bool IsFromContentParent(dom::ContentParentId aCpId) const;
 
   // Returns true if the content channel request described by aURI and
-  // aLoadInfo is the request this preload was started for.
-  bool MatchesRequest(nsIURI* aURI, nsILoadInfo* aLoadInfo) const;
+  // aLoadInfo is the request this preload was started for, and if its policies
+  // allow the redirects that the preload has followed. Later redirects are
+  // then checked against the policies of that request.
+  bool MatchesRequest(nsIURI* aURI, nsILoadInfo* aLoadInfo);
 
   // Should be called by the preloader service when the preload is not
   // needed after all, because the final response returns a non-2xx status
@@ -147,10 +149,28 @@ class EarlyHintPreloader final : public nsIStreamListener,
   void PriorizeAsPreload();
   void SetLinkHeader(const LinkHeader& aLinkHeader);
 
+  struct Redirect {
+    nsCOMPtr<nsIURI> mOriginalURI;
+    nsCOMPtr<nsIURI> mNewURI;
+    uint32_t mFlags;
+  };
+  // Returns the status to cancel the load with if the CSP or the Connection
+  // Allowlists of aLoadInfo forbid the redirect.
+  static nsresult CheckRedirect(const Redirect& aRedirect,
+                                nsILoadInfo* aLoadInfo);
+
   nsCOMPtr<nsIChannel> mChannel;
   nsCOMPtr<nsIChannel> mRedirectChannel;
   nsCOMPtr<nsIURI> mURI;
   nsCOMPtr<nsILoadInfo> mLoadInfo;
+
+  // The load info with the policies for redirects: those of the early hint, or
+  // those of the request once MatchesRequest has returned true. mLoadInfo has
+  // none, because there is no document yet when the channel is created.
+  nsCOMPtr<nsILoadInfo> mPolicyLoadInfo;
+  nsTArray<Redirect> mRedirects;
+  // Set to true if the policies in mPolicyLoadInfo stopped a redirect
+  bool mRedirectBlocked = false;
 
   dom::ContentParentId mCpId;
   EarlyHintConnectArgs mConnectArgs;

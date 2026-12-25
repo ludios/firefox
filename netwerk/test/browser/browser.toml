@@ -99,6 +99,8 @@ support-files = ["early_hint_preload_test_helper.sys.mjs",]
 ["browser_103_csp_images.js"]
 support-files = ["early_hint_preload_test_helper.sys.mjs",]
 
+["browser_103_csp_redirect.js"]
+
 ["browser_103_csp_styles.js"]
 support-files = ["early_hint_preload_test_helper.sys.mjs",]
 

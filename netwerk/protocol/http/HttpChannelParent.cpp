@@ -460,7 +460,8 @@ bool HttpChannelParent::DoAsyncOpen(
   RefPtr<EarlyHintRegistrar> registrar =
       aEarlyHintPreloaderId ? EarlyHintRegistrar::GetOrCreate() : nullptr;
   if (registrar &&
-      registrar->MatchesRequest(aEarlyHintPreloaderId, aURI, loadInfo)) {
+      registrar->MatchesRequest(GetContentParentId(), aEarlyHintPreloaderId,
+                                aURI, loadInfo)) {
     // Wait for HttpBackgrounChannel to continue the async open procedure.
     mEarlyHintPreloaderId = aEarlyHintPreloaderId;
     RefPtr<HttpChannelParent> self = this;
