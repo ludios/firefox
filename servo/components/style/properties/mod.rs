@@ -973,18 +973,18 @@ impl PropertyDeclaration {
 
         let start = input.state();
         let non_custom_id = match id {
-            PropertyId::Custom(property_name) => {
-                let value = match input.try_parse(CSSWideKeyword::parse) {
-                    Ok(keyword) => CustomDeclarationValue::CSSWideKeyword(keyword),
+            PropertyId::Custom(name) => {
+                let (value, name) = match input.try_parse(CSSWideKeyword::parse) {
+                    Ok(keyword) => (CustomDeclarationValue::CSSWideKeyword(keyword), name),
                     Err(()) => {
-                        CustomDeclarationValue::Unparsed(Arc::new(context.with_property_id(
-                            Some(PropertyIdRef::from(&property_name)),
-                            |context| custom_properties::VariableValue::parse(context, input),
-                        )?))
+                        let (value, name) = context.with_custom_property(name, |context| {
+                            custom_properties::VariableValue::parse(context, input)
+                        });
+                        (CustomDeclarationValue::Unparsed(Arc::new(value?)), name)
                     },
                 };
                 declarations.push(PropertyDeclaration::Custom(CustomDeclaration {
-                    name: property_name,
+                    name,
                     value,
                 }));
                 return Ok(());

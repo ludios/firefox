@@ -5,6 +5,7 @@
 //! The context within which CSS code is parsed.
 
 use crate::context::QuirksMode;
+use crate::custom_properties;
 use crate::error_reporting::{ContextualParseError, ParseErrorReporter};
 use crate::properties::{PropertyId, PropertyIdRef};
 use crate::stylesheets::{CssRuleType, CssRuleTypes, Namespaces, Origin, UrlExtraData};
@@ -73,9 +74,9 @@ impl NestingContext {
 
 /// Context for the property declaration that is currently being parsed.
 #[derive(Debug, Default)]
-pub struct PropertyDeclarationContext {
+pub struct PropertyDeclarationContext<'a> {
     /// The current property's name/ID.
-    property_id: Option<PropertyId>,
+    property_id: Option<Cow<'a, PropertyId>>,
     /// Current count of random() functions that have been parsed so far
     /// in the current property declaration. Used when a random() function
     /// has a `property-index-scoped` key.
@@ -84,10 +85,10 @@ pub struct PropertyDeclarationContext {
     random_item_count: Cell<i32>,
 }
 
-impl PropertyDeclarationContext {
+impl PropertyDeclarationContext<'_> {
     /// The declaration being parsed, if any.
     pub fn property_id(&self) -> Option<PropertyIdRef<'_>> {
-        self.property_id.as_ref().map(PropertyIdRef::from)
+        self.property_id.as_deref().map(PropertyIdRef::from)
     }
 
     /// Claims the next index for a random function in this declaration. The
@@ -126,7 +127,7 @@ pub struct ParserContext<'a> {
     /// The relevant regions in the input that have been tainted by attr() if relevant.
     pub attr_tainted_regions: Cow<'a, AttrTaint>,
     /// Current property declaration context.
-    pub property_declaration_context: PropertyDeclarationContext,
+    pub property_declaration_context: PropertyDeclarationContext<'a>,
 }
 
 impl<'a> ParserContext<'a> {
@@ -182,7 +183,7 @@ impl<'a> ParserContext<'a> {
             nesting_context: NestingContext::new_from_rule(rule_type),
             attr_tainted_regions: Cow::Owned(attr_tainted_regions),
             property_declaration_context: PropertyDeclarationContext {
-                property_id: property_id.map(PropertyId::from),
+                property_id: property_id.map(|id| Cow::Owned(id.into())),
                 ..Default::default()
             },
         }
@@ -198,13 +199,35 @@ impl<'a> ParserContext<'a> {
         let old = std::mem::replace(
             &mut self.property_declaration_context,
             PropertyDeclarationContext {
-                property_id: property_id.map(PropertyId::from),
+                property_id: property_id.map(|id| Cow::Owned(id.into())),
                 ..Default::default()
             },
         );
         let r = cb(self);
         self.property_declaration_context = old;
         r
+    }
+
+    /// Like `with_property_id` for a custom property. Takes its name and returns it too, so that
+    /// the reference count doesn't change.
+    pub fn with_custom_property<R>(
+        &mut self,
+        name: custom_properties::Name,
+        cb: impl FnOnce(&mut Self) -> R,
+    ) -> (R, custom_properties::Name) {
+        let old = std::mem::replace(
+            &mut self.property_declaration_context,
+            PropertyDeclarationContext {
+                property_id: Some(Cow::Owned(PropertyId::Custom(name))),
+                ..Default::default()
+            },
+        );
+        let r = cb(self);
+        let current = std::mem::replace(&mut self.property_declaration_context, old);
+        let Some(Cow::Owned(PropertyId::Custom(name))) = current.property_id else {
+            unreachable!()
+        };
+        (r, name)
     }
 
     /// Constructs a ParserContext for the same declaration to use during early substitution,
@@ -221,7 +244,11 @@ impl<'a> ParserContext<'a> {
             nesting_context: self.nesting_context,
             attr_tainted_regions: Cow::Borrowed(&*self.attr_tainted_regions),
             property_declaration_context: PropertyDeclarationContext {
-                property_id: self.property_declaration_context.property_id.clone(),
+                property_id: self
+                    .property_declaration_context
+                    .property_id
+                    .as_deref()
+                    .map(Cow::Borrowed),
                 ..Default::default()
             },
         }
