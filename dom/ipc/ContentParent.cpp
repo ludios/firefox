@@ -8100,6 +8100,9 @@ mozilla::ipc::IPCResult ContentParent::RecvSetContainerPermissionsPolicy(
   }
 
   auto* context = aContainerContext.get_canonical();
+  if (!CheckBrowsingContextEmbedder(context, "set permissions policy")) {
+    return IPC_OK();
+  }
   context->SetContainerPermissionsPolicy(
       std::move(aContainerPermissionsPolicyInfo));
 
@@ -8126,7 +8129,9 @@ mozilla::ipc::IPCResult ContentParent::RecvSetReferrerPolicyForEmbedderFrame(
     const ReferrerPolicy& aPolicy) {
   if (!aContext.IsNullOrDiscarded()) {
     auto* canonical = aContext.get_canonical();
-    canonical->SetEmbedderFrameReferrerPolicy(aPolicy);
+    if (CheckBrowsingContextEmbedder(canonical, "set referrer policy")) {
+      canonical->SetEmbedderFrameReferrerPolicy(aPolicy);
+    }
   }
 
   return IPC_OK();
