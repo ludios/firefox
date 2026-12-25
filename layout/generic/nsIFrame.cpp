@@ -12888,11 +12888,10 @@ bool nsIFrame::IsSuppressedScrollableBlockForPrint() const {
 }
 
 PhysicalAxes nsIFrame::GetAnchorPosCompensatingForScroll() const {
-  if (!HasAnchorPosReference()) {
-    return {};
-  }
+  // Most frames don't have the property, and looking for it is cheaper than
+  // looking at the style.
   const auto* prop = GetProperty(AnchorPosReferences());
-  if (!prop) {
+  if (!prop || !HasAnchorPosReference()) {
     return {};
   }
 
