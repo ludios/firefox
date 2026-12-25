@@ -14,7 +14,7 @@ From the user's about:memory (2026-12-25): 14.4 GB resident over ~70 processes, 
 
 The user wants this file committed (2026-12-25) and said the websites listed so far are safe to include. The GitHub repo is public, so ask before adding other websites or personal details.
 
-**The user's limit on load (2026-12-25 03:38): don't build or start anything big while the load average is above 60 or more than 90 GB of RAM is in use.** Eight subagents building at once had filled the swap, and the user had to kill the compilers. `~/tmp/ffperf/gate` waits for both limits; `env.bash` and `bench/lib.mjs` go through it, `env.bash` lets only one `mach build` and one `mach` test run of all agents run at a time, and everything shares the memory limit of the systemd user slice `ffperf.slice`. After a restart of the session, look for leftover processes with `ffperf` in their command lines and stop them.
+**The user's limit on load (2026-12-25 03:38): don't build or start anything big while the load average is above 60 or more than 90 GB of RAM is in use.** Eight subagents building at once had filled the swap, and the user had to kill the compilers. `~/tmp/ffperf/gate` waits for both limits; `env.bash` and `bench/lib.mjs` go through it, `env.bash` lets only two `mach build` and three other `mach` runs of all agents run at a time, and everything shares the memory limit of the systemd user slice `ffperf.slice`. After a restart of the session, look for leftover processes with `ffperf` in their command lines and stop them.
 
 ## Setup (all outside Syncthing)
 
@@ -40,7 +40,7 @@ What it shows (987 s of CPU in 821 s; parent process 435 s, GPU process 113 s):
 - **Session store**: `IOUtils::WriteJSON` stringifies the whole session on the parent's main thread, about 500 ms per save every 15 s, 26 s in total; by far the worst stall of the UI (subagent `parent`). Workaround: `browser.sessionstore.interval`.
 - **Sync's tabs engine** uploaded all tabs 77 times, each time with a favicon lookup per tab (15 of the 27.5 s of the places.sqlite thread), about 0.3 s on the main thread, and 0.1 s in the payload trimming. Fixed in `ffperf-dev` ("Sync: remember the favicons...", "Sync: write large lists of open tabs less often", "payload: ...").
 - **Cycle collector**: 57.6 s, 18% of all tab main threads; in three processes about half of the main thread (subagent `gccc`).
-- **An extension** puts one huge value into IndexedDB about once a second: 21 s of cloning in the extension process, 33 s on the parent's IndexedDB IO thread (where `ComputeCrc32c` came from). Ask the user which extension it is.
+- **An extension** put one huge value into IndexedDB about once a second: 21 s of cloning in the extension process, 33 s on the parent's IndexedDB IO thread (where `ComputeCrc32c` came from). It saved the favicon of each tab twice.
 - **Extension API calls** answered by the parent: 27.5 s (subagent `ext`).
 - PeekMessage 28 s in the parent, mostly the kernel's message hooks (subagent `alloc`).
 - Layout, style and painting together are only about 10% of the tabs' main threads.
@@ -62,13 +62,21 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 - WebRender: `FrameBuilder::build` 508 / 16036, `SceneBuilder::build_all` 1854 / 6562, `DlStores::apply` 3296
 - kernel without symbols: ntoskrnl 0x411D24 13703, 0x3F7D6A 6930, `ExpInterlockedPopEntrySList` 5419, 0x2BBDAF 4466, 0x411EA6 4388
 
-## Status
+## Status (2026-12-25 04:45)
 
-- [x] baseline build in `~/tmp/ffperf-src` (15 min); copy of its dist/bin in `~/tmp/ffperf/bin/base`
-- [x] ideas from Astra (`~/tmp/ffperf/astra.md`, good; each claim still has to be checked)
-- [x] ideas from Neon (`~/tmp/ffperf/neon.md`, 24 candidates; check each)
-- [x] Bugzilla research (results below; patches in `~/tmp/ffperf/bugzilla/d/<bug>-D<rev>.diff`)
-- [ ] own profiling of real pages
+Done: baseline build, ideas from Astra and Neon, Bugzilla research, profiles of real pages, batches 1 and 2 (built, tested, measured). Subagent `gfx` is finished; the others still work and report commits, which I review and collect.
+
+- **Landing**: `~/tmp/ffperf-land` (branch `land`) has the finished commits with their final messages on top of `prime`; `~/tmp/ffperf/land.sh` commits them here one by one. They wait for the comparison of the font reftests with the baseline. Then `review-commits c5ebe668a3f3..<last>` for everything.
+- Not on `land` yet: the Xray commits (`git log --grep -i xray` in `ffperf-dev`; squash the fixups, bug 2075624, D329223), waiting for jit-test and jstests.
+- **Batch 3**: `~/tmp/ffperf-wk/b3` (branch `b3`): `ffperf-dev` plus the four tab switch commits (`layout`) and the six commits of `alloc` (huge reallocations in place, no native message after each event, fewer message hooks, occlusion tracker, no memory telemetry). Four of those contain Windows code that was never compiled; `alloc` tries a cross-compile check (`~/tmp/ffperf/win/check`).
+- **The extension** that wrote one huge IndexedDB value about once a second is found and fixed in its own checkout; the working copy is `~/tmp/ffperf-tst`.
+- In progress: `parent` session store (only stringify what changed), `ext` tab strip caches and extension APIs, `gccc` garbage and cycle collector, `stylo` rebuilds, `layout` IndexedDB clone, JSON.stringify, flex and grid, `alloc` per-thread malloc cache.
+
+The user decided on 2026-12-25 that this Nightly should have the diagnostics of Release, without PHC.
+
+### Measured so far
+
+Loading with uBlock Origin and Dark Reader, CPU time on aclank, 7 rounds: Wikipedia -19%, a GitHub file -36%, GitHub's home page -21%, ChatGPT -11%, HN -5% (batch 1 alone: -9%, -19%, -3%); Claude, old Reddit and The Verge no clear change. StyleBench -4.3%. Xrays: global name 440 -> 3-6 ns, method call 223 -> 26 ns. CRC-32C 0.6 -> 12.7 GB/s. Tab switch with 7000 tabs 23.2 -> 2.4 ms.
 
 ## Candidates
 
@@ -111,21 +119,25 @@ Build idea for the user: bug 2105717 added context-sensitive PGO (`--enable-cs-p
 
 - `ComputeCrc32c` 1% of all CPU while loading Wikipedia (IndexedDB values, snappy framing): software table where SSE4.2 has an instruction. `NS_IsMainThread` and `malloc_init` are calls, not inlined.
 
-### Plan
-
-All work is now in `~/tmp/ffperf-dev` (branch `perf`), one local commit per logical change (`git log c5ebe668a3f3..`): batch 1; to_css; ComputeRanges; querySelector lists; LeaveMutationHandling; TransformWhiteSpaces; GetPropertyIsImportant; crc32c SSE4.2; dirty pages (bug 2067590); ::before/::after without content (bug 2107203); curly quotes (bug 2095510); pending_event_mode (bug 2086182); GetName IC for Xrays (bug 2075624, D329223); Xray gets look up once; Xray IC for methods and missing properties; payload: compute how many items fit in one pass (Sync's `TabsRecordTab` item in the user's profile: it serialized all the tabs again for each tab that it dropped). `bin/b1` = batch 1 only. Results in `~/tmp/ffperf/results/`.
-
 Measured on live chatgpt.com (baseline build): 64% of the page's main thread, about 4.9 s, is in Dark Reader's MutationObserver callbacks, mostly uncached Xray lookups and `cssText`. Dropped because they are <= 0.2% on real pages: FontFaceSet work, line breaking, mutation receiver filtering.
 
-
-Batch 3: Stylo rebuilds. (a) `rule_changed` on a sheet that isn't committed yet should only mark the collection dirty; (b) gaps in `source_order` (`SOURCE_ORDER_BITS` in applicable_declarations.rs limits it) so a sheet inserted in the middle doesn't rebuild the cascade data; fall back if the sheet has layers, keyframes or other order-dependent at-rules. First count what triggers rebuilds on real pages. Batch 4: maybe a thread cache for mozjemalloc.
 
 Profile queries: `bench/pq.py FILE.data --self N --incl N --grep RE --callers RE --callees RE --under RE`.
 
 ## Rejected or already fine
 
-(none yet)
+- FontFaceSet work, line breaking, mutation receiver filtering: at most 0.2% on real pages.
+- WebRender: a clip tree with fewer hash tables (correct, but 300 changed lines for less than 0.1% of CPU; `~/tmp/ffperf/shelved/`). The GPU process' busy wait in `WaitForFrameGPUQuery` (2.9 s in the capture) needs a fence on Windows; skipped. Display lists are rebuilt completely while scrolling by upstream's design.
+- A biased mutex for the main thread's arena: no gain in the second round of the microbenchmark.
 
-## Commits made
+## Notes
 
-(none yet)
+- Better code in Chromium or WebKit may be copied (`~/cloned/chromium-src`, `~/cloned/WebKit`; the user, 2026-12-25), only from BSD-licensed files, with their copyright notice, in a file of its own.
+- The user's list of extensions is private: don't name any in Firefox commits or here, except uBlock Origin and Dark Reader.
+- Don't close a browser that has thousands of lazy tabs with WebDriver BiDi's `browser.close`: it removes the tabs one by one, and each one loads first, in a process of its own (200,000 threads on aclank on 2026-12-25).
+- `tab.setAttribute("image", ...)` doesn't reach an extension's `favIconUrl`. For many tabs with favicons, start with a generated `sessionstore.js` with `image` in each tab (`~/tmp/ffperf/tst/measure.mjs`); this also takes seconds instead of minutes.
+
+## Questions for the user
+
+- Control Flow Guard, stack cookies and the Spectre mitigations cost time; turning any of them off is a security decision.
+- `widget.windows.window_occlusion_tracking.enabled=false` as an experiment; context-sensitive PGO (`--enable-cs-profile-generate`) as a build option.
