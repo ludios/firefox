@@ -1039,6 +1039,17 @@ bool nsHttpConnection::CanReuse() {
          this, mConnInfo->Origin(), dataSize));
     return false;
   }
+
+  // The same goes for data that was read together with the last response and
+  // pushed back. Activate() would drop it.
+  if (mInputOverflow && mUsingSpdyVersion == SpdyVersion::NONE &&
+      mHttp1xTransactionCount) {
+    LOG(
+        ("nsHttpConnection::CanReuse %p %s"
+         "Socket not reusable because there is data after the response.\n",
+         this, mConnInfo->Origin()));
+    return false;
+  }
   return true;
 }
 

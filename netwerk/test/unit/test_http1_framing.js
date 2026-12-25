@@ -312,3 +312,13 @@ add_task(async function test_reuse_after_transfer_coding() {
     );
   }
 });
+
+add_task(async function test_reuse_after_excess_data() {
+  Assert.ok(await isConnectionReused(OK, "OK"));
+  Assert.ok(
+    !(await isConnectionReused(
+      `${OK}HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nevil`,
+      "OK"
+    ))
+  );
+});
