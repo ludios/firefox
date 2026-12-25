@@ -10307,6 +10307,60 @@ void nsGridContainerFrame::DidSetComputedStyle(ComputedStyle* aOldStyle) {
   UpdateSubgridFrameState();
 }
 
+// Return true if the inline-size contribution of aItem, an item of aGridFrame
+// that is neither a subgrid, nor orthogonal to aGridFrame, nor has an aspect
+// ratio, can change once its grid area has a definite block-size, that is, once
+// aGridFrame's rows are resolved during intrinsic inline-sizing.
+//
+// The row sizes only reach such an item through:
+//  * Baseline alignment in the inline axis, which measures the item with its
+//    grid area as containing block (see InitializeItemBaselines).
+//  * The block-axis percentage basis that nsLayoutUtils::IntrinsicForAxis
+//    derives from the item's block-size properties for its children, where an
+//    'auto' block-size is replaced by 'stretch' if the item stretches in that
+//    axis (see ContentContribution). It is indefinite whatever the row sizes
+//    are if that block-size behaves as 'auto', or if neither it nor the min
+//    and max block-sizes depend on the grid area. The item's descendants then
+//    get the same percentage basis as before the rows were resolved, so their
+//    contributions, and the item's IntrinsicISizesCache entries, stay the
+//    same. Items without NS_FRAME_DESCENDANT_INTRINSIC_ISIZE_DEPENDS_ON_BSIZE
+//    don't depend on that percentage basis at all.
+static bool ItemISizeContributionMayDependOnRowSizes(
+    const nsGridContainerFrame* aGridFrame, const GridItemInfo& aItem) {
+  const nsIFrame* const child = aItem.mFrame;
+  const nsStylePosition* const pos = child->StylePosition();
+  auto selfAlignment =
+      pos->UsedSelfAlignment(LogicalAxis::Inline, aGridFrame->Style());
+  selfAlignment &= ~StyleAlignFlags::FLAG_BITS;
+  if (selfAlignment == StyleAlignFlags::BASELINE ||
+      selfAlignment == StyleAlignFlags::LAST_BASELINE) {
+    return true;
+  }
+  if (!child->HasAnyStateBits(
+          NS_FRAME_DESCENDANT_INTRINSIC_ISIZE_DEPENDS_ON_BSIZE)) {
+    return false;
+  }
+  if (!child->IsBlockContainer()) {
+    // The item's children share its containing block, i.e. its grid area.
+    return true;
+  }
+  const WritingMode wm = child->GetWritingMode();
+  const auto anchorResolutionParams = AnchorPosResolutionParams::From(child);
+  const auto bSize = pos->BSize(wm, anchorResolutionParams);
+  if (bSize->IsAuto()) {
+    return aGridFrame->GridItemShouldStretch(child, LogicalAxis::Block);
+  }
+  if (bSize->BehavesLikeInitialValueOnBlockAxis()) {
+    return false;
+  }
+  auto dependsOnGridArea = [](const auto& aSize) {
+    return aSize->HasPercent() || aSize->BehavesLikeStretchOnBlockAxis();
+  };
+  return dependsOnGridArea(bSize) ||
+         dependsOnGridArea(pos->MinBSize(wm, anchorResolutionParams)) ||
+         dependsOnGridArea(pos->MaxBSize(wm, anchorResolutionParams));
+}
+
 nscoord nsGridContainerFrame::ComputeIntrinsicISize(
     const IntrinsicSizeInput& aInput, IntrinsicISizeType aType) {
   GRID_LOG("Compute %s isize for grid container frame %p",
@@ -10390,19 +10444,25 @@ nscoord nsGridContainerFrame::ComputeIntrinsicISize(
       // and resolving the rows here would recurse back into it.
       return false;
     }
-    if (HasAnyStateBits(NS_FRAME_DESCENDANT_INTRINSIC_ISIZE_DEPENDS_ON_BSIZE)) {
-      // We have an intrinsic size descendant depending on our bSize.
-      return true;
-    }
-    // If we have any subgrid, orthogonal item, or aspect ratio items that can
-    // transfer a block size into the inline axis, we do need to do row sizing.
+    // Whether we have an intrinsic size descendant depending on its bSize.
+    const bool hasBSizeDependentDescendant =
+        HasAnyStateBits(NS_FRAME_DESCENDANT_INTRINSIC_ISIZE_DEPENDS_ON_BSIZE);
     for (const GridItemInfo& item : gridRI.mGridItems) {
+      // If we have any subgrid, orthogonal item, or aspect ratio items that can
+      // transfer a block size into the inline axis, we do need to do row
+      // sizing.
       if (item.IsSubgrid()) {
         return true;
       }
       auto* f = item.mFrame;
       if (f->GetWritingMode().IsOrthogonalTo(gridRI.mWM) ||
           f->GetAspectRatio()) {
+        return true;
+      }
+      // Otherwise, we need it if the item can pass our row sizes down to a
+      // descendant whose intrinsic size depends on its bSize.
+      if (hasBSizeDependentDescendant &&
+          ItemISizeContributionMayDependOnRowSizes(this, item)) {
         return true;
       }
     }
