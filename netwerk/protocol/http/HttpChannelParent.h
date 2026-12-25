@@ -142,18 +142,18 @@ class HttpChannelParent final : public nsIInterfaceRequestor,
   [[nodiscard]] bool ConnectChannel(const uint32_t& registrarId);
 
   [[nodiscard]] bool DoAsyncOpen(
-      nsIURI* uri, nsIURI* originalUri, nsIURI* docUri,
-      nsIReferrerInfo* aReferrerInfo, nsIURI* topWindowUri,
-      const uint32_t& loadFlags, const RequestHeaderTuples& requestHeaders,
-      const nsCString& requestMethod, const Maybe<IPCStream>& uploadStream,
-      const bool& uploadStreamIsStreaming, const int16_t& priority,
-      const ClassOfService& classOfService, const uint8_t& redirectionLimit,
-      const uint32_t& thirdPartyFlags, const bool& doResumeAt,
-      const uint64_t& startPos, const nsCString& entityID,
-      const bool& allowSpdy, const bool& allowHttp3, const bool& allowAltSvc,
-      const bool& beConservative, const bool& bypassProxy,
-      const uint32_t& tlsFlags, const LoadInfoArgs& aLoadInfoArgs,
-      const uint32_t& aCacheKey, const uint64_t& aRequestContextID,
+      nsIURI* uri, nsIURI* docUri, nsIReferrerInfo* aReferrerInfo,
+      nsIURI* topWindowUri, const uint32_t& loadFlags,
+      const RequestHeaderTuples& requestHeaders, const nsCString& requestMethod,
+      const Maybe<IPCStream>& uploadStream, const bool& uploadStreamIsStreaming,
+      const int16_t& priority, const ClassOfService& classOfService,
+      const uint8_t& redirectionLimit, const uint32_t& thirdPartyFlags,
+      const bool& doResumeAt, const uint64_t& startPos,
+      const nsCString& entityID, const bool& allowSpdy, const bool& allowHttp3,
+      const bool& allowAltSvc, const bool& beConservative,
+      const bool& bypassProxy, const uint32_t& tlsFlags,
+      const LoadInfoArgs& aLoadInfoArgs, const uint32_t& aCacheKey,
+      const uint64_t& aRequestContextID,
       const Maybe<CorsPreflightArgs>& aCorsPreflightArgs,
       const uint32_t& aInitialRwin, const bool& aBlockAuthPrompt,
       const bool& aAllowStaleCacheContent,
@@ -318,6 +318,11 @@ class HttpChannelParent final : public nsIInterfaceRequestor,
   uint8_t mCacheNeedFlowControlInitialized : 1;
   uint8_t mNeedFlowControl : 1;
   uint8_t mSuspendedForFlowControl : 1;
+
+  // Set if the child may not see the body of the response.
+  uint8_t mWithholdBody : 1;
+  // Set if the child may read the original body from the cache.
+  uint8_t mMayReadCacheEntry : 1;
 
   // Defaults to false. Is set to true at the begining of OnStartRequest.
   // Used to ensure methods can't be called before OnStartRequest.

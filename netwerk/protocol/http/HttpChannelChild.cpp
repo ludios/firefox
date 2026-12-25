@@ -2678,7 +2678,6 @@ nsresult HttpChannelChild::ContinueAsyncOpen() {
   // No access to HttpChannelOpenArgs members, but they each have a
   // function with the struct name that returns a ref.
   openArgs.uri() = mURI;
-  openArgs.original() = mOriginalURI;
   openArgs.doc() = mDocumentURI;
   openArgs.loadFlags() = mLoadFlags;
   openArgs.requestHeaders() = mClientSetRequestHeaders;

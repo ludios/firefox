@@ -361,10 +361,6 @@ struct CorsPreflightArgs
 struct HttpChannelOpenArgs
 {
   nullable nsIURI             uri;
-  // - TODO: bug 571161: unclear if any HTTP channel clients ever
-  // set originalURI != uri (about:credits?); also not clear if
-  // chrome channel would ever need to know.  Get rid of next arg?
-  nullable nsIURI             original;
   nullable nsIURI             doc;
   nullable nsIReferrerInfo    referrerInfo;
   nullable nsIURI             topWindowURI;

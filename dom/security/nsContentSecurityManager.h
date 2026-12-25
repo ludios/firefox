@@ -11,6 +11,7 @@
 #include "nsIContentSecurityManager.h"
 #include "nsILoadInfo.h"
 
+class nsIHttpChannel;
 class nsILoadInfo;
 class nsIStreamListener;
 
@@ -71,6 +72,15 @@ class nsContentSecurityManager : public nsIContentSecurityManager,
 
   static mozilla::dom::RequestMode SecurityModeToRequestMode(
       uint32_t aSecurityMode);
+
+  // These two are for requests that a content process opened in the parent.
+  // The content process makes the same checks, but could be compromised. They
+  // don't rely on anything that it said about the request but the principals,
+  // which must have been validated.
+  static void UpdateTaintingForChild(nsILoadInfo* aLoadInfo, nsIURI* aURI);
+  // Whether it may get the body of the response. For opaque responses, it is up
+  // to opaque response blocking.
+  static bool ChildMayReadResponse(nsIHttpChannel* aChannel);
 
   static void GetSerializedOrigin(nsIPrincipal* aOrigin,
                                   nsIPrincipal* aResourceOrigin,

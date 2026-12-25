@@ -1558,6 +1558,94 @@ nsContentSecurityManager::AsyncOnChannelRedirect(
   return NS_OK;
 }
 
+static bool HasBeenCrossOriginTo(nsIPrincipal* aPrincipal,
+                                 nsILoadInfo* aLoadInfo, nsIURI* aURI) {
+  if (NS_FAILED(aPrincipal->CheckMayLoad(aURI, false))) {
+    return true;
+  }
+  for (nsIRedirectHistoryEntry* entry : aLoadInfo->RedirectChain()) {
+    nsCOMPtr<nsIPrincipal> principal;
+    entry->GetPrincipal(getter_AddRefs(principal));
+    nsCOMPtr<nsIURI> uri = principal ? principal->GetURI() : nullptr;
+    if (!uri || NS_FAILED(aPrincipal->CheckMayLoad(uri, false))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* static */
+void nsContentSecurityManager::UpdateTaintingForChild(nsILoadInfo* aLoadInfo,
+                                                      nsIURI* aURI) {
+  MOZ_ASSERT(XRE_IsParentProcess());
+  nsCOMPtr<nsIPrincipal> loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
+  if (!loadingPrincipal ||
+      aLoadInfo->TriggeringPrincipal()->IsSystemPrincipal() ||
+      !HasBeenCrossOriginTo(loadingPrincipal, aLoadInfo, aURI)) {
+    return;
+  }
+  aLoadInfo->MaybeIncreaseTainting(
+      aLoadInfo->GetSecurityMode() ==
+              nsILoadInfo::SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT
+          ? LoadTainting::CORS
+          : LoadTainting::Opaque);
+}
+
+/* static */
+bool nsContentSecurityManager::ChildMayReadResponse(nsIHttpChannel* aChannel) {
+  MOZ_ASSERT(XRE_IsParentProcess());
+  nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+  if (!loadInfo->GetLoadingPrincipal() ||
+      loadInfo->TriggeringPrincipal()->IsSystemPrincipal() ||
+      loadInfo->GetServiceWorkerTaintingSynthesized()) {
+    return true;
+  }
+
+  nsSecurityFlags mode = loadInfo->GetSecurityMode();
+  if (mode == nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT ||
+      mode == nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL) {
+    return true;
+  }
+
+  bool isCORS = mode == nsILoadInfo::SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT;
+  nsCOMPtr<nsIPrincipal> principal =
+      isCORS ? DeterminePrincipalForCORSChecks(loadInfo)
+             : loadInfo->GetLoadingPrincipal();
+  nsCOMPtr<nsIURI> uri;
+  aChannel->GetURI(getter_AddRefs(uri));
+  if (!HasBeenCrossOriginTo(principal, loadInfo, uri)) {
+    return true;
+  }
+  if (!isCORS) {
+    return false;
+  }
+
+  nsAutoCString allowOrigin;
+  (void)aChannel->GetResponseHeader("Access-Control-Allow-Origin"_ns,
+                                    allowOrigin);
+  nsLoadFlags loadFlags = nsIRequest::LOAD_NORMAL;
+  aChannel->GetLoadFlags(&loadFlags);
+  bool withCredentials = !(loadFlags & nsIRequest::LOAD_ANONYMOUS);
+  if (allowOrigin.EqualsLiteral("*")) {
+    return !withCredentials;
+  }
+
+  // After a redirect the origin may be null, for which a site can only allow
+  // everyone.
+  nsAutoCString origin;
+  principal->GetWebExposedOriginSerialization(origin);
+  if (!allowOrigin.Equals(origin) && !allowOrigin.EqualsLiteral("null")) {
+    return false;
+  }
+  if (withCredentials) {
+    nsAutoCString allowCredentials;
+    (void)aChannel->GetResponseHeader("Access-Control-Allow-Credentials"_ns,
+                                      allowCredentials);
+    return allowCredentials.EqualsLiteral("true");
+  }
+  return true;
+}
+
 static void AddLoadFlags(nsIRequest* aRequest, nsLoadFlags aNewFlags) {
   nsLoadFlags flags;
   aRequest->GetLoadFlags(&flags);

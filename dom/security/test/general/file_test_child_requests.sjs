@@ -1,0 +1,22 @@
+/* Any copyright is dedicated to the Public Domain.
+ * http://creativecommons.org/publicdomain/zero/1.0/ */
+
+function handleRequest(request, response) {
+  const [allowed, argument] = request.queryString.split("&");
+  response.setHeader(
+    "Cache-Control",
+    argument === "cache" ? "max-age=1000" : "no-store"
+  );
+  if (allowed === "page") {
+    response.setHeader("Content-Type", "text/html");
+    response.write("<!DOCTYPE html>");
+    return;
+  }
+  if (allowed) {
+    response.setHeader("Access-Control-Allow-Origin", allowed);
+    response.setHeader("Access-Control-Allow-Credentials", "true");
+  }
+  response.setHeader("Content-Type", "application/json");
+  response.setHeader("X-Content-Type-Options", "nosniff");
+  response.write(`"secret"`);
+}

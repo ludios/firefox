@@ -42,6 +42,7 @@
 #include "mozilla/net/NeckoParent.h"
 #include "mozilla/net/RedirectChannelRegistrar.h"
 #include "nsCORSListenerProxy.h"
+#include "nsContentSecurityManager.h"
 #include "nsDebug.h"
 #include "nsHttpHandler.h"
 #include "nsIAuthPrompt.h"
@@ -114,6 +115,8 @@ HttpChannelParent::HttpChannelParent(dom::BrowserParent* iframeEmbedding,
       mCacheNeedFlowControlInitialized(false),
       mNeedFlowControl(true),
       mSuspendedForFlowControl(false),
+      mWithholdBody(false),
+      mMayReadCacheEntry(false),
       mAfterOnStartRequestBegun(false) {
   LOG(("Creating HttpChannelParent [this=%p]\n", this));
 
@@ -159,17 +162,17 @@ bool HttpChannelParent::Init(const HttpChannelCreationArgs& aArgs) {
     case HttpChannelCreationArgs::THttpChannelOpenArgs: {
       const HttpChannelOpenArgs& a = aArgs.get_HttpChannelOpenArgs();
       return DoAsyncOpen(
-          a.uri(), a.original(), a.doc(), a.referrerInfo(), a.topWindowURI(),
-          a.loadFlags(), a.requestHeaders(), a.requestMethod(),
-          a.uploadStream(), a.uploadStreamIsStreaming(), a.priority(),
-          a.classOfService(), a.redirectionLimit(), a.thirdPartyFlags(),
-          a.resumeAt(), a.startPos(), a.entityID(), a.allowSpdy(),
-          a.allowHttp3(), a.allowAltSvc(), a.beConservative(), a.bypassProxy(),
-          a.tlsFlags(), a.loadInfo(), a.cacheKey(), a.requestContextID(),
-          a.preflightArgs(), a.initialRwin(), a.blockAuthPrompt(),
-          a.allowStaleCacheContent(), a.preferCacheLoadOverBypass(),
-          a.contentTypeHint(), a.requestMode(), a.redirectMode(), a.channelId(),
-          a.contentWindowId(), a.preferredAlternativeTypes(), a.browserId(),
+          a.uri(), a.doc(), a.referrerInfo(), a.topWindowURI(), a.loadFlags(),
+          a.requestHeaders(), a.requestMethod(), a.uploadStream(),
+          a.uploadStreamIsStreaming(), a.priority(), a.classOfService(),
+          a.redirectionLimit(), a.thirdPartyFlags(), a.resumeAt(), a.startPos(),
+          a.entityID(), a.allowSpdy(), a.allowHttp3(), a.allowAltSvc(),
+          a.beConservative(), a.bypassProxy(), a.tlsFlags(), a.loadInfo(),
+          a.cacheKey(), a.requestContextID(), a.preflightArgs(),
+          a.initialRwin(), a.blockAuthPrompt(), a.allowStaleCacheContent(),
+          a.preferCacheLoadOverBypass(), a.contentTypeHint(), a.requestMode(),
+          a.redirectMode(), a.channelId(), a.contentWindowId(),
+          a.preferredAlternativeTypes(), a.browserId(),
           a.launchServiceWorkerStart(), a.launchServiceWorkerEnd(),
           a.dispatchFetchEventStart(), a.dispatchFetchEventEnd(),
           a.handleFetchEventStart(), a.handleFetchEventEnd(),
@@ -411,18 +414,17 @@ void HttpChannelParent::InvokeEarlyHintPreloader(
 }
 
 bool HttpChannelParent::DoAsyncOpen(
-    nsIURI* aURI, nsIURI* aOriginalURI, nsIURI* aDocURI,
-    nsIReferrerInfo* aReferrerInfo, nsIURI* aTopWindowURI,
-    const uint32_t& aLoadFlags, const RequestHeaderTuples& requestHeaders,
-    const nsCString& requestMethod, const Maybe<IPCStream>& uploadStream,
-    const bool& uploadStreamIsStreaming, const int16_t& priority,
-    const ClassOfService& classOfService, const uint8_t& redirectionLimit,
-    const uint32_t& thirdPartyFlags, const bool& doResumeAt,
-    const uint64_t& startPos, const nsCString& entityID, const bool& allowSpdy,
-    const bool& allowHttp3, const bool& allowAltSvc, const bool& beConservative,
-    const bool& bypassProxy, const uint32_t& tlsFlags,
-    const LoadInfoArgs& aLoadInfoArgs, const uint32_t& aCacheKey,
-    const uint64_t& aRequestContextID,
+    nsIURI* aURI, nsIURI* aDocURI, nsIReferrerInfo* aReferrerInfo,
+    nsIURI* aTopWindowURI, const uint32_t& aLoadFlags,
+    const RequestHeaderTuples& requestHeaders, const nsCString& requestMethod,
+    const Maybe<IPCStream>& uploadStream, const bool& uploadStreamIsStreaming,
+    const int16_t& priority, const ClassOfService& classOfService,
+    const uint8_t& redirectionLimit, const uint32_t& thirdPartyFlags,
+    const bool& doResumeAt, const uint64_t& startPos, const nsCString& entityID,
+    const bool& allowSpdy, const bool& allowHttp3, const bool& allowAltSvc,
+    const bool& beConservative, const bool& bypassProxy,
+    const uint32_t& tlsFlags, const LoadInfoArgs& aLoadInfoArgs,
+    const uint32_t& aCacheKey, const uint64_t& aRequestContextID,
     const Maybe<CorsPreflightArgs>& aCorsPreflightArgs,
     const uint32_t& aInitialRwin, const bool& aBlockAuthPrompt,
     const bool& aAllowStaleCacheContent, const bool& aPreferCacheLoadOverBypass,
@@ -490,6 +492,11 @@ bool HttpChannelParent::DoAsyncOpen(
     return false;
   }
 
+  // An HTTP channel is always for its own URL. Without this, the child could
+  // have the response treated as one of its own site.
+  loadInfo->SetResultPrincipalURI(nullptr);
+  nsContentSecurityManager::UpdateTaintingForChild(loadInfo, aURI);
+
   LOG(("HttpChannelParent RecvAsyncOpen [this=%p uri=%s, gid=%" PRIu64
        " browserid=%" PRIx64 "]\n",
        this, aURI->GetSpecOrDefault().get(), aChannelId, aBrowserId));
@@ -513,6 +520,9 @@ bool HttpChannelParent::DoAsyncOpen(
       (extType == ExtContentPolicy::TYPE_DOCUMENT ||
        extType == ExtContentPolicy::TYPE_SUBDOCUMENT ||
        extType == ExtContentPolicy::TYPE_OBJECT ||
+       extType == ExtContentPolicy::TYPE_WEBSOCKET ||
+       extType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD ||
+       extType == ExtContentPolicy::TYPE_WEB_IDENTITY ||
        (aLoadFlags & (nsIChannel::LOAD_DOCUMENT_URI |
                       nsIRequest::LOAD_DOCUMENT_NEEDS_COOKIE |
                       nsIRequest::LOAD_HTML_OBJECT_DATA)))) {
@@ -532,7 +542,13 @@ bool HttpChannelParent::DoAsyncOpen(
   }
 
   // Set attributes needed to create a FetchEvent from this channel.
-  httpChannel->SetRequestMode(aRequestMode);
+  // Cross-Origin-Resource-Policy only applies to no-cors requests, so don't let
+  // the child say that such a request is another one.
+  httpChannel->SetRequestMode(
+      nsContentSecurityManager::SecurityModeToRequestMode(
+          loadInfo->GetSecurityMode()) == RequestMode::No_cors
+          ? RequestMode::No_cors
+          : aRequestMode);
   httpChannel->SetRedirectMode(aRedirectMode);
 
   // Set the channelId allocated in child to the parent instance
@@ -549,10 +565,6 @@ bool HttpChannelParent::DoAsyncOpen(
   }
 
   if (doResumeAt) httpChannel->ResumeAt(startPos, entityID);
-
-  if (aOriginalURI) {
-    httpChannel->SetOriginalURI(aOriginalURI);
-  }
 
   if (aDocURI) {
     httpChannel->SetDocumentURI(aDocURI);
@@ -1200,6 +1212,10 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
              "HttpChannelParent getting OnStartRequest from a different "
              "HttpBaseChannel instance");*/
 
+  nsCOMPtr<nsILoadInfo> loadInfo = chan->LoadInfo();
+  mWithholdBody = chan->ChannelBlockedByOpaqueResponse() ||
+                  !nsContentSecurityManager::ChildMayReadResponse(chan);
+
   HttpChannelOnStartRequestArgs args;
 
   // Send down any cookies which are relevant to this URL if we are performing a
@@ -1285,7 +1301,8 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
 
   (void)chan->GetProxyType(&args.proxyType());
 
-  nsCOMPtr<nsILoadInfo> loadInfo = chan->LoadInfo();
+  mMayReadCacheEntry =
+      !mWithholdBody && loadInfo->GetTainting() != LoadTainting::Opaque;
   mozilla::ipc::LoadInfoToParentLoadInfoForwarder(loadInfo,
                                                   &args.loadInfoForwarder());
   if (mEarlyHintPreloaderId) {
@@ -1354,7 +1371,7 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
   nsCOMPtr<nsIInputStream> altDataStream;
   nsCOMPtr<nsICacheInfoChannel> cacheChannel =
       do_QueryInterface(static_cast<nsIChannel*>(mChannel.get()));
-  if (cacheChannel) {
+  if (cacheChannel && !mWithholdBody) {
     for (const auto& pref : cacheChannel->PreferredAlternativeDataTypes()) {
       if (pref.type() == args.altDataType() &&
           pref.deliverAltData() ==
@@ -1529,6 +1546,12 @@ HttpChannelParent::OnDataAvailable(nsIRequest* aRequest,
        this, aRequest, aOffset, aCount));
   MOZ_ASSERT(NS_IsMainThread());
 
+  if (mWithholdBody) {
+    uint32_t read;
+    return aInputStream->ReadSegments(NS_DiscardSegment, nullptr, aCount,
+                                      &read);
+  }
+
   nsresult channelStatus = NS_OK;
   mChannel->GetStatus(&channelStatus);
 
@@ -1649,7 +1672,7 @@ mozilla::ipc::IPCResult HttpChannelParent::RecvOpenOriginalCacheInputStream() {
     return IPC_OK();
   }
   Maybe<IPCStream> ipcStream;
-  if (mCacheEntry) {
+  if (mCacheEntry && mMayReadCacheEntry) {
     nsCOMPtr<nsIInputStream> inputStream;
     nsresult rv = mCacheEntry->OpenInputStream(0, getter_AddRefs(inputStream));
     if (NS_SUCCEEDED(rv)) {
