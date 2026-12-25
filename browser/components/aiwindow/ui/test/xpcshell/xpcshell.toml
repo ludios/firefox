@@ -11,6 +11,8 @@ run-if = [
 
 ["test_AITabDelete.js"]
 
+["test_AITabParent.js"]
+
 ["test_AITabStore.js"]
 
 ["test_AITabUtils.js"]

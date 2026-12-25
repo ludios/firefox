@@ -64,6 +64,7 @@ const lazy = XPCOMUtils.declareLazy({
   AIWINDOW_URL:
     "moz-src:///browser/components/aiwindow/ui/modules/AIWindow.sys.mjs",
   AITab: "moz-src:///browser/components/aiwindow/models/aitab/AITab.sys.mjs",
+  E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   captureThumbnail:
     "moz-src:///browser/components/aiwindow/models/HistoryThumbnails.sys.mjs",
   getImageUrls:
@@ -190,6 +191,15 @@ export class AITabParent extends JSWindowActorParent {
   }
 
   async receiveMessage({ data, name }) {
+    // Any process can claim to show about:smartpage, but it only runs in this
+    // one.
+    if (
+      !this.#isAITabDocument &&
+      this.manager.remoteType != lazy.E10SUtils.PRIVILEGEDABOUT_REMOTE_TYPE
+    ) {
+      return null;
+    }
+
     switch (name) {
       case "AITab:GetPage":
         this.#initialPageLoad ??= this.#handleGetPage().finally(() => {
