@@ -101,28 +101,29 @@ nsresult CacheFileContextEvictor::AddContext(
 
   MOZ_ASSERT(CacheFileIOManager::IsOnIOThread());
 
+  // If we want to delete everything, let's not bother with any currently
+  // running narrower cleanups for the same pinning state.
+  const bool evictAll =
+      !aLoadContextInfo && aOrigin.IsEmpty() && aBaseDomain.IsEmpty();
+
   CacheFileContextEvictorEntry* entry = nullptr;
-  if (aLoadContextInfo) {
-    for (uint32_t i = 0; i < mEntries.Length(); ++i) {
-      if (mEntries[i]->mInfo && mEntries[i]->mInfo->Equals(aLoadContextInfo) &&
-          mEntries[i]->mPinned == aPinned &&
-          (mEntries[i]->mOrigin.Equals(aOrigin) ||
-           mEntries[i]->mBaseDomain.Equals(aBaseDomain))) {
-        entry = mEntries[i].get();
-        break;
-      }
+  for (uint32_t i = mEntries.Length(); i > 0;) {
+    --i;
+    const auto& pending = mEntries[i];
+    if (pending->mPinned != aPinned) {
+      continue;
     }
-  } else {
-    // Not providing load context info means we want to delete everything,
-    // so let's not bother with any currently running context cleanups
-    // for the same pinning state.
-    for (uint32_t i = mEntries.Length(); i > 0;) {
-      --i;
-      if (mEntries[i]->mInfo && mEntries[i]->mPinned == aPinned) {
-        RemoveEvictInfoFromDisk(mEntries[i]->mInfo, mEntries[i]->mPinned,
-                                mEntries[i]->mOrigin, mEntries[i]->mBaseDomain);
-        mEntries.RemoveElementAt(i);
-      }
+
+    const bool sameInfo = pending->mInfo && aLoadContextInfo
+                              ? pending->mInfo->Equals(aLoadContextInfo)
+                              : !pending->mInfo && !aLoadContextInfo;
+    if (sameInfo && pending->mOrigin == aOrigin &&
+        pending->mBaseDomain == aBaseDomain) {
+      entry = pending.get();
+    } else if (evictAll) {
+      RemoveEvictInfoFromDisk(pending->mInfo, pending->mPinned,
+                              pending->mOrigin, pending->mBaseDomain);
+      mEntries.RemoveElementAt(i);
     }
   }
 
@@ -208,6 +209,53 @@ void CacheFileContextEvictor::CacheIndexStateChanged() {
   }
 }
 
+// Whether aEvictorEntry covers a cache entry with this context and URL, as far
+// as its origin or base domain is concerned.
+static bool MatchesOriginOrBaseDomain(
+    const CacheFileContextEvictorEntry& aEvictorEntry,
+    nsILoadContextInfo* aInfo, const nsACString& aSpec) {
+  if (aEvictorEntry.mOrigin.IsEmpty() && aEvictorEntry.mBaseDomain.IsEmpty()) {
+    return true;
+  }
+
+  nsCOMPtr<nsIURI> uri;
+  if (NS_FAILED(NS_NewURI(getter_AddRefs(uri), aSpec))) {
+    return false;
+  }
+
+  if (!aEvictorEntry.mOrigin.IsEmpty()) {
+    nsAutoString origin;
+    return NS_SUCCEEDED(
+               nsContentUtils::GetWebExposedOriginSerialization(uri, origin)) &&
+           origin == aEvictorEntry.mOrigin;
+  }
+
+  nsAutoCString host;
+  if (NS_FAILED(uri->GetHost(host)) || host.IsEmpty()) {
+    return false;
+  }
+
+  nsCOMPtr<nsIEffectiveTLDService> tldService =
+      mozilla::components::EffectiveTLD::Service();
+  bool hasRootDomain = false;
+  if (!tldService || NS_FAILED(tldService->HasRootDomain(
+                         host, NS_ConvertUTF16toUTF8(aEvictorEntry.mBaseDomain),
+                         &hasRootDomain))) {
+    return false;
+  }
+  if (hasRootDomain) {
+    return true;
+  }
+
+  // If the entry's URI does not match, also check the partitionKey to also
+  // clear cache entries partitioned under the base domain.
+  dom::PartitionKeyPatternDictionary partitionKeyPattern;
+  partitionKeyPattern.mBaseDomain.Construct(aEvictorEntry.mBaseDomain);
+  OriginAttributesPattern originAttributesPattern;
+  originAttributesPattern.mPartitionKeyPattern.Construct(partitionKeyPattern);
+  return originAttributesPattern.Matches(*aInfo->OriginAttributesPtr());
+}
+
 void CacheFileContextEvictor::WasEvicted(const nsACString& aKey, nsIFile* aFile,
                                          bool* aEvictedAsPinned,
                                          bool* aEvictedAsNonPinned) {
@@ -219,7 +267,9 @@ void CacheFileContextEvictor::WasEvicted(const nsACString& aKey, nsIFile* aFile,
 
   MOZ_ASSERT(CacheFileIOManager::IsOnIOThread());
 
-  nsCOMPtr<nsILoadContextInfo> info = CacheFileUtils::ParseKey(aKey);
+  nsAutoCString uriSpec;
+  nsCOMPtr<nsILoadContextInfo> info =
+      CacheFileUtils::ParseKey(aKey, nullptr, &uriSpec);
   MOZ_ASSERT(info);
   if (!info) {
     LOG(("CacheFileContextEvictor::WasEvicted() - Cannot parse key!"));
@@ -230,6 +280,10 @@ void CacheFileContextEvictor::WasEvicted(const nsACString& aKey, nsIFile* aFile,
     const auto& entry = mEntries[i];
 
     if (entry->mInfo && !info->Equals(entry->mInfo)) {
+      continue;
+    }
+
+    if (!MatchesOriginOrBaseDomain(*entry, info, uriSpec)) {
       continue;
     }
 
@@ -592,10 +646,6 @@ void CacheFileContextEvictor::EvictEntries() {
     return;
   }
 
-  nsCOMPtr<nsIEffectiveTLDService> tldService =
-      mozilla::components::EffectiveTLD::Service();
-  MOZ_ASSERT(tldService);
-
   while (true) {
     if (CacheObserver::ShuttingDown()) {
       LOG(
@@ -707,91 +757,12 @@ void CacheFileContextEvictor::EvictEntries() {
       RefPtr<nsILoadContextInfo> info =
           CacheFileUtils::ParseKey(metadata->GetKey(), nullptr, &uriSpec);
       MOZ_ASSERT(info);
-      if (!info) {
-        continue;
-      }
-
-      // Create URI from spec
-      nsCOMPtr<nsIURI> uri;
-      rv = NS_NewURI(getter_AddRefs(uri), uriSpec);
-      if (NS_FAILED(rv)) {
+      if (!info || !MatchesOriginOrBaseDomain(*mEntries[0], info, uriSpec)) {
         LOG(
             ("CacheFileContextEvictor::EvictEntries() - Skipping entry since "
-             "NS_NewURI failed"));
+             "the origin or base domain doesn't match [spec=%s]",
+             uriSpec.get()));
         continue;
-      }
-
-      if (!mEntries[0]->mBaseDomain.IsEmpty()) {
-        if (!tldService) {
-          LOG(
-              ("CacheFileContextEvictor::EvictEntries() - Failed to get TLD "
-               "service, skipping entry"));
-          continue;
-        }
-
-        // 1. Check base domain match of the uri
-        nsAutoCString host;
-        rv = uri->GetHost(host);
-        if (NS_FAILED(rv) || host.IsEmpty()) {
-          LOG(
-              ("CacheFileContextEvictor::EvictEntries() - Failed to get host, "
-               "skipping entry"));
-          continue;
-        }
-
-        nsAutoCString baseDomainUTF8 =
-            NS_ConvertUTF16toUTF8(mEntries[0]->mBaseDomain);
-        bool hasRootDomain = false;
-        rv = tldService->HasRootDomain(host, baseDomainUTF8, &hasRootDomain);
-        if (NS_FAILED(rv)) {
-          LOG(
-              ("CacheFileContextEvictor::EvictEntries() - Failed to check root "
-               "domain, skipping entry"));
-          continue;
-        }
-
-        if (!hasRootDomain) {
-          MOZ_ASSERT(info && info->OriginAttributesPtr());
-
-          // 2. If the entry's URI does not match, also check the partitionKey
-          //    to also clear cache entries partitioned under base domain.
-          dom::PartitionKeyPatternDictionary partitionKeyPattern;
-          partitionKeyPattern.mBaseDomain.Construct(mEntries[0]->mBaseDomain);
-          OriginAttributesPattern originAttributesPattern;
-          originAttributesPattern.mPartitionKeyPattern.Construct(
-              partitionKeyPattern);
-
-          if (!originAttributesPattern.Matches(*info->OriginAttributesPtr())) {
-            LOG(
-                ("CacheFileContextEvictor::EvictEntries() - Skipping entry "
-                 "since "
-                 "base domain does not match"));
-            continue;
-          }
-        }
-
-        LOG(
-            ("CacheFileContextEvictor::EvictEntries() - Entry matches base "
-             "domain [spec=%s, baseDomain=%s]",
-             uriSpec.get(), baseDomainUTF8.get()));
-      } else {
-        // Check origin match
-        nsAutoString urlOrigin;
-        rv = nsContentUtils::GetWebExposedOriginSerialization(uri, urlOrigin);
-        if (NS_FAILED(rv)) {
-          LOG(
-              ("CacheFileContextEvictor::EvictEntries() - Skipping entry since "
-               "We failed to extract an origin"));
-          continue;
-        }
-
-        if (!urlOrigin.Equals(mEntries[0]->mOrigin)) {
-          LOG(
-              ("CacheFileContextEvictor::EvictEntries() - Skipping entry since "
-               "origin "
-               "doesn't match"));
-          continue;
-        }
       }
     }
 

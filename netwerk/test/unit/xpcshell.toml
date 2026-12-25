@@ -527,6 +527,8 @@ prefs = ["browser.cache.disk.encryption.enabled=true"]
 
 ["test_cache2-46-output-stream-outlives-entry.js"]
 
+["test_cache2-47-clear-several-context-evictor.js"]
+
 ["test_cache2_clear_with_principal.js"]
 
 ["test_cache2_clear_with_usercontext_oa.js"]
