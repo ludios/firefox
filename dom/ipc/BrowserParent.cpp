@@ -1318,6 +1318,18 @@ BrowserParent::AllocPSessionStoreParent() {
   return do_AddRef(new SessionStoreParent(mBrowsingContext, sessionStore));
 }
 
+// NOTE: Keep the AllowSystem condition in sync with the similar check in
+// DocumentLoadListener::TriggerRedirectToRealChannel.
+static EnumSet<ValidatePrincipalOptions> DocumentPrincipalOptions() {
+  EnumSet<ValidatePrincipalOptions> options;
+  if (StaticPrefs::
+          dom_ipc_validatePrincipal_testing_allowContentSystemDocuments() &&
+      xpc::IsInAutomation()) {
+    options += ValidatePrincipalOptions::AllowSystemIfLoaded;
+  }
+  return options;
+}
+
 IPCResult BrowserParent::RecvNewWindowGlobal(
     ManagedEndpoint<PWindowGlobalParent>&& aEndpoint,
     const WindowGlobalInit& aInit) {
@@ -1360,15 +1372,8 @@ IPCResult BrowserParent::RecvNewWindowGlobal(
 
   // Ensure we never load a document with a content principal in
   // the wrong type of webIsolated process
-  // NOTE: Keep the AllowSystem condition in sync with the similar check in
-  // DocumentLoadListener::TriggerRedirectToRealChannel.
-  EnumSet<ValidatePrincipalOptions> validationOptions = {};
-  if (StaticPrefs::
-          dom_ipc_validatePrincipal_testing_allowContentSystemDocuments() &&
-      xpc::IsInAutomation()) {
-    validationOptions += ValidatePrincipalOptions::AllowSystemIfLoaded;
-  }
-  if (!Manager()->ValidatePrincipal(aInit.principal(), validationOptions)) {
+  if (!Manager()->ValidatePrincipal(aInit.principal(),
+                                    DocumentPrincipalOptions())) {
     return ContentParent::PrincipalValidationIpcFail(aInit.principal(), this,
                                                      __func__);
   }
@@ -3060,6 +3065,18 @@ mozilla::ipc::IPCResult BrowserParent::RecvOnLocationChange(
       return IPC_FAIL(this,
                       "Unexpected WebProgressLocationChangeData for non "
                       "toplevel webProgress");
+    }
+
+    // The frontend loads and stores things on behalf of these principals.
+    for (const auto& principal :
+         {aLocationChangeData->contentPrincipal(),
+          aLocationChangeData->contentPartitionedPrincipal()}) {
+      if (!Manager()->ValidatePrincipal(
+              principal, DocumentPrincipalOptions() +
+                             ValidatePrincipalOptions::AllowNullPtr)) {
+        return ContentParent::PrincipalValidationIpcFail(principal, this,
+                                                         __func__);
+      }
     }
 
     if (browser) {
