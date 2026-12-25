@@ -2842,7 +2842,14 @@ tab-group {
     margin: 0;
   }
 
-  #navigator-toolbox:not(:hover) &:not([highlight])::part(scrollbutton-down) {
+  /* With a descendant combinator, all tabs would be checked each time that the
+     pointer enters or leaves the toolbox. */
+  #navigator-toolbox:not(:hover)
+    > #TabsToolbar
+    > .toolbar-items
+    > #TabsToolbar-customization-target
+    > #tabbrowser-tabs
+    > &:not([highlight])::part(scrollbutton-down) {
     --arrowscrollbox-scrollicon-transition: 1s background-color ease-out;
   }
 
