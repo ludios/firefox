@@ -913,7 +913,13 @@ bool WebRenderBridgeParent::UpdateResources(
         break;
       }
       case OpUpdateResource::TOpAddRawFont: {
-        if (!ReadRawFont(cmd.get_OpAddRawFont(), reader, aUpdates)) {
+        const auto& op = cmd.get_OpAddRawFont();
+        if (!MatchesNamespace(op.key())) {
+          MOZ_ASSERT_UNREACHABLE("Stale font key (add raw)!");
+          break;
+        }
+
+        if (!ReadRawFont(op, reader, aUpdates)) {
           success = false;
         }
         break;
