@@ -1175,7 +1175,9 @@ let ShellServiceInternal = {
     // https://specifications.freedesktop.org/desktop-entry/latest/exec-variables
     // (\x60 = backtick, \x24 = dollar sign, \x22 = double quote, and
     // \x5c = backslash; escaped to avoid messing with syntax highlighting)
-    const escapeArg = arg => arg.replaceAll(/[\x60\x24\x22\x5c]/g, "\\$&");
+    // A percent sign starts a field code, for example %c for the name.
+    const escapeArg = arg =>
+      arg.replaceAll(/[\x60\x24\x22\x5c]/g, "\\$&").replaceAll("%", "%%");
 
     ini.setString(
       "Desktop Entry",

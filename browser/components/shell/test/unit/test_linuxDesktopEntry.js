@@ -247,14 +247,14 @@ add_task(async function test_exec() {
   await ShellService.createLinuxDesktopEntry(
     "content.b",
     "Exec Test",
-    ["abc", "$d$e$f", "gh\\i", "jk lm", '"nopq"'],
+    ["abc", "$d$e$f", "gh\\i", "jk lm", '"nopq"', "/a%20b/%c"],
     ""
   );
   let ini = await parseINI(path);
 
   Assert.equal(
     ini.getString("Desktop Entry", "Exec"),
-    `"/executable" "abc" "\\$d\\$e\\$f" "gh\\\\i" "jk lm" "\\"nopq\\""`,
+    `"/executable" "abc" "\\$d\\$e\\$f" "gh\\\\i" "jk lm" "\\"nopq\\"" "/a%%20b/%%c"`,
     "Arguments are escaped as expected"
   );
 
