@@ -179,6 +179,10 @@ async function clientFromURL(url) {
         `clientFromURL, host '${host}' is not a loopback address`
       );
     }
+    // Anything else than a number may change the host of the WebSocket URL.
+    if (!/^\d+$/.test(port)) {
+      throw new Error(`clientFromURL, invalid port '${port}'`);
+    }
     transport = await DevToolsClient.socketConnect({ host, port, webSocket });
   } else {
     // Setup a server if we don't have one already running

@@ -72,3 +72,39 @@ add_task(async function () {
 
   await removeTab(targetTab);
 });
+
+add_task(async function test_urls_not_used_by_about_debugging() {
+  await pushPref("devtools.allow-about-toolbox-url", false);
+  // This would allow to debug tabs of this Firefox without any prompt
+  await pushPref("devtools.aboutdebugging.local-tab-debugging", true);
+  await pushPref("devtools.chrome.enabled", false);
+
+  const thisFirefox = "this-firefox-this-firefox";
+  for (const params of [
+    { type: "worker", id: "foo", host: "localhost", port: 1 },
+    { type: "tab", id: 1, host: "localhost", port: 1, ws: 1 },
+    { type: "extension", id: "foo", remoteId: thisFirefox },
+  ]) {
+    info(`Check that ${JSON.stringify(params)} shows the onboarding page`);
+    const { document, tab } = await openAboutToolbox(params);
+    ok(
+      await waitFor(() => document.querySelector(".qa-onboarding-page button")),
+      "The onboarding page is displayed"
+    );
+    await removeTab(tab);
+  }
+
+  info("Check that the main process can't be debugged with the remoteId");
+  const { document, tab } = await openAboutToolbox({
+    type: "process",
+    remoteId: thisFirefox,
+  });
+  const errorPage = await waitFor(() =>
+    document.querySelector(".qa-error-page")
+  );
+  ok(
+    errorPage.textContent.includes("without chrome.devtools.enabled pref"),
+    "The error page is displayed"
+  );
+  await removeTab(tab);
+});

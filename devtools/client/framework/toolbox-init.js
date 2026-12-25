@@ -152,20 +152,34 @@ async function initToolbox(url, host, bypassPrefCheck = false) {
   const {
     Toolbox,
   } = require("resource://devtools/client/framework/toolbox.js");
+  const {
+    remoteClientManager,
+  } = require("resource://devtools/client/shared/remote-debugging/remote-client-manager.js");
+  const {
+    CONNECTION_TYPES,
+  } = require("resource://devtools/client/shared/remote-debugging/constants.js");
 
   // Specify the default tool to open
   const tool = url.searchParams.get("tool");
   const type = url.searchParams.get("type");
   const remoteId = url.searchParams.get("remoteId");
+  const port = url.searchParams.get("port");
 
   try {
+    // about:debugging also registers the client of "This Firefox" in remoteClientManager,
+    // but debugs local targets without any `remoteId`.
+    const isRemoteRuntime =
+      remoteId &&
+      remoteClientManager.getConnectionTypeByRemoteId(remoteId) !=
+        CONNECTION_TYPES.THIS_FIREFOX;
+
     // Prevent opening "Browser toolbox"-like toolboxes when devtools.chrome.enabled is false,
     // which is the default value, unless you are on local builds.
     // But still accept opening multiprocess browser toolbox from about:debugging when remote debugging
     // Fenix without having to toggle that pref.
     if (
       type === "process" &&
-      !remoteId &&
+      !isRemoteRuntime &&
       !Services.prefs.getBoolPref("devtools.chrome.enabled")
     ) {
       showErrorPage(
@@ -197,24 +211,25 @@ async function initToolbox(url, host, bypassPrefCheck = false) {
     //
     // Ignore these checks when bypassPrefCheck is set to true by the OnboardingPage
     // and the user explicitely allowed to open the toolbox.
+    //
+    // about:debugging never opens a toolbox with a `port`, so always ask for these.
+    const isAllowedLocalType =
+      !port &&
+      (type == "worker" ||
+        (type == "tab" &&
+          Services.prefs.getBoolPref(
+            "devtools.aboutdebugging.local-tab-debugging",
+            false
+          )) ||
+        (type == "process" &&
+          Services.prefs.getBoolPref(
+            "devtools.aboutdebugging.process-debugging",
+            false
+          )));
     if (
-      type != "worker" &&
-      !remoteId &&
+      !isAllowedLocalType &&
+      !isRemoteRuntime &&
       !Services.prefs.getBoolPref("devtools.allow-about-toolbox-url", false) &&
-      !(
-        type == "tab" &&
-        Services.prefs.getBoolPref(
-          "devtools.aboutdebugging.local-tab-debugging",
-          false
-        )
-      ) &&
-      !(
-        type == "process" &&
-        Services.prefs.getBoolPref(
-          "devtools.aboutdebugging.process-debugging",
-          false
-        )
-      ) &&
       !bypassPrefCheck
     ) {
       showOnboardingPage(host.contentDocument);

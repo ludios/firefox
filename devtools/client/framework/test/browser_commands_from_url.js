@@ -74,6 +74,7 @@ add_task(async function () {
   await testRemoteTCP();
   await testRemoteWebSocket();
   await testNonLoopbackHosts();
+  await testInvalidPorts();
 
   gBrowser.removeCurrentTab();
 });
@@ -107,6 +108,22 @@ async function testNonLoopbackHosts() {
     "The connection is attempted rather than refused by the host check"
   );
   await SpecialPowers.popPrefEnv();
+}
+
+async function testInvalidPorts() {
+  // The WebSocket URL is built out of the host and port
+  for (const port of ["1@192.0.2.1:6000", "1/foo", "-1", "1.5", "a", " 1"]) {
+    for (const ws of ["", "&ws=true"]) {
+      info(`Test that an invalid port is rejected: '${port}' ${ws}`);
+      const query = `host=localhost&port=${encodeURIComponent(port)}${ws}`;
+      await Assert.rejects(
+        commandsFromURL(new URL(`https://foo?type=process&${query}`)),
+        new RegExp(
+          `^Error: clientFromURL, invalid port '${RegExp.escape(port)}'$`
+        )
+      );
+    }
+  }
 }
 
 async function setupDevToolsServer(webSocket) {
