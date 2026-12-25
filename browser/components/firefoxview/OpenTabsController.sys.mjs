@@ -34,10 +34,12 @@ export class OpenTabsController {
    *
    * @param {MozTabbrowserTab[]} tab
    *   Tab to fetch container info on.
+   * @param {object | null} containerObj
+   *   The tab's container.
    * @returns {Array[]}
    *  Array of named tab indicators
    */
-  #getIndicatorsForTab(tab) {
+  #getIndicatorsForTab(tab, containerObj) {
     const url = tab.linkedBrowser?.currentURI?.spec || "";
     let tabIndicators = [];
     let hasAttention =
@@ -48,7 +50,7 @@ export class OpenTabsController {
     if (tab.pinned) {
       tabIndicators.push("pinned");
     }
-    if (this.#getContainerObj(tab)) {
+    if (containerObj) {
       tabIndicators.push("container");
     }
     if (hasAttention) {
@@ -136,10 +138,13 @@ export class OpenTabsController {
    */
   getTabListItems(tabs, isRecentBrowsing) {
     let filtered = tabs?.filter(tab => !tab.closing && !tab.hidden);
+    let containers = new Map();
 
     return filtered.map(tab => {
-      let tabIndicators = this.#getIndicatorsForTab(tab);
-      let containerObj = this.#getContainerObj(tab);
+      let containerObj = containers.getOrInsertComputed(tab.userContextId, () =>
+        this.#getContainerObj(tab)
+      );
+      let tabIndicators = this.#getIndicatorsForTab(tab, containerObj);
       const url = tab?.linkedBrowser?.currentURI?.spec || "";
       return {
         containerObj,
