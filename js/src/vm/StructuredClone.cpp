@@ -374,6 +374,11 @@ struct SCOutput {
   template <class T>
   [[nodiscard]] bool writeArray(const T* p, size_t nelems);
 
+  // Same as writePair() and writeArray(), but does a single append.
+  static constexpr size_t MaxShortStringLength = 56;
+  [[nodiscard]] bool writeShortString(uint32_t tag, uint32_t data,
+                                      const Latin1Char* chars, size_t length);
+
   void setCallbacks(const JSStructuredCloneCallbacks* callbacks, void* closure,
                     OwnTransferablePolicy policy) {
     buf.setCallbacks(callbacks, closure, policy);
@@ -431,6 +436,11 @@ class SCInput {
 
   template <class T>
   [[nodiscard]] bool readArray(T* p, size_t nelems);
+
+  // If the next item in the input is |str|, skips it and returns true. Might
+  // not recognize a string that has two-byte characters or that isn't
+  // contiguous in the input.
+  [[nodiscard]] bool skipString(JSLinearString* str);
 
   bool reportTruncated() {
     JS_ReportErrorNumberASCII(cx, GetErrorMessage, nullptr,
@@ -510,6 +520,8 @@ struct JSStructuredCloneReader {
   [[nodiscard]] bool readMapField(Handle<MapObject*> mapObj, HandleValue key);
 
   [[nodiscard]] bool readObjectField(HandleObject obj, HandleValue key);
+
+  SharedShape* readPredictedKey(PlainObject* obj);
 
   [[nodiscard]] bool startReadUnchecked(MutableHandleValue vp,
                                         ShouldAtomizeStrings atomizeStrings,
@@ -649,6 +661,7 @@ struct JSStructuredCloneWriter {
   bool startObject(HandleObject obj, bool* backref);
   bool writePrimitive(HandleValue v);
   bool startWrite(HandleValue v);
+  bool writeNativeProperties(Handle<NativeObject*> obj);
   bool traverseObject(HandleObject obj, ESClass cls);
   bool traverseMap(HandleObject obj);
   bool traverseSet(HandleObject obj);
@@ -947,6 +960,28 @@ bool SCInput::readArray(T* p, size_t nelems) {
   return true;
 }
 
+bool SCInput::skipString(JSLinearString* str) {
+  if (!str->hasLatin1Chars()) {
+    return false;
+  }
+
+  size_t length = str->length();
+  size_t size = sizeof(uint64_t) + length + ComputePadding(length);
+  if (!point.mIter.HasRoomFor(size)) {
+    return false;
+  }
+
+  uint64_t header = PairToUInt64(SCTAG_STRING, length | StringLatin1Flag);
+  if (NativeEndian::swapFromLittleEndian(point.peek()) != header) {
+    return false;
+  }
+
+  JS::AutoCheckCannotGC nogc;
+  const char* chars = point.mIter.Data() + sizeof(uint64_t);
+  return memcmp(chars, str->latin1Chars(nogc), length) == 0 &&
+         point.advance(size);
+}
+
 bool SCInput::readBytes(void* p, size_t nbytes) {
   return readArray(static_cast<uint8_t*>(p), nbytes);
 }
@@ -1014,6 +1049,20 @@ bool SCOutput::writeArray(const T* p, size_t nelems) {
   static constexpr char zeroes[sizeof(uint64_t)] = {};
   const size_t padbytes = ComputePadding(nbytes);
   return padbytes == 0 || appendUnpadded(zeroes, padbytes);
+}
+
+bool SCOutput::writeShortString(uint32_t tag, uint32_t data,
+                                const Latin1Char* chars, size_t length) {
+  MOZ_ASSERT(length <= MaxShortStringLength);
+  char bytes[sizeof(uint64_t) + MaxShortStringLength];
+  size_t size = sizeof(uint64_t) + length + ComputePadding(length);
+
+  // Zero the last word first, for the padding.
+  memset(bytes + size - sizeof(uint64_t), 0, sizeof(uint64_t));
+  uint64_t header = NativeEndian::swapToLittleEndian(PairToUInt64(tag, data));
+  memcpy(bytes, &header, sizeof(header));
+  memcpy(bytes + sizeof(header), chars, length);
+  return appendUnpadded(bytes, size);
 }
 
 bool SCOutput::writeBytes(const void* p, size_t nbytes) {
@@ -1305,6 +1354,12 @@ bool JSStructuredCloneWriter::writeString(uint32_t tag, JSString* str) {
   bool isLatin1 = linear->hasLatin1Chars();
   uint32_t lengthAndBits = length | (isLatin1 ? StringLatin1Flag : 0) |
                            (useBuffer ? StringBufferFlag : 0);
+  if (isLatin1 && !useBuffer && length <= SCOutput::MaxShortStringLength) {
+    JS::AutoCheckCannotGC nogc;
+    return out.writeShortString(tag, lengthAndBits, linear->latin1Chars(nogc),
+                                length);
+  }
+
   if (!out.writePair(tag, lengthAndBits)) {
     return false;
   }
@@ -2429,6 +2484,46 @@ bool JSStructuredCloneWriter::transferOwnership() {
   return true;
 }
 
+// Writes the remaining properties of a plain object or array, up to and
+// including the first that has an object as its value, because what's in that
+// object comes next. Leaves everything that could run script to write().
+bool JSStructuredCloneWriter::writeNativeProperties(Handle<NativeObject*> obj) {
+  RootedValue key(context());
+  RootedValue val(context());
+
+  while (counts.back()) {
+    PropertyKey id = objectEntries.back();
+    if (id.isInt()) {
+      if (!obj->containsDenseElement(id.toInt())) {
+        return true;
+      }
+      val = obj->getDenseElement(id.toInt());
+    } else {
+      mozilla::Maybe<PropertyInfo> prop = obj->lookup(context(), id);
+      if (prop.isNothing() || !prop->isDataProperty()) {
+        return true;
+      }
+      val = obj->getSlot(prop->slot());
+    }
+
+    objectEntries.popBack();
+    counts.back()--;
+    checkStack();
+
+    key = IdToValue(id);
+    if (!writePrimitive(key)) {
+      return false;
+    }
+    if (val.isObject()) {
+      return startWrite(val);
+    }
+    if (!writePrimitive(val)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 bool JSStructuredCloneWriter::write(HandleValue v) {
   if (!startWrite(v)) {
     return false;
@@ -2446,6 +2541,17 @@ bool JSStructuredCloneWriter::write(HandleValue v) {
   while (!counts.empty()) {
     obj = &objs.back().toObject();
     context()->check(obj);
+
+    if (obj->is<PlainObject>() || obj->is<ArrayObject>()) {
+      size_t depth = objs.length();
+      if (!writeNativeProperties(obj.as<NativeObject>())) {
+        return false;
+      }
+      if (objs.length() != depth) {
+        continue;
+      }
+    }
+
     if (counts.back()) {
       counts.back()--;
 
@@ -4019,6 +4125,26 @@ bool JSStructuredCloneReader::readMapField(Handle<MapObject*> mapObj,
   return mapObj->set(context(), key, val);
 }
 
+// If the next key in the input is the property that the previous object of
+// |obj|'s shape got next, skips the key and returns the shape with that
+// property. So of many similar objects, only the first few have to look up
+// their keys in the table of atoms, and check that they're unique.
+SharedShape* JSStructuredCloneReader::readPredictedKey(PlainObject* obj) {
+  ShapeCachePtr cache = obj->shape()->cache();
+  if (!cache.isSingleShapeForAdd() || Watchtower::watchesPropertyAdd(obj)) {
+    return nullptr;
+  }
+
+  SharedShape* newShape = cache.toSingleShapeForAdd();
+  PropertyInfoWithKey prop = newShape->lastProperty();
+  if (!prop.key().isAtom() ||
+      prop.flags() != PropertyFlags::defaultDataPropFlags ||
+      !in.skipString(prop.key().toAtom())) {
+    return nullptr;
+  }
+  return newShape;
+}
+
 // Read a value and treat as a key,value pair. Interpret as a plain property
 // value.
 bool JSStructuredCloneReader::readObjectField(HandleObject obj,
@@ -4109,6 +4235,26 @@ bool JSStructuredCloneReader::read(MutableHandleValue vp, size_t nbytes) {
         objState.popBack();
       }
       continue;
+    }
+
+    if (obj->is<PlainObject>()) {
+      Handle<PlainObject*> plainObj = obj.as<PlainObject>();
+      Rooted<SharedShape*> newShape(context(), readPredictedKey(plainObj));
+      if (newShape) {
+        RootedValue val(context());
+        if (!startRead(&val)) {
+          return false;
+        }
+        uint32_t slot = newShape->lastProperty().slot();
+        // startRead() can call the embedding's callbacks, but they don't get
+        // |plainObj|, so it still has the same properties.
+        MOZ_RELEASE_ASSERT(plainObj->slotSpan() == slot);
+        if (!plainObj->setShapeAndAddNewSlot(context(), newShape, slot)) {
+          return false;
+        }
+        plainObj->initSlot(slot, val);
+        continue;
+      }
     }
 
     // Remember the index of the current top of the state stack, which will
