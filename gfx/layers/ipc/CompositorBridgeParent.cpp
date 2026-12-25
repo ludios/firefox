@@ -354,6 +354,7 @@ void CompositorBridgeParent::StopAndClearResources() {
         if (lts->mWrBridge) {
           indirectBridgeParents.emplace_back(lts->mWrBridge.forget());
         }
+        lts->mContentCompositorBridgeParent = nullptr;
         lts->mParent = nullptr;
       });
     }
