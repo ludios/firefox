@@ -1,0 +1,69 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Decode a frame after a broken one while the stream is still open</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+const HEADER = [
+  0x47, 0x49, 0x46, 0x38, 0x39, 0x61, // GIF89a
+  2, 0, 2, 0, 0x91, 0, 0, // 2x2 pixels, 4 colors
+  0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255,
+];
+const TRAILER = 0x3b;
+
+function frame(lzwData) {
+  return [
+    0x21, 0xf9, 4, 0, 10, 0, 0, 0, // graphic control extension
+    0x2c, 0, 0, 0, 0, 2, 0, 2, 0, 0, // image descriptor
+    2, lzwData.length, ...lzwData, 0,
+  ];
+}
+
+const GOOD_FRAME = frame([0x04, 0x00, 0x05]);
+// The end code comes before the first pixel.
+const BAD_FRAME = frame([0x2c]);
+
+add_task(async function test_bad_frame_in_open_stream() {
+  let controller;
+  const decoder = new ImageDecoder({
+    data: new ReadableStream({
+      start(c) {
+        controller = c;
+      },
+    }),
+    type: "image/gif",
+  });
+  controller.enqueue(
+    new Uint8Array([...HEADER, ...GOOD_FRAME, ...BAD_FRAME, ...GOOD_FRAME])
+  );
+
+  await decoder.tracks.ready;
+  await SimpleTest.promiseWaitForCondition(
+    () => decoder.tracks[0].frameCount == 3,
+    "All three frames should be counted"
+  );
+
+  const lastFrame = decoder.decode({ frameIndex: 2 }).then(
+    () => "decoded",
+    e => e.name
+  );
+  // The decoder hands out the broken frame as far as it got, and stops there.
+  const { image } = await decoder.decode({ frameIndex: 1 });
+  is(image.codedWidth, 2, "The broken frame should have its size");
+  image.close();
+
+  controller.enqueue(new Uint8Array([TRAILER]));
+  controller.close();
+  is(
+    await lastFrame,
+    "InvalidStateError",
+    "The frame after the broken one should be refused"
+  );
+  decoder.close();
+});
+</script>
+</body>
+</html>

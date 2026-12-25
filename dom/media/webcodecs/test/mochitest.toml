@@ -42,6 +42,9 @@ run-if = [
   "os != 'android' && mda_gpu",
 ]
 
+["test_imageDecoder_badFrameInOpenStream.html"]
+scheme = "https"
+
 ["test_imageDecoder_crossCompartment.html"]
 scheme = "https"
 
