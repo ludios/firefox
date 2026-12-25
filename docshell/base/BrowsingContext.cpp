@@ -3390,10 +3390,7 @@ void BrowsingContext::DidSet(FieldIndex<IDX_GVInaudibleAutoplayRequestStatus>) {
 
 bool BrowsingContext::CanSet(FieldIndex<IDX_ControlsDocumentPiP>, bool,
                              ContentParent* aSource) {
-  const bool setByOwner =
-      aSource ? Canonical()->IsOwnedByProcess(aSource->ChildID())
-              : IsInProcess();
-  return IsContent() && setByOwner;
+  return IsContent() && CheckOnlyOwningProcessCanSet(aSource);
 }
 
 void BrowsingContext::DidSet(FieldIndex<IDX_ControlsDocumentPiP>,
@@ -4056,6 +4053,39 @@ bool BrowsingContext::CheckOnlyEmbedderCanSet(ContentParent* aSource) {
     return Canonical()->IsEmbeddedInProcess(childId);
   }
   return mEmbeddedByThisProcess;
+}
+
+bool BrowsingContext::CheckOnlyOwningProcessCanSet(ContentParent* aSource) {
+  return aSource ? Canonical()->IsOwnedByProcess(aSource->ChildID())
+                 : IsInProcess();
+}
+
+auto BrowsingContext::CanSetSandboxFlags(uint32_t aOldFlags, uint32_t aNewFlags,
+                                         ContentParent* aSource)
+    -> CanSetResult {
+  if (CheckOnlyParentProcessCanSet(aSource) ||
+      CheckOnlyEmbedderCanSet(aSource)) {
+    return CanSetResult::Allow;
+  }
+
+  const bool onlyAddsFlags = !(aOldFlags & ~aNewFlags);
+  return IsTop() && onlyAddsFlags && CheckOnlyOwningProcessCanSet(aSource)
+             ? CanSetResult::Allow
+             : CanSetResult::Revert;
+}
+
+auto BrowsingContext::CanSet(FieldIndex<IDX_OnePermittedSandboxedNavigatorId>,
+                             const uint64_t& /*aValue*/, ContentParent* aSource)
+    -> CanSetResult {
+  if (CheckOnlyParentProcessCanSet(aSource)) {
+    return CanSetResult::Allow;
+  }
+
+  // Only the opener sets this, right after it has created the toplevel context.
+  return IsTop() && !GetOnePermittedSandboxedNavigatorId() &&
+                 CheckOnlyOwningProcessCanSet(aSource)
+             ? CanSetResult::Allow
+             : CanSetResult::Revert;
 }
 
 auto BrowsingContext::CanSet(FieldIndex<IDX_CurrentInnerWindowId>,

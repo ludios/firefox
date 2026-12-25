@@ -137,7 +137,7 @@ struct EmbedderColorSchemes {
   /* Current opener for the BrowsingContext. Weak reference */                 \
   FIELD(OpenerId, uint64_t, {.mCanSet = CanSet::Custom})                       \
   FIELD(OnePermittedSandboxedNavigatorId, uint64_t,                            \
-        {.mCanSet = CanSet::Unrestricted})                                     \
+        {.mCanSet = CanSet::Custom})                                           \
   FIELD(CurrentInnerWindowId, uint64_t, {.mCanSet = CanSet::Custom})           \
   FIELD(HadOriginalOpener, bool, {.mCanSet = CanSet::Unrestricted})            \
   /* Was this window created by a webpage through window.open or an anchor     \
@@ -167,10 +167,10 @@ struct EmbedderColorSchemes {
   FIELD(ShouldDelayMediaFromStart, bool,                                       \
         {.mTopOnly = true, .mCanSet = CanSet::Unrestricted})                   \
   /* See nsSandboxFlags.h for the possible flags. */                           \
-  FIELD(SandboxFlags, uint32_t, {.mCanSet = CanSet::Unrestricted})             \
+  FIELD(SandboxFlags, uint32_t, {.mCanSet = CanSet::Custom})                   \
   /* The value of SandboxFlags when the BrowsingContext is first created.      \
    * Used for sandboxing the initial about:blank document. */                  \
-  FIELD(InitialSandboxFlags, uint32_t, {.mCanSet = CanSet::Unrestricted})      \
+  FIELD(InitialSandboxFlags, uint32_t, {.mCanSet = CanSet::Custom})            \
   /* A non-zero unique identifier for the browser element that is hosting      \
    * this                                                                      \
    * BrowsingContext tree. Every BrowsingContext in the element's tree will    \
@@ -1403,6 +1403,17 @@ class BrowsingContext : public nsILoadContext,
   bool CanSet(FieldIndex<IDX_OpenerPolicy>,
               nsILoadInfo::CrossOriginOpenerPolicy, ContentParent*);
 
+  CanSetResult CanSet(FieldIndex<IDX_OnePermittedSandboxedNavigatorId>,
+                      const uint64_t& aValue, ContentParent* aSource);
+  CanSetResult CanSet(FieldIndex<IDX_SandboxFlags>, const uint32_t& aFlags,
+                      ContentParent* aSource) {
+    return CanSetSandboxFlags(GetSandboxFlags(), aFlags, aSource);
+  }
+  CanSetResult CanSet(FieldIndex<IDX_InitialSandboxFlags>,
+                      const uint32_t& aFlags, ContentParent* aSource) {
+    return CanSetSandboxFlags(GetInitialSandboxFlags(), aFlags, aSource);
+  }
+
   void DidSet(FieldIndex<IDX_InRDMPane>, bool aOldValue);
   void DidSet(FieldIndex<IDX_HasOrientationOverride>, bool aOldValue);
   MOZ_CAN_RUN_SCRIPT_BOUNDARY void DidSet(FieldIndex<IDX_ForceDesktopViewport>,
@@ -1541,9 +1552,17 @@ class BrowsingContext : public nsILoadContext,
   // to WindowContext or be settable only by the parent process.
   CanSetResult LegacyRevertIfNotOwningOrParentProcess(ContentParent* aSource);
 
+  // The embedder decides about the sandbox flags. The owning process of a
+  // toplevel context can only add flags: window.open() in a sandboxed document
+  // does so.
+  CanSetResult CanSetSandboxFlags(uint32_t aOldFlags, uint32_t aNewFlags,
+                                  ContentParent* aSource);
+
   // True if the process attempting to set field is the same as the embedder's
   // process.
   bool CheckOnlyEmbedderCanSet(ContentParent* aSource);
+
+  bool CheckOnlyOwningProcessCanSet(ContentParent* aSource);
 
   bool CheckOnlyParentProcessCanSet(ContentParent* aSource) {
     return XRE_IsParentProcess() && !aSource;

@@ -114,6 +114,9 @@ https_first_disabled = true
 ["browser_browsingContext-02.js"]
 https_first_disabled = true
 
+["browser_browsingContext-canSet.js"]
+skip-if = ["!fission"]
+
 ["browser_browsingContext-embedder.js"]
 
 ["browser_browsingContext-getAllBrowsingContextsInSubtree.js"]
