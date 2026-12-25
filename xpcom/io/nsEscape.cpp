@@ -642,7 +642,13 @@ nsresult NS_UnescapeURL(const char* aStr, int32_t aLen, uint32_t aFlags,
   const char* end = aStr + len;
 
   for (const char* p = aStr; p < end; ++p) {
-    if (*p == HEX_ESCAPE && p + 2 < end) {
+    if (*p != HEX_ESCAPE) {
+      p = static_cast<const char*>(memchr(p, HEX_ESCAPE, end - p));
+      if (!p) {
+        break;
+      }
+    }
+    if (p + 2 < end) {
       unsigned char c1 = *((unsigned char*)p + 1);
       unsigned char c2 = *((unsigned char*)p + 2);
       unsigned char u = (UNHEX(c1) << 4) + UNHEX(c2);
