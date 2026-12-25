@@ -251,6 +251,9 @@ class SheetLoadData final
   // The quirks mode of the loader at the time the load was triggered.
   const nsCompatibility mCompatMode;
 
+  // The embedder policy of the document at the time the load was triggered.
+  const nsILoadInfo::CrossOriginEmbedderPolicy mEmbedderPolicy;
+
   // The start timestamp for the load, or the timestamp where this load is
   // coalesced into an existing load.
   TimeStamp mLoadStart;

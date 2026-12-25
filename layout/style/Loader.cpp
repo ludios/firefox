@@ -145,7 +145,8 @@ SheetLoadDataHashKey::SheetLoadDataHashKey(const css::SheetLoadData& aLoadData)
       mOrigin(aLoadData.mSheet->GetOrigin()),
       mCompatMode(aLoadData.mCompatMode),
       mIsLinkRelPreloadOrEarlyHint(aLoadData.IsLinkRelPreloadOrEarlyHint()),
-      mLoadedAsImage(aLoadData.mLoadedAsImage) {
+      mLoadedAsImage(aLoadData.mLoadedAsImage),
+      mEmbedderPolicy(aLoadData.mEmbedderPolicy) {
   MOZ_COUNT_CTOR(SheetLoadDataHashKey);
   MOZ_ASSERT(mURI);
   MOZ_ASSERT(mLoaderPrincipal);
@@ -190,6 +191,11 @@ bool SheetLoadDataHashKey::KeyEquals(const SheetLoadDataHashKey& aKey) const {
 
   if (mLoadedAsImage != aKey.mLoadedAsImage) {
     LOG((" > Loaded as image mismatch\n"));
+    return false;
+  }
+
+  if (mEmbedderPolicy != aKey.mEmbedderPolicy) {
+    LOG((" > Embedder policy mismatch\n"));
     return false;
   }
 
@@ -252,6 +258,13 @@ static NotNull<const Encoding*> GetFallbackEncoding(
   return UTF_8_ENCODING;
 }
 
+static nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicy(
+    const Loader& aLoader) {
+  const auto* doc = aLoader.GetDocument();
+  return doc ? doc->GetEmbedderPolicyForLoads()
+             : nsILoadInfo::EMBEDDER_POLICY_NULL;
+}
+
 /********************************
  * SheetLoadData implementation *
  ********************************/
@@ -300,6 +313,7 @@ SheetLoadData::SheetLoadData(
       mFetchPriority{aFetchPriority},
       mGuessedEncoding(GetFallbackEncoding(*aLoader, aOwningNode, nullptr)),
       mCompatMode(aLoader->CompatMode(aPreloadKind)),
+      mEmbedderPolicy(GetEmbedderPolicy(*aLoader)),
       mNetworkMetadata(std::move(aNetworkMetadata)) {
   MOZ_ASSERT(!aOwningNode || dom::LinkStyle::FromNode(*aOwningNode),
              "Must implement LinkStyle");
@@ -348,6 +362,7 @@ SheetLoadData::SheetLoadData(
       mGuessedEncoding(GetFallbackEncoding(
           *aLoader, nullptr, aParentData ? aParentData->mEncoding : nullptr)),
       mCompatMode(aLoader->CompatMode(mPreloadKind)),
+      mEmbedderPolicy(GetEmbedderPolicy(*aLoader)),
       mNetworkMetadata(std::move(aNetworkMetadata)) {
   MOZ_ASSERT(mLoader, "Must have a loader!");
   MOZ_ASSERT(mTriggeringPrincipal);
@@ -398,6 +413,7 @@ SheetLoadData::SheetLoadData(
       mGuessedEncoding(
           GetFallbackEncoding(*aLoader, nullptr, aPreloadEncoding)),
       mCompatMode(aLoader->CompatMode(aPreloadKind)),
+      mEmbedderPolicy(GetEmbedderPolicy(*aLoader)),
       mNetworkMetadata(std::move(aNetworkMetadata)) {
   MOZ_ASSERT(mTriggeringPrincipal);
   MOZ_ASSERT(mLoader, "Must have a loader!");
@@ -1007,7 +1023,8 @@ Loader::CreateSheet(nsIURI* aURI, nsIContent* aLinkingContent,
                                                  aPreloadOrParentDataEncoding),
                              aCORSMode, aOrigin, CompatMode(aPreloadKind),
                              mDocument && mDocument->IsBeingUsedAsImage(),
-                             aPreloadKind, sriMetadata);
+                             GetEmbedderPolicy(*this), aPreloadKind,
+                             sriMetadata);
     auto cacheResult = mSheets->Lookup(*this, key, aSyncLoad);
     if (cacheResult.mState != CachedSubResourceState::Miss) {
       SheetState sheetState = SheetState::Complete;

@@ -38,7 +38,8 @@ ImageCacheKey::ImageCacheKey(nsIURI* aURI, CORSMode aCORSMode,
       mLoaderPrincipal(GetLoaderPrincipal(aDocument)),
       mPartitionPrincipal(GetPartitionPrincipal(aDocument)),
       mCORSMode(aCORSMode),
-      mAppType(GetAppType(aDocument)) {
+      mAppType(GetAppType(aDocument)),
+      mEmbedderPolicy(GetEmbedderPolicy(aDocument)) {
   MOZ_ASSERT(mLoaderPrincipal);
   MOZ_ASSERT(mPartitionPrincipal);
 }
@@ -60,6 +61,10 @@ bool ImageCacheKey::operator==(const ImageCacheKey& aOther) const {
   }
   // Don't share the image cache between two different appTypes
   if (mAppType != aOther.mAppType) {
+    return false;
+  }
+
+  if (mEmbedderPolicy != aOther.mEmbedderPolicy) {
     return false;
   }
 
@@ -113,6 +118,13 @@ nsIDocShell::AppType ImageCacheKey::GetAppType(Document* aDocument) {
     return docShell->GetAppType();
   }
   return nsIDocShell::APP_TYPE_UNKNOWN;
+}
+
+/* static */
+nsILoadInfo::CrossOriginEmbedderPolicy ImageCacheKey::GetEmbedderPolicy(
+    Document* aDocument) {
+  return aDocument ? aDocument->GetEmbedderPolicyForLoads()
+                   : nsILoadInfo::EMBEDDER_POLICY_NULL;
 }
 
 }  // namespace image

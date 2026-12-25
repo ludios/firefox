@@ -13,6 +13,7 @@
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/Maybe.h"
 #include "nsIDocShell.h"
+#include "nsILoadInfo.h"
 
 class nsIURI;
 
@@ -61,6 +62,11 @@ class ImageCacheKey final {
   // image is allowed to load. The specific AppType is fetched by this method.
   static nsIDocShell::AppType GetAppType(dom::Document* aDocument);
 
+  // Whether a response without a Cross-Origin-Resource-Policy header may be
+  // used depends on the embedder policy of the document.
+  static nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicy(
+      dom::Document* aDocument);
+
   void EnsureHash() const;
 
   nsCOMPtr<nsIURI> mURI;
@@ -70,6 +76,7 @@ class ImageCacheKey final {
   mutable Maybe<PLDHashNumber> mHash;
   const CORSMode mCORSMode;
   const nsIDocShell::AppType mAppType;
+  const nsILoadInfo::CrossOriginEmbedderPolicy mEmbedderPolicy;
 };
 
 }  // namespace image

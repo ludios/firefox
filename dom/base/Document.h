@@ -1218,6 +1218,10 @@ class Document : public nsINode,
     mEmbedderPolicy = aCOEP;
   }
 
+  // The embedder policy that applies to the loads this document starts. Unlike
+  // GetEmbedderPolicy(), this includes a policy inherited from the parent.
+  nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicyForLoads() const;
+
   /**
    * Get string representation of sandbox flags (null if no flags are set)
    */

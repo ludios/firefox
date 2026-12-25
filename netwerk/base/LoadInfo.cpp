@@ -282,10 +282,8 @@ LoadInfo::LoadInfo(
     // setting of parent IP address space if not availble.
 
     mInnerWindowID = aLoadingContext->OwnerDoc()->InnerWindowID();
-    RefPtr<WindowContext> ctx = WindowContext::GetById(mInnerWindowID);
-    if (ctx) {
-      mLoadingEmbedderPolicy = ctx->GetEmbedderPolicy();
-    }
+    mLoadingEmbedderPolicy =
+        aLoadingContext->OwnerDoc()->GetEmbedderPolicyForLoads();
     mDocumentHasUserInteracted =
         aLoadingContext->OwnerDoc()->UserHasInteracted();
 

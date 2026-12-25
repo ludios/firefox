@@ -4611,6 +4611,12 @@ nsresult Document::InitCOEP(nsIChannel* aChannel) {
   return NS_OK;
 }
 
+nsILoadInfo::CrossOriginEmbedderPolicy Document::GetEmbedderPolicyForLoads()
+    const {
+  WindowContext* ctx = GetWindowContext();
+  return ctx ? ctx->GetEmbedderPolicy() : nsILoadInfo::EMBEDDER_POLICY_NULL;
+}
+
 void Document::StopDocumentLoad() {
   if (mParser) {
     mParserAborted = true;

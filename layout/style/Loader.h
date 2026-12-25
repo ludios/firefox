@@ -19,6 +19,7 @@
 #include "mozilla/dom/SRIMetadata.h"
 #include "nsCompatibility.h"
 #include "nsCycleCollectionParticipant.h"
+#include "nsILoadInfo.h"
 #include "nsStringFwd.h"
 #include "nsTArray.h"
 #include "nsTObserverArray.h"
@@ -61,6 +62,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
         mCompatMode(aKey->mCompatMode),
         mIsLinkRelPreloadOrEarlyHint(aKey->mIsLinkRelPreloadOrEarlyHint),
         mLoadedAsImage(aKey->mLoadedAsImage),
+        mEmbedderPolicy(aKey->mEmbedderPolicy),
         mSRIMetadata(aKey->mSRIMetadata) {
     MOZ_COUNT_CTOR(SheetLoadDataHashKey);
   }
@@ -70,6 +72,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
                        NotNull<const Encoding*> aEncodingGuess,
                        CORSMode aCORSMode, StyleOrigin aOrigin,
                        nsCompatibility aCompatMode, bool aLoadedAsImage,
+                       nsILoadInfo::CrossOriginEmbedderPolicy aEmbedderPolicy,
                        css::StylePreloadKind aPreloadKind,
                        const dom::SRIMetadata& aSRIMetadata)
       : mURI(aURI),
@@ -82,6 +85,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
         mIsLinkRelPreloadOrEarlyHint(
             css::IsLinkRelPreloadOrEarlyHint(aPreloadKind)),
         mLoadedAsImage(aLoadedAsImage),
+        mEmbedderPolicy(aEmbedderPolicy),
         mSRIMetadata(aSRIMetadata) {
     MOZ_ASSERT(aURI);
     MOZ_ASSERT(aLoaderPrincipal);
@@ -98,6 +102,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
         mCompatMode(toMove.mCompatMode),
         mIsLinkRelPreloadOrEarlyHint(toMove.mIsLinkRelPreloadOrEarlyHint),
         mLoadedAsImage(toMove.mLoadedAsImage),
+        mEmbedderPolicy(toMove.mEmbedderPolicy),
         mSRIMetadata(std::move(toMove.mSRIMetadata)) {
     MOZ_COUNT_CTOR(SheetLoadDataHashKey);
   }
@@ -145,6 +150,9 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
   const nsCompatibility mCompatMode;
   const bool mIsLinkRelPreloadOrEarlyHint;
   const bool mLoadedAsImage;
+  // Whether a response without a Cross-Origin-Resource-Policy header may be
+  // used depends on the embedder policy of the document.
+  const nsILoadInfo::CrossOriginEmbedderPolicy mEmbedderPolicy;
   dom::SRIMetadata mSRIMetadata;
 };
 

@@ -1,0 +1,101 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cached cross-origin stylesheets and images in documents with various Cross-Origin-Embedder-Policy values</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsers.html#coep">
+<link rel="help" href="https://fetch.spec.whatwg.org/#cross-origin-resource-policy-header">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+// This document has no COEP header. For each case, it first loads a cacheable
+// cross-origin resource, which may populate in-memory caches. It then loads the
+// same URL in a same-origin iframe that has the given policy. Whether that
+// succeeds must not depend on the first load.
+
+const RESOURCES = "/html/cross-origin-embedder-policy/resources/";
+
+function styleUrl(corp) {
+  const url = new URL(RESOURCES + "corp-style.py", get_host_info().HTTPS_REMOTE_ORIGIN);
+  url.searchParams.set("token", token());
+  if (corp) {
+    url.searchParams.set("corp", corp);
+  }
+  return url;
+}
+
+function importingStyleUrl(importedUrl) {
+  const url = new URL(RESOURCES + "corp-style.py", location);
+  url.searchParams.set("import", importedUrl.href);
+  return url;
+}
+
+function imageUrl(corp) {
+  const url = new URL(RESOURCES + "corp-image.py", get_host_info().HTTPS_REMOTE_ORIGIN);
+  url.searchParams.set("token", token());
+  if (corp == "cross-origin") {
+    url.searchParams.set("corp-cross-origin", "1");
+  }
+  return url;
+}
+
+function settled(element) {
+  return new Promise(resolve => {
+    element.onload = element.onerror = resolve;
+  });
+}
+
+async function loadsStyle(doc, url) {
+  const link = doc.createElement("link");
+  link.rel = "stylesheet";
+  link.href = url;
+  const done = settled(link);
+  doc.head.append(link);
+  await done;
+  const root = doc.documentElement;
+  return doc.defaultView.getComputedStyle(root).getPropertyValue("--style-applied") == "yes";
+}
+
+async function loadsImage(doc, url) {
+  const img = doc.createElement("img");
+  const done = settled(img);
+  img.src = url;
+  doc.body.append(img);
+  await done;
+  return img.naturalWidth > 0;
+}
+
+async function createFrame(t, coep) {
+  const frame = document.createElement("iframe");
+  frame.src = `/common/blank.html?pipe=header(Cross-Origin-Embedder-Policy,${coep})`;
+  t.add_cleanup(() => frame.remove());
+  const done = settled(frame);
+  document.body.append(frame);
+  await done;
+  return frame.contentDocument;
+}
+
+const KINDS = {
+  "stylesheet": { load: loadsStyle, url: styleUrl },
+  "imported stylesheet": { load: loadsStyle, url: corp => importingStyleUrl(styleUrl(corp)) },
+  "image": { load: loadsImage, url: imageUrl },
+};
+
+for (const [kind, { load, url }] of Object.entries(KINDS)) {
+  for (const coep of ["unsafe-none", "require-corp", "credentialless"]) {
+    for (const corp of [undefined, "cross-origin"]) {
+      const expected = coep != "require-corp" || corp == "cross-origin";
+      promise_test(async t => {
+        const src = url(corp).href;
+        const first = await createFrame(t, "unsafe-none");
+        assert_true(await load(first, src), "Without an embedder policy");
+        const second = await createFrame(t, coep);
+        assert_equals(await load(second, src), expected, `With ${coep}`);
+      }, `Cached ${kind} with CORP '${corp ?? "none"}' in a ${coep} document should ` +
+         (expected ? "load" : "be blocked"));
+    }
+  }
+}
+</script>
+</body>
