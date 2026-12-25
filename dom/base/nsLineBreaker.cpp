@@ -4,10 +4,13 @@
 
 #include "nsLineBreaker.h"
 
+#include <algorithm>
+
 #include "gfxTextRun.h"  // for the gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_* values
 #include "mozilla/AutoRestore.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/ScopeExit.h"
+#include "mozilla/TextUtils.h"
 #include "mozilla/Utf16.h"
 #include "mozilla/intl/LineBreaker.h"  // for LineBreaker::ComputeBreakPositions
 #include "mozilla/intl/Locale.h"
@@ -17,6 +20,7 @@
 #include "nsHyphenator.h"
 
 using mozilla::AutoRestore;
+using mozilla::IsAsciiAlphanumeric;
 using mozilla::Span;
 using mozilla::intl::LineBreaker;
 using mozilla::intl::LineBreakRule;
@@ -81,6 +85,14 @@ static constexpr bool IsNonBreakableChar(T aChar) {
     }
   }
   return !!kNonBreakableLatin1[aChar - 0x20];
+}
+
+// Whether word-break: break-all allows breaks between all characters of a word,
+// without asking the segmenter.
+template <typename T>
+static bool BreaksEverywhereWithBreakAll(Span<const T> aWord) {
+  return std::all_of(aWord.begin(), aWord.end(),
+                     [](T aChar) { return IsAsciiAlphanumeric(aChar); });
 }
 
 nsLineBreaker::~nsLineBreaker() {
@@ -373,7 +385,9 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
                    gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NORMAL,
                    offset - wordStart);
           } else if (wordMightBeBreakable ||
-                     mWordBreak == WordBreakRule::BreakAll) {
+                     (mWordBreak == WordBreakRule::BreakAll &&
+                      !BreaksEverywhereWithBreakAll(Span<const char16_t>(
+                          aText + wordStart, offset - wordStart)))) {
             // Save current start-of-word state because ComputeBreakPositions()
             // will set it to false.
             AutoRestore<uint8_t> saveWordStartBreakState(breakState[wordStart]);
@@ -653,7 +667,9 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
                  gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NORMAL,
                  offset - wordStart);
         } else if (wordMightBeBreakable ||
-                   mWordBreak == WordBreakRule::BreakAll) {
+                   (mWordBreak == WordBreakRule::BreakAll &&
+                    !BreaksEverywhereWithBreakAll(Span<const uint8_t>(
+                        aText + wordStart, offset - wordStart)))) {
           // Save current start-of-word state because ComputeBreakPositions()
           // will set it to false.
           AutoRestore<uint8_t> saveWordStartBreakState(breakState[wordStart]);
