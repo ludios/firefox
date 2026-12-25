@@ -79,8 +79,10 @@ void FocusState::Update(LayersId aRootLayerTreeId,
 
   // To update the focus state for the entire APZCTreeManager, we need
   // to traverse the focus tree to find the current leaf which is the global
-  // focus target we can use for async keyboard scrolling
-  while (true) {
+  // focus target we can use for async keyboard scrolling. Targets sent by
+  // compromised content processes can refer to each other, so stop once every
+  // node must have been visited.
+  for (size_t i = 0; i <= mFocusTree.size(); i++) {
     auto currentNode = mFocusTree.find(mFocusLayersId);
     if (currentNode == mFocusTree.end()) {
       FS_LOG("Setting target to nil (cannot find lt=%" PRIu64 ")\n",
@@ -123,16 +125,6 @@ void FocusState::Update(LayersId aRootLayerTreeId,
       }
 
       bool operator()(const LayersId& aRefLayerId) {
-        // Guard against infinite loops
-        MOZ_ASSERT(mFocusState.mFocusLayersId != aRefLayerId);
-        if (mFocusState.mFocusLayersId == aRefLayerId) {
-          FS_LOG(
-              "Setting target to nil (bailing out of infinite loop, lt=%" PRIu64
-              ")\n",
-              mFocusState.mFocusLayersId.mId);
-          return true;
-        }
-
         FS_LOG("Looking for target in lt=%" PRIu64 "\n", aRefLayerId.mId);
 
         // The focus target is in a child layer tree
@@ -172,6 +164,10 @@ void FocusState::Update(LayersId aRootLayerTreeId,
       return;
     }
   }
+
+  FS_LOG("Setting target to nil (bailing out of infinite loop, lt=%" PRIu64
+         ")\n",
+         mFocusLayersId.mId);
 }
 
 void FocusState::RemoveFocusTarget(LayersId aLayersId) {

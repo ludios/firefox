@@ -374,6 +374,17 @@ TEST_F(APZCTreeManagerTester,
   EXPECT_GT(compositedScrollOffset.y, 0);
 }
 
+// The focus targets of two layer trees can refer to each other if a content
+// process is compromised. Updating them must not loop forever.
+TEST_F(APZCTreeManagerTester, FocusTargetsReferToEachOther) {
+  FocusTarget focusTarget;
+  focusTarget.mSequenceNumber = 1;
+  focusTarget.mData = AsVariant(LayersId{2});
+  manager->UpdateFocusState(LayersId{1}, LayersId{1}, focusTarget);
+  focusTarget.mData = AsVariant(LayersId{1});
+  manager->UpdateFocusState(LayersId{1}, LayersId{2}, focusTarget);
+}
+
 TEST_F(APZCTreeManagerGenericTesterMock,
        PanGestureWithCtrlModifier_Bug1917488) {
   // The outer layer represents the browser chrome, and has layers id 0.
