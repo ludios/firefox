@@ -1140,7 +1140,7 @@ impl PropertyDeclarationBlock {
             }
 
             // Steps 3.3 & 3.4
-            for shorthand in longhand_id.shorthands() {
+            'shorthand_loop: for shorthand in longhand_id.shorthands() {
                 // We already attempted to serialize this shorthand before.
                 if already_serialized.contains(shorthand.into()) {
                     continue;
@@ -1161,23 +1161,23 @@ impl PropertyDeclarationBlock {
                 //     that are not in already serialized and have a property
                 //     name that maps to one of the shorthand properties in
                 //     shorthands.
+                //
+                // Step 3.4.2
+                //     If all properties that map to shorthand are not present
+                //     in longhands, continue with the steps labeled shorthand
+                //     loop.
                 let longhands = {
                     // TODO(emilio): This could just index in an array if we
                     // remove pref-controlled longhands.
                     let mut ids = LonghandIdSet::new();
                     for longhand in shorthand.longhands() {
+                        if !self.contains(PropertyDeclarationId::Longhand(longhand)) {
+                            continue 'shorthand_loop;
+                        }
                         ids.insert(longhand);
                     }
                     ids
                 };
-
-                // Step 3.4.2
-                //     If all properties that map to shorthand are not present
-                //     in longhands, continue with the steps labeled shorthand
-                //     loop.
-                if !self.property_ids.contains_all_longhands(&longhands) {
-                    continue;
-                }
 
                 // Step 3.4.3:
                 //     Let current longhands be an empty array.
