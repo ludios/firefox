@@ -559,7 +559,8 @@ impl PropertyDeclarationBlock {
     ///
     /// NOTE: This is linear time in the case the property is actually in the
     /// declaration block, unless the properties are looked up in the order of
-    /// their declarations, like scripts that read a whole block do.
+    /// their declarations or in the reverse order, like scripts that read a
+    /// whole block do.
     #[inline]
     pub fn get(
         &self,
@@ -571,7 +572,10 @@ impl PropertyDeclarationBlock {
         if !self.contains(property) {
             return None;
         }
-        let start = LAST_INDEX.load(Ordering::Relaxed).min(self.len());
+        let start = LAST_INDEX
+            .load(Ordering::Relaxed)
+            .saturating_sub(1)
+            .min(self.len());
         let (before, after) = self.declarations.split_at(start);
         let is_match = |declaration: &PropertyDeclaration| declaration.id() == property;
         let index = match after.iter().position(is_match) {
