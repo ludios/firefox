@@ -22,6 +22,7 @@
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/dom/BrowserParent.h"
 #include "mozilla/dom/BrowsingContext.h"
+#include "mozilla/dom/ChromeUtils.h"
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/ContentProcessManager.h"
 #include "mozilla/dom/Document.h"
@@ -413,6 +414,27 @@ void HttpChannelParent::InvokeEarlyHintPreloader(
   }
 }
 
+// Whether to use a request header from the child. The Origin header may only
+// name an origin that the child has.
+static bool IsValidHeaderFrom(PContentParent* aContent,
+                              const RequestHeaderTuple& aHeader) {
+  if (!aHeader.mHeader.LowerCaseEqualsLiteral("origin") || aHeader.mEmpty ||
+      aHeader.mValue.EqualsLiteral("null") || ChromeUtils::IsDevToolsOpened()) {
+    return true;
+  }
+  nsCOMPtr<nsIURI> uri;
+  if (NS_FAILED(NS_NewURI(getter_AddRefs(uri), aHeader.mValue))) {
+    return false;
+  }
+  nsCOMPtr<nsIPrincipal> principal =
+      BasePrincipal::CreateContentPrincipal(uri, OriginAttributes());
+  nsAutoCString origin;
+  return principal &&
+         NS_SUCCEEDED(principal->GetWebExposedOriginSerialization(origin)) &&
+         origin == aHeader.mValue &&
+         ContentParent::Cast(aContent)->ValidatePrincipal(principal);
+}
+
 static constexpr nsLoadFlags kNavigationLoadFlags =
     nsIChannel::LOAD_DOCUMENT_URI | nsIRequest::LOAD_DOCUMENT_NEEDS_COOKIE |
     nsIRequest::LOAD_HTML_OBJECT_DATA;
@@ -496,6 +518,9 @@ bool HttpChannelParent::DoAsyncOpen(
     return false;
   }
 
+  if (!NeckoParent::IsValidLoadInfoFrom(pcp, aURI, loadInfo)) {
+    return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
+  }
   // An HTTP channel is always for its own URL. Without this, the child could
   // have the response treated as one of its own site.
   loadInfo->SetResultPrincipalURI(nullptr);
@@ -591,6 +616,9 @@ bool HttpChannelParent::DoAsyncOpen(
   }
 
   for (uint32_t i = 0; i < requestHeaders.Length(); i++) {
+    if (!IsValidHeaderFrom(pcp, requestHeaders[i])) {
+      continue;
+    }
     if (requestHeaders[i].mEmpty) {
       httpChannel->SetEmptyRequestHeader(requestHeaders[i].mHeader);
     } else {
@@ -892,6 +920,9 @@ mozilla::ipc::IPCResult HttpChannelParent::RecvRedirect2Verify(
 
     if (newHttpChannel) {
       for (uint32_t i = 0; i < changedHeaders.Length(); i++) {
+        if (!IsValidHeaderFrom(Manager()->Manager(), changedHeaders[i])) {
+          continue;
+        }
         if (changedHeaders[i].mEmpty) {
           rv = newHttpChannel->SetEmptyRequestHeader(changedHeaders[i].mHeader);
         } else {
@@ -1221,6 +1252,17 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
   nsCOMPtr<nsILoadInfo> loadInfo = chan->LoadInfo();
   mWithholdBody = chan->ChannelBlockedByOpaqueResponse() ||
                   !nsContentSecurityManager::ChildMayReadResponse(chan);
+  nsIPrincipal* loadingPrincipal = loadInfo->GetLoadingPrincipal();
+  if (!mWithholdBody && !mIPCClosed && loadingPrincipal &&
+      (loadingPrincipal->IsSystemPrincipal() ||
+       (loadInfo->TriggeringPrincipal()->IsSystemPrincipal() &&
+        !chan->IsNavigation()))) {
+    // It may have been redirected to another site.
+    nsCOMPtr<nsIURI> uri;
+    chan->GetURI(getter_AddRefs(uri));
+    mWithholdBody =
+        !NeckoParent::MayLoadWithSystemPrincipal(Manager()->Manager(), uri);
+  }
 
   HttpChannelOnStartRequestArgs args;
 

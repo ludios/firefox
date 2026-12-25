@@ -44,7 +44,9 @@ support-files = [
 
 ["browser_test_child_requests.js"]
 run-if = ["fission"]
-support-files = ["file_test_child_requests.sjs"]
+support-files = [
+  "file_test_child_requests.sjs",
+]
 
 ["browser_test_data_download.js"]
 support-files = ["file_data_download.html"]

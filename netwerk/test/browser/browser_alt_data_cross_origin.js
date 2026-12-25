@@ -66,9 +66,8 @@ async function writeAltDataTask(url, altType, altContent) {
 
 // Content-process task: like writeAltDataTask, but the channel claims
 // `forgedOrigin` as its loading and triggering principal, as a compromised
-// content process could. The document's cookie jar settings are reused so the
-// load shares a cache entry with `forgedOrigin` iframes in this document.
-async function writeForgedAltDataTask(url, altType, altContent, forgedOrigin) {
+// content process could. Returns the status of the load.
+async function loadWithForgedPrincipalTask(url, forgedOrigin) {
   const { NetUtil } = ChromeUtils.importESModule(
     "resource://gre/modules/NetUtil.sys.mjs"
   );
@@ -86,33 +85,19 @@ async function writeForgedAltDataTask(url, altType, altContent, forgedOrigin) {
   });
   chan.loadInfo.cookieJarSettings = content.document.cookieJarSettings;
 
-  const handle = await new Promise(resolve => {
+  return new Promise(resolve => {
     chan.asyncOpen({
       QueryInterface: ChromeUtils.generateQI([
         "nsIStreamListener",
         "nsIRequestObserver",
       ]),
       onStartRequest() {},
-      onDataAvailable(request, stream, offset, count) {
-        const s = Cc["@mozilla.org/scriptableinputstream;1"].createInstance(
-          Ci.nsIScriptableInputStream
-        );
-        s.init(stream);
-        s.read(count);
-      },
-      onStopRequest(request) {
-        resolve(
-          request
-            .QueryInterface(Ci.nsICacheInfoChannel)
-            .getCacheEntryWriteHandle()
-        );
+      onDataAvailable() {},
+      onStopRequest(request, status) {
+        resolve(status);
       },
     });
   });
-
-  const os = handle.openAlternativeOutputStream(altType, altContent.length);
-  os.write(altContent, altContent.length);
-  os.close();
 }
 
 // Content-process task: cache-only read of `url` preferring alt-data. Returns
@@ -224,40 +209,15 @@ add_task(async function test_cross_origin_alt_data_is_rejected() {
 });
 
 // A content process must not be able to bind alt-data to another origin by
-// claiming that origin's principal for the load that writes it.
-add_task(async function test_forged_principal_alt_data_is_rejected() {
-  const url = RESOURCE_URL + "?forged";
+// claiming that origin's principal for the load that writes it. There is no
+// such load, and so no handle to write alt-data with.
+add_task(async function test_forged_principal_is_rejected() {
   await BrowserTestUtils.withNewTab(PAGE_A, async browser => {
-    await SpecialPowers.spawn(
+    const status = await SpecialPowers.spawn(
       browser,
-      [url, ALT_TYPE, ALT_CONTENT, new URL(IFRAME_B).origin],
-      writeForgedAltDataTask
+      [RESOURCE_URL + "?forged", new URL(IFRAME_B).origin],
+      loadWithForgedPrincipalTask
     );
-
-    await SpecialPowers.spawn(browser, [IFRAME_B], async iframeUrl => {
-      const iframe = content.document.createElement("iframe");
-      const loaded = new Promise(resolve =>
-        iframe.addEventListener("load", resolve, { once: true })
-      );
-      iframe.src = iframeUrl;
-      content.document.body.appendChild(iframe);
-      await loaded;
-    });
-
-    const res = await SpecialPowers.spawn(
-      browser.browsingContext.children[0],
-      [url, ALT_TYPE],
-      readAltDataTask
-    );
-    ok(
-      Components.isSuccessCode(res.status),
-      "the read is a cache hit (LOAD_ONLY_FROM_CACHE)"
-    );
-    is(
-      res.altType,
-      "",
-      "alt-data written under a forged principal must NOT be served"
-    );
-    is(res.buffer, ORIGINAL, "the read gets the original script instead");
+    is(status, Cr.NS_ERROR_CONTENT_BLOCKED, "the load is refused");
   });
 });

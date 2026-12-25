@@ -3,8 +3,8 @@
 "use strict";
 
 // A content process makes all the checks that are tested here too. The tests
-// get around them like a compromised one, by pretending that a URL is one of its
-// own.
+// get around them like a compromised one: with a principal of another site, or
+// by pretending that a URL is one of its own.
 
 const PATH = "/browser/dom/security/test/general/file_test_child_requests.sjs";
 const OWN = `https://example.com${PATH}`;
@@ -19,13 +19,31 @@ async function load(browser, options) {
   return SpecialPowers.spawn(
     browser,
     [options],
-    async ({ url, securityFlags, pretendURL, redirectFlags, readCache }) => {
+    async ({
+      url,
+      securityFlags,
+      principalURL,
+      isSystem,
+      pretendURL,
+      redirectFlags,
+      readCache,
+    }) => {
       const { NetUtil } = ChromeUtils.importESModule(
         "resource://gre/modules/NetUtil.sys.mjs"
       );
+      let loadingPrincipal = content.document.nodePrincipal;
+      if (isSystem) {
+        loadingPrincipal = Services.scriptSecurityManager.getSystemPrincipal();
+      } else if (principalURL) {
+        loadingPrincipal =
+          Services.scriptSecurityManager.createContentPrincipal(
+            Services.io.newURI(principalURL),
+            loadingPrincipal.originAttributes
+          );
+      }
       const channel = NetUtil.newChannel({
         uri: url,
-        loadingPrincipal: content.document.nodePrincipal,
+        loadingPrincipal,
         securityFlags,
         contentPolicyType: Ci.nsIContentPolicy.TYPE_OTHER,
       });
@@ -172,6 +190,91 @@ add_task(async function test_redirect_flags() {
       channel.loadFlags & redirectFlags,
       0,
       "A redirect can't make a navigation of a request"
+    );
+  });
+});
+
+add_task(async function test_principal() {
+  await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+    let result = await load(browser, {
+      url: OTHER,
+      securityFlags: SAME_ORIGIN,
+      principalURL: OTHER,
+    });
+    is(result.body, "", "Can't load for another site's principal");
+    is(result.status, Cr.NS_ERROR_CONTENT_BLOCKED, "The load is blocked");
+
+    // The PDF viewer and reader mode load URLs like this.
+    result = await load(browser, {
+      url: OWN,
+      securityFlags: NO_CORS,
+      isSystem: true,
+    });
+    is(result.body, `"secret"`, "Can load its own site as the system");
+
+    result = await load(browser, {
+      url: OTHER,
+      securityFlags: NO_CORS,
+      isSystem: true,
+    });
+    is(result.body, "", "Can't load another site as the system");
+    is(result.status, Cr.NS_ERROR_CONTENT_BLOCKED, "The load is blocked");
+
+    result = await load(browser, {
+      url: `${OWN}?redirect&${OTHER}`,
+      securityFlags: NO_CORS,
+      isSystem: true,
+    });
+    is(result.body, "", "Can't read another site after a redirect");
+  });
+});
+
+add_task(async function test_websocket() {
+  await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+    const open = principalURL =>
+      SpecialPowers.spawn(
+        browser,
+        [principalURL, `${OTHER}?socket`],
+        (principalURL, url) => {
+          const channel = Services.io
+            .getProtocolHandler("wss")
+            .QueryInterface(Ci.nsIWebSocketProtocolHandler)
+            .newWebSocketChannel();
+          channel.initLoadInfo(
+            null,
+            Services.scriptSecurityManager.createContentPrincipal(
+              Services.io.newURI(principalURL),
+              content.document.nodePrincipal.originAttributes
+            ),
+            null,
+            Ci.nsILoadInfo.SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
+            Ci.nsIContentPolicy.TYPE_WEBSOCKET
+          );
+          const uri = Services.io.newURI(url.replace("https:", "wss:"));
+          channel.asyncOpen(uri, "", {}, 0, {}, null);
+        }
+      );
+
+    // The listener of a socket can't be a script. So see which requests the
+    // parent process opens.
+    const origins = [];
+    const opened = TestUtils.topicObserved(
+      "http-on-opening-request",
+      subject => {
+        const channel = subject.QueryInterface(Ci.nsIHttpChannel);
+        if (channel.URI.spec == `${OTHER}?socket`) {
+          origins.push(channel.getRequestHeader("Origin"));
+        }
+        return origins.at(-1) == new URL(OWN).origin;
+      }
+    );
+    await open(OTHER);
+    await open(OWN);
+    await opened;
+    is(
+      origins.join(),
+      new URL(OWN).origin,
+      "Only the socket with the principal of the page is opened"
     );
   });
 });

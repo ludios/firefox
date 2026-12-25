@@ -18,6 +18,7 @@
 #include "mozilla/net/WebSocketChannelParent.h"
 #include "mozilla/net/WebSocketEventListenerParent.h"
 #include "nsBaseParentChannel.h"
+#include "nsContentSecurityManager.h"
 #include "nsHttp.h"
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/net/GeckoViewContentChannelParent.h"
@@ -34,6 +35,7 @@
 #  include "mozilla/net/WebrtcTCPSocketParent.h"
 #endif
 #include "mozilla/dom/BrowserParent.h"
+#include "mozilla/dom/ChromeUtils.h"
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/MaybeDiscarded.h"
 #include "mozilla/dom/WindowGlobalParent.h"
@@ -56,6 +58,7 @@
 #include "nsISpeculativeConnect.h"
 #include "nsNetUtil.h"
 #include "nsPrintfCString.h"
+#include "xpcpublic.h"
 
 using IPC::SerializedLoadContext;
 using mozilla::dom::BrowserParent;
@@ -162,6 +165,101 @@ void NeckoParent::CreateChannelLoadContext(
       topFrameElement = browserParent->GetOwnerElement();
     }
     aResult = new LoadContext(aSerialized, topFrameElement, attrs);
+  }
+}
+
+/* static */
+bool NeckoParent::MayLoadWithSystemPrincipal(PContentParent* aContent,
+                                             nsIURI* aURI) {
+  auto* contentParent = ContentParent::Cast(aContent);
+  if (contentParent->ValidatePrincipal(
+          nsContentUtils::GetSystemPrincipal(),
+          {dom::ValidatePrincipalOptions::AllowSystemIfLoaded})) {
+    return true;
+  }
+  nsCOMPtr<nsIPrincipal> principal =
+      BasePrincipal::CreateContentPrincipal(aURI, OriginAttributes());
+  return contentParent->ValidatePrincipal(
+      principal, {dom::ValidatePrincipalOptions::AllowNotLoadedOrigin});
+}
+
+/* static */
+bool NeckoParent::IsValidLoadInfoFrom(PContentParent* aContent, nsIURI* aURI,
+                                      nsILoadInfo* aLoadInfo) {
+  // The developer tools fetch sources with the principals of their URLs.
+  if (dom::ChromeUtils::IsDevToolsOpened()) {
+    return true;
+  }
+
+  auto* contentParent = ContentParent::Cast(aContent);
+  auto isValid = [&](nsIPrincipal* aPrincipal) {
+    return aPrincipal && aPrincipal->IsSystemPrincipal()
+               ? MayLoadWithSystemPrincipal(aContent, aURI)
+               : contentParent->ValidatePrincipal(
+                     aPrincipal,
+                     {dom::ValidatePrincipalOptions::AllowExpanded});
+  };
+
+  nsIPrincipal* loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
+  if (!isValid(loadingPrincipal)) {
+    return false;
+  }
+
+  bool fromStyleSheet = false;
+  nsIPrincipal* triggeringPrincipal = aLoadInfo->TriggeringPrincipal();
+  switch (aLoadInfo->GetExternalContentPolicyType()) {
+    case ExtContentPolicy::TYPE_IMAGE:
+    case ExtContentPolicy::TYPE_IMAGESET:
+    case ExtContentPolicy::TYPE_FONT:
+    case ExtContentPolicy::TYPE_STYLESHEET:
+      // These can be triggered by a style sheet from any site.
+      fromStyleSheet =
+          triggeringPrincipal->GetIsContentPrincipal() &&
+          !triggeringPrincipal->GetIsAddonOrExpandedAddonPrincipal();
+      break;
+    default:
+      break;
+  }
+  if (!fromStyleSheet && !isValid(triggeringPrincipal)) {
+    return false;
+  }
+
+  // Some tests don't set the attributes of loads with the system principal.
+  bool isSystem = loadingPrincipal->IsSystemPrincipal();
+  const dom::RemoteType& remoteType = contentParent->GetRemoteType();
+  const OriginAttributes& attrs = aLoadInfo->GetOriginAttributes();
+  if ((remoteType.IsWeb() || remoteType.IsWebCoopCoep() ||
+       remoteType.IsWebServiceWorker()) &&
+      (attrs.mUserContextId != remoteType.UserContextId() ||
+       attrs.mPrivateBrowsingId != remoteType.PrivateBrowsingId()) &&
+      !(isSystem && xpc::IsInAutomation())) {
+    return false;
+  }
+  if (isSystem) {
+    return true;
+  }
+
+  // Opaque response blocking lets these through, but only the parent process
+  // sets such flags, and content doesn't make such requests.
+  if (aLoadInfo->GetServiceWorkerTaintingSynthesized() ||
+      (aLoadInfo->GetHttpsOnlyStatus() & nsILoadInfo::HTTPS_ONLY_BYPASS_ORB)) {
+    return false;
+  }
+  if (nsContentSecurityManager::SecurityModeToRequestMode(
+          aLoadInfo->GetSecurityMode()) != dom::RequestMode::No_cors) {
+    return true;
+  }
+  switch (aLoadInfo->InternalContentPolicyType()) {
+    case nsIContentPolicy::TYPE_INTERNAL_WORKER:
+    case nsIContentPolicy::TYPE_INTERNAL_SHARED_WORKER:
+      return false;
+    default:
+      // XMLHttpRequest's mozSystem, which only tests use.
+      return aLoadInfo->GetExternalContentPolicyType() !=
+                 ExtContentPolicy::TYPE_XMLHTTPREQUEST ||
+             aLoadInfo->GetSecurityMode() !=
+                 nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT ||
+             xpc::IsInAutomation();
   }
 }
 

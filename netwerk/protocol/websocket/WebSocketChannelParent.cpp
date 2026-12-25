@@ -75,6 +75,11 @@ mozilla::ipc::IPCResult WebSocketChannelParent::RecvAsyncOpen(
   if (NS_FAILED(rv)) {
     goto fail;
   }
+  if (!aURI ||
+      !NeckoParent::IsValidLoadInfoFrom(Manager()->Manager(), aURI, loadInfo)) {
+    rv = NS_ERROR_CONTENT_BLOCKED;
+    goto fail;
+  }
 
   rv =
       loadInfo->TriggeringPrincipal()->GetWebExposedOriginSerialization(origin);

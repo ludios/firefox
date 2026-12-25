@@ -51,6 +51,21 @@ class NeckoParent : public PNeckoParent {
                                        nsIPrincipal* aRequestingPrincipal,
                                        nsCOMPtr<nsILoadContext>& aResult);
 
+  /*
+   * Whether a content process may load a URL with the system principal. The PDF
+   * viewer and reader mode do so, but only for URLs of the site that the
+   * process is for.
+   */
+  static bool MayLoadWithSystemPrincipal(PContentParent* aContent,
+                                         nsIURI* aURI);
+
+  /*
+   * Whether a content process may open a channel with the given load info. An
+   * uncompromised one never opens a channel for which this returns false.
+   */
+  static bool IsValidLoadInfoFrom(PContentParent* aContent, nsIURI* aURI,
+                                  nsILoadInfo* aLoadInfo);
+
   virtual void ActorDestroy(ActorDestroyReason aWhy) override;
   PCookieServiceParent* AllocPCookieServiceParent();
   virtual mozilla::ipc::IPCResult RecvPCookieServiceConstructor(
