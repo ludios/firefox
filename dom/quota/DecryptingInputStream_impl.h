@@ -627,6 +627,12 @@ bool DecryptingInputStream<CipherStrategy>::Deserialize(
     return false;
   }
 
+  const nsCOMPtr<nsISeekableStream> seekableStream = do_QueryInterface(stream);
+  if (NS_WARN_IF(!seekableStream || !SameCOMIdentity(stream, seekableStream)) ||
+      NS_WARN_IF(!EncryptedBlockType::IsValidOverallSize(params.blockSize()))) {
+    return false;
+  }
+
   MutexAutoLock lock(mMutex);
   Init(WrapNotNull<nsCOMPtr<nsIInputStream>>(std::move(stream)),
        params.blockSize());

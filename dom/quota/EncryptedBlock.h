@@ -29,9 +29,7 @@ template <size_t CipherPrefixLength, size_t BasicBlockSize>
 class EncryptedBlock {
  public:
   explicit EncryptedBlock(const size_t aOverallSize) {
-    MOZ_RELEASE_ASSERT(aOverallSize >
-                       CipherPrefixOffset() + CipherPrefixLength);
-    MOZ_RELEASE_ASSERT(aOverallSize <= std::numeric_limits<uint16_t>::max());
+    MOZ_RELEASE_ASSERT(IsValidOverallSize(aOverallSize));
     // XXX Do we need this to be fallible? Then we need a factory/init function.
     // But maybe that's not necessary as the block size is not user-provided and
     // small.
@@ -42,6 +40,12 @@ class EncryptedBlock {
     // Currently, only sizeof(uint16_t) bytes gets used in the first block.
     std::fill(mData.begin(), mData.begin() + CipherPrefixOffset(), 0);
     SetActualPayloadLength(MaxPayloadLength());
+  }
+
+  static constexpr bool IsValidOverallSize(const size_t aOverallSize) {
+    return aOverallSize > CipherPrefixOffset() + CipherPrefixLength &&
+           aOverallSize <= std::numeric_limits<uint16_t>::max() &&
+           aOverallSize % BasicBlockSize == 0;
   }
 
   static constexpr size_t RoundedUpToBasicBlockSize(const size_t aValue) {

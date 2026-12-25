@@ -26,6 +26,7 @@
 #include "mozilla/dom/quota/EncryptedBlock.h"
 #include "mozilla/dom/quota/EncryptingOutputStream_impl.h"
 #include "mozilla/dom/quota/NSSCipherStrategy.h"
+#include "mozilla/ipc/DataPipe.h"
 #include "nsCOMPtr.h"
 #include "nsError.h"
 #include "nsICloneableInputStream.h"
@@ -700,6 +701,38 @@ TEST_F(DOM_Quota_EncryptedStream, DummyCipherStrategy_SerializeAfterClose) {
   EXPECT_TRUE(roundTripParams.get_EncryptedFileInputStreamParams()
                   .inputStreamParams()
                   .isNothing());
+}
+
+// A content process chooses the block size and the wrapped stream.
+TEST_F(DOM_Quota_EncryptedStream, NSSCipherStrategy_DeserializeInvalid) {
+  using CipherStrategy = NSSCipherStrategy;
+
+  nsCOMPtr<nsIInputStream> seekable;
+  ASSERT_EQ(NS_OK,
+            NS_NewCStringInputStream(getter_AddRefs(seekable), "data"_ns));
+
+  RefPtr<mozilla::ipc::DataPipeSender> sender;
+  RefPtr<mozilla::ipc::DataPipeReceiver> receiver;
+  ASSERT_EQ(NS_OK, mozilla::ipc::NewDataPipe(4096, getter_AddRefs(sender),
+                                             getter_AddRefs(receiver)));
+
+  const auto deserialize = [](nsIInputStream* aBase, uint32_t aBlockSize) {
+    mozilla::ipc::EncryptedFileInputStreamParams params;
+    params.key().AppendElements(CipherStrategy::KeyType{}.size());
+    params.blockSize() = aBlockSize;
+    params.inputStreamParams().emplace();
+    uint32_t sizeUsed = 0;
+    mozilla::ipc::InputStreamHelper::SerializeInputStream(
+        aBase, *params.inputStreamParams(), UINT32_MAX, &sizeUsed);
+    auto stream = MakeSafeRefPtr<DecryptingInputStream<CipherStrategy>>();
+    return stream->Deserialize(params);
+  };
+
+  EXPECT_TRUE(deserialize(seekable, 4096));
+  for (uint32_t blockSize : {0, 16, 48, 4097, 65536}) {
+    EXPECT_FALSE(deserialize(seekable, blockSize)) << blockSize;
+  }
+  EXPECT_FALSE(deserialize(receiver, 4096));
 }
 
 TEST_P(ParametrizedCryptTest, zeroInitializedEncryptedBlock) {
