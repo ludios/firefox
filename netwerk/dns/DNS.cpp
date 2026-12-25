@@ -215,18 +215,9 @@ bool NetAddr::IsLoopbackAddr() const {
     return true;
   }
   const NetAddr* addr = this;
-  if (addr->raw.family != AF_INET6) {
-    return false;
-  }
-
-  if (IPv6ADDR_IS_V4MAPPED(&addr->inet6.ip)) {
-    return isLoopbackIPv4(IPv6ADDR_V4MAPPED_TO_IPADDR(&addr->inet6.ip));
-  }
-
-  // IPv6 loopback address ::1
-  uint64_t ipv6Addr1 = ntohl(addr->inet6.ip.u64[0]);
-  uint64_t ipv6Addr2 = ntohl(addr->inet6.ip.u64[1]);
-  return (ipv6Addr1 == 0 && ipv6Addr2 == 1);
+  return addr->raw.family == AF_INET6 &&
+         IPv6ADDR_IS_V4MAPPED(&addr->inet6.ip) &&
+         isLoopbackIPv4(IPv6ADDR_V4MAPPED_TO_IPADDR(&addr->inet6.ip));
 }
 
 bool NetAddr::IsBenchMarkingAddress() const {
@@ -463,7 +454,7 @@ bool NetAddr::operator==(const NetAddr& other) const {
   }
   if (this->raw.family == AF_LOCAL) {
     return strncmp(this->local.path, other.local.path,
-                   std::size(this->local.path));
+                   std::size(this->local.path)) == 0;
 #endif
   }
   return false;

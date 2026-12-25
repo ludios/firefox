@@ -332,3 +332,16 @@ TEST(TestDNS, HTTPSPortPrefixedAliasTargetUsesOwnerName)
 
   override->ClearOverrides();
 }
+
+#if defined(XP_UNIX)
+TEST(TestDNS, UnixSocketAddressEquality)
+{
+  NetAddr a, b, c;
+  a.raw.family = b.raw.family = c.raw.family = AF_LOCAL;
+  strcpy(a.local.path, "/run/one");
+  strcpy(b.local.path, "/run/one");
+  strcpy(c.local.path, "/run/two");
+  EXPECT_TRUE(a == b);
+  EXPECT_FALSE(a == c);
+}
+#endif

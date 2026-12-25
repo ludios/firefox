@@ -79,6 +79,9 @@ TEST(TestNetAddrLNAUtil, IPAddressSpaceCategorization)
       {"2002:c0a8:101::1", nsILoadInfo::IPAddressSpace::Private},
       {"2002:808:808::1", nsILoadInfo::IPAddressSpace::Public},
 
+      // Not ::1
+      {"0:0:1::1:0:0", nsILoadInfo::IPAddressSpace::Public},
+
       // IPv4-mapped IPv6 (mapped IPv4, should fall back to IPv4 classification)
       {"::ffff:127.0.0.1", nsILoadInfo::IPAddressSpace::Local},  // Loopback
       {"::ffff:127.0.0.2", nsILoadInfo::IPAddressSpace::Local},
