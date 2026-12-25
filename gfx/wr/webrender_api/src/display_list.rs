@@ -1168,11 +1168,54 @@ pub struct DisplayListBuilder {
     /// `Screen` base. Resolving here rather than in the scene builder means one
     /// stack instead of two that have to agree.
     raster_space_stack: Vec<di::RasterSpace>,
+    /// The text pushed since the last `save`, for `retain_text`.
+    saved_text: SavedText,
+    /// What `retain_text` recorded, by owner. Like `interners` this survives
+    /// `reset`, but only entries that the last build used are kept, so the
+    /// runs of an entry are always still interned.
+    retained_text: FastHashMap<usize, RetainedText>,
     /// Everything the `push_*` functions intern. Deliberately *not* cleared
     /// by `reset`: retaining it across builds is what lets an unchanged item
     /// keep its handle and stay off the wire entirely. See
     /// [`crate::interning`].
     interners: interning::DlInterners,
+}
+
+/// Interned runs of text that share their bounds, clip and raster space.
+#[derive(Clone)]
+struct TextRuns {
+    common: PrimKeyCommonData,
+    raster_space: di::RasterSpace,
+    handles: Vec<interning::Handle<TextRunKey>>,
+}
+
+/// The text runs that follow `SaveState::dl_items_len` without other items
+/// between them.
+#[derive(Default)]
+struct SavedText {
+    runs: Option<TextRuns>,
+    /// Where the last of these runs ends in `payload.items_data`.
+    end: usize,
+}
+
+/// What the caller's text depends on besides the text itself, for
+/// `DisplayListBuilder::push_retained_text`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextState {
+    /// The origin of the bounds, relative to the text, in app units.
+    pub bounds_x: i32,
+    pub bounds_y: i32,
+    pub app_units_per_dev_pixel: i32,
+    pub opacity: f32,
+    /// Changes when a font instance key may have become invalid.
+    pub font_generation: u32,
+}
+
+struct RetainedText {
+    state: TextState,
+    runs: TextRuns,
+    last_used: interning::BuildId,
 }
 
 /// A shadow declared by `push_shadow`, awaiting desugaring at `pop_all_shadows`.
@@ -1266,6 +1309,8 @@ impl DisplayListBuilder {
             shadow_capture_keys: Vec::new(),
             pending_shadows: Vec::new(),
             raster_space_stack: vec![di::RasterSpace::Screen],
+            saved_text: SavedText::default(),
+            retained_text: FastHashMap::default(),
             interners: interning::DlInterners::default(),
         }
     }
@@ -1314,6 +1359,10 @@ impl DisplayListBuilder {
             raster_space_stack_len: self.raster_space_stack.len(),
             spatial_offsets_len: self.spatial_offsets.len(),
         });
+        self.saved_text = SavedText {
+            runs: None,
+            end: self.payload.items_data.len(),
+        };
     }
 
     /// Restores the state of the builder to when `save()` was last called.
@@ -1912,13 +1961,94 @@ impl DisplayListBuilder {
                 self.capture_prim(&common, run_bounds, CapturedKey::Text(text));
             }
 
+            let start = self.payload.items_data.len();
             self.push_item(&di::DisplayItem::Text(di::TextDisplayItem {
                 spatial_id: common.spatial_id,
                 clip_chain_id: common.clip_chain_id,
                 text_run,
             }));
+            if self.pending_shadows.is_empty() {
+                self.save_text_run(start, prim_key_common(&common, run_bounds, EdgeMask::all()), text_run);
+            }
         }
         self.glyph_scratch = scratch;
+    }
+
+    fn save_text_run(
+        &mut self,
+        start: usize,
+        common: PrimKeyCommonData,
+        handle: interning::Handle<TextRunKey>,
+    ) {
+        if start != self.saved_text.end {
+            return;
+        }
+        let raster_space = *self.raster_space_stack.last().unwrap();
+        let runs = self.saved_text.runs.get_or_insert_with(|| TextRuns {
+            common,
+            raster_space,
+            handles: Vec::with_capacity(1),
+        });
+        if runs.common == common && runs.raster_space == raster_space {
+            runs.handles.push(handle);
+            self.saved_text.end = self.payload.items_data.len();
+        }
+    }
+
+    /// Record the text runs pushed since the last `save` for `owner`, so that
+    /// `push_retained_text` can push them again in the next build. Returns false
+    /// if there were none, or if anything else was pushed.
+    pub fn retain_text(&mut self, owner: usize, state: TextState) -> bool {
+        if self.saved_text.end != self.payload.items_data.len() {
+            return false;
+        }
+        let Some(runs) = self.saved_text.runs.take() else {
+            return false;
+        };
+        let last_used = self.interners.build();
+        self.retained_text.insert(owner, RetainedText { state, runs, last_used });
+        true
+    }
+
+    /// Push the text runs that `retain_text` recorded for `owner` again. Returns
+    /// false, without pushing anything, if they may differ from what `push_text`
+    /// would push now. The caller has to know that the text of `owner`, its
+    /// fonts and its colors have not changed since.
+    pub fn push_retained_text(
+        &mut self,
+        common: &di::CommonItemProperties,
+        bounds: LayoutRect,
+        owner: usize,
+        state: TextState,
+    ) -> bool {
+        if !self.pending_shadows.is_empty() {
+            return false;
+        }
+        let (common, offset) = self.normalize_common(common);
+        let key_common = prim_key_common(&common, self.shift_rect(bounds, offset), EdgeMask::all());
+        let raster_space = *self.raster_space_stack.last().unwrap();
+
+        let mut retained_text = mem::take(&mut self.retained_text);
+        let pushed = match retained_text.get_mut(&owner) {
+            Some(text) if text.state == state
+                && text.runs.common == key_common
+                && text.runs.raster_space == raster_space =>
+            {
+                text.last_used = self.interners.build();
+                for &text_run in &text.runs.handles {
+                    self.interners.touch(text_run);
+                    self.push_item(&di::DisplayItem::Text(di::TextDisplayItem {
+                        spatial_id: common.spatial_id,
+                        clip_chain_id: common.clip_chain_id,
+                        text_run,
+                    }));
+                }
+                true
+            }
+            _ => false,
+        };
+        self.retained_text = retained_text;
+        pushed
     }
 
     /// Intern one run of glyphs and return the handle to record on its display
@@ -3723,6 +3853,9 @@ impl DisplayListBuilder {
         );
         let end_time = zeitstempel::now();
 
+        let build = self.interners.build();
+        self.retained_text.retain(|_, text| text.last_used == build);
+
         // Close the build on every interner: collect stale entries and take the
         // delta the receiver needs. Must happen exactly once per build.
         let delta = self.interners.end_build();
@@ -5053,6 +5186,92 @@ mod text_interning_tests {
         push_run(&mut builder, &glyphs, ColorF::BLACK);
         let (_, second) = builder.end();
         assert!(second.delta().text_runs.is_empty());
+    }
+
+    const TEXT_STATE: TextState = TextState {
+        bounds_x: 0,
+        bounds_y: 0,
+        app_units_per_dev_pixel: 60,
+        opacity: 1.0,
+        font_generation: 0,
+    };
+
+    fn push_retained(builder: &mut DisplayListBuilder, width: f32, state: TextState) -> bool {
+        let rect = LayoutRect::from_size(LayoutSize::new(width, 100.0));
+        let common = di::CommonItemProperties {
+            clip_rect: LayoutRect::from_size(LayoutSize::new(100.0, 100.0)),
+            clip_chain_id: di::ClipChainId::INVALID,
+            spatial_id: di::SpatialId::root_scroll_node(PipelineId::dummy()),
+            flags: di::PrimitiveFlags::default(),
+        };
+        builder.push_retained_text(&common, rect, 1, state)
+    }
+
+    #[test]
+    fn retained_text_is_pushed_again() {
+        let mut builder = DisplayListBuilder::new(PipelineId::dummy());
+
+        builder.begin(60.0);
+        builder.save();
+        push_run(&mut builder, &[glyph(1, 0.0)], ColorF::BLACK);
+        push_run(&mut builder, &[glyph(2, 0.0)], ColorF::WHITE);
+        builder.clear_save();
+        assert!(builder.retain_text(1, TEXT_STATE));
+        let (_, first) = builder.end();
+
+        // More often than an unused run would stay interned.
+        for _ in 0..2 * interning::RETAIN_BUILDS {
+            builder.begin(60.0);
+            assert!(push_retained(&mut builder, 100.0, TEXT_STATE));
+            let (_, dl) = builder.end();
+            assert!(dl.delta().text_runs.is_empty());
+            assert_eq!(
+                text_items(&dl).iter().map(|item| item.text_run).collect::<Vec<_>>(),
+                text_items(&first).iter().map(|item| item.text_run).collect::<Vec<_>>(),
+            );
+        }
+
+        builder.begin(60.0);
+        assert!(!push_retained(&mut builder, 90.0, TEXT_STATE));
+        assert!(!push_retained(&mut builder, 100.0, TextState { opacity: 0.5, ..TEXT_STATE }));
+        let (_, dl) = builder.end();
+        assert!(text_items(&dl).is_empty());
+
+        // The last build didn't use it.
+        builder.begin(60.0);
+        assert!(!push_retained(&mut builder, 100.0, TEXT_STATE));
+        builder.end();
+    }
+
+    #[test]
+    fn text_with_other_items_is_not_retained() {
+        let mut builder = DisplayListBuilder::new(PipelineId::dummy());
+        builder.begin(60.0);
+
+        builder.save();
+        builder.clear_save();
+        assert!(!builder.retain_text(1, TEXT_STATE));
+
+        builder.save();
+        push_shadow(&mut builder, ColorF::BLACK, 0.0);
+        push_run(&mut builder, &[glyph(1, 0.0)], ColorF::BLACK);
+        builder.pop_all_shadows();
+        builder.clear_save();
+        assert!(!builder.retain_text(1, TEXT_STATE));
+
+        builder.save();
+        push_run(&mut builder, &[glyph(1, 0.0)], ColorF::BLACK);
+        builder.push_item(&di::DisplayItem::DebugMarker(0));
+        push_run(&mut builder, &[glyph(1, 0.0)], ColorF::BLACK);
+        builder.clear_save();
+        assert!(!builder.retain_text(1, TEXT_STATE));
+
+        builder.save();
+        push_run(&mut builder, &[glyph(1, 0.0)], ColorF::BLACK);
+        builder.restore();
+        assert!(!builder.retain_text(1, TEXT_STATE));
+
+        builder.end();
     }
 
     #[test]

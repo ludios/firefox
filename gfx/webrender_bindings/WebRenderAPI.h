@@ -887,6 +887,17 @@ class DisplayListBuilder final {
                 mozilla::Range<const wr::GlyphInstance> aGlyphBuffer,
                 const wr::GlyphOptions* aGlyphOptions = nullptr);
 
+  // Remembers the text pushed since Save() for aFrame, unless there was none or
+  // something else was pushed too. Returns whether it did.
+  bool RetainText(const nsIFrame* aFrame, const wr::TextState& aState);
+
+  // Pushes what RetainText() remembered for aFrame again. The caller has to
+  // know that the frame's text, fonts and colors are still the same. Returns
+  // false if the arguments don't match those of the remembered text.
+  bool PushRetainedText(const wr::LayoutRect& aBounds,
+                        const wr::LayoutRect& aClip, bool aIsBackfaceVisible,
+                        const nsIFrame* aFrame, const wr::TextState& aState);
+
   void PushLine(const wr::LayoutRect& aClip, bool aIsBackfaceVisible,
                 const wr::Line& aLine);
 

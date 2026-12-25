@@ -402,6 +402,7 @@ class nsTextFrame : public nsIFrame {
   void InvalidateFrameWithRect(const nsRect& aRect,
                                uint32_t aDisplayItemKey = 0,
                                bool aRebuildDisplayItems = true) final;
+  void DidSetComputedStyle(ComputedStyle* aOldComputedStyle) final;
 
 #ifdef DEBUG_FRAME_DUMP
   void List(FILE* out = stderr, const char* aPrefix = "",
@@ -895,6 +896,9 @@ class nsTextFrame : public nsIFrame {
 
   nsRect WebRenderBounds();
 
+  bool IsTextRetained() const { return mIsTextRetained; }
+  void SetTextRetained(bool aRetained) { mIsTextRetained = aRetained; }
+
   // Find the continuation (which may be this frame itself) containing the
   // given offset. Note that this may return null, if the offset is beyond the
   // text covered by the continuation chain.
@@ -966,6 +970,10 @@ class nsTextFrame : public nsIFrame {
   // character data changes multiple times between reflows. Implies that
   // NS_FRAME_IS_DIRTY is also set.
   bool mReflowRequestedForCharDataChange = false;
+
+  // Whether the frame's text, style and size are still those of the text that
+  // wr::DisplayListBuilder::RetainText() remembered for it.
+  bool mIsTextRetained = false;
 
   /**
    * Return true if the frame is part of a Selection.

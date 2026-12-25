@@ -1858,6 +1858,22 @@ void DisplayListBuilder::PushText(const wr::LayoutRect& aBounds,
                   &aGlyphBuffer[0], aGlyphBuffer.length(), aGlyphOptions);
 }
 
+bool DisplayListBuilder::RetainText(const nsIFrame* aFrame,
+                                    const wr::TextState& aState) {
+  return wr_dp_retain_text(mWrState, reinterpret_cast<uintptr_t>(aFrame),
+                           aState);
+}
+
+bool DisplayListBuilder::PushRetainedText(const wr::LayoutRect& aBounds,
+                                          const wr::LayoutRect& aClip,
+                                          bool aIsBackfaceVisible,
+                                          const nsIFrame* aFrame,
+                                          const wr::TextState& aState) {
+  return wr_dp_push_retained_text(mWrState, aBounds, aClip, aIsBackfaceVisible,
+                                  &mCurrentSpaceAndClipChain,
+                                  reinterpret_cast<uintptr_t>(aFrame), aState);
+}
+
 void DisplayListBuilder::PushLine(const wr::LayoutRect& aClip,
                                   bool aIsBackfaceVisible,
                                   const wr::Line& aLine) {

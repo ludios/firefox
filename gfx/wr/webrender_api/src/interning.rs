@@ -251,8 +251,6 @@ struct Entry {
     /// Build this item was first interned in. Stamped into every handle handed
     /// out for it, so the handle is stable across builds.
     interned_in: BuildId,
-    /// Most recent build that referenced this item. Drives garbage collection.
-    last_used: BuildId,
 }
 
 /// Interns values of type `K`, handing out a stable [`Handle`] per unique
@@ -268,9 +266,10 @@ pub struct Interner<K: Eq + Hash + MallocSizeOf> {
     /// Slots freed by garbage collection, available for re-use. Handed out in
     /// arbitrary order; nothing depends on which free slot a new item lands in.
     free_slots: Vec<u32>,
-    /// Number of slots ever handed out; the next slot to use when `free_slots`
-    /// is empty.
-    slot_count: u32,
+    /// Per slot ever handed out, the most recent build that referenced its
+    /// item. Drives garbage collection. Separate from `entries` so that
+    /// `touch` can update it without the key.
+    last_used: Vec<BuildId>,
     /// Adds minted during the current build, drained by `end_build`.
     pending_adds: Vec<InternAdd<K>>,
     /// How many builds an entry may go unreferenced before collection.
@@ -293,7 +292,7 @@ impl<K: Eq + Hash + MallocSizeOf> Interner<K> {
         Interner {
             entries: FastHashMap::default(),
             free_slots: Vec::new(),
-            slot_count: 0,
+            last_used: Vec::new(),
             pending_adds: Vec::new(),
             retain_builds,
             builds_under_half_capacity: 0,
@@ -327,8 +326,8 @@ impl<K: Clone + Eq + Hash + MallocSizeOf> Interner<K> {
     /// references until garbage collection reclaims it, and means re-pushing
     /// the same item after the rollback gets the same handle for free.
     pub fn intern(&mut self, build: BuildId, key: &K) -> Handle<K> {
-        if let Some(entry) = self.entries.get_mut(key) {
-            entry.last_used = build;
+        if let Some(entry) = self.entries.get(key) {
+            self.last_used[entry.slot as usize] = build;
 
             return Handle {
                 slot: entry.slot,
@@ -338,11 +337,13 @@ impl<K: Clone + Eq + Hash + MallocSizeOf> Interner<K> {
         }
 
         let slot = match self.free_slots.pop() {
-            Some(slot) => slot,
-            None => {
-                let slot = self.slot_count;
-                self.slot_count += 1;
+            Some(slot) => {
+                self.last_used[slot as usize] = build;
                 slot
+            }
+            None => {
+                self.last_used.push(build);
+                (self.last_used.len() - 1) as u32
             }
         };
 
@@ -357,7 +358,6 @@ impl<K: Clone + Eq + Hash + MallocSizeOf> Interner<K> {
             Entry {
                 slot,
                 interned_in: build,
-                last_used: build,
             },
         );
 
@@ -366,6 +366,15 @@ impl<K: Clone + Eq + Hash + MallocSizeOf> Interner<K> {
             build,
             _marker: PhantomData,
         }
+    }
+
+    /// Mark the item behind `handle` as referenced by `build`, as `intern` does.
+    /// The item must not have been collected, which is certain if the current
+    /// or the previous build referenced it.
+    fn touch(&mut self, build: BuildId, handle: Handle<K>) {
+        let last_used = &mut self.last_used[handle.slot as usize];
+        debug_assert!(build.0 - last_used.0 <= 1);
+        *last_used = build;
     }
 
     /// Close `build`: garbage collect stale entries, then hand back the delta
@@ -386,13 +395,15 @@ impl<K: Clone + Eq + Hash + MallocSizeOf> Interner<K> {
         let current = build.0;
         let retain_builds = self.retain_builds;
         let free_slots = &mut self.free_slots;
+        let last_used = &self.last_used;
         let mut removes = Vec::new();
 
         self.entries.retain(|_, entry| {
             // `last_used` can never run ahead of `current`; saturating keeps a
             // bug from silently wrapping into "collect everything" in release.
-            debug_assert!(entry.last_used.0 <= current);
-            if current.saturating_sub(entry.last_used.0) >= retain_builds {
+            let last_used = last_used[entry.slot as usize].0;
+            debug_assert!(last_used <= current);
+            if current.saturating_sub(last_used) >= retain_builds {
                 free_slots.push(entry.slot);
                 removes.push(entry.slot);
                 return false;
@@ -593,6 +604,18 @@ impl DlInterners {
         debug_assert!(self.open, "intern outside begin_build / end_build");
         let build = self.build;
         K::interner(self).intern(build, key)
+    }
+
+    /// See [`Interner::touch`].
+    pub fn touch<K: DlInterned>(&mut self, handle: Handle<K>) {
+        debug_assert!(self.open, "touch outside begin_build / end_build");
+        let build = self.build;
+        K::interner(self).touch(build, handle)
+    }
+
+    /// The current build.
+    pub fn build(&self) -> BuildId {
+        self.build
     }
 }
 

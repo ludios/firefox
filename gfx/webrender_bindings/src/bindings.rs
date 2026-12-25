@@ -3971,6 +3971,38 @@ pub extern "C" fn wr_dp_push_text(
 }
 
 #[no_mangle]
+pub extern "C" fn wr_dp_retain_text(state: &mut WrState, owner: usize, text_state: TextState) -> bool {
+    state.frame_builder.dl_builder.retain_text(owner, text_state)
+}
+
+#[no_mangle]
+pub extern "C" fn wr_dp_push_retained_text(
+    state: &mut WrState,
+    bounds: LayoutRect,
+    clip: LayoutRect,
+    is_backface_visible: bool,
+    parent: &WrSpaceAndClipChain,
+    owner: usize,
+    text_state: TextState,
+) -> bool {
+    debug_assert!(unsafe { is_in_main_thread() });
+
+    let space_and_clip = parent.to_webrender(state.pipeline_id);
+
+    let prim_info = CommonItemProperties {
+        clip_rect: clip,
+        spatial_id: space_and_clip.spatial_id,
+        clip_chain_id: space_and_clip.clip_chain_id,
+        flags: prim_flags(is_backface_visible, /* prefer_compositor_surface */ false),
+    };
+
+    state
+        .frame_builder
+        .dl_builder
+        .push_retained_text(&prim_info, bounds, owner, text_state)
+}
+
+#[no_mangle]
 pub extern "C" fn wr_dp_push_shadow(
     state: &mut WrState,
     _bounds: LayoutRect,

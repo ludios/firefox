@@ -8012,7 +8012,8 @@ WebRenderCommandsResult nsDisplayText::CreateWebRenderCommandsForFrame(
 
   // Similarly for shadows that may be cast by selection pseudo-elements
   // (::selection, ::target-text) and custom highlights (::highlight()).
-  if (aFrame->IsSelected()) {
+  const bool isSelected = aFrame->IsSelected();
+  if (isSelected) {
     nsTextPaintStyle textPaint(aFrame);
     UniquePtr<SelectionDetails> details = aFrame->GetSelectionDetails();
     for (const auto* sd = details.get(); sd; sd = sd->mNext.get()) {
@@ -8026,9 +8027,6 @@ WebRenderCommandsResult nsDisplayText::CreateWebRenderCommandsForFrame(
   visible.Inflate(3 * appUnitsPerDevPixel);
   bounds = bounds.Intersect(visible);
 
-  gfxContext* textDrawer = aBuilder.GetTextContext(
-      aResources, aSc, aManager, aFrame, aBackfaceHidden, bounds, deviceOffset);
-
   nsRect boundsRelativeToSelf = bounds - aToReferenceFrame;
 
   ContainerTimingHelpers::MaybeProcessPaintForContainer(
@@ -8036,12 +8034,35 @@ WebRenderCommandsResult nsDisplayText::CreateWebRenderCommandsForFrame(
 
   LCPTextFrameHelper::MaybeUnionTextFrame(aFrame, boundsRelativeToSelf);
 
+  const bool canRetain =
+      !isSelected && aVisIStartEdge == 0 && aVisIEndEdge == 0;
+  const wr::TextState textState{
+      boundsRelativeToSelf.x, boundsRelativeToSelf.y, appUnitsPerDevPixel,
+      aBuilder.GetInheritedOpacity(), gfx::ScaledFont::DeletionCounter()};
+  if (canRetain && aFrame->IsTextRetained()) {
+    auto rect = LayoutDeviceRect::FromAppUnits(bounds, appUnitsPerDevPixel);
+    LayoutDeviceRect clip = rect;
+    clip.Inflate(1);
+    if (aBuilder.PushRetainedText(wr::ToLayoutRect(rect),
+                                  wr::ToLayoutRect(clip), !aBackfaceHidden,
+                                  aFrame, textState)) {
+      return Ok();
+    }
+  }
+
+  gfxContext* textDrawer = aBuilder.GetTextContext(
+      aResources, aSc, aManager, aFrame, aBackfaceHidden, bounds, deviceOffset);
+
   RenderTextFrame(aFrame, textDrawer, aToReferenceFrame, aVisibleRect,
                   aVisIStartEdge, aVisIEndEdge, aImageDecodeFlags,
                   /* aForGlyphMask */ false, aBuilder.GetInheritedOpacity(),
                   true);
   if (!textDrawer->GetTextDrawer()->Finish()) {
     return Err("text drawer could not emit all glyph commands");
+  }
+
+  if (canRetain) {
+    aFrame->SetTextRetained(aBuilder.RetainText(aFrame, textState));
   }
 
   return Ok();

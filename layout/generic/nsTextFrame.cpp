@@ -5132,6 +5132,7 @@ bool nsTextFrame::ShouldSuppressLineBreak() const {
 void nsTextFrame::InvalidateFrame(uint32_t aDisplayItemKey,
                                   bool aRebuildDisplayItems) {
   InvalidateSelectionState();
+  SetTextRetained(false);
 
   if (IsInSVGTextSubtree()) {
     nsIFrame* svgTextFrame = nsLayoutUtils::GetClosestFrameOfType(
@@ -5146,6 +5147,7 @@ void nsTextFrame::InvalidateFrameWithRect(const nsRect& aRect,
                                           uint32_t aDisplayItemKey,
                                           bool aRebuildDisplayItems) {
   InvalidateSelectionState();
+  SetTextRetained(false);
 
   if (IsInSVGTextSubtree()) {
     nsIFrame* svgTextFrame = nsLayoutUtils::GetClosestFrameOfType(
@@ -5155,6 +5157,11 @@ void nsTextFrame::InvalidateFrameWithRect(const nsRect& aRect,
   }
   nsIFrame::InvalidateFrameWithRect(aRect, aDisplayItemKey,
                                     aRebuildDisplayItems);
+}
+
+void nsTextFrame::DidSetComputedStyle(ComputedStyle* aOldComputedStyle) {
+  nsIFrame::DidSetComputedStyle(aOldComputedStyle);
+  SetTextRetained(false);
 }
 
 gfxTextRun* nsTextFrame::GetUninflatedTextRun() const {
@@ -5189,6 +5196,7 @@ void nsTextFrame::SetTextRun(gfxTextRun* aTextRun, TextRunType aWhichTextRun,
   }
 
   mTextRun = aTextRun;
+  SetTextRetained(false);
 
   // FIXME: Add assertions testing the relationship between
   // GetFontSizeInflation() and whether we have an uninflated text run
@@ -11177,6 +11185,7 @@ void nsTextFrame::ReflowText(nsLineLayout& aLineLayout, nscoord aAvailableWidth,
   int32_t maxContentLength = GetInFlowContentLength();
 
   InvalidateSelectionState();
+  SetTextRetained(false);
 
   // We don't need to reflow if there is no content.
   if (!maxContentLength) {
