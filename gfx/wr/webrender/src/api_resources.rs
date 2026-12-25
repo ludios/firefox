@@ -99,14 +99,15 @@ impl ApiResources {
                 ResourceUpdate::UpdateBlobImage(ref mut img) => {
                     debug_assert_eq!(img.visible_rect.size(), img.descriptor.size);
                     self.adjust_blob_visible_rect(&mut img.visible_rect, Some(&mut img.descriptor.size));
-                    self.update_blob_image(
+                    if self.update_blob_image(
                         img.key,
                         Some(&img.descriptor),
                         Some(&img.dirty_rect),
                         Some(Arc::clone(&img.data)),
                         &img.visible_rect,
-                    );
-                    blobs_to_rasterize.push(img.key);
+                    ) {
+                        blobs_to_rasterize.push(img.key);
+                    }
                 }
                 ResourceUpdate::DeleteBlobImage(key) => {
                     transaction.use_scene_builder_thread = true;
@@ -118,8 +119,9 @@ impl ApiResources {
                 }
                 ResourceUpdate::SetBlobImageVisibleArea(ref key, ref mut area) => {
                     self.adjust_blob_visible_rect(area, None);
-                    self.update_blob_image(*key, None, None, None, &area);
-                    blobs_to_rasterize.push(*key);
+                    if self.update_blob_image(*key, None, None, None, &area) {
+                        blobs_to_rasterize.push(*key);
+                    }
                 }
                 ResourceUpdate::AddFont(ref font) => {
                     let (key, template) = match font {
@@ -136,7 +138,10 @@ impl ApiResources {
                 }
                 ResourceUpdate::AddFontInstance(ref mut instance) => {
                     let shared_font_key = self.fonts.font_keys.map_key(&instance.font_key);
-                    assert!(self.fonts.templates.has_font(&shared_font_key));
+                    if !self.fonts.templates.has_font(&shared_font_key) {
+                        warn!("Font instance {:?} of missing font {:?}", instance.key, instance.font_key);
+                        continue;
+                    }
                     // AddFontInstance will only be processed here, not in the resource cache, so it
                     // is safe to take the options rather than clone them.
                     let base = BaseFontInstance::new(
@@ -181,6 +186,7 @@ impl ApiResources {
         }
     }
 
+    /// Returns false if there is no blob image with this key.
     fn update_blob_image(
         &mut self,
         key: BlobImageKey,
@@ -188,7 +194,12 @@ impl ApiResources {
         dirty_rect: Option<&BlobDirtyRect>,
         data: Option<Arc<BlobImageData>>,
         visible_rect: &DeviceIntRect,
-    ) {
+    ) -> bool {
+        let Some(image) = self.blob_image_templates.get_mut(&key) else {
+            warn!("Update of missing blob image {:?}", key);
+            return false;
+        };
+
         if let Some(data) = data {
             let dirty_rect = dirty_rect.expect("no dirty rect");
             self.blob_image_handler
@@ -196,10 +207,6 @@ impl ApiResources {
                 .expect("no blob image handler")
                 .update(key, data, visible_rect, dirty_rect);
         }
-
-        let image = self.blob_image_templates
-            .get_mut(&key)
-            .expect("Attempt to update non-existent blob image");
 
         let mut valid_tiles_after_bounds_change = compute_valid_tiles_if_bounds_change(
             &image.visible_rect,
@@ -233,6 +240,7 @@ impl ApiResources {
 
         image.valid_tiles_after_bounds_change = valid_tiles_after_bounds_change;
         image.visible_rect = *visible_rect;
+        true
     }
 
     pub fn create_blob_scene_builder_requests(

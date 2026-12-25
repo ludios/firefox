@@ -1040,7 +1040,10 @@ impl ResourceCache {
         let tiling_threshold = self.tiling_threshold();
         let image = match self.resources.image_templates.get_mut(image_key) {
             Some(res) => res,
-            None => panic!("Attempt to update non-existent image"),
+            None => {
+                warn!("Update of missing image {:?}", image_key);
+                return;
+            }
         };
 
         let mut tiling = image.tiling;
@@ -1273,8 +1276,8 @@ impl ResourceCache {
         key: BlobImageKey,
         area: &DeviceIntRect
     ) {
-        let tile_size = match self.resources.image_templates.get(key.as_image()) {
-            Some(template) => template.tiling.unwrap(),
+        let tile_size = match self.resources.image_templates.get(key.as_image()).and_then(|t| t.tiling) {
+            Some(tile_size) => tile_size,
             None => {
                 //debug!("Missing image template (key={:?})!", key);
                 return;

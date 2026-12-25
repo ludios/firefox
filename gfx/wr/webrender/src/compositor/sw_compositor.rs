@@ -1462,7 +1462,10 @@ impl SwCompositor {
                                 ),
                                 _ => return,
                             },
-                            _ => panic!("unsupported number of YUV planes: {}", info.yuv_planes),
+                            _ => {
+                                warn!("unsupported number of YUV planes: {}", info.yuv_planes);
+                                return;
+                            }
                         },
                         None => return,
                     }
