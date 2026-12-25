@@ -207,17 +207,22 @@ already_AddRefed<nsIFile> CloneAndAppend(nsIFile* aFile,
   return f.forget();
 }
 
-// Returns true if aFile is a symbolic link or another reparse point, such as a
-// junction.
+// Returns true if aFile is a symbolic link or a junction. Folders that a cloud
+// provider syncs are reparse points too, but not links.
 static bool IsLink(nsIFile* aFile) {
 #ifdef XP_WIN
   nsAutoString path;
   if (NS_FAILED(aFile->GetPath(path))) {
     return false;
   }
-  DWORD attributes = ::GetFileAttributesW(path.get());
-  return attributes != INVALID_FILE_ATTRIBUTES &&
-         (attributes & FILE_ATTRIBUTE_REPARSE_POINT);
+  WIN32_FIND_DATAW data;
+  HANDLE find = ::FindFirstFileW(path.get(), &data);
+  if (find == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  ::FindClose(find);
+  return (data.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+         IsReparseTagNameSurrogate(data.dwReserved0);
 #else
   bool isLink = false;
   return NS_SUCCEEDED(aFile->IsSymlink(&isLink)) && isLink;
