@@ -885,13 +885,13 @@ nsresult CacheStorageService::ClearOriginInternal(
 
       for (CacheEntry* entry : table->Values()) {
         nsIURI* uri = entry->GetURI();
-        NS_ENSURE_TRUE(uri, NS_ERROR_UNEXPECTED);
+        if (NS_WARN_IF(!uri)) {
+          continue;
+        }
 
         nsAutoString origin;
         rv = nsContentUtils::GetWebExposedOriginSerialization(uri, origin);
-        NS_ENSURE_SUCCESS(rv, rv);
-
-        if (origin != aOrigin) {
+        if (NS_FAILED(rv) || origin != aOrigin) {
           continue;
         }
 
