@@ -203,7 +203,7 @@ void ChannelWin::CloseLocked() {
   // `input_state_` and `output_state_` will keep the buffers alive until they
   // complete.
   if (input_state_.is_pending || output_state_.is_pending) {
-    CancelIo(pipe_);
+    CancelIoEx(pipe_, nullptr);
   }
 
   // Closing the handle at this point prevents us from issuing more requests
