@@ -74,6 +74,9 @@ class UnscaledFontMac final : public UnscaledFont {
   // part of the string (= starting offset of the path).
   bool GetFontDescriptor(FontDescriptorOutput aCb, void* aBaton) override;
 
+  static bool ValidateFontDescriptor(const uint8_t* aData, size_t aDataLength,
+                                     uint32_t aIndex);
+
   CFArrayRef& CGAxesCache() { return mCGAxesCache; }
   CFArrayRef& CTAxesCache() { return mCTAxesCache; }
 

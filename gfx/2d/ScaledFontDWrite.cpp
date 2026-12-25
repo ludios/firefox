@@ -4,6 +4,7 @@
 
 #include "ScaledFontDWrite.h"
 
+#include <algorithm>
 #include <vector>
 
 #include "HelpersWinFonts.h"
@@ -15,6 +16,7 @@
 #include "gfxDWriteCommon.h"
 #include "gfxFont.h"
 #include "mozilla/FontPropertyTypes.h"
+#include "mozilla/TextUtils.h"
 #include "mozilla/webrender/WebRenderTypes.h"
 #include "skia/include/core/SkPaint.h"
 #include "skia/include/core/SkPath.h"
@@ -283,9 +285,25 @@ bool UnscaledFontDWrite::GetFontDescriptor(FontDescriptorOutput aCb,
     }
   }
 
+  const auto* descriptor =
+      reinterpret_cast<const uint8_t*>(mFontFileName.data());
+  size_t length = mFontFileName.size() * sizeof(WCHAR);
+  if (!ValidateFontDescriptor(descriptor, length)) {
+    return false;
+  }
+
   uint32_t index = mFontFace->GetIndex();
-  return aCb(reinterpret_cast<const uint8_t*>(mFontFileName.data()),
-             mFontFileName.size() * sizeof(WCHAR), index, aBaton);
+  return aCb(descriptor, length, index, aBaton);
+}
+
+bool UnscaledFontDWrite::ValidateFontDescriptor(const uint8_t* aData,
+                                                size_t aDataLength) {
+  const auto* path = reinterpret_cast<const WCHAR*>(aData);
+  size_t pathLen = aDataLength / sizeof(WCHAR);
+  return aDataLength % sizeof(WCHAR) == 0 && pathLen > 4 &&
+         std::find(path, path + pathLen, L'\0') == path + pathLen - 1 &&
+         IsAsciiAlpha(path[0]) && path[1] == L':' &&
+         (path[2] == L'\\' || path[2] == L'/');
 }
 
 ScaledFontDWrite::InstanceData::InstanceData(
@@ -632,8 +650,8 @@ already_AddRefed<UnscaledFont> UnscaledFontDWrite::CreateFromFontDescriptor(
   // terminated.
   const WCHAR* path = (const WCHAR*)aData;
   size_t pathLen = aDataLength / sizeof(WCHAR);
-  if (pathLen < 1 || path[pathLen - 1] != 0) {
-    gfxWarning() << "DWrite font descriptor is truncated.";
+  if (!ValidateFontDescriptor(aData, aDataLength)) {
+    gfxWarning() << "DWrite font descriptor is invalid.";
     return nullptr;
   }
 

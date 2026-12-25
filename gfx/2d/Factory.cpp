@@ -378,10 +378,11 @@ bool Factory::ValidateUnscaledFontDescriptor(FontType aType,
   switch (aType) {
 #ifdef WIN32
     case FontType::DWRITE:
-      return true;
+      return UnscaledFontDWrite::ValidateFontDescriptor(aName, aNameLength);
 #elif defined(XP_DARWIN)
     case FontType::MAC:
-      return true;
+      return UnscaledFontMac::ValidateFontDescriptor(aName, aNameLength,
+                                                     aIndex);
 #elif defined(MOZ_WIDGET_GTK)
     case FontType::FONTCONFIG:
       return UnscaledFontFontconfig::ValidateFontDescriptor(

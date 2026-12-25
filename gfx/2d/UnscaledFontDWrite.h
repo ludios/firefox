@@ -41,6 +41,10 @@ class UnscaledFontDWrite final : public UnscaledFont {
 
   bool GetFontDescriptor(FontDescriptorOutput aCb, void* aBaton) override;
 
+  // Whether the data is a null-terminated path on a drive, as opposed to a
+  // network share or a device.
+  static bool ValidateFontDescriptor(const uint8_t* aData, size_t aDataLength);
+
   static already_AddRefed<UnscaledFont> CreateFromFontDescriptor(
       const uint8_t* aData, uint32_t aDataLength, uint32_t aIndex);
 

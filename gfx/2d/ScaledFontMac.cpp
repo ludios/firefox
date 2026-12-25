@@ -22,6 +22,7 @@
 #ifdef MOZ_WIDGET_UIKIT
 #  include <CoreFoundation/CoreFoundation.h>
 #endif
+#include "mozilla/Utf8.h"
 #include "mozilla/gfx/Logging.h"
 
 #ifdef MOZ_WIDGET_COCOA
@@ -406,8 +407,25 @@ bool UnscaledFontMac::GetFontDescriptor(FontDescriptorOutput aCb,
     descriptor.Append(cstr);
   }
 
-  return aCb(reinterpret_cast<const uint8_t*>(descriptor.get()),
-             descriptor.Length(), psNameLen, aBaton);
+  const auto* data = reinterpret_cast<const uint8_t*>(descriptor.get());
+  if (!ValidateFontDescriptor(data, descriptor.Length(), psNameLen)) {
+    return false;
+  }
+  return aCb(data, descriptor.Length(), psNameLen, aBaton);
+}
+
+bool UnscaledFontMac::ValidateFontDescriptor(const uint8_t* aData,
+                                             size_t aDataLength,
+                                             uint32_t aIndex) {
+  if (aDataLength == 0 || aIndex > aDataLength) {
+    return false;
+  }
+  nsDependentCSubstring descriptor(reinterpret_cast<const char*>(aData),
+                                   aDataLength);
+  nsDependentCSubstring name(descriptor, 0, aIndex);
+  nsDependentCSubstring path(descriptor, aIndex);
+  return !descriptor.Contains('\0') && IsUtf8(name) && IsUtf8(path) &&
+         (path.IsEmpty() || path.First() == '/');
 }
 
 static void CollectVariationsFromDictionary(const void* aKey,
@@ -773,8 +791,8 @@ already_AddRefed<ScaledFont> UnscaledFontMac::CreateScaledFontFromWRFont(
 
 already_AddRefed<UnscaledFont> UnscaledFontMac::CreateFromFontDescriptor(
     const uint8_t* aData, uint32_t aDataLength, uint32_t aIndex) {
-  if (aDataLength == 0 || aIndex > aDataLength) {
-    gfxWarning() << "Mac font descriptor is truncated.";
+  if (!ValidateFontDescriptor(aData, aDataLength, aIndex)) {
+    gfxWarning() << "Mac font descriptor is invalid.";
     return nullptr;
   }
   AutoRelease<CFStringRef> name(
