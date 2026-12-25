@@ -8,6 +8,10 @@
 #include "apz/src/OverscrollHandoffState.h"
 #include "gtest/gtest.h"
 
+#ifdef XP_UNIX
+#  include <unistd.h>
+#endif
+
 namespace {
 
 // Define test input. //
@@ -410,6 +414,91 @@ TEST_P(APZFindScrollTargetTableTester, AllReachableChainStates) {
 INSTANTIATE_TEST_SUITE_P(ReachableChainStates, APZFindScrollTargetTableTester,
                          testing::ValuesIn(kTestCases),
                          APZFindScrollTargetTableTester::PrintFromParam);
+
+////////////////////////////////////////////////
+
+// Runs the statement in a child process, so that an endless loop fails the test
+// instead of hanging the whole test run.
+#ifdef XP_UNIX
+#  define ASSERT_TERMINATES(aStatement) \
+    ASSERT_EXIT(                        \
+        {                               \
+          alarm(10);                    \
+          aStatement;                   \
+          _exit(0);                     \
+        },                              \
+        testing::ExitedWithCode(0), "")
+#else
+#  define ASSERT_TERMINATES(aStatement)
+#endif
+
+// The links between scroll frames come from the content process, which can send
+// links that lead back to where they started.
+class APZHandoffCycleTester : public APZFindScrollTargetTester {
+ protected:
+  // Each of two scroll containers is in fixed content that names the other one
+  // as its target.
+  void CreateFixedCycle() {
+    const char* treeShape = "x(x(x)x(x))";
+    LayerIntRect layerVisibleRect[] = {
+        LayerIntRect(0, 0, 100, 100), LayerIntRect(0, 0, 50, 50),
+        LayerIntRect(0, 0, 50, 50),   LayerIntRect(50, 50, 50, 50),
+        LayerIntRect(50, 50, 50, 50),
+    };
+    CreateScrollData(treeShape, layerVisibleRect);
+    SetScrollableFrameMetrics(layers[0], START_SCROLL_ID);
+    layers[1]->SetFixedPositionScrollContainerId(START_SCROLL_ID + 4);
+    SetScrollableFrameMetrics(layers[2], START_SCROLL_ID + 2);
+    layers[3]->SetFixedPositionScrollContainerId(START_SCROLL_ID + 2);
+    SetScrollableFrameMetrics(layers[4], START_SCROLL_ID + 4);
+
+    registration =
+        std::make_unique<ScopedLayerTreeRegistration>(LayersId{0}, mcc);
+    UpdateHitTestingTree();
+  }
+};
+
+TEST_F(APZHandoffCycleTester, ScrollParentIsItself) {
+  CreateThreeLevelChain();
+  mInner->GetScrollMetadata().SetScrollParentId(mInner->GetGuid().mScrollId);
+
+  ASSERT_TERMINATES(BuildChain());
+  RefPtr<const OverscrollHandoffChain> chain = BuildChain();
+  ASSERT_EQ(1u, chain->Length());
+  EXPECT_EQ(mInner, chain->GetApzcAtIndex(0));
+}
+
+TEST_F(APZHandoffCycleTester, ScrollParentsReferToEachOther) {
+  CreateThreeLevelChain();
+  mMiddle->GetScrollMetadata().SetScrollParentId(mInner->GetGuid().mScrollId);
+
+  ASSERT_TERMINATES(BuildChain());
+  RefPtr<const OverscrollHandoffChain> chain = BuildChain();
+  ASSERT_EQ(2u, chain->Length());
+  EXPECT_EQ(mInner, chain->GetApzcAtIndex(0));
+  EXPECT_EQ(mMiddle, chain->GetApzcAtIndex(1));
+}
+
+TEST_F(APZHandoffCycleTester, FixedTargetsReferToEachOther) {
+  CreateFixedCycle();
+  TestAsyncPanZoomController* first = ApzcOf(layers[2]);
+  TestAsyncPanZoomController* second = ApzcOf(layers[4]);
+
+  ASSERT_TERMINATES(first->BuildOverscrollHandoffChain());
+  RefPtr<const OverscrollHandoffChain> chain =
+      first->BuildOverscrollHandoffChain();
+  ASSERT_EQ(2u, chain->Length());
+  EXPECT_EQ(first, chain->GetApzcAtIndex(0));
+  EXPECT_EQ(second, chain->GetApzcAtIndex(1));
+}
+
+TEST_F(APZHandoffCycleTester, FixedTargetsReferToEachOtherOnDoubleTap) {
+  CreateFixedCycle();
+  TestAsyncPanZoomController* first = ApzcOf(layers[2]);
+
+  ASSERT_TERMINATES(manager->FindDoubleTapHandlerFor(first));
+  EXPECT_EQ(nullptr, manager->FindDoubleTapHandlerFor(first));
+}
 
 ////////////////////////////////////////////////
 

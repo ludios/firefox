@@ -3211,7 +3211,9 @@ APZCTreeManager::BuildOverscrollHandoffChain(
   // scroll parent links we just walk up the tree to find the scroll parent.
   OverscrollHandoffChain* result = new OverscrollHandoffChain;
   AsyncPanZoomController* apzc = aInitialTarget;
-  while (apzc != nullptr) {
+  // Content chooses the scroll parent ids and the targets of fixed content, so
+  // these links can form a cycle.
+  while (apzc && result->IndexOf(apzc) == result->Length()) {
     result->Add(apzc);
 
     APZCTreeManager::TargetApzcForNodeResult handoffResult =
@@ -3233,9 +3235,6 @@ APZCTreeManager::BuildOverscrollHandoffChain(
       continue;
     }
 
-    // Guard against a possible infinite-loop condition. If we hit this, the
-    // layout code that generates the handoff parents did something wrong.
-    MOZ_ASSERT(apzc->GetScrollHandoffParentId() != apzc->GetGuid().mScrollId);
     RefPtr<AsyncPanZoomController> scrollParent = GetTargetAPZC(
         apzc->GetGuid().mLayersId, apzc->GetScrollHandoffParentId());
     apzc = scrollParent.get();
@@ -3402,7 +3401,13 @@ AsyncPanZoomController* APZCTreeManager::FindDoubleTapHandlerFor(
   // the document embedding the iframe.
   LayersId layersId = aApzc->GetLayersId();
   AsyncPanZoomController* apzc = aApzc;
+  // As in BuildOverscrollHandoffChain, the links can form a cycle.
+  AutoTArray<const AsyncPanZoomController*, 8> visited;
   while (!apzc->IsRootContent()) {
+    if (visited.Contains(apzc)) {
+      return nullptr;
+    }
+    visited.AppendElement(apzc);
     AsyncPanZoomController* parent = FindHandoffParent(apzc).mApzc;
     if (!parent) {
       // b)'s root APZC has no enclosing document.
