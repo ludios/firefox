@@ -7,6 +7,7 @@
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/ObservableArrayProxyHandler.h"
 #include "mozilla/dom/ProxyHandlerUtils.h"
+#include "mozilla/dom/WebIDLGlobalNameHash.h"
 #include "mozilla/dom/WindowProxyHolder.h"
 #include "mozilla/dom/XrayExpandoClass.h"
 #include "mozilla/FloatingPoint.h"
@@ -2409,8 +2410,11 @@ static bool IsCrossCompartmentXrayCallback(
 }
 
 JS::XrayJitInfo gXrayJitInfo = {
-    IsCrossCompartmentXrayCallback, CompartmentHasExclusiveExpandos,
-    JSSLOT_XRAY_HOLDER, XrayTraits::HOLDER_SLOT_EXPANDO,
+    IsCrossCompartmentXrayCallback,
+    CompartmentHasExclusiveExpandos,
+    mozilla::dom::WebIDLGlobalNameHash::IsExposedUnconditionally,
+    JSSLOT_XRAY_HOLDER,
+    XrayTraits::HOLDER_SLOT_EXPANDO,
     JSSLOT_EXPANDO_PROTOTYPE};
 
 }  // namespace xpc

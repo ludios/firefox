@@ -16,6 +16,8 @@
 
 #include "jstypes.h"  // JS_PUBLIC_API
 
+#include "js/TypeDecls.h"
+
 class JS_PUBLIC_API JSObject;
 
 namespace js {
@@ -36,6 +38,10 @@ struct XrayJitInfo {
   // Test whether xrays in |obj|'s compartment have expandos of their own,
   // instead of sharing them with Xrays from other compartments.
   bool (*compartmentHasExclusiveExpandos)(JSObject* obj);
+
+  // Test whether every window has an interface object named |id|, no matter
+  // what prefs, permissions etc. are set.
+  bool (*isUnconditionalInterfaceName)(JS::PropertyKey id);
 
   // Proxy reserved slot used by xrays in sandboxes to store their holder
   // object.

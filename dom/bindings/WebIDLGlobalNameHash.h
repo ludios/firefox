@@ -46,6 +46,10 @@ class WebIDLGlobalNameHash {
 
   static bool MayResolve(jsid aId);
 
+  // Whether aId is the name of an interface or a namespace that no pref, origin
+  // trial, permission etc. hides from windows.
+  static bool IsExposedUnconditionally(jsid aId);
+
   // The type of names we're asking for.
   enum NameType {
     // All WebIDL names enabled for aObj.

@@ -195,6 +195,10 @@ support-files = [
 
 ["test_components.js"]
 
+["test_content_script_getname_cache.js"]
+
+["test_content_script_getname_invalidation.js"]
+
 ["test_crypto.js"]
 
 ["test_css.js"]

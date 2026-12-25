@@ -326,6 +326,8 @@ class MOZ_RAII GetNameIRGenerator : public IRGenerator {
 
   AttachDecision tryAttachGlobalNameValue(ObjOperandId objId, HandleId id);
   AttachDecision tryAttachGlobalNameGetter(ObjOperandId objId, HandleId id);
+  AttachDecision tryAttachSandboxProxyGlobalName(ObjOperandId objId,
+                                                 HandleId id);
   AttachDecision tryAttachEnvironmentName(ObjOperandId objId, HandleId id);
 
   void trackAttached(const char* name /* must be a C string literal */);

@@ -184,6 +184,12 @@ bool WebIDLGlobalNameHash::MayResolve(jsid aId) {
 }
 
 /* static */
+bool WebIDLGlobalNameHash::IsExposedUnconditionally(jsid aId) {
+  const WebIDLNameTableEntry* entry = GetEntry(aId.toLinearString());
+  return entry && !entry->mEnabled;
+}
+
+/* static */
 bool WebIDLGlobalNameHash::GetNames(JSContext* aCx, JS::Handle<JSObject*> aObj,
                                     NameType aNameType,
                                     JS::MutableHandleVector<jsid> aNames) {

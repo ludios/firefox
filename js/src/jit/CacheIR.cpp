@@ -3479,6 +3479,7 @@ AttachDecision GetNameIRGenerator::tryAttachStub() {
 
   TRY_ATTACH(tryAttachGlobalNameValue(envId, id));
   TRY_ATTACH(tryAttachGlobalNameGetter(envId, id));
+  TRY_ATTACH(tryAttachSandboxProxyGlobalName(envId, id));
   TRY_ATTACH(tryAttachEnvironmentName(envId, id));
 
   trackAttached(IRGenerator::NotAttached);
@@ -3700,6 +3701,150 @@ static bool NeedEnvironmentShapeGuard(JSContext* cx, JSObject* envObj) {
 
   // Use a shape guard for all other environment objects.
   return true;
+}
+
+// The prototype of a content script's global is a proxy for an xray of the
+// page's window. Attach a stub for an own property of that xray, which isn't an
+// expando. The stub has to notice everything that decides what a lookup finds:
+//
+//  * a new property of the script's global or its lexical environment, or
+//    another prototype of the global (their shapes),
+//  * an expando on the xray (its shape),
+//  * the end of the sandbox, which replaces the handler of the xray,
+//  * a navigation of the window, which leaves the xray as it is, but not the
+//    realm behind it.
+AttachDecision GetNameIRGenerator::tryAttachSandboxProxyGlobalName(
+    ObjOperandId objId, HandleId id) {
+  if (!IsGlobalOp(JSOp(*pc_)) || script_->hasNonSyntacticScope()) {
+    return AttachDecision::NoAction;
+  }
+
+  JS::XrayJitInfo* xrayInfo = GetXrayJitInfo();
+  if (!xrayInfo) {
+    return AttachDecision::NoAction;
+  }
+
+  Rooted<GlobalLexicalEnvironmentObject*> globalLexical(
+      cx_, &env_->as<GlobalLexicalEnvironmentObject>());
+
+  // Anything findable on the lexical environment or on the global itself is
+  // already handled by tryAttachGlobalNameValue.
+  if (globalLexical->lookup(cx_, id).isSome()) {
+    return AttachDecision::NoAction;
+  }
+  Rooted<GlobalObject*> global(cx_, &globalLexical->global());
+  if (global->lookup(cx_, id).isSome()) {
+    return AttachDecision::NoAction;
+  }
+
+  // The global's prototype must be a proxy wrapping a cross-compartment Xray;
+  // that is the shape of a content-script sandbox.
+  RootedObject protoObj(cx_, global->staticPrototype());
+  if (!protoObj || !protoObj->is<ProxyObject>()) {
+    return AttachDecision::NoAction;
+  }
+  Value targetVal = GetProxyPrivate(protoObj);
+  if (!targetVal.isObject()) {
+    return AttachDecision::NoAction;
+  }
+  RootedObject xray(cx_, &targetVal.toObject());
+  if (!xray->is<ProxyObject>() ||
+      !xrayInfo->isCrossCompartmentXray(GetProxyHandler(xray))) {
+    return AttachDecision::NoAction;
+  }
+  if (!xrayInfo->compartmentHasExclusiveExpandos(xray) ||
+      HasCustomXrayPrototype(xray)) {
+    return AttachDecision::NoAction;
+  }
+
+  // The Xray must wrap a WindowProxy, so the inner window it currently resolves
+  // against can be guarded.
+  JSObject* windowProxy = GetProxyTargetObject(xray);
+  if (!IsWindowProxy(windowProxy)) {
+    return AttachDecision::NoAction;
+  }
+  RootedObject innerWindow(cx_, ToWindowIfWindowProxy(windowProxy));
+  if (!IsWindow(innerWindow)) {
+    return AttachDecision::NoAction;
+  }
+
+  // The property must be an own property of the Xray: a WebIDL constructor such
+  // as HTMLInputElement.
+  Rooted<Maybe<PropertyDescriptor>> desc(cx_);
+  if (!GetOwnPropertyDescriptor(cx_, xray, id, &desc)) {
+    cx_->clearPendingException();
+    return AttachDecision::NoAction;
+  }
+  if (desc.isNothing() || !desc->isDataDescriptor() ||
+      !desc->value().isObject() || IsXrayExpandoProperty(xray, id)) {
+    return AttachDecision::NoAction;
+  }
+
+  // The xray looks interface objects up each time, and some can disappear.
+  RootedObject value(cx_, &desc->value().toObject());
+  if (!IsWrapperForRealm(value, innerWindow->nonCCWRealm()) ||
+      !xrayInfo->isUnconditionalInterfaceName(id)) {
+    return AttachDecision::NoAction;
+  }
+
+  // SandboxProxyHandler puts another wrapper around some callables.
+  RootedValue viaProxy(cx_);
+  RootedObject globalObj(cx_, global);
+  if (!GetProperty(cx_, globalObj, globalObj, id, &viaProxy)) {
+    cx_->clearPendingException();
+    return AttachDecision::NoAction;
+  }
+  if (!viaProxy.isObject() || &viaProxy.toObject() != value) {
+    return AttachDecision::NoAction;
+  }
+
+  RootedObject expandoShapeWrapper(cx_);
+  if (!GetXrayExpandoShapeWrapper(cx_, xray, &expandoShapeWrapper)) {
+    cx_->recoverFromOutOfMemory();
+    return AttachDecision::NoAction;
+  }
+
+  // Resolving above runs resolve hooks and can GC, so re-check everything the
+  // guards below will pin.
+  if (globalLexical->lookup(cx_, id).isSome() ||
+      global->lookup(cx_, id).isSome() ||
+      global->staticPrototype() != protoObj ||
+      GetProxyPrivate(protoObj) != ObjectValue(*xray) ||
+      !xrayInfo->isCrossCompartmentXray(GetProxyHandler(xray)) ||
+      ToWindowIfWindowProxy(GetProxyTargetObject(xray)) != innerWindow) {
+    return AttachDecision::NoAction;
+  }
+
+  // Guard the lexical environment and the global. The global's shape guard
+  // also pins its prototype to this same sandbox proxy, since a native
+  // object's proto is part of its Shape.
+  writer.guardShape(objId, globalLexical->shape());
+  ObjOperandId globalId = writer.loadObject(global);
+  writer.guardShape(globalId, global->shape());
+
+  ObjOperandId protoId = writer.loadProto(globalId);
+  ObjOperandId xrayId =
+      writer.loadWrapperTarget(protoId, /* fallible = */ false);
+  writer.guardSpecificObject(xrayId, xray);
+  writer.guardHasProxyHandler(xrayId, GetProxyHandler(xray));
+
+  ObjOperandId windowProxyId =
+      writer.loadWrapperTarget(xrayId, /* fallible = */ false);
+  ObjOperandId innerWindowId =
+      writer.loadWrapperTarget(windowProxyId, /* fallible = */ true);
+  writer.guardRealm(innerWindowId, value, innerWindow->nonCCWRealm());
+
+  // Make sure no expando on the Xray has appeared to shadow the property.
+  if (expandoShapeWrapper) {
+    writer.guardXrayExpandoShapeAndDefaultProto(xrayId, expandoShapeWrapper);
+  } else {
+    writer.guardXrayNoExpando(xrayId);
+  }
+
+  writer.loadObjectResult(writer.loadObject(value));
+
+  trackAttached("GetName.SandboxProxyGlobalName");
+  return AttachDecision::Attach;
 }
 
 AttachDecision GetNameIRGenerator::tryAttachEnvironmentName(ObjOperandId objId,

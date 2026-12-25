@@ -107,6 +107,13 @@ const CASES = [
     expected: "undefined",
   },
   {
+    name: "bare name of an expando on the window's xray",
+    expr: "Foo === window.HTMLSpanElement",
+    setup: "window.Foo = window.HTMLDivElement",
+    script: "window.Foo = window.HTMLSpanElement",
+    expected: "true",
+  },
+  {
     name: "static attribute on another interface object",
     expr: "typeof x.supportedEntryTypes",
     setup: "warm(window.PerformanceObserver)",
