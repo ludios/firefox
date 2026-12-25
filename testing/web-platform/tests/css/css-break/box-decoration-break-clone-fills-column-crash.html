@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>Cloned border and padding that fill the column</title>
+<link rel="help" href="https://drafts.csswg.org/css-break/#breaking-rules">
+<link rel="help" href="https://drafts.csswg.org/css-break/#break-decoration">
+<style>
+.mc {
+  columns: 2;
+  column-fill: auto;
+  width: 100px;
+  height: 20px;
+  margin-bottom: 50px;
+}
+.mc > * {
+  padding: 10px;
+  border: 1px solid;
+  box-decoration-break: clone;
+}
+.mc > * > div {
+  width: 10px;
+  height: 20px;
+}
+</style>
+<div class="mc"><div><div></div></div></div>
+<div class="mc"><div style="height: 10px"><div></div></div></div>
+<div class="mc"><div style="min-height: 10px"></div></div>
+<div class="mc"><fieldset><div></div></fieldset></div>
+<div class="mc"><div style="display: flex"><div></div></div></div>
+<div class="mc"><div style="display: flex; height: 10px"><div></div></div></div>
+<div class="mc"><div style="display: grid"><div></div></div></div>
+<div class="mc"><div style="display: table"><div></div></div></div>

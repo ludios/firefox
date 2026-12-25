@@ -587,6 +587,19 @@ void ReflowInput::Init(nsPresContext* aPresContext,
     SetAvailableBSize(NS_UNCONSTRAINEDSIZE);
   }
 
+  if (AvailableBSize() != NS_UNCONSTRAINEDSIZE &&
+      mStyleBorder->mBoxDecorationBreak == StyleBoxDecorationBreak::Clone) {
+    // Each fragment has all of our border and padding again. To guarantee
+    // progress, assume that they leave at least 1px for our content.
+    // https://drafts.csswg.org/css-break/#breaking-rules
+    const auto bp = ComputedLogicalBorderPadding(mWritingMode);
+    const nscoord bpBSize =
+        NSCoordSaturatingAdd(bp.BStart(mWritingMode), bp.BEnd(mWritingMode));
+    SetAvailableBSize(
+        std::max(AvailableBSize(),
+                 NSCoordSaturatingAdd(bpBSize, AppUnitsPerCSSPixel())));
+  }
+
   LAYOUT_WARN_IF_FALSE(
       (mStyleDisplay->IsInlineOutsideStyle() && !mFrame->IsReplaced()) ||
           type == LayoutFrameType::Text ||
