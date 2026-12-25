@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The page can't measure which text is previewed in a form control</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<style>
+  select, textarea, input { font-size: 50px }
+  textarea, input { height: 10px; padding: 0 }
+</style>
+<div id="content">
+  <select><option>a</option></select>
+  <textarea></textarea>
+  <input>
+</div>
+<script>
+const controls = SpecialPowers.wrap(document.querySelectorAll("select, textarea, input"));
+const formFillController = SpecialPowers.Cc["@mozilla.org/satchel/form-fill-controller;1"]
+  .getService(SpecialPowers.Ci.nsIFormFillController);
+
+function measure(text) {
+  for (const control of controls) {
+    control.previewValue = text;
+    control.autofillState = "preview";
+  }
+  return Array.from(document.querySelectorAll("#content > *"), e => {
+    const { y, width, height } = e.getBoundingClientRect();
+    return [e.localName, y, width, height, e.scrollWidth, e.scrollHeight].join();
+  }).join(" ");
+}
+
+for (const control of controls) {
+  if (control.localName != "select") {
+    formFillController.markAsAutoCompletableField(control);
+  }
+}
+// The previewValue setter needs the frames that markAsAutoCompletableField()
+// asks for.
+document.body.offsetTop;
+
+const expected = measure("a");
+// These need fallback fonts, some of them with much taller lines.
+for (const text of ["\u65e5\u672c", "\ud55c\uad6d", "\u0e17\u0e35\u0e48", "\u0f40\u0fb5", "\u0905", "\u{1f600}"]) {
+  is(measure(text), expected, `Previewing ${text} should not change any size`);
+}
+</script>

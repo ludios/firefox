@@ -170,6 +170,15 @@ button,
   overflow: clip;
 }
 
+/* Fallback fonts for the previewed text must not change the scrollable size,
+ * which the page can measure. The box may need to be taller than the line for
+ * descenders. */
+textarea::-moz-text-control-preview {
+  line-height: 1lh;
+  block-size: max(1lh, 1.25em);
+  overflow: clip;
+}
+
 ::placeholder {
   -webkit-text-security: none;
   color: color-mix(in srgb, currentColor 54%, transparent);
@@ -248,6 +257,11 @@ select::-moz-select-content {
 /* Keep in sync with the ::-moz-text-control-preview font-family. */
 select:-moz-autofill-preview {
   font-family: system-ui !important;
+}
+
+/* As above, fallback fonts must not change the size of the select. */
+select:-moz-autofill-preview::-moz-select-content {
+  line-height: 1lh;
 }
 
 /* stylelint-disable-next-line selector-pseudo-element-no-unknown */
