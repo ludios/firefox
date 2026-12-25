@@ -438,12 +438,13 @@ void WinUtils::WaitForMessage(DWORD aTimeoutMs) {
     // than queued messages (via PostMessage); the destination window procedure
     // of the sent message is called during (Get|Peek)Message. Since PeekMessage
     // does not tell us whether it processed any sent messages, we need to query
-    // this ahead of time.
-    bool haveSentMessagesPending =
-        (HIWORD(::GetQueueStatus(QS_SENDMESSAGE)) & QS_SENDMESSAGE) != 0;
+    // this ahead of time. Posted messages are always for this thread, so ask
+    // for those too: PeekMessage would call the message hooks once more.
+    bool haveMessagesPending =
+        HIWORD(::GetQueueStatus(QS_SENDMESSAGE | QS_POSTMESSAGE)) != 0;
 
     MSG msg = {0};
-    if (haveSentMessagesPending ||
+    if (haveMessagesPending ||
         ::PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE)) {
       break;
     }
