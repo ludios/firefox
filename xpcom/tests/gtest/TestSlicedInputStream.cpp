@@ -962,3 +962,28 @@ TEST(TestSlicedInputStream, CloneAfterRead)
     }
   }
 }
+
+TEST(TestSlicedInputStream, AsyncWaitStartInPieces)
+{
+  nsCOMPtr<nsIAsyncInputStream> pipeIn;
+  nsCOMPtr<nsIAsyncOutputStream> pipeOut;
+  NS_NewPipe2(getter_AddRefs(pipeIn), getter_AddRefs(pipeOut), true, true);
+  nsCOMPtr<nsIAsyncInputStream> sis =
+      new SlicedInputStream(pipeIn.forget(), 4, 6);
+
+  RefPtr<testing::InputStreamCallback> cb = new testing::InputStreamCallback();
+  ASSERT_EQ(NS_OK, sis->AsyncWait(cb, 0, 0, GetCurrentSerialEventTarget()));
+
+  uint32_t count;
+  ASSERT_EQ(NS_OK, pipeOut->Write("01", 2, &count));
+  NS_ProcessPendingEvents(nullptr);
+  EXPECT_FALSE(cb->Called());
+
+  ASSERT_EQ(NS_OK, pipeOut->Write("234567", 6, &count));
+  NS_ProcessPendingEvents(nullptr);
+  EXPECT_TRUE(cb->Called());
+
+  char buf[10];
+  ASSERT_EQ(NS_OK, sis->Read(buf, sizeof(buf), &count));
+  EXPECT_TRUE(nsDependentCSubstring(buf, count).EqualsLiteral("4567"));
+}
