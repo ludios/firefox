@@ -310,6 +310,17 @@ class JS_PUBLIC_API BaseProxyHandler {
                    JS::HandleValue v, JS::HandleValue receiver,
                    JS::ObjectOpResult& result) const;
 
+  /*
+   * Returns the object that an indexed get on the proxy returns, in the
+   * compartment of the proxy, or null if that needs more work. This can't GC,
+   * throw or run any script, so that JIT code can call it without a frame.
+   * JIT code only optimizes for handlers where hasGetElementPure() is true.
+   */
+  virtual JSObject* getElementPure(JSObject* proxy, uint32_t index) const {
+    return nullptr;
+  }
+  virtual bool hasGetElementPure() const { return false; }
+
   // Use the ProxyExpando object for private fields, rather than taking the
   // normal get/set/defineField paths.
   virtual bool useProxyExpandoObjectForPrivateFields() const { return true; }

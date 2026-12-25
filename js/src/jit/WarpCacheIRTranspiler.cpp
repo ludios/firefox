@@ -664,6 +664,18 @@ bool WarpCacheIRTranspiler::emitProxyGetByValueResult(ObjOperandId objId,
   return resumeAfter(ins);
 }
 
+bool WarpCacheIRTranspiler::emitProxyGetElementResult(ObjOperandId objId,
+                                                      Int32OperandId indexId) {
+  MDefinition* obj = getOperand(objId);
+  MDefinition* index = getOperand(indexId);
+
+  auto* ins = MProxyGetElement::New(alloc(), obj, index);
+  addEffectful(ins);
+
+  pushResult(ins);
+  return resumeAfter(ins);
+}
+
 bool WarpCacheIRTranspiler::emitProxyHasPropResult(ObjOperandId objId,
                                                    ValOperandId idId,
                                                    bool hasOwn) {

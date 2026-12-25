@@ -1,0 +1,201 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Indexed gets on DOM lists in JIT code</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<div id="box"></div>
+<script>
+const box = document.getElementById("box");
+
+const COUNT = 200;
+
+function fill() {
+  box.innerHTML = "<p class=c></p>".repeat(COUNT);
+  const nodes = [];
+  // Doesn't use any list.
+  for (let e = box.firstChild; e; e = e.nextSibling) {
+    nodes.push(e);
+  }
+  return nodes;
+}
+// Each of these getters has its own inline caches.
+const LISTS = [
+  ["childNodes", () => box.childNodes, (list, i) => list[i]],
+  ["children", () => box.children, (list, i) => list[i]],
+  ["a static list", () => box.querySelectorAll("p"), (list, i) => list[i]],
+  ["a live list", () => box.getElementsByClassName("c"), (list, i) => list[i]],
+];
+
+function same(get, list, nodes, name) {
+  let wrong = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    wrong += get(list, i) !== nodes[i];
+  }
+  is(wrong, 0, name);
+}
+
+add_task(async function test_elements() {
+  for (const [name, getList, get] of LISTS) {
+    // Nothing has a reflector yet.
+    box.innerHTML = "<p class=c></p>".repeat(COUNT);
+    let list = getList();
+    for (let i = 0; i < COUNT; i++) {
+      get(list, i).id = `p${i}`;
+    }
+    const nodes = Array.from(list);
+    ok(
+      nodes.every((e, i) => e.id == `p${i}`),
+      `${name}: created reflectors`
+    );
+    for (let i = 0; i < 30; i++) {
+      same(get, list, nodes, `${name}: round ${i}`);
+    }
+
+    nodes.splice(50, 1)[0].remove();
+    box.append(nodes[3], nodes[7]);
+    nodes.push(nodes[3], nodes[7]);
+    nodes.splice(7, 1);
+    nodes.splice(3, 1);
+    list = getList();
+    same(get, list, nodes, `${name}: after changes`);
+
+    // Reflectors without expandos can go away.
+    for (let e = box.firstChild; e; e = e.nextSibling) {
+      e.removeAttribute("id");
+    }
+    nodes.length = 0;
+    SpecialPowers.forceGC();
+    SpecialPowers.forceCC();
+    for (let i = 0; i < 100; i++) {
+      get(list, i).id = `q${i}`;
+    }
+    is(box.querySelectorAll("p[id^=q]").length, 100, `${name}: after a GC`);
+  }
+});
+
+add_task(async function test_style_sheets() {
+  const list = document.styleSheets;
+  const get = (l, i) => l[i];
+  for (let i = 0; i < 100; i++) {
+    const styles = document.querySelectorAll("style");
+    if (i % 3 == 2) {
+      styles[i % styles.length].remove();
+    } else {
+      const next = styles[i % (styles.length + 1)];
+      document.head.insertBefore(document.createElement("style"), next ?? null);
+    }
+    const owners = document.querySelectorAll("link, style");
+    const sheets = Array.from(owners, e => e.sheet);
+    for (let j = 0; j < 5; j++) {
+      same(get, list, sheets, `Style sheets after change ${i}`);
+    }
+    is(get(list, sheets.length), undefined, "After the last sheet");
+  }
+});
+
+add_task(async function test_other_keys() {
+  const nodes = fill();
+  const list = box.childNodes;
+  for (const [warmUp, get] of [
+    [0, (l, i) => l[i]],
+    [5000, (l, i) => l[i]],
+  ]) {
+    for (let i = 0; i < warmUp; i++) {
+      get(list, i % COUNT);
+    }
+    for (let round = 0; round < 3; round++) {
+      is(get(list, -1), undefined, "Negative index");
+      is(get(list, COUNT), undefined, "Index after the end");
+      is(get(list, 2 ** 31), undefined, "Large index");
+      is(get(list, 1.5), undefined, "Fraction");
+      is(get(list, 2.0), nodes[2], "Integer");
+      is(get(list, -0), nodes[0], "Negative zero");
+      is(get(list, "3"), nodes[3], "String");
+      is(get(list, "length"), COUNT, "Name");
+    }
+    let receiver;
+    Object.defineProperty(NodeList.prototype, "1000", {
+      configurable: true,
+      get() {
+        receiver = this;
+        return "from the prototype";
+      },
+    });
+    NodeList.prototype[-1] = "negative";
+    list.expando = 1;
+    is(get(list, 1000), "from the prototype", "Getter of the prototype");
+    is(receiver, list, "Receiver");
+    is(get(list, -1), "negative", "Negative index of the prototype");
+    is(get(list, "expando"), 1, "Expando");
+    delete NodeList.prototype[1000];
+    delete NodeList.prototype[-1];
+    delete list.expando;
+    is(get(list, 1000), undefined, "Nothing after the end again");
+  }
+});
+
+add_task(async function test_other_objects() {
+  const nodes = fill();
+  const get = (list, i) => list[i];
+  let trapped = 0;
+  const others = [
+    [box.childNodes, i => nodes[i]],
+    [box.children, i => nodes[i]],
+    [nodes, i => nodes[i]],
+    [new Proxy(nodes, {}), i => nodes[i]],
+    [new Proxy({}, { get: (_, key) => (trapped++, key + 1) }), i => i + "1"],
+    [box.firstChild.classList, i => ["c"][i]],
+    [
+      box.firstChild.attributes,
+      i => [box.firstChild.getAttributeNode("class")][i],
+    ],
+    [getComputedStyle(box), i => getComputedStyle(box).item(i)],
+    [document.styleSheets, i => [...document.styleSheets][i]],
+    ["string", i => "string".charAt(i) || undefined],
+  ];
+  for (let round = 0; round < 100; round++) {
+    let wrong = 0;
+    for (const [list, expected] of others) {
+      for (const i of [0, 1, 50]) {
+        wrong += get(list, i) !== expected(i);
+      }
+    }
+    is(wrong, 0, `Round ${round}`);
+  }
+  is(trapped, 300, "Calls of the trap");
+});
+
+add_task(async function test_other_compartment() {
+  document.domain = "mochi.test";
+  const frame = document.createElement("iframe");
+  frame.src =
+    "http://test1.mochi.test:8888/tests/dom/bindings/test/file_bug1808352_frame.html";
+  await new Promise(resolve => {
+    window.loadedFrame = resolve;
+    document.body.append(frame);
+  });
+  const doc = frame.contentDocument;
+  const nodes = fill();
+  const list = box.childNodes;
+  const get = (l, i) => l[i];
+  for (let i = 0; i < 30; i++) {
+    same(get, list, nodes, "Before");
+  }
+  // Keeps its reflector, which is in the other compartment.
+  const node = doc.createElement("p");
+  nodes.push(node);
+  box.append(node);
+  is(node.ownerDocument, document, "Adopted node");
+  is(
+    Object.getPrototypeOf(node),
+    frame.contentWindow.HTMLParagraphElement.prototype,
+    "Prototype of the adopted node"
+  );
+  for (let i = 0; i < 30; i++) {
+    same(get, list, nodes, "After");
+    is(get(list, COUNT).localName, "p", "Wrapper of the adopted node");
+  }
+
+  is(get(doc.childNodes, 0), doc.firstChild, "List in the other compartment");
+});
+</script>

@@ -12,6 +12,7 @@
 [ProbablyShortLivingWrapper,
  Exposed=Window]
 interface NodeList {
+  [Pure]
   getter Node? item(unsigned long index);
   readonly attribute unsigned long length;
   iterable<Node?>;

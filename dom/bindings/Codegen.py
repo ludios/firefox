@@ -16489,6 +16489,51 @@ class CGDOMJSProxyHandler_get(ClassMethod):
         )
 
 
+class CGDOMJSProxyHandler_getElementPure(ClassMethod):
+    """
+    JIT code calls this without a frame, so the indexed getter mustn't GC.
+    """
+
+    def __init__(self, descriptor):
+        args = [Argument("JSObject*", "proxy"), Argument("uint32_t", "index")]
+        ClassMethod.__init__(
+            self,
+            "getElementPure",
+            "JSObject*",
+            args,
+            virtual=True,
+            override=True,
+            const=True,
+        )
+        self.descriptor = descriptor
+
+    @staticmethod
+    def isNeeded(descriptor):
+        getter = descriptor.operations["IndexedGetter"]
+        if not getter or getter.affects != "Nothing":
+            return False
+        returnType = getter.signatures()[0][0]
+        return (
+            returnType.isGeckoInterface()
+            and descriptor.getDescriptor(
+                returnType.unroll().inner.identifier.name
+            ).wrapperCache
+        )
+
+    def getBody(self):
+        return fill(
+            """
+            JS::AutoSuppressGCAnalysis nogc;
+            bool found = false;
+            auto* result = UnwrapProxy(proxy)->${getter}(index, found);
+            return found ? GetReflectorForDOMProxy(proxy, result) : nullptr;
+            """,
+            getter=MakeNativeName(
+                self.descriptor.binaryNameFor("IndexedGetter", False)
+            ),
+        )
+
+
 class CGDOMJSProxyHandler_setCustom(ClassMethod):
     def __init__(self, descriptor):
         args = [
@@ -17133,6 +17178,19 @@ class CGDOMJSProxyHandler(CGClass):
 
         if descriptor.supportsIndexedProperties():
             methods.append(CGDOMJSProxyHandler_getElements(descriptor))
+            if CGDOMJSProxyHandler_getElementPure.isNeeded(descriptor):
+                methods.append(CGDOMJSProxyHandler_getElementPure(descriptor))
+                methods.append(
+                    ClassMethod(
+                        "hasGetElementPure",
+                        "bool",
+                        [],
+                        virtual=True,
+                        const=True,
+                        override=True,
+                        body="return true;\n",
+                    )
+                )
         if descriptor.operations["IndexedSetter"] is not None or (
             descriptor.operations["NamedSetter"] is not None
             and descriptor.interface.getExtendedAttribute("LegacyOverrideBuiltIns")

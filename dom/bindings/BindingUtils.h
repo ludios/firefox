@@ -1338,6 +1338,16 @@ MOZ_ALWAYS_INLINE bool GetOrCreateDOMReflector(
       cx, value, givenProto, rval);
 }
 
+// Returns the reflector of "value" if it has one that can be exposed to the
+// compartment of "proxy" as it is. This can't GC.
+template <class T>
+inline JSObject* GetReflectorForDOMProxy(JSObject* proxy, T* value) {
+  static_assert(!binding_detail::TypeNeedsOuterization<T>::value);
+  JSObject* obj = value ? value->GetWrapper() : nullptr;
+  return obj && JS::GetCompartment(obj) == JS::GetCompartment(proxy) ? obj
+                                                                     : nullptr;
+}
+
 // Like GetOrCreateDOMReflector but doesn't wrap into the context compartment,
 // and hence does not actually require cx to be in a compartment.
 template <class T>

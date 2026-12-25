@@ -203,6 +203,7 @@ namespace jit {
   _(js::NumberToStringPure)                                                    \
   _(js::ObjectClassToString)                                                   \
   _(js::powi)                                                                  \
+  _(js::ProxyGetElementPure)                                                   \
   _(js::ProxyGetProperty)                                                      \
   _(js::RoundFloat16)                                                          \
   _(js::SetIteratorObject::next)                                               \

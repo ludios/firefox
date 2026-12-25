@@ -1681,6 +1681,9 @@ of methods, whether an exception is thrown is allowed to depend on the
 arguments, as long as calling the method with the same arguments will
 always either throw or not throw.
 
+An indexed getter with `[Affects=Nothing]` that returns an interface with a
+wrapper cache must not GC, because JIT code calls it without a frame.
+
 The `Nothing` value, when used with `[DependsOn]` values other than
 `Everything`, can used by the JIT to perform loop-hoisting and common
 subexpression elimination on the return values of IDL attributes and

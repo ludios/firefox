@@ -102,6 +102,9 @@ bool ProxyGetProperty(JSContext* cx, HandleObject proxy, HandleId id,
 bool ProxyGetPropertyByValue(JSContext* cx, HandleObject proxy,
                              HandleValue idVal, MutableHandleValue vp);
 
+// See BaseProxyHandler::getElementPure.
+JSObject* ProxyGetElementPure(JSObject* proxy, int32_t index);
+
 bool ProxySetProperty(JSContext* cx, HandleObject proxy, HandleId id,
                       HandleValue val, bool strict);
 

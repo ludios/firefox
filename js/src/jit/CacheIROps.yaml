@@ -2801,6 +2801,14 @@
     obj: ObjId
     id: ValId
 
+- name: ProxyGetElementResult
+  shared: true
+  transpile: true
+  cost_estimate: 5
+  args:
+    obj: ObjId
+    index: Int32Id
+
 - name: ProxyHasPropResult
   shared: true
   transpile: true

@@ -5148,6 +5148,36 @@ void CodeGenerator::visitProxyGetByValue(LProxyGetByValue* lir) {
   callVM<Fn, ProxyGetPropertyByValue>(lir);
 }
 
+void CodeGenerator::visitProxyGetElement(LProxyGetElement* lir) {
+  Register proxy = ToRegister(lir->proxy());
+  Register index = ToRegister(lir->index());
+  Register temp = ToRegister(lir->temp0());
+  ValueOperand output = ToOutValue(lir);
+
+  using VMFn =
+      bool (*)(JSContext*, HandleObject, HandleValue, MutableHandleValue);
+  auto* ool = oolCallVM<VMFn, ProxyGetPropertyByValue>(
+      lir,
+      ArgList(proxy, TypedOrValueRegister(MIRType::Int32, AnyRegister(index))),
+      StoreValueTo(output));
+
+  saveLiveVolatileWithoutTemps(lir, temp);
+
+  using Fn = JSObject* (*)(JSObject*, int32_t);
+  masm.setupAlignedABICall();
+  masm.passABIArg(proxy);
+  masm.passABIArg(index);
+  masm.callWithABI<Fn, ProxyGetElementPure>();
+  masm.storeCallPointerResult(temp);
+
+  restoreLiveVolatileWithoutTemps(lir, temp);
+
+  masm.branchTestPtr(Assembler::Zero, temp, temp, ool->entry());
+  masm.tagValue(JSVAL_TYPE_OBJECT, temp, output);
+
+  masm.bind(ool->rejoin());
+}
+
 void CodeGenerator::visitProxyHasProp(LProxyHasProp* lir) {
   Register proxy = ToRegister(lir->proxy());
   ValueOperand idVal = ToValue(lir->id());

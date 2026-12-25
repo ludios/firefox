@@ -2993,6 +2993,14 @@
     object: WordSized
   num_temps: 1
 
+- name: ProxyGetElement
+  result_type: BoxedValue
+  operands:
+    proxy: WordSized
+    index: WordSized
+  num_temps: 1
+  mir_op: true
+
 - name: ProxyHasProp
   result_type: BoxedValue
   operands:

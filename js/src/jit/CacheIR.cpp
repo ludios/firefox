@@ -3520,8 +3520,8 @@ AttachDecision GetPropIRGenerator::tryAttachProxyElement(HandleObject obj,
     return AttachDecision::NoAction;
   }
 
-#ifdef JS_PUNBOX64
   auto proxy = obj.as<ProxyObject>();
+#ifdef JS_PUNBOX64
   if (proxy->handler()->isScripted()) {
     TRY_ATTACH(tryAttachScriptedProxy(proxy, objId, JS::VoidHandlePropertyKey));
   }
@@ -3529,8 +3529,18 @@ AttachDecision GetPropIRGenerator::tryAttachProxyElement(HandleObject obj,
 
   writer.guardIsProxy(objId);
 
-  // We are not guarding against DOM proxies here, because there is no other
-  // specialized DOM IC we could attach.
+  // This stub handles all proxies, but is only faster if ProxyGetElementPure
+  // finds the element.
+  uint32_t index;
+  Int32OperandId indexId;
+  if (proxy->handler()->hasGetElementPure() &&
+      maybeGuardInt32Index(idVal_, getElemKeyValueId(), &index, &indexId)) {
+    writer.proxyGetElementResult(objId, indexId);
+
+    trackAttached("GetProp.DOMProxyElement");
+    return AttachDecision::Attach;
+  }
+
   // We could call maybeEmitIdGuard here and then emit ProxyGetResult,
   // but for GetElem we prefer to attach a stub that can handle any Value
   // so we don't attach a new stub for every id.

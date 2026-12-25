@@ -3238,6 +3238,14 @@
   probably_calls: true
   generate_lir: true
 
+# Like ProxyGetByValue, but asks the handler for the element first.
+- name: ProxyGetElement
+  operands:
+    proxy: Object
+    index: Int32
+  result_type: Value
+  probably_calls: true
+
 - name: ProxyHasProp
   operands:
     proxy: Object

@@ -10491,6 +10491,52 @@ bool CacheIRCompiler::emitProxyGetByValueResult(ObjOperandId objId,
   return true;
 }
 
+bool CacheIRCompiler::emitProxyGetElementResult(ObjOperandId objId,
+                                                Int32OperandId indexId) {
+  JitSpew(JitSpew_Codegen, "%s", __FUNCTION__);
+  AutoCallVM callvm(masm, this, allocator);
+  const AutoOutputRegister& output = callvm.output();
+
+  Register obj = allocator.useRegister(masm, objId);
+  Register index = allocator.useRegister(masm, indexId);
+  AutoScratchRegisterMaybeOutput scratch(allocator, masm, output);
+
+  // Discard the stack to ensure it's balanced when we skip the vm-call.
+  allocator.discardStack(masm);
+
+  // AutoCallVM has saved the live float registers.
+  LiveRegisterSet volatileRegs(GeneralRegisterSet::Volatile(),
+                               FloatRegisterSet());
+  volatileRegs.takeUnchecked(scratch);
+  masm.PushRegsInMask(volatileRegs);
+
+  using Fn = JSObject* (*)(JSObject*, int32_t);
+  masm.setupUnalignedABICall(scratch);
+  masm.passABIArg(obj);
+  masm.passABIArg(index);
+  masm.callWithABI<Fn, ProxyGetElementPure>();
+  masm.storeCallPointerResult(scratch);
+
+  masm.PopRegsInMask(volatileRegs);
+
+  Label done, vmCall;
+  masm.branchTestPtr(Assembler::Zero, scratch, scratch, &vmCall);
+  masm.tagValue(JSVAL_TYPE_OBJECT, scratch, output.valueReg());
+  masm.jump(&done);
+
+  masm.bind(&vmCall);
+  callvm.prepare();
+  masm.Push(TypedOrValueRegister(MIRType::Int32, AnyRegister(index)));
+  masm.Push(obj);
+
+  using VMFn =
+      bool (*)(JSContext*, HandleObject, HandleValue, MutableHandleValue);
+  callvm.call<VMFn, ProxyGetPropertyByValue>();
+
+  masm.bind(&done);
+  return true;
+}
+
 bool CacheIRCompiler::emitCallGetSparseElementResult(ObjOperandId objId,
                                                      Int32OperandId indexId) {
   JitSpew(JitSpew_Codegen, "%s", __FUNCTION__);

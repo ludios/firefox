@@ -6148,6 +6148,15 @@ void LIRGenerator::visitProxyGetByValue(MProxyGetByValue* ins) {
   assignSafepoint(lir, ins);
 }
 
+void LIRGenerator::visitProxyGetElement(MProxyGetElement* ins) {
+  MOZ_ASSERT(ins->proxy()->type() == MIRType::Object);
+  MOZ_ASSERT(ins->index()->type() == MIRType::Int32);
+  auto* lir = new (alloc()) LProxyGetElement(useRegister(ins->proxy()),
+                                             useRegister(ins->index()), temp());
+  defineBox(lir, ins);
+  assignSafepoint(lir, ins);
+}
+
 void LIRGenerator::visitProxyHasProp(MProxyHasProp* ins) {
   MOZ_ASSERT(ins->proxy()->type() == MIRType::Object);
   MOZ_ASSERT(ins->idVal()->type() == MIRType::Value);

@@ -375,6 +375,10 @@ class JS_PUBLIC_API SecurityWrapper : public Base {
                                         JS::HandleObject proxy) const override;
   virtual bool boxedValue_unbox(JSContext* cx, JS::HandleObject proxy,
                                 JS::MutableHandleValue vp) const override;
+  virtual JSObject* getElementPure(JSObject* proxy,
+                                   uint32_t index) const override {
+    return nullptr;
+  }
 
   // Allow isCallable and isConstructor. They used to be class-level, and so
   // could not be guarded against.

@@ -13,7 +13,7 @@
  Exposed=Window]
 interface HTMLCollection {
   readonly attribute unsigned long length;
-  [BinaryName="FastItem"]
+  [BinaryName="FastItem", Pure]
   getter Element? item(unsigned long index);
   getter Element? namedItem(DOMString name);
 };

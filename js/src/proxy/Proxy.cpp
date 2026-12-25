@@ -549,6 +549,14 @@ bool js::ProxyGetPropertyByValue(JSContext* cx, HandleObject proxy,
   return Proxy::getInternal(cx, proxy, receiver, id, vp);
 }
 
+JSObject* js::ProxyGetElementPure(JSObject* proxy, int32_t index) {
+  AutoUnsafeCallWithABI unsafe;
+  if (index < 0) {
+    return nullptr;
+  }
+  return proxy->as<ProxyObject>().handler()->getElementPure(proxy, index);
+}
+
 MOZ_ALWAYS_INLINE bool Proxy::setInternal(JSContext* cx, HandleObject proxy,
                                           HandleId id, HandleValue v,
                                           HandleValue receiver,
