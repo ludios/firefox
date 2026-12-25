@@ -273,6 +273,9 @@ this.storage = class extends ExtensionAPIPersistent {
       storage: {
         local: {
           async callMethodInParentProcess(method, args) {
+            if (!["set", "remove", "clear"].includes(method)) {
+              throw new ExtensionError(`Unexpected method: ${method}`);
+            }
             const res = await ExtensionStorageIDB.selectBackend({ extension });
             if (!res.backendEnabled) {
               return ExtensionStorage[method](extension.id, ...args);

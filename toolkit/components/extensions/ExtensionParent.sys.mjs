@@ -1120,7 +1120,11 @@ ParentAPIManager = {
   },
 
   recvCreateProxyContext(data, { actor, sender }) {
-    let { envType, extensionId, childId, principal } = data;
+    let { envType, extensionId, childId } = data;
+
+    if (extensionId !== sender.extensionId || childId !== sender.id) {
+      throw new Error(`Bad sender conduit for ${extensionId}: ${sender.id}`);
+    }
 
     if (this.proxyContexts.has(childId)) {
       throw new Error(
@@ -1214,7 +1218,7 @@ ParentAPIManager = {
         extension,
         data,
         actor,
-        principal
+        actor.manager.documentPrincipal
       );
     } else {
       throw new Error(`Invalid WebExtension context envType: ${envType}`);
@@ -1312,7 +1316,7 @@ ParentAPIManager = {
       let args = data.args;
       let { isHandlingUserInput = false } = data.options || {};
       let pendingBrowser = context.pendingEventBrowser;
-      let fun = await context.apiCan.asyncFindAPIPath(data.path);
+      let fun = await this.findAPIPath(context, data.path);
       let result = this.callAndLog(context, data, () => {
         return context.withPendingBrowser(pendingBrowser, () =>
           context.withCallContextData({ isHandlingUserInput }, () =>
@@ -1408,7 +1412,7 @@ ParentAPIManager = {
     context.listenerProxies.set(data.listenerId, listener);
 
     let args = data.args;
-    let promise = context.apiCan.asyncFindAPIPath(data.path);
+    let promise = this.findAPIPath(context, data.path);
 
     // Store pending listener additions so we can be sure they're all
     // fully initialize before we consider extension startup complete.
@@ -1442,7 +1446,7 @@ ParentAPIManager = {
     let listener = context.listenerProxies.get(data.listenerId);
     context.listenerProxies.delete(data.listenerId);
 
-    let handler = await context.apiCan.asyncFindAPIPath(data.path);
+    let handler = await this.findAPIPath(context, data.path);
     handler.removeListener(listener);
 
     let { alreadyLogged = false } = data;
@@ -1455,6 +1459,24 @@ ParentAPIManager = {
         { args: [] }
       );
     }
+  },
+
+  /**
+   * Finds the implementation of an API for a context. The child process can't
+   * be trusted to call only what the schemas offer to content scripts.
+   *
+   * @param {ProxyContextParent} context
+   * @param {string} path
+   * @returns {Promise<any>}
+   */
+  findAPIPath(context, path) {
+    if (
+      context.envType === "content_parent" &&
+      !lazy.Schemas.isAllowedInContent(path)
+    ) {
+      throw new Error(`${path} is not available to content scripts`);
+    }
+    return context.apiCan.asyncFindAPIPath(path);
   },
 
   getContext(childId, actor) {

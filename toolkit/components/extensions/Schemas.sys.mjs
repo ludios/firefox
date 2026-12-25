@@ -4117,6 +4117,26 @@ export var Schemas = {
   },
 
   /**
+   * Checks whether the schemas make an API available to content scripts.
+   *
+   * @param {string} path
+   *        The path of the API, e.g. "storage.local.get".
+   * @returns {boolean}
+   */
+  isAllowedInContent(path) {
+    let [namespace, name] = path.split(".");
+    let ns = this.rootSchema.getNamespace(namespace, false);
+    let entry = ns?.get(name);
+    if (!entry) {
+      return false;
+    }
+    let { allowedContexts } = entry;
+    return (
+      allowedContexts.length ? allowedContexts : ns.defaultContexts
+    ).includes("content");
+  },
+
+  /**
    * Returns a sorted array of permission names for the given permission types.
    *
    * @param {Array} types An array of permission types, defaults to all permissions.
