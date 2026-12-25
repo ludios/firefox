@@ -82,6 +82,9 @@ enum UpdaterArgVersion {
  */
 struct UpdaterArgs {
   UpdaterArgVersion version;
+  // Null until the path of the updater that will run is known. Never build it
+  // from the client's argv[0]: argv[0] can't be escaped, so one with a quote in
+  // it changes what the updater reads as the arguments that were checked here.
   UniquePtr<wchar_t[]> fullCommandLine;
   NotNull<wchar_t*> updaterBin;
   NotNull<wchar_t*> patchDirPath;
@@ -136,9 +139,6 @@ Maybe<UpdaterArgs> parseUpdaterArgs(int argc, wchar_t** argv) {
     return Nothing();
   }
   Maybe<NotNull<wchar_t*>> updaterBin = Some(WrapNotNull(argv[0]));
-
-  UniquePtr<wchar_t[]> fullCommandLine = mozilla::MakeCommandLine(argc, argv);
-  LOG(("Command Line: %S", fullCommandLine.get()));
 
   UpdaterArgVersion version;
   Maybe<NotNull<wchar_t*>> patchDirPath = Nothing();
@@ -221,7 +221,7 @@ Maybe<UpdaterArgs> parseUpdaterArgs(int argc, wchar_t** argv) {
 
   return Some(UpdaterArgs{
       .version = version,
-      .fullCommandLine = std::move(fullCommandLine),
+      .fullCommandLine = nullptr,
       .updaterBin = updaterBin.value(),
       .patchDirPath = patchDirPath.value(),
       .installDirPath = installDirPath,
@@ -981,6 +981,10 @@ BOOL ExecuteServiceCommand(int argc, LPWSTR* argv) {
       // We obtained the path and copied it successfully, update the path to
       // use for the service update.
       args.updaterBin = WrapNotNull(secureUpdaterPath);
+      const wchar_t* updaterArgv0 = secureUpdaterPath;
+      args.fullCommandLine =
+          mozilla::MakeCommandLine(1, &updaterArgv0, argc - serviceArgCount - 1,
+                                   argv + serviceArgCount + 1);
 
       if (!DoesArgVersionMatchUpdater(args, secureUpdaterPath)) {
         LOG_WARN(
