@@ -126,7 +126,9 @@ export class WebRTCParent extends JSWindowActorParent {
         if (data.audioOutputDevices.length) {
           features.push("speaker-selection");
         }
-        if (!features.every(feature => this.manager.isFeatureAllowed(feature))) {
+        if (
+          !features.every(feature => this.manager.isFeatureAllowed(feature))
+        ) {
           this.denyRequest(data);
           break;
         }
@@ -421,10 +423,10 @@ export class WebRTCParent extends JSWindowActorParent {
     }
 
     let { perms } = Services;
-    if (
-      perms.testExactPermissionFromPrincipal(aPrincipal, "MediaManagerVideo")
-    ) {
-      perms.removeFromPrincipal(aPrincipal, "MediaManagerVideo");
+    for (let type of ["MediaManagerVideo", "MediaManagerScreen"]) {
+      if (perms.testExactPermissionFromPrincipal(aPrincipal, type)) {
+        perms.removeFromPrincipal(aPrincipal, type);
+      }
     }
 
     // Don't use persistent permissions from the top-level principal
