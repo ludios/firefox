@@ -214,6 +214,7 @@ Result<mozilla::ipc::PolicyContainerArgs, nsresult> PolicyContainer::ToArgs()
   }
 
   args.ipAddressSpace() = mIPAddressSpace;
+  args.embedderPolicy() = mEmbedderPolicy;
 
   return args;
 }
@@ -243,6 +244,7 @@ Result<already_AddRefed<PolicyContainer>, nsresult> PolicyContainer::FromArgs(
   }
 
   policy->SetIPAddressSpace(aArgs.ipAddressSpace());
+  policy->SetEmbedderPolicy(aArgs.embedderPolicy());
 
   return policy.forget();
 }
@@ -273,6 +275,7 @@ void PolicyContainer::InitFromOther(PolicyContainer* aOther) {
   }
 
   mIPAddressSpace = aOther->mIPAddressSpace;
+  mEmbedderPolicy = aOther->mEmbedderPolicy;
 }
 
 NS_IMETHODIMP PolicyContainer::InitFromCSP(nsIContentSecurityPolicy* aCSP) {
@@ -306,6 +309,10 @@ bool PolicyContainer::Equals(const PolicyContainer* aContainer,
   // TODO(Bug 2073404): Support ConnectionAllowlists
 
   if (aContainer->mIPAddressSpace != aOtherContainer->mIPAddressSpace) {
+    return false;
+  }
+
+  if (aContainer->mEmbedderPolicy != aOtherContainer->mEmbedderPolicy) {
     return false;
   }
 
@@ -397,6 +404,25 @@ nsILoadInfo::IPAddressSpace PolicyContainer::GetIPAddressSpace(
     return nsILoadInfo::Unknown;
   }
   return PolicyContainer::Cast(aPolicyContainer)->GetIPAddressSpace();
+}
+
+// == Embedder Policy ==
+nsILoadInfo::CrossOriginEmbedderPolicy PolicyContainer::GetEmbedderPolicy()
+    const {
+  return mEmbedderPolicy;
+}
+
+void PolicyContainer::SetEmbedderPolicy(
+    nsILoadInfo::CrossOriginEmbedderPolicy aPolicy) {
+  mEmbedderPolicy = aPolicy;
+}
+
+nsILoadInfo::CrossOriginEmbedderPolicy PolicyContainer::GetEmbedderPolicy(
+    const nsIPolicyContainer* aPolicyContainer) {
+  if (!aPolicyContainer) {
+    return nsILoadInfo::EMBEDDER_POLICY_NULL;
+  }
+  return PolicyContainer::Cast(aPolicyContainer)->GetEmbedderPolicy();
 }
 
 NS_IMETHODIMP PolicyContainer::GetCsp(nsIContentSecurityPolicy** aCsp) {

@@ -32,8 +32,7 @@ nsOpenWindowInfo::nsOpenWindowInfo(const nsOpenWindowInfo& aOther)
       mBaseUriToInheritForAboutBlank(aOther.mBaseUriToInheritForAboutBlank),
       mCreationURI(aOther.mCreationURI),
       mPolicyContainerToInheritForAboutBlank(
-          aOther.mPolicyContainerToInheritForAboutBlank),
-      mCoepToInheritForAboutBlank(aOther.mCoepToInheritForAboutBlank) {};
+          aOther.mPolicyContainerToInheritForAboutBlank) {};
 
 NS_IMETHODIMP nsOpenWindowInfo::GetParent(
     mozilla::dom::BrowsingContext** aParent) {
@@ -107,11 +106,6 @@ nsIURI* nsOpenWindowInfo::CreationURI() { return mCreationURI; }
 
 nsIPolicyContainer* nsOpenWindowInfo::PolicyContainerToInheritForAboutBlank() {
   return mPolicyContainerToInheritForAboutBlank;
-}
-
-const mozilla::Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>&
-nsOpenWindowInfo::CoepToInheritForAboutBlank() {
-  return mCoepToInheritForAboutBlank;
 }
 
 uint32_t nsOpenWindowInfo::SandboxFlags() { return mSandboxFlags; }

@@ -1209,14 +1209,9 @@ class Document : public nsINode,
    */
   uint32_t GetSandboxFlags() const { return mSandboxFlags; }
 
-  Maybe<nsILoadInfo::CrossOriginEmbedderPolicy> GetEmbedderPolicy() const {
-    return mEmbedderPolicy;
-  }
-
-  void SetEmbedderPolicy(
-      const Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>& aCOEP) {
-    mEmbedderPolicy = aCOEP;
-  }
+  // The embedder policy of this document's policy container, which doesn't
+  // include a policy that the document only has because its parent has it.
+  nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicy() const;
 
   // The embedder policy that applies to the loads this document starts. Unlike
   // GetEmbedderPolicy(), this includes a policy inherited from the parent.
@@ -5700,10 +5695,6 @@ class Document : public nsINode,
   // These are set at load time and are immutable - see nsSandboxFlags.h for the
   // possible flags.
   uint32_t mSandboxFlags;
-
-  // The embedder policy obtained from parsing the HTTP response header or from
-  // our opener if this is the initial about:blank document.
-  Maybe<nsILoadInfo::CrossOriginEmbedderPolicy> mEmbedderPolicy;
 
   RefPtr<nsAtom> mContentLanguage;
 

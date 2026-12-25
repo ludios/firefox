@@ -560,10 +560,7 @@ class nsDocShell final : public nsDocLoader,
   MOZ_CAN_RUN_SCRIPT nsresult CreateAboutBlankDocumentViewer(
       nsIPrincipal* aPrincipal, nsIPrincipal* aPartitionedPrincipal,
       nsIPolicyContainer* aPolicyContainer, nsIURI* aBaseURI,
-      bool aIsInitialDocument,
-      const mozilla::Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>& aCOEP =
-          mozilla::Nothing(),
-      bool aCheckPermitUnload = true,
+      bool aIsInitialDocument, bool aCheckPermitUnload = true,
       mozilla::dom::WindowGlobalChild* aActor = nullptr);
 
   MOZ_CAN_RUN_SCRIPT nsresult

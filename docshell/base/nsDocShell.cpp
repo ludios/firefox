@@ -6578,9 +6578,8 @@ nsresult nsDocShell::CreateInitialDocumentViewer(
   nsCOMPtr<nsIURI> base = aOpenWindowInfo->BaseUriToInheritForAboutBlank();
   MOZ_TRY(CreateAboutBlankDocumentViewer(
       principal, partitionedPrincipal, policyContainer, base,
-      /* aIsInitialDocument */ true,
-      aOpenWindowInfo->CoepToInheritForAboutBlank(),
-      /* aCheckPermitUnload */ false, aWindowActor));
+      /* aIsInitialDocument */ true, /* aCheckPermitUnload */ false,
+      aWindowActor));
 
   NS_ENSURE_STATE(mDocumentViewer);
 
@@ -6678,9 +6677,8 @@ static void CreateAboutBlankAncestorOriginsForNonTopLevel(Document* aDoc) {
 nsresult nsDocShell::CreateAboutBlankDocumentViewer(
     nsIPrincipal* aPrincipal, nsIPrincipal* aPartitionedPrincipal,
     nsIPolicyContainer* aPolicyContainer, nsIURI* aBaseURI,
-    bool aIsInitialDocument,
-    const Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>& aCOEP,
-    bool aCheckPermitUnload, WindowGlobalChild* aActor) {
+    bool aIsInitialDocument, bool aCheckPermitUnload,
+    WindowGlobalChild* aActor) {
   RefPtr<Document> blankDoc;
   nsCOMPtr<nsIDocumentViewer> viewer;
   nsresult rv = NS_ERROR_FAILURE;
@@ -6864,8 +6862,6 @@ nsresult nsDocShell::CreateAboutBlankDocumentViewer(
       blankDoc->SetInitialStatus(
           aIsInitialDocument ? Document::InitialStatus::IsInitialUncommitted
                              : Document::InitialStatus::NeverInitial);
-
-      blankDoc->SetEmbedderPolicy(aCOEP);
 
       // Hack: set the base URI manually, since this document never
       // got Reset() with a channel.

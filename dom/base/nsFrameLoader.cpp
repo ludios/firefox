@@ -2319,7 +2319,6 @@ nsresult nsFrameLoader::MaybeCreateDocShell() {
       partitionedPrincipal.forget();
   openWindowInfo->mPolicyContainerToInheritForAboutBlank =
       doc->GetPolicyContainer();
-  openWindowInfo->mCoepToInheritForAboutBlank = doc->GetEmbedderPolicy();
   openWindowInfo->mBaseUriToInheritForAboutBlank = mOwnerContent->GetBaseURI();
   if (NS_FAILED(docShell->Initialize(openWindowInfo, nullptr))) {
     NS_WARNING("Something wrong when creating the docshell for a frameloader!");

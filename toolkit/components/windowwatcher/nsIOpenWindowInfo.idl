@@ -22,7 +22,6 @@ class BrowserParent;
 %}
 [ref] native const_OriginAttributes(const mozilla::OriginAttributes);
 [ptr] native BrowserParent(mozilla::dom::BrowserParent);
-[ref] native MaybeCOEPRef(const mozilla::Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>);
 
 /*
  * nsIBrowsingContextReadyCallback.browsingContextReady() is called within
@@ -115,12 +114,6 @@ interface nsIOpenWindowInfo : nsISupports {
    */
   [notxpcom, nostdcall, binaryname(PolicyContainerToInheritForAboutBlank)]
   nsIPolicyContainer binaryGetPolicyContainerToInheritForAboutBlank();
-
-  /**
-   * The COEP to inherit into the initial about:blank.
-   */
-  [notxpcom, nostdcall, binaryname(CoepToInheritForAboutBlank)]
-  MaybeCOEPRef binaryGetCoepToInheritForAboutBlank();
 
   /**
    * The sandbox flags of the new window and of its initial about:blank: those

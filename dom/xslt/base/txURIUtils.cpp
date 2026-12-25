@@ -72,7 +72,6 @@ void URIUtils::ResetWithSource(Document* aNewDoc, nsINode* aSourceNode) {
   aNewDoc->SetBaseURI(sourceDoc->GetDocBaseURI());
   aNewDoc->SetSandboxFlags(sourceDoc->GetSandboxFlags());
   aNewDoc->SetReferrerInfo(sourceDoc->GetReferrerInfo());
-  aNewDoc->SetEmbedderPolicy(sourceDoc->GetEmbedderPolicy());
 
   // Inherit the policyContainer if there is one
   nsCOMPtr<nsIPolicyContainer> policyContainer =

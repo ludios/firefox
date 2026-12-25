@@ -39,6 +39,10 @@ class WindowGlobalActor : public JSActorManager {
   static WindowContext::FieldValues ComputeInitialFields(
       dom::BrowsingContext* aBrowsingContext);
 
+  // The embedder policy for the window context of a document.
+  static nsILoadInfo::CrossOriginEmbedderPolicy ComputeEmbedderPolicy(
+      Document* aDocument, dom::BrowsingContext* aBrowsingContext);
+
   // The partitioned principal should be identical to the document principal,
   // with the exception of the partitionKey origin attribute.
   [[nodiscard]] static bool VerifyPartitionedPrincipalMatchesDocumentPrincipal(

@@ -59,6 +59,24 @@ WindowContext::FieldValues WindowGlobalActor::ComputeInitialFields(
   return fields;
 }
 
+/* static */
+nsILoadInfo::CrossOriginEmbedderPolicy WindowGlobalActor::ComputeEmbedderPolicy(
+    Document* aDocument, dom::BrowsingContext* aBrowsingContext) {
+  nsILoadInfo::CrossOriginEmbedderPolicy policy =
+      aDocument->GetEmbedderPolicy();
+  if (policy != nsILoadInfo::EMBEDDER_POLICY_NULL) {
+    return policy;
+  }
+  if (WindowContext* parent = aBrowsingContext->GetParentWindowContext()) {
+    return parent->GetEmbedderPolicy();
+  }
+  // Every page of an isolated tab has a policy, but not e.g. an about:blank
+  // that the browser itself loads there.
+  return aBrowsingContext->CrossOriginIsolated()
+             ? nsILoadInfo::EMBEDDER_POLICY_REQUIRE_CORP
+             : nsILoadInfo::EMBEDDER_POLICY_NULL;
+}
+
 WindowGlobalInit WindowGlobalActor::AboutBlankInitializer(
     dom::BrowsingContext* aBrowsingContext, nsIPrincipal* aPrincipal) {
   MOZ_DIAGNOSTIC_ASSERT(
@@ -148,9 +166,8 @@ WindowGlobalInit WindowGlobalActor::WindowInitializer(
         nsGlobalWindowInner::GetShortcutsPermission(init.principal());
   }
 
-  if (auto policy = doc->GetEmbedderPolicy()) {
-    fields.Get<Indexes::IDX_EmbedderPolicy>() = *policy;
-  }
+  fields.Get<Indexes::IDX_EmbedderPolicy>() =
+      ComputeEmbedderPolicy(doc, aWindow->GetBrowsingContext());
   fields.Get<Indexes::IDX_IPAddressSpace>() =
       PolicyContainer::GetIPAddressSpace(doc->GetPolicyContainer());
 

@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset=utf-8>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="script-factory.js"></script>
+<script>
+const params = new URLSearchParams(location.search);
+const id = params.get("id");
+const { HTTPS_ORIGIN, HTTPS_REMOTE_ORIGIN } = get_host_info();
+// All windows of the test get the result and then close themselves.
+const closeScript = `new BroadcastChannel("${id}").onmessage = () => top.close();`;
+const testScript = closeScript + createScript(HTTPS_ORIGIN, HTTPS_REMOTE_ORIGIN, "channel", id);
+const testHTML = `<!doctype html><script>${testScript}<\/script>`;
+
+function createBlobURL() {
+  return URL.createObjectURL(new Blob([testHTML], { type: "text/html" }));
+}
+
+function runTestIn(win) {
+  const script = win.document.createElement("script");
+  script.textContent = testScript;
+  win.document.body.append(script);
+}
+
+async function openPopup() {
+  const popup = window.open("?variant=ready");
+  await new Promise(resolve => window.onmessage = resolve);
+  return popup;
+}
+
+async function navigatesToAboutBlank(win) {
+  win.location = "about:blank";
+  while (win.location.href !== "about:blank" || win.document.readyState !== "complete") {
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+}
+
+const variants = {
+  "ready": () => opener.postMessage("ready"),
+  "self-blob": () => { location = createBlobURL(); },
+  "popup-blob": async () => { (await openPopup()).location = createBlobURL(); },
+  "popup-about-blank": async () => {
+    const popup = await openPopup();
+    await navigatesToAboutBlank(popup);
+    runTestIn(popup);
+  },
+  "popup-javascript": async () => {
+    const url = `javascript:${encodeURIComponent(JSON.stringify(testHTML))}`;
+    (await openPopup()).location = url;
+  },
+  "srcdoc-popup": () => {
+    window.runTestIn = runTestIn;
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<script>parent.runTestIn(window.open())<\/script>";
+    document.body.append(frame);
+  },
+};
+
+const variant = params.get("variant");
+if (variant !== "ready") {
+  eval(closeScript);
+}
+onload = variants[variant];
+</script>
+<body></body>

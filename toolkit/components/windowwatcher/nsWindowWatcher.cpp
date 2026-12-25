@@ -973,8 +973,6 @@ nsresult nsWindowWatcher::OpenWindowInternal(
         }
         openWindowInfo->mPolicyContainerToInheritForAboutBlank =
             creator->GetPolicyContainer();
-        openWindowInfo->mCoepToInheritForAboutBlank =
-            creator->GetEmbedderPolicy();
         openWindowInfo->mBaseUriToInheritForAboutBlank = creator->GetBaseURI();
       }
 

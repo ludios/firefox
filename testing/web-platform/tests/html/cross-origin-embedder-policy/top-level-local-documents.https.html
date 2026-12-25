@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset=utf-8>
+<meta name=timeout content=long>
+<title>Cross-Origin-Embedder-Policy is inherited by top-level documents with local URLs</title>
+<link rel=help href="https://html.spec.whatwg.org/multipage/browsers.html#policy-containers">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<div id=log></div>
+<script>
+[
+  ["self-blob", "a page that navigates itself to a blob: URL"],
+  ["popup-blob", "a popup that its opener navigates to a blob: URL"],
+  ["popup-about-blank", "a popup that its opener navigates to about:blank"],
+  ["popup-javascript", "a popup that its opener navigates to a javascript: URL"],
+  ["srcdoc-popup", "the initial about:blank of a popup of a srcdoc frame"],
+].forEach(([variant, description]) => {
+  promise_test(async t => {
+    const id = token();
+    const channel = new BroadcastChannel(id);
+    t.add_cleanup(() => channel.close());
+    const result = new Promise(resolve => {
+      channel.onmessage = ({ data }) => resolve(data);
+    });
+    window.open(`resources/open-top-level-local-document.html?id=${id}&variant=${variant}`);
+    const data = await result;
+    assert_equals(data.origin, location.origin);
+    assert_true(data.sameOriginNoCORPSuccess, "Same-origin without CORP did not succeed");
+    assert_true(data.crossOriginNoCORPFailure, "Cross-origin without CORP did not fail");
+  }, `Cross-Origin-Embedder-Policy and ${description}`);
+});
+</script>

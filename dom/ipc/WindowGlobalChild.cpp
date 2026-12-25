@@ -445,9 +445,8 @@ void WindowGlobalChild::OnNewDocument(Document* aDocument) {
   txn.SetIsSecureContext(mWindowGlobal->IsSecureContext());
   txn.SetIsFramebustingAllowed(
       mWindowGlobal->GetBrowsingContext()->ComputeIsFramebustingAllowed());
-  if (auto policy = aDocument->GetEmbedderPolicy()) {
-    txn.SetEmbedderPolicy(*policy);
-  }
+  txn.SetEmbedderPolicy(
+      ComputeEmbedderPolicy(aDocument, mWindowGlobal->GetBrowsingContext()));
   txn.SetIPAddressSpace(
       PolicyContainer::GetIPAddressSpace(aDocument->GetPolicyContainer()));
   txn.SetShouldResistFingerprinting(aDocument->ShouldResistFingerprinting(

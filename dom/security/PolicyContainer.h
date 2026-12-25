@@ -127,6 +127,14 @@ class PolicyContainer : public nsIPolicyContainer {
   static nsILoadInfo::IPAddressSpace GetIPAddressSpace(
       const nsIPolicyContainer* aPolicyContainer);
 
+  // == Embedder Policy ==
+  // Only documents have it here, see WorkerPrivate::GetEmbedderPolicy for
+  // workers. It isn't serialized to disk.
+  nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicy() const;
+  void SetEmbedderPolicy(nsILoadInfo::CrossOriginEmbedderPolicy aPolicy);
+  static nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicy(
+      const nsIPolicyContainer* aPolicyContainer);
+
  private:
   struct Options {
     nsCString mReferrer;
@@ -143,6 +151,8 @@ class PolicyContainer : public nsIPolicyContainer {
   RefPtr<mozilla::dom::IntegrityPolicyWAICT> mIntegrityPolicyWAICT;
   RefPtr<mozilla::dom::ConnectionAllowlists> mConnectionAllowlists;
   nsILoadInfo::IPAddressSpace mIPAddressSpace = nsILoadInfo::Unknown;
+  nsILoadInfo::CrossOriginEmbedderPolicy mEmbedderPolicy =
+      nsILoadInfo::EMBEDDER_POLICY_NULL;
 
  protected:
   virtual ~PolicyContainer();

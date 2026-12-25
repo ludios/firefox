@@ -3882,8 +3882,6 @@ nsresult Document::StartDocumentLoad(const char* aCommand, nsIChannel* aChannel,
 
   MOZ_TRY(InitReferrerInfo(aChannel));
 
-  MOZ_TRY(InitCOEP(aChannel));
-
   // HACK: Calling EnsureIPCPoliciesRead() here will parse the CSP using the
   // context's current mSelfURI (which is still the previous mSelfURI),
   // bypassing some internal bugs with 'self' and iframe inheritance.
@@ -3899,6 +3897,8 @@ nsresult Document::StartDocumentLoad(const char* aCommand, nsIChannel* aChannel,
   }
 
   MOZ_TRY(InitPolicyContainer(aChannel));
+
+  MOZ_TRY(InitCOEP(aChannel));
 
   MOZ_TRY(InitCSP(aChannel));
 
@@ -4088,6 +4088,10 @@ void Document::SetPolicyContainer(nsIPolicyContainer* aPolicyContainer) {
 
 nsIPolicyContainer* Document::GetPolicyContainer() const {
   return mPolicyContainer;
+}
+
+nsILoadInfo::CrossOriginEmbedderPolicy Document::GetEmbedderPolicy() const {
+  return PolicyContainer::GetEmbedderPolicy(mPolicyContainer);
 }
 
 nsresult Document::InitCSP(nsIChannel* aChannel) {
@@ -4602,9 +4606,10 @@ nsresult Document::InitCOEP(nsIChannel* aChannel) {
 
   nsILoadInfo::CrossOriginEmbedderPolicy policy =
       nsILoadInfo::EMBEDDER_POLICY_NULL;
-  if (NS_SUCCEEDED(intChannel->GetResponseEmbedderPolicy(
+  if (mPolicyContainer &&
+      NS_SUCCEEDED(intChannel->GetResponseEmbedderPolicy(
           mTrials.IsEnabled(OriginTrial::CoepCredentialless), &policy))) {
-    mEmbedderPolicy = Some(policy);
+    mPolicyContainer->SetEmbedderPolicy(policy);
   }
 
   return NS_OK;
@@ -7792,8 +7797,9 @@ void Document::SetHeaderData(nsAtom* aHeaderField, const nsAString& aData) {
       // If we still don't have a WindowContext, WindowContext::OnNewDocument
       // will take care of this.
       if (WindowContext* ctx = GetWindowContext()) {
-        if (mEmbedderPolicy) {
-          (void)ctx->SetEmbedderPolicy(mEmbedderPolicy.value());
+        if (auto policy = GetEmbedderPolicy();
+            policy != nsILoadInfo::EMBEDDER_POLICY_NULL) {
+          (void)ctx->SetEmbedderPolicy(policy);
         }
       }
     }

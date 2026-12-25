@@ -39,8 +39,6 @@ class nsOpenWindowInfo : public nsIOpenWindowInfo {
   nsCOMPtr<nsIURI> mBaseUriToInheritForAboutBlank;
   nsCOMPtr<nsIURI> mCreationURI;
   nsCOMPtr<nsIPolicyContainer> mPolicyContainerToInheritForAboutBlank;
-  mozilla::Maybe<nsILoadInfo::CrossOriginEmbedderPolicy>
-      mCoepToInheritForAboutBlank;
 
  private:
   virtual ~nsOpenWindowInfo();

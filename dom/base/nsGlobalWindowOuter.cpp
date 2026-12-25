@@ -1839,7 +1839,7 @@ void nsGlobalWindowOuter::SetInitialPrincipal(
   RefPtr<nsDocShell> docShell = nsDocShell::Cast(GetDocShell());
   docShell->CreateAboutBlankDocumentViewer(
       aNewWindowPrincipal, aNewWindowPrincipal, policyContainer, base,
-      /* aIsInitialDocument */ true, mDoc->GetEmbedderPolicy());
+      /* aIsInitialDocument */ true);
 
   if (mDoc) {
     MOZ_ASSERT(mDoc->IsInitialDocument(),
