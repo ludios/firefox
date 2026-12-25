@@ -501,10 +501,13 @@ bool HttpChannelParent::DoAsyncOpen(
   // Document, subdocument and object/embed loads go through DocumentChannel,
   // never PHttpChannel. Reject content-process attempts to open such a channel,
   // including any carrying navigation- or object-load flags, to prevent forged
-  // navigation attacks. System-principal loads are exempt.
+  // navigation attacks. System-principal loads are exempt if the process can
+  // have loaded a system-principal document.
   nsIPrincipal* loadingPrincipal = loadInfo->GetLoadingPrincipal();
   bool isSystemPrincipal =
-      loadingPrincipal && loadingPrincipal->IsSystemPrincipal();
+      loadingPrincipal && loadingPrincipal->IsSystemPrincipal() &&
+      static_cast<ContentParent*>(pcp)->ValidatePrincipal(
+          loadingPrincipal, {ValidatePrincipalOptions::AllowSystemIfLoaded});
   ExtContentPolicy extType = loadInfo->GetExternalContentPolicyType();
   if (!isSystemPrincipal &&
       (extType == ExtContentPolicy::TYPE_DOCUMENT ||
