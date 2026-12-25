@@ -5,6 +5,7 @@
 #include "mozilla/Assertions.h"  // MOZ_ASSERT
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/CycleCollectedJSContext.h"  // nsAutoMicroTask
+#include "mozilla/CycleCollectedJSRuntime.h"  // TraceScriptHolder
 #include "mozilla/dom/AutoEntryScript.h"
 #include "mozilla/dom/ScriptLoadContext.h"
 #include "mozilla/dom/ScriptSettings.h"  // AutoJSAPI
@@ -690,6 +691,14 @@ nsresult ModuleLoaderBase::GetFetchedModuleURLs(nsTArray<nsCString>& aURLs) {
   }
 
   return NS_OK;
+}
+
+void ModuleLoaderBase::TraceFetchedModules(JSTracer* aTrc) {
+  for (ModuleScript* script : mFetchedModules.Values()) {
+    if (script) {
+      mozilla::TraceScriptHolder(script, aTrc);
+    }
+  }
 }
 
 void ModuleLoaderBase::SetModuleFetchStarted(ModuleLoadRequest* aRequest) {

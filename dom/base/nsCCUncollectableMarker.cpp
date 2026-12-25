@@ -18,9 +18,11 @@
 #include "mozilla/dom/DOMIntersectionObserver.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/Element.h"
+#include "mozilla/dom/ModuleLoader.h"
 #include "mozilla/dom/NodeOwnedObjectList.h"
 #include "mozilla/dom/ParentProcessMessageManager.h"
 #include "mozilla/dom/ResizeObserver.h"
+#include "mozilla/dom/ScriptLoader.h"
 #include "mozilla/dom/SessionHistoryEntry.h"
 #include "mozilla/dom/TimeoutManager.h"
 #include "nsAppShellCID.h"
@@ -457,6 +459,11 @@ void mozilla::dom::TraceBlackJS(JSTracer* aTrc) {
             CustomElementRegistry* cer = inner->GetExistingCustomElements();
             if (cer) {
               cer->TraceDefinitions(aTrc);
+            }
+            Document* doc = inner->GetExtantDoc();
+            ScriptLoader* loader = doc ? doc->GetScriptLoader() : nullptr;
+            if (loader && loader->GetModuleLoader()) {
+              loader->GetModuleLoader()->TraceFetchedModules(aTrc);
             }
           }
         }

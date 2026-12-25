@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The modules of a live document stay out of the cycle collector's graph</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<body>
+<script>
+"use strict";
+
+const { Cu } = SpecialPowers;
+const FUNCTIONS = 50000;
+
+// Resolves to the statistics of the next cycle collection.
+async function collect() {
+  Cu.forceGC();
+  // Ignore the statistics of a cycle collection that the GC had to finish.
+  await new Promise(SimpleTest.executeSoon);
+  return new Promise(resolve => {
+    const topic = "cycle-collection-statistics";
+    SpecialPowers.addObserver(function observe(subject, _, data) {
+      SpecialPowers.removeObserver(observe, topic);
+      resolve(JSON.parse(data));
+    }, topic);
+  });
+}
+
+function moduleURL(count) {
+  let source = `export const alive = "alive";
+    globalThis.runs = (globalThis.runs ?? 0) + 1;\n`;
+  for (let i = 0; i < count; i++) {
+    source += `function f${i}() {}\n`;
+  }
+  return "data:text/javascript," + encodeURIComponent(source);
+}
+
+add_task(async function test_modules_stay_out_of_graph() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["javascript.options.mem.notify", true]],
+  });
+
+  // Free what earlier tests have left behind. Each round can find more garbage
+  // that only the garbage of the previous one kept alive.
+  while ((await collect()).collected.GCed > 1000) {}
+
+  const url = moduleURL(FUNCTIONS);
+  const script = document.createElement("script");
+  script.type = "module";
+  script.src = url;
+  const loaded = new Promise(resolve => (script.onload = resolve));
+  document.head.append(script);
+  await loaded;
+
+  const { GCed } = (await collect()).visited;
+  ok(GCed < FUNCTIONS, `${GCed} GC things in the graph`);
+  await import(url);
+  is(window.runs, 1, "the module is still in the module map");
+});
+
+add_task(async function test_modules_of_dead_document_are_freed() {
+  const frame = document.createElement("iframe");
+  frame.srcdoc = `<script type="module" src="${moduleURL(1)}"><\/script>
+    <script type="module">
+      import * as ns from "${moduleURL(1)}";
+      window.ns = ns;
+    <\/script>`;
+  const loaded = new Promise(resolve => (frame.onload = resolve));
+  document.body.append(frame);
+  await loaded;
+
+  const ref = (() => {
+    is(frame.contentWindow.ns.alive, "alive", "the module ran");
+    return Cu.getWeakReference(frame.contentWindow.ns);
+  })();
+  await collect();
+  ok(ref.get(), "the module is alive while the document is");
+
+  frame.remove();
+  await new Promise(resolve => SpecialPowers.exactGC(resolve));
+  ok(!ref.get(), "the module is gone after the document");
+});
+</script>

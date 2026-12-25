@@ -14,6 +14,8 @@ support-files = [
   "module_a.mjs",
 ]
 
+["test_moduleMap_cc.html"]
+
 ["test_nested_modules.html"]
 
 ["test_scriptDisabled_modules.html"]
