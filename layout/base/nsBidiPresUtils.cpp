@@ -1131,9 +1131,12 @@ nsresult nsBidiPresUtils::ResolveParagraph(BidiParagraphData* aBpd) {
       // doesn't have a fluid continuation (it could have a fluid continuation
       // of zero length, so testing runLength alone is not sufficient).
       if (runLength <= 0 && !lastRealFrame.mFrame->GetNextInFlow()) {
-        if (numRun + 1 < runCount) {
-          nsIFrame* child = lastRealFrame.mFrame;
-          nsContainerFrame* parent = child->GetParent();
+        nsIFrame* child = lastRealFrame.mFrame;
+        nsContainerFrame* parent = child->GetParent();
+        // A letter frame lays out only its first child, so it has to be split
+        // at the end of our paragraph too, if the text goes on after a newline.
+        if (numRun + 1 < runCount ||
+            (parent->IsLetterFrame() && child->GetNextSibling())) {
           // As long as we're on the last sibling, the parent doesn't have to
           // be split.
           // However, if the parent has a fluid continuation, we do have to make

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CSS Pseudo-Elements Test: bidi text after a preserved newline in a block with ::first-letter</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-letter-pseudo">
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#white-space-property">
+<link rel="match" href="first-letter-bidi-preserved-newline-ref.html">
+<meta name="assert" content="The lines after a preserved newline are displayed when the first line has bidi text and a ::first-letter">
+<style>
+div {
+  width: 300px;
+  margin-bottom: 1em;
+}
+div::first-letter {
+  color: blue;
+}
+</style>
+<div style="white-space: pre-wrap">one &#1488;&#1489;
+two
+
+three &#1490; four
+five</div>
+<div style="white-space: pre-line" dir="rtl">&#1488;&#1489; one
+two
+&#1490; three</div>
+<div style="white-space: pre-line"><span>one &#1488;&#1489;
+two <b>three
+&#1490;</b> four</span></div>
