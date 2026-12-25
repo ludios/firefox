@@ -894,11 +894,16 @@ class VsyncRefreshDriverTimer : public RefreshDriverTimer {
       // In case normal tasks are doing lots of work, we still want to paint
       // every now and then, so only at maximum 4 * rate of work is counted
       // here.
+      // The time since the last tick includes the delay that was added then. To
+      // not add even more after each tick while a task is always pending, limit
+      // it to what gives such tasks 80% of the main thread.
       // If we're giving extra time for tasks outside a tick, try to
       // ensure the next vsync after that period is handled, so subtract
       // a grace period.
-      TimeDuration timeForOutsideTick = std::clamp(
-          tickStart - mLastTickEnd - gracePeriod, gracePeriod, rate * 4);
+      TimeDuration timeForOutsideTick =
+          std::clamp(std::min(tickStart - mLastTickEnd - gracePeriod,
+                              (tickEnd - tickStart) * int64_t(4)),
+                     gracePeriod, rate * 4);
       mSuspendVsyncPriorityTicksUntil = tickEnd + timeForOutsideTick;
     } else if (ShouldGiveNonVsyncTasksMoreTime(true)) {
       // We've got some new tasks, give them some extra time.
