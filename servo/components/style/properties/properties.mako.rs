@@ -1106,16 +1106,22 @@ impl CountedUnknownProperty {
     }
 }
 
+<%
+    property_names = [
+        p.name
+        for p in data.longhands + data.shorthands + data.all_aliases() + data.counted_unknown_properties
+    ]
+    assert len(set(property_names)) == len(property_names), "duplicate property name"
+%>
 /// The names of all non-custom properties, followed by those of the counted
 /// unknown ones.
 static PROPERTY_NAMES: [&str; property_counts::NON_CUSTOM + property_counts::COUNTED_UNKNOWN] = [
-    % for property in data.longhands + data.shorthands + data.all_aliases() + data.counted_unknown_properties:
-    "${property.name}",
+    % for name in property_names:
+    "${name}",
     % endfor
 ];
 
-/// The indices of the names in `PROPERTY_NAMES`. This takes a third of the time
-/// of a `phf::Map`, which uses SipHash.
+/// The indices of the names in `PROPERTY_NAMES`.
 static PROPERTY_INDICES: LazyLock<crate::FxHashMap<&str, u16>> = LazyLock::new(|| {
     PROPERTY_NAMES
         .iter()
