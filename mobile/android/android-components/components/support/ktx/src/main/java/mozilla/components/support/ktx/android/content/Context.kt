@@ -10,7 +10,6 @@ import android.app.ActivityManager
 import android.app.Application.getProcessName
 import android.content.ActivityNotFoundException
 import android.content.ClipData
-import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -280,7 +279,6 @@ internal fun Context.shareMedia(
  * @param isPrivate Whether the image was copied from a private tab, in which case the clip is marked as sensitive.
  * @param onCopyConfirmation The confirmation action of copying an image.
  */
-@RequiresApi(VERSION_CODES.TIRAMISU)
 fun Context.copyImage(
     filePath: String,
     isPrivate: Boolean = false,
@@ -292,7 +290,7 @@ fun Context.copyImage(
     if (isPrivate) {
         clipData.description.extras =
             PersistableBundle().apply {
-                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
             }
     }
     requireNotNull(getSystemService<ClipboardManager>()).setPrimaryClip(clipData)
