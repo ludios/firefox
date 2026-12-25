@@ -44,6 +44,10 @@ struct extent_node_t : public BaseAllocClass {
   // Total region size.
   size_t mSize;
 
+  // For huge allocations, the size of the address range, which may be a lot
+  // larger than mSize (see arena_t::RallocHuge).
+  size_t mMapped = 0;
+
   union {
     // What type of chunk is there; used for chunk recycling.
     ChunkType mChunkType;

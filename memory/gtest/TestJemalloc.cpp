@@ -403,6 +403,12 @@ static bool CanReallocInPlace(size_t aFromSize, size_t aToSize,
     // in-place.
     return true;
   }
+#ifdef HAVE_64BIT_BUILD
+  if (aToSize > aStats.large_max && aToSize < aFromSize) {
+    // Any huge size to a smaller huge size: in-place.
+    return true;
+  }
+#endif
   return false;
 }
 
@@ -440,6 +446,64 @@ TEST(Jemalloc, InPlace)
 
   moz_dispose_arena(arena);
 }
+
+#ifdef HAVE_64BIT_BUILD
+TEST(Jemalloc, HugeGrowsInPlace)
+{
+  AutoDisablePHCOnCurrentThread disable;
+
+  jemalloc_stats_t before;
+  jemalloc_stats(&before);
+
+  arena_id_t arena = moz_create_arena();
+  auto* ptr = static_cast<uint8_t*>(moz_arena_malloc(arena, 1_MiB));
+  ASSERT_TRUE(ptr);
+  memset(ptr, 1, 1_MiB);
+
+  // Moves, and gets the address space to grow from then on.
+  ptr = static_cast<uint8_t*>(moz_arena_realloc(arena, ptr, 2_MiB));
+  ASSERT_TRUE(ptr);
+  memset(ptr + 1_MiB, 2, 1_MiB);
+
+  auto* moved = static_cast<uint8_t*>(moz_arena_realloc(arena, ptr, 16_MiB));
+  EXPECT_EQ(ptr, moved);
+  EXPECT_EQ(moz_malloc_usable_size(moved), 16_MiB);
+  EXPECT_EQ(moved[0], 1);
+  EXPECT_EQ(moved[2_MiB - 1], 2);
+  // Memory that was committed in place starts out as zeroes.
+  EXPECT_EQ(moved[2_MiB], 0);
+  EXPECT_EQ(moved[16_MiB - 1], 0);
+  memset(moved + 2_MiB, 3, 14_MiB);
+
+  jemalloc_stats_t during;
+  jemalloc_stats(&during);
+  // The unused address space doesn't count as allocated memory.
+  EXPECT_LT(during.allocated, before.allocated + 20_MiB);
+
+  // There is an inaccessible page after the allocation.
+  ASSERT_DEATH_WRAP(moved[16_MiB] = 1, "");
+
+  // Shrinking gives the memory back, and growing again gives zeroes.
+  moved = static_cast<uint8_t*>(moz_arena_realloc(arena, moved, 3_MiB));
+  EXPECT_EQ(ptr, moved);
+  ASSERT_DEATH_WRAP(moved[3_MiB] = 1, "");
+  moved = static_cast<uint8_t*>(moz_arena_realloc(arena, moved, 8_MiB));
+  EXPECT_EQ(ptr, moved);
+  EXPECT_EQ(moved[3_MiB - 1], 3);
+  EXPECT_EQ(moved[3_MiB], 0);
+
+  // Outgrowing the address range moves the allocation, with its contents.
+  moved = static_cast<uint8_t*>(moz_arena_realloc(arena, moved, 40_MiB));
+  ASSERT_TRUE(moved);
+  EXPECT_NE(ptr, moved);
+  EXPECT_EQ(moved[0], 1);
+  EXPECT_EQ(moved[2_MiB - 1], 2);
+  EXPECT_EQ(moved[3_MiB - 1], 3);
+
+  moz_arena_free(arena, moved);
+  moz_dispose_arena(arena);
+}
+#endif
 
 // Bug 1474254: disable this test for windows ccov builds because it leads to
 // timeout.
@@ -1180,7 +1244,11 @@ TEST(Jemalloc, StatsLite)
       /* clang-format off */
       { 16,      15,     0, 256,     2},
       {128_KiB,  64_KiB, 1,  68_KiB, 1},
+#ifdef HAVE_64BIT_BUILD
+      {  4_MiB,  16_MiB, 2,   3_MiB, 1},
+#else
       {  4_MiB,  16_MiB, 2,   3_MiB, 2},
+#endif
       { 16_KiB, 512,     2,  32_MiB, 2},
       /* clang-format on */
   };
@@ -1211,7 +1279,8 @@ TEST(Jemalloc, StatsLite)
     CheckStats("realloc() 1", i, stats1, stats2, data.next_ops,
                malloc_good_size(data.next) - malloc_good_size(data.initial));
 
-    // realloc so it has to move to a different location
+    // realloc so it has to move to a different location (if it takes 2
+    // operations)
     ptr = moz_arena_realloc(my_arena, ptr, data.last);
     CheckPtr(ptr, data.last);
 

@@ -565,8 +565,9 @@ struct arena_t : public BaseAllocClass {
   void* PallocLarge(size_t aAlignment, size_t aSize, size_t aAllocSize)
       MOZ_EXCLUDES(mLock);
 
-  void* PallocHuge(size_t aSize, size_t aAlignment, bool aZero)
-      MOZ_EXCLUDES(mLock);
+  // Reserves at least aReserve bytes of address space.
+  void* PallocHuge(size_t aSize, size_t aAlignment, bool aZero,
+                   size_t aReserve = 0) MOZ_EXCLUDES(mLock);
 
   void RallocShrinkLarge(arena_chunk_t* aChunk, void* aPtr, size_t aSize,
                          size_t aOldSize) MOZ_EXCLUDES(mLock);

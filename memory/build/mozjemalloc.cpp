@@ -3287,7 +3287,8 @@ void* arena_t::MallocHuge(size_t aSize, bool aZero) {
   return PallocHuge(aSize, kChunkSize, aZero);
 }
 
-void* arena_t::PallocHuge(size_t aSize, size_t aAlignment, bool aZero) {
+void* arena_t::PallocHuge(size_t aSize, size_t aAlignment, bool aZero,
+                          size_t aReserve) {
   void* ret;
   size_t csize;
   size_t psize;
@@ -3301,6 +3302,7 @@ void* arena_t::PallocHuge(size_t aSize, size_t aAlignment, bool aZero) {
     // size is large enough to cause size_t wrap-around.
     return nullptr;
   }
+  csize = std::max(csize, CHUNK_CEILING(aReserve));
 
   // Allocate an extent node with which to track the chunk.
   node = new (fallible) extent_node_t();
@@ -3328,6 +3330,7 @@ void* arena_t::PallocHuge(size_t aSize, size_t aAlignment, bool aZero) {
   // Insert node into huge.
   node->mAddr = ret;
   node->mSize = psize;
+  node->mMapped = csize;
   node->mArena = this;
   node->mArenaId = mId;
 
@@ -3353,67 +3356,87 @@ void* arena_t::PallocHuge(size_t aSize, size_t aAlignment, bool aZero) {
   return ret;
 }
 
+// An allocation that grows is likely to grow again, so when it has to move, it
+// gets an address range of this many times its size, to let it grow in place
+// from then on. The unused part takes up address space but no memory.
+#ifdef HAVE_64BIT_BUILD
+static constexpr size_t kHugeReserveFactor = 16;
+static constexpr size_t kHugeReserveMax = 1024_MiB;
+#endif
+
 void* arena_t::RallocHuge(void* aPtr, size_t aSize, size_t aOldSize) {
-  void* ret;
-  size_t copysize;
-
-  // Avoid moving the allocation if the size class would not change.
-  if (aOldSize > gMaxLargeClass &&
-      CHUNK_CEILING(aSize + gRealPageSize) ==
-          CHUNK_CEILING(aOldSize + gRealPageSize)) {
+  // Avoid moving the allocation if the new size fits in its address range,
+  // together with a guard page.
+  if (aOldSize > gMaxLargeClass && aSize > gMaxLargeClass) {
     size_t psize = REAL_PAGE_CEILING(aSize);
-    if (aSize < aOldSize) {
-      MaybePoison((void*)((uintptr_t)aPtr + aSize), aOldSize - aSize);
-    }
-    if (psize < aOldSize) {
-      pages_decommit((void*)((uintptr_t)aPtr + psize), aOldSize - psize);
-
-      // Update recorded size.
+    size_t mapped;
+    {
       MutexAutoLock lock(huge_mtx);
       extent_node_t* node = huge.Search(aPtr);
       MOZ_ASSERT(node);
       MOZ_ASSERT(node->mSize == aOldSize);
       MOZ_RELEASE_ASSERT(node->mArena == this);
-      huge_allocated -= aOldSize - psize;
-      huge_operations++;
-      // No need to change huge_mapped, because we didn't (un)map anything.
-      node->mSize = psize;
-    } else if (psize > aOldSize) {
-      if (!pages_commit((void*)((uintptr_t)aPtr + aOldSize),
-                        psize - aOldSize)) {
-        return nullptr;
+      mapped = node->mMapped;
+    }
+
+    bool fits = psize >= aSize && psize < mapped;
+#ifndef HAVE_64BIT_BUILD
+    // Don't waste address space.
+    fits = fits && CHUNK_CEILING(psize + gRealPageSize) == mapped;
+#endif
+    if (fits) {
+      if (aSize < aOldSize) {
+        MaybePoison((void*)((uintptr_t)aPtr + aSize), aOldSize - aSize);
+      }
+      if (psize < aOldSize) {
+        pages_decommit((void*)((uintptr_t)aPtr + psize), aOldSize - psize);
+      } else if (psize > aOldSize) {
+        if (!pages_commit((void*)((uintptr_t)aPtr + aOldSize),
+                          psize - aOldSize)) {
+          return nullptr;
+        }
       }
 
-      // We need to update the recorded size if the size increased,
-      // so malloc_usable_size doesn't return a value smaller than
-      // what was requested via realloc().
-      MutexAutoLock lock(huge_mtx);
-      extent_node_t* node = huge.Search(aPtr);
-      MOZ_ASSERT(node);
-      MOZ_ASSERT(node->mSize == aOldSize);
-      MOZ_RELEASE_ASSERT(node->mArena == this);
-      huge_allocated += psize - aOldSize;
-      huge_operations++;
-      // No need to change huge_mapped, because we didn't
-      // (un)map anything.
-      node->mSize = psize;
-    }
+      if (psize != aOldSize) {
+        // We need to update the recorded size, so malloc_usable_size doesn't
+        // return a value smaller than what was requested via realloc().
+        MutexAutoLock lock(huge_mtx);
+        extent_node_t* node = huge.Search(aPtr);
+        MOZ_ASSERT(node);
+        MOZ_ASSERT(node->mSize == aOldSize);
+        MOZ_RELEASE_ASSERT(node->mArena == this);
+        huge_allocated += psize - aOldSize;
+        huge_operations++;
+        // No need to change huge_mapped, because we didn't (un)map anything.
+        node->mSize = psize;
+      }
 
-    if (aSize > aOldSize) {
-      ApplyZeroOrJunk((void*)((uintptr_t)aPtr + aOldSize), aSize - aOldSize);
+      if (aSize > aOldSize) {
+        ApplyZeroOrJunk((void*)((uintptr_t)aPtr + aOldSize), aSize - aOldSize);
+      }
+      return aPtr;
     }
-    return aPtr;
   }
 
-  // If we get here, then aSize and aOldSize are different enough that we
-  // need to use a different size class.  In that case, fall back to allocating
-  // new space and copying. Allow non-private arenas to switch arenas.
-  ret = (mIsPrivate ? this : choose_arena(aSize))->MallocHuge(aSize, false);
+  size_t reserve = 0;
+#ifdef HAVE_64BIT_BUILD
+  if (aSize > aOldSize && aSize <= kHugeReserveMax) {
+    reserve = std::min(aSize * kHugeReserveFactor, kHugeReserveMax);
+  }
+#endif
+
+  // Fall back to allocating new space and copying. Allow non-private arenas to
+  // switch arenas.
+  arena_t* arena = mIsPrivate ? this : choose_arena(aSize);
+  void* ret = arena->PallocHuge(aSize, kChunkSize, false, reserve);
+  if (!ret && reserve) {
+    ret = arena->MallocHuge(aSize, false);
+  }
   if (!ret) {
     return nullptr;
   }
 
-  copysize = (aSize < aOldSize) ? aSize : aOldSize;
+  size_t copysize = std::min(aSize, aOldSize);
 #ifdef VM_COPY_MIN
   if (copysize >= VM_COPY_MIN) {
     pages_copy(ret, aPtr, copysize);
@@ -3441,7 +3464,7 @@ static void huge_dalloc(void* aPtr, arena_t* aArena) {
     MOZ_RELEASE_ASSERT(node->mArenaId == node->mArena->mId);
     huge.Remove(node);
 
-    mapped = CHUNK_CEILING(node->mSize + gRealPageSize);
+    mapped = node->mMapped;
     huge_allocated -= node->mSize;
     huge_mapped -= mapped;
     huge_operations++;
