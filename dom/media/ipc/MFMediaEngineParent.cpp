@@ -556,11 +556,17 @@ MFMediaEngineStreamWrapper* MFMediaEngineParent::GetMediaEngineStream(
   LOG("Create a media engine decoder for {}", TrackTypeToStr(aType));
   if (aType == TrackType::kAudioTrack) {
     auto* stream = mMediaSource->GetAudioStream();
+    if (!stream) {
+      return nullptr;
+    }
     return new MFMediaEngineStreamWrapper(stream, stream->GetTaskQueue(),
                                           aParam);
   }
   MOZ_ASSERT(aType == TrackType::kVideoTrack);
   auto* stream = mMediaSource->GetVideoStream();
+  if (!stream) {
+    return nullptr;
+  }
   stream->AsVideoStream()->SetKnowsCompositor(aParam.mKnowsCompositor);
   stream->AsVideoStream()->SetConfig(aParam.mConfig);
   return new MFMediaEngineStreamWrapper(stream, stream->GetTaskQueue(), aParam);
@@ -569,7 +575,7 @@ MFMediaEngineStreamWrapper* MFMediaEngineParent::GetMediaEngineStream(
 mozilla::ipc::IPCResult MFMediaEngineParent::RecvInitMediaEngine(
     const MediaEngineInfoIPDL& aInfo, InitMediaEngineResolver&& aResolver) {
   AssertOnManagerThread();
-  if (!mIsCreatedMediaEngine) {
+  if (!mMediaEngine) {
     aResolver(0);
     return IPC_OK();
   }
@@ -928,6 +934,9 @@ mozilla::ipc::IPCResult MFMediaEngineParent::RecvSetPlaybackRate(
   ENGINE_MARKER_TEXT("MFMediaEngineParent,SetPlaybackRate",
                      nsPrintfCString("%f", aPlaybackRate));
   mPlaybackRate = aPlaybackRate;
+  if (!mMediaEngine) {
+    return IPC_OK();
+  }
   NS_ENSURE_TRUE(SUCCEEDED(mMediaEngine->SetPlaybackRate(mPlaybackRate)),
                  IPC_OK());
   // The media Engine uses the default playback rate to determine the playback
@@ -949,7 +958,9 @@ mozilla::ipc::IPCResult MFMediaEngineParent::RecvSetLooping(bool aLooping) {
 mozilla::ipc::IPCResult MFMediaEngineParent::RecvNotifyEndOfStream(
     TrackInfo::TrackType aType) {
   AssertOnManagerThread();
-  MOZ_ASSERT(mMediaSource);
+  if (!mMediaSource) {
+    return IPC_OK();
+  }
   LOG("NotifyEndOfStream, type={}", TrackTypeToStr(aType));
   mMediaSource->NotifyEndOfStream(aType);
   return IPC_OK();

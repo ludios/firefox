@@ -357,11 +357,13 @@ void MFMediaSource::NotifyEndOfStream(TrackInfo::TrackType aType) {
     return;
   }
   if (aType == TrackInfo::TrackType::kAudioTrack) {
-    MOZ_ASSERT(mAudioStream);
-    mAudioStream->NotifyEndOfStream();
+    if (mAudioStream) {
+      mAudioStream->NotifyEndOfStream();
+    }
   } else if (aType == TrackInfo::TrackType::kVideoTrack) {
-    MOZ_ASSERT(mVideoStream);
-    mVideoStream->NotifyEndOfStream();
+    if (mVideoStream) {
+      mVideoStream->NotifyEndOfStream();
+    }
   }
 }
 
