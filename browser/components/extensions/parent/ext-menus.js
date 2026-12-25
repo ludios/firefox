@@ -587,6 +587,20 @@ var gMenuBuilder = {
   itemsToCleanUp: new Set(),
 };
 
+// Whether extensions, or this one, are kept away from the URL in spite of their
+// permissions.
+function isRestrictedUrl({ policy }, url) {
+  if (!url) {
+    return false;
+  }
+  let uri = Services.io.newURI(url);
+  return (
+    WebExtensionPolicy.isRestrictedURI(uri) ||
+    policy.quarantinedFromURI(uri) ||
+    !!policy.checkGuarded(uri)
+  );
+}
+
 // Called from pageAction or browserAction popup.
 global.actionContextMenu = function (contextData) {
   contextData.tab = tabTracker.activeTab;
@@ -1300,9 +1314,11 @@ this.menusInternal = class extends ExtensionAPIPersistent {
           ? contextData.frameUrl
           : contextData.pageUrl;
         let includeSensitiveData =
-          (nativeTab &&
-            extension.tabManager.hasActiveTabPermission(nativeTab)) ||
-          (contextUrl && extension.allowedOrigins.matches(contextUrl));
+          !isRestrictedUrl(extension, contextUrl) &&
+          ((nativeTab &&
+            extension.tabManager.hasActiveTabPermission(nativeTab) &&
+            !isRestrictedUrl(extension, contextData.pageUrl)) ||
+            (contextUrl && extension.allowedOrigins.matches(contextUrl)));
 
         addMenuEventInfo(info, contextData, extension, includeSensitiveData);
 

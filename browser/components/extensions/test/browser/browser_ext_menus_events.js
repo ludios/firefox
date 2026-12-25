@@ -758,6 +758,36 @@ add_task(async function test_show_hide_link() {
   });
 });
 
+add_task(async function test_show_hide_link_on_quarantined_page() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["extensions.quarantinedDomains.enabled", true],
+      ["extensions.quarantinedDomains.list", "mochi.test"],
+    ],
+  });
+  const expectedEvent = {
+    contexts: ["link", "all"],
+    viewType: "tab",
+    editable: false,
+    frameId: 0,
+  };
+  await testShowHideEvent({
+    menuCreateParams: {
+      title: "link item",
+      contexts: ["link"],
+    },
+    expectedShownEvent: { ...expectedEvent },
+    expectedShownEventWithPermissions: { ...expectedEvent },
+    async doOpenMenu() {
+      await openContextMenu("#link1");
+    },
+    async doCloseMenu() {
+      await closeExtensionContextMenu();
+    },
+  });
+  await SpecialPowers.popPrefEnv();
+});
+
 add_task(async function test_show_hide_image_link() {
   await testShowHideEvent({
     menuCreateParams: {
