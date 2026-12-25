@@ -6,6 +6,7 @@ with Files("*TestIME*"):
     BUG_COMPONENT = ("Core", "DOM: UI Events & Focus Handling")
 
 UNIFIED_SOURCES = [
+    "TestBaseAppShell.cpp",
     "TestFilePickerInputProtection.cpp",
     "TestGfxInfo.cpp",
     "TestIMENotification.cpp",

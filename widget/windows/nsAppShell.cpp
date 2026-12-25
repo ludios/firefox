@@ -780,13 +780,13 @@ bool nsAppShell::ProcessNextNativeEvent(bool mayWait) {
   return gotMessage;
 }
 
-nsresult nsAppShell::AfterProcessNextEvent(nsIThreadInternal* /* unused */,
-                                           bool /* unused */) {
+nsresult nsAppShell::AfterProcessNextEvent(nsIThreadInternal* aThread,
+                                           bool aEventWasProcessed) {
   if (!mMsgsToRepost.empty()) {
     for (MSG msg : mMsgsToRepost) {
       ::PostMessageW(msg.hwnd, msg.message, msg.wParam, msg.lParam);
     }
     mMsgsToRepost.clear();
   }
-  return NS_OK;
+  return nsBaseAppShell::AfterProcessNextEvent(aThread, aEventWasProcessed);
 }

@@ -12,6 +12,7 @@
 #include "nsIObserverService.h"
 #include "nsJSUtils.h"
 #include "nsServiceManagerUtils.h"
+#include "nsThread.h"
 #include "nsThreadUtils.h"
 #include "nsXULAppAPI.h"
 
@@ -304,6 +305,14 @@ void nsBaseAppShell::DecrementEventloopNestingLevel() {
 NS_IMETHODIMP
 nsBaseAppShell::AfterProcessNextEvent(nsIThreadInternal* thr,
                                       bool eventWasProcessed) {
+  // Run() goes on to call OnProcessNextEvent, which looks for gecko events
+  // itself. Anything else may return to a native event loop, which needs a
+  // native event to get to the remaining gecko events.
+  bool returnsToRun = mRunning && mEventloopNestingLevel == 0 &&
+                      static_cast<nsThread*>(thr)->RecursionDepth() == 1;
+  if (eventWasProcessed && !returnsToRun) {
+    OnDispatchedEvent();
+  }
   return NS_OK;
 }
 

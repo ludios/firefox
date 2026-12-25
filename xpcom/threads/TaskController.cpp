@@ -720,10 +720,6 @@ void TaskController::ProcessPendingMTTask(bool aMayWait) {
     }
 #endif
   }
-
-  if (mMayHaveMainThreadTask) {
-    EnsureMainThreadTasksScheduled();
-  }
 }
 
 void TaskController::ReprioritizeTask(Task* aTask, uint32_t aPriority) {
