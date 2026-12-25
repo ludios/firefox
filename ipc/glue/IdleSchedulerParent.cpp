@@ -413,7 +413,7 @@ void IdleSchedulerParent::Schedule(IdleSchedulerParent* aRequester) {
     idleRequester = next;
   }
 
-  if (!sIdleAndGCRequests.isEmpty() && HasSpareCycles(activeCount)) {
+  if (!sIdleAndGCRequests.isEmpty() && !HasSpareCycles(activeCount)) {
     EnsureStarvationTimer();
   }
 }
