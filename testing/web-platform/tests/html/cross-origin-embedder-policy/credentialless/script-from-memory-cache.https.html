@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>COEP: credentialless and a script that was fetched with credentials before</title>
+<link rel="help" href="https://fetch.spec.whatwg.org/#cross-origin-embedder-policy-allows-credentials">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<body>
+<script>
+const REMOTE_ORIGIN = get_host_info().HTTPS_REMOTE_ORIGIN;
+
+async function createFrame(t, coep) {
+  const frame = document.createElement("iframe");
+  frame.src = `/common/blank.html?pipe=header(Cross-Origin-Embedder-Policy,${coep})`;
+  t.add_cleanup(() => frame.remove());
+  const loaded = new Promise(resolve => { frame.onload = resolve; });
+  document.body.append(frame);
+  await loaded;
+  return frame;
+}
+
+async function requestHadCookie(frame, src) {
+  const script = frame.contentDocument.createElement("script");
+  script.src = src;
+  const loaded = new Promise((resolve, reject) => {
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("The script didn't load"));
+  });
+  frame.contentDocument.head.append(script);
+  await loaded;
+  return frame.contentWindow.requestHadCookie;
+}
+
+promise_test(async t => {
+  await fetch(`${REMOTE_ORIGIN}/cookies/resources/set.py?cached_script=1;Path=/;Secure;SameSite=None`,
+              { mode: "no-cors", credentials: "include" });
+  t.add_cleanup(() =>
+    fetch(`${REMOTE_ORIGIN}/cookies/resources/set.py?cached_script=1;Path=/;Secure;SameSite=None;Max-Age=0`,
+          { mode: "no-cors", credentials: "include" }));
+
+  const src = `${REMOTE_ORIGIN}/html/cross-origin-embedder-policy/credentialless/resources/` +
+              `cookie-reporting-script.py?token=${token()}`;
+  const plain = await createFrame(t, "unsafe-none");
+  assert_true(await requestHadCookie(plain, src), "unsafe-none");
+  const credentialless = await createFrame(t, "credentialless");
+  assert_false(await requestHadCookie(credentialless, src), "credentialless");
+}, "A credentialless document doesn't get the credentialed response from a cache");
+</script>
+</body>

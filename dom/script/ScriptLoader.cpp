@@ -616,8 +616,10 @@ nsresult ScriptLoader::CheckCORPPolicy(
   const net::nsHttpResponseHead* responseHead =
       aNetworkMetadata->GetResponseHead();
   dom::RequestMode requestMode = aNetworkMetadata->GetRequestMode();
-  // TODO Bug 2095687 - set requestIncludesCredentials from the request
-  bool requestIncludesCredentials = false;
+  // TODO Bug 2095687 - set requestIncludesCredentials from the request. Until
+  // then, a `credentialless` document fetches the script again if the response
+  // may depend on credentials.
+  bool requestIncludesCredentials = true;
   return net::HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader(
       aSecCheckLoadInfo, responseHead, requestMode, requestIncludesCredentials,
       [&aNetworkMetadata]() {
@@ -1480,21 +1482,20 @@ void ScriptLoader::TryUseCache(ReferrerPolicy aReferrerPolicy,
     nsCOMPtr<nsILoadInfo> secCheckLoadInfo = MaybeCreateSecCheckLoadInfo(
         aElement, aNonce, aRequest, aFetchOptions, aRequestType);
 
-    // NOTE: The preload case checks the same after the
+    // NOTE: The preload case checks the content policy after the
     //       LookupPreloadRequest call.
-    if (aRequestType == ScriptLoadRequestType::External) {
-      // Without a secCheckLoadInfo, we can't check that the cache entry matches
-      // the request, so treat it as a mismatch
-      if (!secCheckLoadInfo ||
-          NS_FAILED(CheckContentPolicy(secCheckLoadInfo, aURI))) {
-        aRequest->NoCacheEntryFound(aReferrerPolicy, aFetchOptions, aURI);
-        LOG(
-            ("ScriptLoader (%p): Created LoadedScript (%p) for "
-             "ScriptLoadRequest(%p) because content policy violation %s.",
-             this, aRequest->getLoadedScript(), aRequest,
-             aRequest->URI()->GetSpecOrDefault().get()));
-        return;
-      }
+    // Without a secCheckLoadInfo, we can't check that the cache entry matches
+    // the request, so treat it as a mismatch
+    if (!secCheckLoadInfo ||
+        (aRequestType == ScriptLoadRequestType::External &&
+         NS_FAILED(CheckContentPolicy(secCheckLoadInfo, aURI)))) {
+      aRequest->NoCacheEntryFound(aReferrerPolicy, aFetchOptions, aURI);
+      LOG(
+          ("ScriptLoader (%p): Created LoadedScript (%p) for "
+           "ScriptLoadRequest(%p) because content policy violation %s.",
+           this, aRequest->getLoadedScript(), aRequest,
+           aRequest->URI()->GetSpecOrDefault().get()));
+      return;
     }
     // NOTE: Checking the CORP policy is only needed for
     // the cache; HttpBaseChannel does the check for non-cache situations.
