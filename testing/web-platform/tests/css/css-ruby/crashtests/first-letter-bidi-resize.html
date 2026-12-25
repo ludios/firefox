@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Resizing a block whose ::first-letter is in a ruby with bidirectional text</title>
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/">
+<style>
+div { font: 16px/18px monospace; width: 51px; }
+div::first-letter { color: blue; }
+</style>
+<div><ruby>xyyy zz&#x5d0;&#x5d1; &#x5d2;lorem</ruby></div>
+<script>
+  document.body.offsetTop;
+  document.querySelector("div").style.width = "207px";
+  document.body.offsetTop;
+</script>

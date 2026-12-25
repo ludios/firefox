@@ -4830,6 +4830,8 @@ pub unsafe extern "C" fn Servo_ComputedValues_Inherit(
 
     if for_text {
         StyleAdjuster::new(&mut style).adjust_for_text();
+    } else if target == structs::InheritTarget::FirstLetterContinuation {
+        StyleAdjuster::new(&mut style).adjust_for_text_in_ruby();
     }
 
     style.build().into()

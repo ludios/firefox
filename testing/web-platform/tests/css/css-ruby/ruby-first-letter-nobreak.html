@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Ruby: a ::first-letter in a ruby base doesn't make the base breakable</title>
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/#line-breaks">
+<link rel="match" href="ruby-first-letter-nobreak-ref.html">
+<style>
+div { font: 16px/20px monospace; width: 60px; }
+div::first-letter { color: blue; }
+</style>
+<!-- The change of the direction splits the text before the line breaks are found. -->
+<div><ruby>xyyy &#x5d0;&#x5d1; zz aa bb</ruby></div>

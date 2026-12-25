@@ -390,7 +390,7 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
     /// (e.g. ruby or ruby containers), thus we may not inherit the flag from
     /// them.
     #[cfg(feature = "gecko")]
-    fn adjust_for_text_in_ruby(&mut self) {
+    pub fn adjust_for_text_in_ruby(&mut self) {
         let parent_display = *self.style.get_parent_box().get_display();
         if parent_display.is_ruby_type()
             || self
