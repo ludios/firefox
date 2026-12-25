@@ -112,7 +112,6 @@ bool WebGLContext::ValidateInvalidateFramebuffer(
   if (!ValidateFramebufferTarget(target)) return false;
 
   const WebGLFramebuffer* fb;
-  bool isDefaultFB = false;
   switch (target) {
     case LOCAL_GL_FRAMEBUFFER:
     case LOCAL_GL_DRAW_FRAMEBUFFER:
@@ -136,41 +135,35 @@ bool WebGLContext::ValidateInvalidateFramebuffer(
   }
   DoBindFB(fb, target);
 
-  *out_glNumAttachments = AutoAssertCast(attachments.size());
-  *out_glAttachments = attachments.data();
+  // `attachments` can be in memory that the content process can still change.
+  scopedVector->assign(attachments.begin(), attachments.end());
+  *out_glNumAttachments = AutoAssertCast(scopedVector->size());
+  *out_glAttachments = scopedVector->data();
 
   if (fb) {
-    for (const auto& attachment : attachments) {
+    for (const auto& attachment : *scopedVector) {
       if (!ValidateFramebufferAttachmentEnum(this, attachment)) return false;
     }
   } else {
-    for (const auto& attachment : attachments) {
+    for (auto& attachment : *scopedVector) {
       if (!ValidateBackbufferAttachmentEnum(this, attachment)) return false;
-    }
 
-    if (!isDefaultFB) {
-      MOZ_ASSERT(scopedVector->empty());
-      scopedVector->reserve(attachments.size());
-      for (const auto& attachment : attachments) {
-        switch (attachment) {
-          case LOCAL_GL_COLOR:
-            scopedVector->push_back(LOCAL_GL_COLOR_ATTACHMENT0);
-            break;
+      switch (attachment) {
+        case LOCAL_GL_COLOR:
+          attachment = LOCAL_GL_COLOR_ATTACHMENT0;
+          break;
 
-          case LOCAL_GL_DEPTH:
-            scopedVector->push_back(LOCAL_GL_DEPTH_ATTACHMENT);
-            break;
+        case LOCAL_GL_DEPTH:
+          attachment = LOCAL_GL_DEPTH_ATTACHMENT;
+          break;
 
-          case LOCAL_GL_STENCIL:
-            scopedVector->push_back(LOCAL_GL_STENCIL_ATTACHMENT);
-            break;
+        case LOCAL_GL_STENCIL:
+          attachment = LOCAL_GL_STENCIL_ATTACHMENT;
+          break;
 
-          default:
-            MOZ_CRASH();
-        }
+        default:
+          MOZ_CRASH();
       }
-      *out_glNumAttachments = AutoAssertCast(scopedVector->size());
-      *out_glAttachments = scopedVector->data();
     }
   }
 
