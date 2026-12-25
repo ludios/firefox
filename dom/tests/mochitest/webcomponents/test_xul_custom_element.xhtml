@@ -358,6 +358,29 @@
       ok(element instanceof TestCustomElement6, "setElementCreationCallback called automatically to upgrade candidate component");
     }
 
+    function testPlainElements() {
+      class TestExtendedBox extends XULElement {}
+      customElements.define("test-extended-box", TestExtendedBox, { extends: "hbox" });
+
+      for (const name of ["hbox", "vbox", "stack", "image"]) {
+        SimpleTest.doesThrow(
+          () => customElements.define(name, class extends XULElement {}),
+          `<${name}> can't be a custom element`
+        );
+        const element = document.createXULElement(name);
+        ok(element.matches(":defined"), `<${name}> is defined`);
+        ok(element.cloneNode().matches(":defined"), `A clone of <${name}> is defined`);
+        ok(element.attachShadow({ mode: "open" }), `<${name}> can have a shadow root`);
+      }
+
+      const box = document.createXULElement("hbox", { is: "test-extended-box" });
+      ok(box instanceof TestExtendedBox, "Customized built-in elements can extend <hbox>");
+      const { firstChild } = parseXULToFragment(`<hbox is="test-extended-box"/>`);
+      document.documentElement.append(firstChild);
+      ok(firstChild instanceof TestExtendedBox, "Also when parsed");
+      firstChild.remove();
+    }
+
     function runTest() {
       basicCustomElementCreate();
       parserBasicElementUpgrade();
@@ -382,6 +405,8 @@
       setElementCreationCallbackCreate();
 
       testSetElementCreationCallbackExistsBeforeCall();
+
+      testPlainElements();
 
       SimpleTest.finish();
     }

@@ -5188,9 +5188,12 @@ bool nsContentUtils::IsNameWithDash(nsAtom* aName) {
 
 // static
 bool nsContentUtils::IsCustomElementName(nsAtom* aName, uint32_t aNameSpaceID) {
-  // Allow non-dashed names in XUL for XBL to Custom Element migrations.
+  // Allow non-dashed names in XUL for XBL to Custom Element migrations, except
+  // for the most common plain elements, to spare each of them a
+  // CustomElementData.
   if (aNameSpaceID == kNameSpaceID_XUL) {
-    return true;
+    return aName != nsGkAtoms::hbox && aName != nsGkAtoms::vbox &&
+           aName != nsGkAtoms::stack && aName != nsGkAtoms::image;
   }
 
   bool hasDash = IsNameWithDash(aName);
@@ -5217,7 +5220,8 @@ bool nsContentUtils::IsCustomElementName(nsAtom* aName, uint32_t aNameSpaceID) {
 
 bool nsContentUtils::IsValidShadowHostName(nsAtom* aName,
                                            uint32_t aNameSpaceID) {
-  return IsCustomElementName(aName, aNameSpaceID) ||
+  return aNameSpaceID == kNameSpaceID_XUL ||
+         IsCustomElementName(aName, aNameSpaceID) ||
          aName == nsGkAtoms::article || aName == nsGkAtoms::aside ||
          aName == nsGkAtoms::blockquote || aName == nsGkAtoms::body ||
          aName == nsGkAtoms::div || aName == nsGkAtoms::footer ||
