@@ -47,7 +47,7 @@ use std::fmt::{self, Write};
 use std::hash::{Hash, Hasher};
 use std::iter::Zip;
 use std::slice::Iter;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use style_traits::{
     CssString, CssStringWriter, CssWriter, ParseError, ParsingMode, StyleParseErrorKind, ToCss,
 };
@@ -557,18 +557,34 @@ impl PropertyDeclarationBlock {
 
     /// Get a declaration for a given property.
     ///
-    /// NOTE: This is linear time in the case of custom properties or in the
-    /// case the longhand is actually in the declaration block.
+    /// NOTE: This is linear time in the case the property is actually in the
+    /// declaration block, unless the properties are looked up in the order of
+    /// their declarations, like scripts that read a whole block do.
     #[inline]
     pub fn get(
         &self,
         property: PropertyDeclarationId,
     ) -> Option<(&PropertyDeclaration, Importance)> {
+        /// Where the last lookup, in any block, found its declaration.
+        static LAST_INDEX: AtomicUsize = AtomicUsize::new(0);
+
         if !self.contains(property) {
             return None;
         }
-        self.declaration_importance_iter()
-            .find(|(declaration, _)| declaration.id() == property)
+        let start = LAST_INDEX.load(Ordering::Relaxed).min(self.len());
+        let (before, after) = self.declarations.split_at(start);
+        let is_match = |declaration: &PropertyDeclaration| declaration.id() == property;
+        let index = match after.iter().position(is_match) {
+            Some(index) => start + index,
+            None => before.iter().position(is_match)?,
+        };
+        LAST_INDEX.store(index, Ordering::Relaxed);
+        let importance = if self.declarations_importance[index] {
+            Importance::Important
+        } else {
+            Importance::Normal
+        };
+        Some((&self.declarations[index], importance))
     }
 
     /// Tries to serialize a given shorthand from the declarations in this

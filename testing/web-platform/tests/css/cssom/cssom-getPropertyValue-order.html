@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSSOM: declarations can be read in any order</title>
+<link rel="help" href="https://drafts.csswg.org/cssom/#dom-cssstyledeclaration-getpropertyvalue">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="long"></div>
+<div id="short"></div>
+<script>
+const long = document.getElementById("long").style;
+const short = document.getElementById("short").style;
+
+setup(() => {
+  for (let i = 0; i < 40; i++) {
+    long.setProperty(`--p${i}`, `${i}`, i % 3 ? "" : "important");
+  }
+  long.setProperty("color", "red", "important");
+  short.setProperty("--p1", "short");
+  short.setProperty("color", "blue");
+});
+
+function assert_long(i) {
+  assert_equals(long.getPropertyValue(`--p${i}`), `${i}`);
+  assert_equals(long.getPropertyPriority(`--p${i}`), i % 3 ? "" : "important");
+}
+
+test(() => {
+  for (let i = 0; i < long.length; i++) {
+    assert_equals(long.getPropertyValue(long[i]), i < 40 ? `${i}` : "red");
+  }
+}, "In the order of the declarations");
+
+test(() => {
+  for (let i = 39; i >= 0; i--) {
+    assert_long(i);
+  }
+}, "In reverse order");
+
+test(() => {
+  for (let i = 0; i < 40; i++) {
+    assert_long((i * 17) % 40);
+    assert_equals(short.getPropertyValue("--p1"), "short");
+    assert_equals(short.getPropertyValue("--p39"), "");
+    assert_equals(short.getPropertyValue("COLOR"), "blue");
+    assert_equals(long.getPropertyValue("Color"), "red");
+    assert_equals(long.getPropertyValue("colo"), "");
+  }
+}, "Alternating between two blocks");
+
+test(() => {
+  assert_long(39);
+  for (let i = 20; i < 40; i++) {
+    long.removeProperty(`--p${i}`);
+    assert_equals(long.getPropertyValue(`--p${i}`), "");
+  }
+  assert_equals(long.getPropertyValue("color"), "red");
+  assert_long(0);
+}, "After removing declarations");
+</script>
