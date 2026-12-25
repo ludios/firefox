@@ -459,6 +459,9 @@ static uint32_t AvailableFeatures() {
 #if !defined(HAVE_CPU_FREQ_SUPPORT)
   ProfilerFeature::ClearCPUFrequency(features);
 #endif
+#if !defined(MOZ_EXECUTION_TRACING)
+  ProfilerFeature::ClearTracing(features);
+#endif
 
   return features;
 }
