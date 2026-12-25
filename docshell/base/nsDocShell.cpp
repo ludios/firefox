@@ -9671,10 +9671,11 @@ nsIPrincipal* nsDocShell::GetInheritedPrincipal(
   aLoadInfo->GetResultPrincipalURI(getter_AddRefs(rpURI));
   Maybe<nsCOMPtr<nsIURI>> originalResultPrincipalURI;
   aLoadState->GetMaybeResultPrincipalURI(originalResultPrincipalURI);
-  if (originalResultPrincipalURI &&
+  if (originalResultPrincipalURI && originalResultPrincipalURI.ref() &&
       (!aLoadState->KeepResultPrincipalURIIfSet() || !rpURI)) {
-    // Unconditionally override, we want the replay to be equal to what has
-    // been captured.
+    // Override, we want the replay to be equal to what has been captured. A
+    // history entry captures nothing if only the protocol handler sets the URI,
+    // e.g. for a file: URL of a symlink, and the handler has done so again.
     aLoadInfo->SetResultPrincipalURI(originalResultPrincipalURI.ref());
   }
 
