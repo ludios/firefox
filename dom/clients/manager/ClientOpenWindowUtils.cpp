@@ -14,7 +14,6 @@
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/WindowGlobalParent.h"
-#include "mozilla/dom/nsCSPContext.h"
 #include "nsContentUtils.h"
 #include "nsDocShell.h"
 #include "nsDocShellLoadState.h"
@@ -369,6 +368,7 @@ void WaitForLoad(const ClientOpenWindowArgsParsed& aArgsValidated,
     RefPtr<nsDocShellLoadState> loadState =
         new nsDocShellLoadState(aArgsValidated.uri);
     loadState->SetTriggeringPrincipal(aArgsValidated.principal);
+    loadState->SetPolicyContainer(aArgsValidated.policyContainer);
     loadState->SetFirstParty(true);
     loadState->SetLoadFlags(
         nsIWebNavigation::LOAD_FLAGS_DISALLOW_INHERIT_PRINCIPAL);
@@ -479,18 +479,17 @@ RefPtr<ClientOpPromise> ClientOpenWindow(
     return promise;
   }
 
-  nsCOMPtr<PolicyContainer> policyContainer;
-  if (aArgs.cspInfo().isSome()) {
-    auto cspOrErr = CSPInfoToCSP(aArgs.cspInfo().ref(), nullptr);
-    if (NS_WARN_IF(cspOrErr.isErr())) {
+  nsCOMPtr<nsIPolicyContainer> policyContainer;
+  if (aArgs.policyContainerArgs().isSome()) {
+    auto policyContainerOrErr =
+        PolicyContainer::FromArgs(aArgs.policyContainerArgs().ref(), nullptr);
+    if (NS_WARN_IF(policyContainerOrErr.isErr())) {
       CopyableErrorResult errResult;
-      errResult.ThrowTypeError("Failed to deserialize CSP");
+      errResult.ThrowTypeError("Failed to deserialize policy container");
       promise->Reject(errResult, __func__);
       return promise;
     }
-    nsCOMPtr<nsIContentSecurityPolicy> csp = cspOrErr.unwrap();
-    policyContainer = new PolicyContainer();
-    PolicyContainer::Cast(policyContainer)->SetCSP(csp);
+    policyContainer = policyContainerOrErr.unwrap();
   }
   ClientOpenWindowArgsParsed argsValidated{
       .uri = uri,

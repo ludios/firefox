@@ -23,7 +23,6 @@
 
 namespace mozilla::dom {
 
-using mozilla::ipc::CSPInfo;
 using mozilla::ipc::PrincipalInfo;
 
 NS_IMPL_CYCLE_COLLECTING_ADDREF(Clients);
@@ -223,10 +222,11 @@ already_AddRefed<Promise> Clients::OpenWindow(const nsAString& aURL,
   }
 
   const PrincipalInfo& principalInfo = workerPrivate->GetPrincipalInfo();
-  Maybe<const CSPInfo&> cspInfo = workerPrivate->GetCSPInfo();
-  ClientOpenWindowArgs args(principalInfo, cspInfo ? Some(*cspInfo) : Nothing(),
-                            WrapNotNull(uri.get()),
-                            WrapNotNull(workerPrivate->GetBaseURI()));
+  Maybe<ClientInfo> clientInfo = mGlobal->GetClientInfo();
+  ClientOpenWindowArgs args(
+      principalInfo,
+      clientInfo ? clientInfo->GetPolicyContainerArgs() : Nothing(),
+      WrapNotNull(uri.get()), WrapNotNull(workerPrivate->GetBaseURI()));
 
   nsCOMPtr<nsIGlobalObject> global = mGlobal;
 

@@ -330,3 +330,63 @@ add_task(async function test_early_hint() {
   BrowserTestUtils.removeTab(tab);
   await SpecialPowers.popPrefEnv();
 });
+
+add_task(async function test_window_opened_by_a_service_worker() {
+  const { MockRegistrar } = ChromeUtils.importESModule(
+    "resource://testing-common/MockRegistrar.sys.mjs"
+  );
+  const alertsService = {
+    showAlertWithCallbacks(alert, callbacks) {
+      Services.tm.dispatchToMainThread(() => {
+        callbacks.onAlertShow();
+        callbacks.onAlertClick();
+      });
+    },
+    QueryInterface: ChromeUtils.generateQI(["nsIAlertsService"]),
+    createInstance(iid) {
+      return this.QueryInterface(iid);
+    },
+  };
+  const cid = MockRegistrar.register(
+    "@mozilla.org/alerts-service;1",
+    alertsService
+  );
+  await SpecialPowers.pushPermissions([
+    {
+      type: "desktop-notification",
+      allow: SpecialPowers.Services.perms.ALLOW_ACTION,
+      context: PUBLIC_PAGE,
+    },
+  ]);
+
+  await withPublicPage(async browser => {
+    const newTab = BrowserTestUtils.waitForNewTab(
+      gBrowser,
+      url => url.startsWith("blob:"),
+      true
+    );
+    await runInPage(
+      browser,
+      `await navigator.serviceWorker.register(
+         "lna_open_window_worker.js", { scope: "lna_document.sjs" });
+       const registration = await navigator.serviceWorker.ready;
+       const page = new Blob(["<!DOCTYPE html>"], { type: "text/html" });
+       await registration.showNotification("click me", {
+         data: URL.createObjectURL(page),
+       });`
+    );
+    const tab = await newTab;
+    ok(!(await canFetchFromLocalServer(tab.linkedBrowser)), "It is blocked");
+    const csp = await SpecialPowers.spawn(tab.linkedBrowser, [], () =>
+      content.document.policyContainer.csp?.getPolicy(0)
+    );
+    is(csp, "img-src 'none'", "It has the CSP of the worker");
+    BrowserTestUtils.removeTab(tab);
+    await runInPage(
+      browser,
+      `await (await navigator.serviceWorker.ready).unregister();`
+    );
+  });
+  await SpecialPowers.popPermissions();
+  MockRegistrar.unregister(cid);
+});

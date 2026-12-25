@@ -139,7 +139,7 @@ struct ClientGetInfoAndStateArgs
 struct ClientOpenWindowArgs
 {
   PrincipalInfo principalInfo;
-  CSPInfo? cspInfo;
+  PolicyContainerArgs? policyContainerArgs;
   nsIURI uri;
   nsIURI baseURI;
 };

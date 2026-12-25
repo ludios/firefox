@@ -279,6 +279,8 @@ support-files = [
   "lna_document.sjs",
   "lna_document_worker.js",
   "lna_early_hint.sjs",
+  "lna_open_window_worker.js",
+  "lna_open_window_worker.js^headers^",
 ]
 
 ["browser_test_local_network_access_feature_policy.js"]
