@@ -86,7 +86,7 @@ static inline void mask_row(uint32_t* dst, const uint8_t* mask, int span) {
     WideRGBA8 maskpx =
         expand_mask(dst, unpack(partial_load_span<PackedR8>(mask, end - dst)));
     WideRGBA8 dstpx = unpack(partial_load_span<PackedRGBA8>(dst, end - dst));
-    auto r = pack(maskpx + dstpx - muldiv255(dstpx, maskpx));
+    auto r = pack(muldiv255(dstpx, maskpx));
     partial_store_span(dst, r, end - dst);
   }
 }
