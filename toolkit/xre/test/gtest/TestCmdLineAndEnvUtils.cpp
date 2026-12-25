@@ -432,3 +432,29 @@ TEST(CmdLineAndEnvUtils, ensureSafeWithOptional)
     TestCommandLine(result, cl, WithOptionalArgs);
   }
 }
+
+TEST(CmdLineAndEnvUtils, MakeCommandLine)
+{
+  const struct {
+    std::vector<const wchar_t*> mArgs;
+    const wchar_t* mExpected;
+  } kTestCases[] = {
+      {{L"a", L"b"}, L"a b"},
+      {{L"", L"a b"}, LR"("" "a b")"},
+      {{LR"(a"b)", LR"(a\"b c)"}, LR"(a\"b "a\\\"b c")"},
+      {{LR"(a:\)", L"b"}, LR"(a:\ b)"},
+      {{LR"(a:\b c\)", L"d"}, LR"("a:\b c\\" d)"},
+      {{LR"(a:\b c\\)", L"d e"}, LR"("a:\b c\\\\" "d e")"},
+      {{LR"(a "b\)", L"c"}, LR"("a \"b\\" c)"},
+      {{LR"(a \ )", L"b"}, LR"("a \ " b)"},
+      {{LR"(\ \)"}, LR"("\ \\")"},
+  };
+  for (const auto& [args, expected] : kTestCases) {
+    EXPECT_STREQ(mozilla::MakeCommandLine(args.size(), args.data()).get(),
+                 expected);
+    EXPECT_STREQ(mozilla::MakeCommandLine(1, args.data(), args.size() - 1,
+                                          args.data() + 1)
+                     .get(),
+                 expected);
+  }
+}

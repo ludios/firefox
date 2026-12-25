@@ -14,20 +14,20 @@
 #endif
 
 #if defined(XP_WIN)
-#  include "mozilla/UniquePtr.h"
 #  include "mozilla/WinHeaderOnlyUtils.h"
 
-#  include <wchar.h>
 #  include <windows.h>
 #endif  // defined(XP_WIN)
 
 #include "mozilla/Maybe.h"
 #include "mozilla/MemoryChecking.h"
 #include "mozilla/TypedEnumBits.h"
+#include "mozilla/UniquePtr.h"
 
 #include <ctype.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <wchar.h>
 
 #ifndef NS_NO_XPCOM
 #  include "nsIFile.h"
@@ -377,7 +377,6 @@ inline void EnsureCommandlineSafe(
   }
 }
 
-#if defined(XP_WIN)
 namespace internal {
 
 /**
@@ -401,6 +400,9 @@ inline size_t CopyArgImpl_(wchar_t* d, const wchar_t* s) {
     }
     len++;
   };
+
+  const wchar_t* const begin = s;
+  const wchar_t* const end = s + wcslen(s);
 
   bool hasDoubleQuote = wcschr(s, L'"') != nullptr;
   // Only add doublequotes if...
@@ -436,7 +438,7 @@ inline size_t CopyArgImpl_(wchar_t* d, const wchar_t* s) {
     }
   } else {
     // optimization: just blit
-    auto const src_len = wcslen(s);
+    size_t const src_len = end - begin;
     if (actuallyCopy) {
       ::wcscpy(d, s);
       d += src_len;
@@ -445,6 +447,10 @@ inline size_t CopyArgImpl_(wchar_t* d, const wchar_t* s) {
   }
 
   if (addDoubleQuotes) {
+    // Escape the backslashes that end up before the closing doublequote.
+    for (const wchar_t* p = end; p > begin && p[-1] == '\\'; --p) {
+      appendChar('\\');
+    }
     appendChar('"');
   }
 
@@ -528,6 +534,7 @@ inline UniquePtr<wchar_t[]> MakeCommandLine(
   return s;
 }
 
+#if defined(XP_WIN)
 inline bool SetArgv0ToFullBinaryPath(wchar_t* aArgv[]) {
   if (!aArgv) {
     return false;
