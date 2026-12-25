@@ -247,6 +247,7 @@ void CacheOpChild::HandleAndSettle(TResponse&& aRes) {
       errRes.ThrowTypeError(
           "CacheStorage.open() failed to access the storage system.");
       Settle<OP_TYPE>(StorageOpenResultType{} /* dummy */, std::move(errRes));
+      return;
     }
 
     actor->SetWorkerRef(CacheWorkerRef::PreferBehavior(
