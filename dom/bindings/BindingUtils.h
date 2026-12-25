@@ -2490,6 +2490,17 @@ bool XrayResolveOwnProperty(
     bool& cacheOnHolder);
 
 /**
+ * Whether the interface for obj, but not one that it inherits from, declares an
+ * own property id of obj, even if a pref, a permission etc. hides it. Also
+ * returns true if that isn't known.
+ *
+ * obj is a binding's instance object or an interface or interface prototype
+ *     object.
+ */
+bool InterfaceDeclaresProperty(JSContext* cx, JS::Handle<JSObject*> obj,
+                               JS::Handle<jsid> id);
+
+/**
  * Define a property on obj through an Xray wrapper.
  *
  * wrapper is the Xray JS object.

@@ -2069,6 +2069,32 @@ bool XrayWrapper<Base, Traits>::delete_(JSContext* cx, HandleObject wrapper,
   return Traits::singleton.delete_(cx, wrapper, id, result);
 }
 
+// Whether an xray can get a property |id| that is found before the one of
+// |holder|, an xray on its prototype chain, or any at all if |holder| is null,
+// without a change of an expando: because an interface declares it, but a pref,
+// a permission etc. hides it, or from a named getter or a resolve hook, which
+// never shadow the properties of prototypes.
+static bool XrayCanGainProperty(JSContext* cx, HandleObject wrapper,
+                                HandleId id, HandleObject holder) {
+  RootedObject target(cx, XrayTraits::getTargetObject(wrapper));
+  if (!holder && (js::IsProxy(target) || JS::GetClass(target)->getResolve())) {
+    return true;
+  }
+  RootedObject xray(cx, wrapper);
+  while (xray && xray != holder) {
+    target = XrayTraits::getTargetObject(xray);
+    if (GetXrayType(target) == XrayForDOMObject &&
+        InterfaceDeclaresProperty(cx, target, id)) {
+      return true;
+    }
+    if (!JS_GetPrototype(cx, xray, &xray)) {
+      JS_ClearPendingException(cx);
+      return true;
+    }
+  }
+  return xray != holder;
+}
+
 template <typename Base, typename Traits>
 bool XrayWrapper<Base, Traits>::get(JSContext* cx, HandleObject wrapper,
                                     HandleValue receiver, HandleId id,
@@ -2382,9 +2408,18 @@ static bool IsCrossCompartmentXrayCallback(
   return handler == &PermissiveXrayDOM::singleton;
 }
 
+static bool IsObjectPrototypeXray(JSObject* obj) {
+  return js::IsProxy(obj) &&
+         js::GetProxyHandler(obj) == &PermissiveXrayJS::singleton &&
+         JS::IdentifyStandardPrototype(js::UncheckedUnwrap(obj)) ==
+             JSProto_Object;
+}
+
 JS::XrayJitInfo gXrayJitInfo = {
     IsCrossCompartmentXrayCallback,
     CompartmentHasExclusiveExpandos,
+    IsObjectPrototypeXray,
+    XrayCanGainProperty,
     mozilla::dom::WebIDLGlobalNameHash::IsExposedUnconditionally,
     JSSLOT_XRAY_HOLDER,
     XrayTraits::HOLDER_SLOT_EXPANDO,

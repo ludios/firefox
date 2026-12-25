@@ -68,6 +68,32 @@ function readWith({
 const MISSING = "x.foo";
 
 const CASES = [
+  { name: "missing property", expr: MISSING, expected: "undefined" },
+  {
+    name: "expando on the xray",
+    expr: MISSING,
+    script: "targets.div.foo = 1",
+    expected: "1",
+  },
+  {
+    name: "expando on the prototype's xray",
+    expr: MISSING,
+    script: "window.Element.prototype.foo = 1",
+    expected: "1",
+  },
+  {
+    name: "expando on the xray of the window's Object.prototype",
+    expr: MISSING,
+    script: "window.Object.prototype.foo = 1",
+    expected: "1",
+  },
+  {
+    name: "function replaced in an expando on the prototype's xray",
+    expr: "x.foo()",
+    setup: "window.Element.prototype.foo = () => 1",
+    script: "window.Element.prototype.foo = () => 2",
+    expected: "2",
+  },
   {
     name: "getter replaced again in an expando on the prototype's xray",
     expr: MISSING,
@@ -132,11 +158,176 @@ const CASES = [
     expected: "undefined",
   },
   {
+    name: "expando on a prototype behind a method that a pref enables",
+    expr: "typeof x.requestPointerLock",
+    before: () => Services.prefs.setBoolPref("dom.pointer-lock.enabled", false),
+    setup: "window.Node.prototype.requestPointerLock = 1",
+    change: () => {
+      Services.prefs.setBoolPref("dom.pointer-lock.enabled", true);
+    },
+    expected: "function",
+  },
+  {
+    name: "attribute that touch simulation enables",
+    expr: "typeof x.ontouchstart",
+    change: (s, window) => {
+      window.browsingContext.touchEventsOverride = "enabled";
+    },
+    expected: "object",
+  },
+  {
+    name: "property of the sandbox's own Object.prototype",
+    expr: MISSING,
+    script: "Object.prototype.foo = 1",
+  },
+  {
+    name: "new prototype",
+    expr: MISSING,
+    script: "Object.setPrototypeOf(targets.div, { foo: 1 })",
+    expected: "1",
+  },
+  {
+    name: "new prototype further up",
+    expr: MISSING,
+    script: "Object.setPrototypeOf(window.Element.prototype, { foo: 1 })",
+    expected: "1",
+  },
+  {
+    name: "scripted proxy as the new prototype further up",
+    expr: MISSING,
+    script: `Object.setPrototypeOf(
+      window.Element.prototype,
+      new Proxy({}, { get: () => 1 })
+    )`,
+    expected: "1",
+  },
+  {
+    name: "property set by the page",
+    expr: MISSING,
+    change: (s, window) => {
+      window.wrappedJSObject.eval(`
+        d.foo = 1;
+        Element.prototype.foo = 1;
+        Object.prototype.foo = 1;
+      `);
+    },
+    expected: "undefined",
+  },
+  {
+    name: "element of another window",
+    expr: MISSING,
+    change: s => {
+      const other = createContentWindow("http://example.com/");
+      s.other = other;
+      return Cu.evalInSandbox(
+        "other.Element.prototype.foo = 1; other.document.createElement('div')",
+        s
+      );
+    },
+    expected: "1",
+  },
+  {
+    name: "method of another element's new prototype",
+    expr: "x.focus === window.HTMLElement.prototype.focus",
+    setup: `
+      var other = document.createElement("div");
+      other.bar = targets.div.bar = 1;
+      Object.setPrototypeOf(targets.div, window.SVGElement.prototype);
+    `,
+    reads: FEW,
+    change: s => s.other,
+    expected: "true",
+  },
+  {
+    name: "method",
+    expr: "x.getAttribute('id')",
+    expected: "d",
+  },
+  {
+    name: "method shadowed on the xray",
+    expr: "x.getAttribute('id')",
+    script: "targets.div.getAttribute = () => 'new'",
+    expected: "new",
+  },
+  {
+    name: "method replaced on the prototype's xray",
+    expr: "x.getAttribute('id')",
+    script: "window.Element.prototype.getAttribute = () => 'new'",
+    expected: "new",
+  },
+  {
+    name: "method shadowed on a nearer prototype's xray",
+    expr: "x.getAttribute('id')",
+    script: "window.HTMLElement.prototype.getAttribute = () => 'new'",
+    expected: "new",
+  },
+  {
+    name: "method replaced by the page",
+    expr: "x.getAttribute('id')",
+    change: (s, window) => {
+      window.wrappedJSObject.eval(`
+        d.getAttribute = () => "page";
+        Element.prototype.getAttribute = () => "page";
+      `);
+    },
+    expected: "d",
+  },
+  {
+    name: "method of an element of another window",
+    expr: "x.getAttribute === window.Element.prototype.getAttribute",
+    change: s => {
+      s.other = createContentWindow("http://example.com/");
+      return Cu.evalInSandbox("other.document.createElement('div')", s);
+    },
+    expected: "false",
+  },
+  {
+    name: "method disabled by a pref",
+    expr: "typeof x.requestPointerLock",
+    before: () => Services.prefs.setBoolPref("dom.pointer-lock.enabled", true),
+    change: () => {
+      Services.prefs.setBoolPref("dom.pointer-lock.enabled", false);
+    },
+  },
+  {
+    name: "method enabled by a pref",
+    expr: "typeof x.requestPointerLock",
+    before: () => Services.prefs.setBoolPref("dom.pointer-lock.enabled", false),
+    change: () => {
+      Services.prefs.setBoolPref("dom.pointer-lock.enabled", true);
+    },
+    expected: "function",
+  },
+  {
     name: "attribute disabled by a pref",
     expr: "typeof x.headingReset",
     before: () => Services.prefs.setBoolPref("dom.headingoffset.enabled", true),
     change: () => {
       Services.prefs.setBoolPref("dom.headingoffset.enabled", false);
+    },
+  },
+  {
+    name: "named property of a document",
+    target: "document",
+    expr: MISSING,
+    change: (s, window) => {
+      window.document.body.innerHTML = "<img name=foo>";
+    },
+  },
+  {
+    name: "named property of a form",
+    target: "form",
+    expr: MISSING,
+    change: (s, window) => {
+      window.document.getElementById("f").innerHTML = "<input name=foo>";
+    },
+  },
+  {
+    name: "named property of a window",
+    target: "window",
+    expr: "typeof x.foo",
+    change: (s, window) => {
+      window.document.body.innerHTML = "<iframe name=foo></iframe>";
     },
   },
 ];

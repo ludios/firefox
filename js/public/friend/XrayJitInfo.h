@@ -39,8 +39,20 @@ struct XrayJitInfo {
   // instead of sharing them with Xrays from other compartments.
   bool (*compartmentHasExclusiveExpandos)(JSObject* obj);
 
-  // Test whether every window has an interface object named |id|, no matter
-  // what prefs, permissions etc. are set.
+  // Test whether |obj| is a cross compartment xray of an Object.prototype, with
+  // no security checks. The prototype chains of most DOM xrays end with one.
+  bool (*isObjectPrototypeXray)(JSObject* obj);
+
+  // Test whether |xray|, which has its default prototypes, can get a property
+  // |id| without a change of an expando, for example when a pref changes, where
+  // a lookup finds it before the one of |holder|. That's null if there is no
+  // such property yet. Also returns true if that isn't known.
+  bool (*canGainProperty)(JSContext* cx, JS::Handle<JSObject*> xray,
+                          JS::Handle<JS::PropertyKey> id,
+                          JS::Handle<JSObject*> holder);
+
+  // Test whether |id| is the name of an interface object or a namespace that no
+  // pref, permission etc. hides from windows.
   bool (*isUnconditionalInterfaceName)(JS::PropertyKey id);
 
   // Proxy reserved slot used by xrays in sandboxes to store their holder

@@ -1646,6 +1646,27 @@ static const PropertyInfo* XrayFindOwnPropertyInfo(
   return nullptr;
 }
 
+bool InterfaceDeclaresProperty(JSContext* cx, JS::Handle<JSObject*> obj,
+                               JS::Handle<jsid> id) {
+  DOMObjectType type;
+  const NativePropertiesHolder& properties =
+      GetNativePropertyHooks(cx, obj, type)->mNativeProperties;
+  if (!InitPropertyInfos(cx, properties)) {
+    JS_ClearPendingException(cx);
+    return true;
+  }
+  auto declares = [&](const NativeProperties* nativeProperties) {
+    const PropertyInfo* found =
+        nativeProperties
+            ? XrayFindOwnPropertyInfo(cx, type, id, nativeProperties)
+            : nullptr;
+    // An instance's other properties are on its interface prototype object.
+    return found && (type != eInstance || found->type == eUnforgeableMethod ||
+                     found->type == eUnforgeableAttribute);
+  };
+  return declares(properties.regular) || declares(properties.chromeOnly);
+}
+
 static bool XrayResolveAttribute(
     JSContext* cx, JS::Handle<JSObject*> wrapper, JS::Handle<JSObject*> obj,
     JS::Handle<jsid> id, const Prefable<const JSPropertySpec>& pref,

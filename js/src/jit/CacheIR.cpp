@@ -1657,7 +1657,8 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
     return AttachDecision::NoAction;
   }
 
-  // Look for a getter we can call on the xray or its prototype chain.
+  // Look for a getter we can call or a method on the xray or its prototype
+  // chain, or for the lack of any such property.
   Rooted<Maybe<PropertyDescriptor>> desc(cx_);
   RootedObject holder(cx_, obj);
   RootedObjectVector prototypes(cx_);
@@ -1677,8 +1678,12 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
       cx_->clearPendingException();
       return AttachDecision::NoAction;
     }
-    if (!holder || !holder->is<ProxyObject>() ||
-        !info->isCrossCompartmentXray(GetProxyHandler(holder))) {
+    if (!holder) {
+      break;
+    }
+    if (!holder->is<ProxyObject>() ||
+        (!info->isCrossCompartmentXray(GetProxyHandler(holder)) &&
+         !info->isObjectPrototypeXray(holder))) {
       return AttachDecision::NoAction;
     }
     RootedObject prototypeExpandoShapeWrapper(cx_);
@@ -1690,14 +1695,29 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
       return AttachDecision::NoAction;
     }
   }
-  if (!desc->isAccessorDescriptor() || IsXrayExpandoProperty(holder, id)) {
+
+  if ((desc.isSome() && IsXrayExpandoProperty(holder, id)) ||
+      info->canGainProperty(cx_, obj, id, holder)) {
     return AttachDecision::NoAction;
   }
 
-  RootedObject getter(cx_, desc->getter());
-  if (!getter || !getter->is<JSFunction>() ||
-      !getter->as<JSFunction>().isNativeWithoutJitEntry()) {
-    return AttachDecision::NoAction;
+  RootedObject getter(cx_);
+  RootedObject method(cx_);
+  if (desc.isNothing()) {
+    // Return undefined.
+  } else if (desc->isAccessorDescriptor()) {
+    getter = desc->getter();
+    if (!getter || !getter->is<JSFunction>() ||
+        !getter->as<JSFunction>().isNativeWithoutJitEntry()) {
+      return AttachDecision::NoAction;
+    }
+  } else {
+    // Named properties of an xray never shadow its prototype's properties.
+    if (holder == obj || IsWindowProxy(target) || !desc->value().isObject() ||
+        !desc->value().toObject().is<JSFunction>()) {
+      return AttachDecision::NoAction;
+    }
+    method = &desc->value().toObject();
   }
 
   // The realm guard below needs a wrapper of something in the target's realm.
@@ -1756,11 +1776,18 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
     }
   }
 
-  bool sameRealm = cx_->realm() == getter->as<JSFunction>().realm();
-  writer.callNativeGetterResult(receiverId, &getter->as<JSFunction>(),
-                                sameRealm);
-
-  trackAttached("GetProp.XrayCCW");
+  if (getter) {
+    bool sameRealm = cx_->realm() == getter->as<JSFunction>().realm();
+    writer.callNativeGetterResult(receiverId, &getter->as<JSFunction>(),
+                                  sameRealm);
+    trackAttached("GetProp.XrayCCW");
+  } else if (method) {
+    writer.loadObjectResult(writer.loadObject(method));
+    trackAttached("GetProp.XrayCCWMethod");
+  } else {
+    writer.loadUndefinedResult();
+    trackAttached("GetProp.XrayCCWMissing");
+  }
   return AttachDecision::Attach;
 }
 
