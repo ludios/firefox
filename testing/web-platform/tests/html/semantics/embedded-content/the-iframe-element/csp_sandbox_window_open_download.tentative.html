@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Downloads triggered by window.open from a document with a CSP sandbox</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/browsing-the-web.html#snapshotting-source-snapshot-params">
+<script src="/common/utils.js"></script>
+<script src="/resources/testharness.js"></script>
+<script src='/resources/testharnessreport.js'></script>
+<script src="support/iframe_sandbox_download_helper.js"></script>
+<body>
+<script>
+"use strict";
+
+// The popups themselves aren't sandboxed, so only the flags of the document
+// that opens them can block the download.
+const SANDBOX = "sandbox allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox";
+
+function download_test(sandbox, target, features, allowed) {
+  async_test(t => {
+    const download_token = token();
+    const iframe = document.createElement("iframe");
+    iframe.src = `/common/blank.html?pipe=header(Content-Security-Policy,${sandbox})`;
+    iframe.onload = t.step_func(() => {
+      const url = new URL(`support/download_stash.py?token=${download_token}` +
+                          `&finish-delay=${StreamDownloadFinishDelay()}`, location);
+      iframe.contentWindow.open(url, target, features);
+      const verify = allowed ? AssertDownloadSuccess : AssertDownloadFailure;
+      verify(t, download_token, StreamDownloadFinishDelay() + DownloadVerifyDelay());
+    });
+    document.body.append(iframe);
+  }, `window.open(download, "${target}", "${features}") with "${sandbox}" is ` +
+     (allowed ? "allowed." : "blocked."));
+}
+
+for (const features of ["", "noopener"]) {
+  download_test(SANDBOX, "_blank", features, false);
+  download_test(`${SANDBOX} allow-downloads`, "_blank", features, true);
+}
+</script>
+</body>

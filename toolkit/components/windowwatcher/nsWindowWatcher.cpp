@@ -2078,10 +2078,10 @@ already_AddRefed<nsDocShellLoadState> nsWindowWatcher::CreateLoadState(
 
     if (RefPtr<BrowsingContext> parentBC = aParent->GetBrowsingContext()) {
       loadState->SetSourceBrowsingContext(parentBC);
-      loadState->SetTriggeringSandboxFlags(parentBC->GetSandboxFlags());
     }
 
     if (RefPtr<Document> parentDoc = aParent->GetDoc()) {
+      loadState->SetTriggeringSandboxFlags(parentDoc->GetSandboxFlags());
       loadState->SetHasValidUserGestureActivation(
           parentDoc->HasValidTransientUserGestureActivation());
       loadState->SetTextDirectiveUserActivation(
