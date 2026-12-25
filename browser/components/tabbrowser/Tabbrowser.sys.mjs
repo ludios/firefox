@@ -3974,7 +3974,10 @@ export class Tabbrowser {
               Services.console.logStringMessage(message + new Error().stack);
             }
             tabbrowser.#insertBrowser(tab);
-            return browser[name];
+            // In a closed window, the browser is still lazy.
+            return Tabbrowser.#lazyBrowserTabs.has(browser)
+              ? undefined
+              : browser[name];
           };
           setter = (tab, browser, value) => {
             if (AppConstants.NIGHTLY_BUILD) {
@@ -3982,7 +3985,9 @@ export class Tabbrowser {
               Services.console.logStringMessage(message + new Error().stack);
             }
             tabbrowser.#insertBrowser(tab);
-            browser[name] = value;
+            if (!Tabbrowser.#lazyBrowserTabs.has(browser)) {
+              browser[name] = value;
+            }
           };
       }
       Object.defineProperty(prototype, name, {

@@ -192,3 +192,20 @@ add_task(async function test_property_access_inserts_only_that_browser() {
   BrowserTestUtils.removeTab(tab1);
   BrowserTestUtils.removeTab(tab2);
 });
+
+add_task(async function test_property_access_in_closed_window() {
+  const win = await BrowserTestUtils.openNewBrowserWindow();
+  const { linkedBrowser: browser } = BrowserTestUtils.addTab(
+    win.gBrowser,
+    "https://example.com/",
+    { createLazyBrowser: true }
+  );
+  // BrowserTestUtils.closeWindow would insert the browser.
+  const closed = BrowserTestUtils.domWindowClosed(win);
+  win.close();
+  await closed;
+
+  is(browser.webProgress, undefined, "The lazy browser has no webProgress");
+  browser.loadURI = () => {};
+  is(browser.loadURI, undefined, "It ignores writes");
+});
