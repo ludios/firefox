@@ -715,14 +715,20 @@ void WeakMap<K, V, AP>::traceMappings(WeakMapTracer* tracer) {
     MOZ_ASSERT(gc::ToMarkable(key));
     JS::GCCellPtr keyPtr(key);
 
-    JS::GCCellPtr delegatePtr;
-    if (gc::Cell* delegate = gc::detail::GetDelegate(key)) {
-      delegatePtr = JS::GCCellPtr(delegate, keyPtr.kind());
-    }
-
     JS::GCCellPtr valuePtr;
     if (gc::ToMarkable(value)) {
       valuePtr = JS::GCCellPtr(value);
+    }
+
+    // Check this first because GetDelegate reads the key.
+    if (tracer->onlyGray && !JS::GCThingIsMarkedGrayInCC(keyPtr) &&
+        !(valuePtr && JS::GCThingIsMarkedGrayInCC(valuePtr))) {
+      continue;
+    }
+
+    JS::GCCellPtr delegatePtr;
+    if (gc::Cell* delegate = gc::detail::GetDelegate(key)) {
+      delegatePtr = JS::GCCellPtr(delegate, keyPtr.kind());
     }
 
     tracer->trace(memberOf, keyPtr, delegatePtr, valuePtr);
@@ -736,8 +742,14 @@ bool WeakMap<K, V, AP>::fixGrayMappings() {
     const K& key = iter.get().key();
     gc::Cell* keyCell = gc::ToMarkable(key);
     MOZ_ASSERT(keyCell);
-    gc::Cell* delegate = gc::detail::GetDelegate(key);
     gc::Cell* valueCell = gc::ToMarkable(iter.get().value());
+
+    // Check this first because GetDelegate reads the key.
+    if (!keyCell->isMarkedGray() && !(valueCell && valueCell->isMarkedGray())) {
+      continue;
+    }
+
+    gc::Cell* delegate = gc::detail::GetDelegate(key);
 
     bool keyShouldBeBlack;
     bool valueShouldBeBlack;

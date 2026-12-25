@@ -91,10 +91,15 @@ namespace js {
 struct WeakMapTracer {
   JSRuntime* runtime;
 
+  // Whether to leave out bindings whose key and value both aren't marked gray.
+  // Only for use by the cycle collector, when the gray bits are valid.
+  bool onlyGray = false;
+
   explicit WeakMapTracer(JSRuntime* rt) : runtime(rt) {}
 
   // Weak map tracer callback, called once for every binding of every
-  // weak map that was live at the time of the last garbage collection.
+  // weak map that was live at the time of the last garbage collection, except
+  // for those that |onlyGray| leaves out.
   //
   // |map| will be nullptr if the weak map is not contained in a JS Object.
   // |delegate| will be nullptr if the key has no delegate.

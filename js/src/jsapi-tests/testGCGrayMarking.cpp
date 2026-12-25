@@ -626,6 +626,23 @@ bool CheckWeakMappingGrayBitsResult(bool expected) {
   return true;
 }
 
+struct GrayEntryCounter : public js::WeakMapTracer {
+  JSObject* map;
+  size_t count = 0;
+
+  GrayEntryCounter(JSRuntime* rt, JSObject* map)
+      : js::WeakMapTracer(rt), map(map) {
+    onlyGray = true;
+  }
+
+  void trace(JSObject* m, JS::GCCellPtr key, JS::GCCellPtr delegate,
+             JS::GCCellPtr value) override {
+    if (m == map) {
+      count++;
+    }
+  }
+};
+
 bool TestFixWeakMappingGrayBits(MarkKeyOrDelegate markKey,
                                 CellColor weakMapColor,
                                 CellColor keyOrDelegateColor) {
@@ -670,6 +687,12 @@ bool TestFixWeakMappingGrayBits(MarkKeyOrDelegate markKey,
   CHECK(key->color() == (markKey ? keyOrDelegateColor : expected));
   CHECK(value->color() == expected);
   CHECK(CheckWeakMappingGrayBitsResult(true));
+
+  GrayEntryCounter counter(cx->runtime(), weakMap);
+  js::TraceWeakMaps(&counter);
+  bool anyGray =
+      key->color() == CellColor::Gray || value->color() == CellColor::Gray;
+  CHECK(counter.count == (anyGray ? 1 : 0));
 
   ClearGrayRoots();
 

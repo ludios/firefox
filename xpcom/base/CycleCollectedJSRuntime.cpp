@@ -192,7 +192,9 @@ bool NoteWeakMapChildrenTracer::onEdge(T** aThingPtr, const char* aName) {
 
 struct NoteWeakMapsTracer : public js::WeakMapTracer {
   NoteWeakMapsTracer(JSRuntime* aRt, nsCycleCollectionNoteRootCallback& aCccb)
-      : js::WeakMapTracer(aRt), mCb(aCccb), mChildTracer(aRt, aCccb) {}
+      : js::WeakMapTracer(aRt), mCb(aCccb), mChildTracer(aRt, aCccb) {
+    onlyGray = !mCb.WantAllTraces();
+  }
   void trace(JSObject* aMap, JS::GCCellPtr aKey, JS::GCCellPtr aDelegate,
              JS::GCCellPtr aValue) override;
   nsCycleCollectionNoteRootCallback& mCb;
