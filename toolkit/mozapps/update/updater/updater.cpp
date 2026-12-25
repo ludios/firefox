@@ -913,7 +913,7 @@ static int ensure_copy(const NS_tchar* path, const NS_tchar* dest) {
   // compromise. For example, the optimal block size on a modern OS X machine
   // is 100k */
   const int blockSize = 32 * 1024;
-  void* buffer = malloc(blockSize);
+  char* buffer = static_cast<char*>(malloc(blockSize));
   if (!buffer) {
     return UPDATER_MEM_ERROR;
   }
@@ -930,7 +930,8 @@ static int ensure_copy(const NS_tchar* path, const NS_tchar* dest) {
     size_t written = 0;
 
     while (written < read) {
-      size_t chunkWritten = fwrite(buffer, 1, read - written, outfile);
+      size_t chunkWritten =
+          fwrite(buffer + written, 1, read - written, outfile);
       if (chunkWritten <= 0) {
         LOG(("ensure_copy: failed to write the file: " LOG_S ", err: %d", dest,
              errno));
@@ -2434,6 +2435,11 @@ int PatchFile::ApplyPatchTo(PatchDest aDest) {
   // SAFETY: We have manually checked that the size and crc32 of mBuf match with
   // the patch in PatchFile::LoadSourceFile.
   rv = mPatchFileDecoder->Apply(mBuf.get(), mBufSize, ofile);
+  if (rv == OK && fflush(ofile) != 0) {
+    LOG(("failed to flush the file: " LOG_S ", err: %d", mFileRelPath.get(),
+         errno));
+    rv = WRITE_ERROR_PATCH_FILE;
+  }
 
   if (rv == OK) {
     // Manually release resources, and propagate any failure that could reflect
