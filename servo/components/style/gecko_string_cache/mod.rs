@@ -239,34 +239,26 @@ impl WeakAtom {
     where
         F: FnOnce(&str) -> Output,
     {
-        let mut buffer = mem::MaybeUninit::<[u8; 64]>::uninit();
-        let buffer = unsafe { &mut *buffer.as_mut_ptr() };
-
-        // The total string length in utf16 is going to be less than or equal
-        // the slice length (each utf16 character is going to take at least one
-        // and at most 2 items in the utf16 slice).
-        //
-        // Each of those characters will take at most four bytes in the utf8
-        // one. Thus if the slice is less than 64 / 4 (16) we can guarantee that
-        // we'll decode it in place.
-        let owned_string;
-        let len = self.len();
-        let utf8_slice = if len <= 16 {
-            let mut total_len = 0;
-
-            for c in self.chars() {
-                let c = c.unwrap_or(char::REPLACEMENT_CHARACTER);
-                let utf8_len = c.encode_utf8(&mut buffer[total_len..]).len();
-                total_len += utf8_len;
+        let utf16 = self.as_slice();
+        let mut buffer = [0u8; 128];
+        let mut is_ascii = false;
+        if utf16.len() <= buffer.len() {
+            let mut bits = 0;
+            for (byte, &unit) in buffer.iter_mut().zip(utf16) {
+                *byte = unit as u8;
+                bits |= unit;
             }
+            is_ascii = bits < 0x80;
+        }
 
-            let slice = unsafe { str::from_utf8_unchecked(&buffer[..total_len]) };
-            debug_assert_eq!(slice, String::from_utf16_lossy(self.as_slice()));
-            slice
+        let owned_string;
+        let utf8_slice = if is_ascii {
+            unsafe { str::from_utf8_unchecked(&buffer[..utf16.len()]) }
         } else {
-            owned_string = String::from_utf16_lossy(self.as_slice());
+            owned_string = String::from_utf16_lossy(utf16);
             &*owned_string
         };
+        debug_assert_eq!(utf8_slice, String::from_utf16_lossy(utf16));
 
         cb(utf8_slice)
     }
