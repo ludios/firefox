@@ -192,12 +192,24 @@ export var ReaderMode = {
    *
    * @param url URL to download and parse.
    * @param attrs OriginAttributes to use for the request.
+   * @param docContentType "text/plain" or "document".
+   * @param omitCookies Whether to send the request without credentials.
    * @returns {Promise}
    *   Resolves to a JS object representing the article, or null if no article is
    *   found.
    */
-  async downloadAndParseDocument(url, attrs = {}, docContentType = "document") {
-    let result = await this._downloadDocument(url, attrs, docContentType);
+  async downloadAndParseDocument(
+    url,
+    attrs = {},
+    docContentType = "document",
+    omitCookies = false
+  ) {
+    let result = await this._downloadDocument(
+      url,
+      attrs,
+      docContentType,
+      omitCookies
+    );
     if (!result?.doc) {
       return null;
     }
@@ -221,7 +233,12 @@ export var ReaderMode = {
     return article;
   },
 
-  _downloadDocument(url, attrs = {}, docContentType = "document") {
+  _downloadDocument(
+    url,
+    attrs = {},
+    docContentType = "document",
+    omitCookies = false
+  ) {
     let uri;
     try {
       uri = Services.io.newURI(url);
@@ -240,7 +257,7 @@ export var ReaderMode = {
       console.error("Failed to get first party domain for about:reader", e);
     }
     return new Promise((resolve, reject) => {
-      let xhr = new XMLHttpRequest({ mozAnon: false });
+      let xhr = new XMLHttpRequest({ mozAnon: omitCookies });
       xhr.open("GET", url, true);
       xhr.setOriginAttributes(attrs);
       xhr.onerror = evt => reject(evt.error);

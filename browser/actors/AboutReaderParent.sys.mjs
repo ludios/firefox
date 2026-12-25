@@ -38,6 +38,15 @@ export class AboutReaderParent extends JSWindowActorParent {
     return this.manager.documentURI.spec.startsWith("about:reader");
   }
 
+  // A compromised web process can name any URL. If it's isolated, only those of
+  // its own site are allowed.
+  #processMayLoad(url) {
+    let [, site] = (this.manager.remoteType ?? "").split(/[=^]/);
+    let getSite = spec =>
+      Services.eTLD.getSchemelessSite(Services.io.newURI(spec));
+    return !site || getSite(url) == getSite(site);
+  }
+
   static addMessageListener(name, listener) {
     if (!gListeners.has(name)) {
       gListeners.set(name, new Set([listener]));
@@ -82,7 +91,9 @@ export class AboutReaderParent extends JSWindowActorParent {
   async receiveMessage(message) {
     switch (message.name) {
       case "Reader:EnterReaderMode": {
-        gCachedArticles.set(message.data.url, message.data);
+        if (this.#processMayLoad(message.data.url)) {
+          gCachedArticles.set(message.data.url, message.data);
+        }
         this.enterReaderMode(message.data.url);
         break;
       }
@@ -91,12 +102,18 @@ export class AboutReaderParent extends JSWindowActorParent {
         break;
       }
       case "Reader:GetCachedArticle": {
+        if (!this.#processMayLoad(message.data.url)) {
+          return undefined;
+        }
         let cachedArticle = gCachedArticles.get(message.data.url);
         gCachedArticles.delete(message.data.url);
         return cachedArticle;
       }
       case "Reader:FaviconRequest": {
         try {
+          if (!this.#processMayLoad(message.data.url)) {
+            return undefined;
+          }
           let preferredWidth = message.data.preferredWidth || 0;
           let uri = Services.io.newURI(message.data.url);
 
@@ -132,7 +149,11 @@ export class AboutReaderParent extends JSWindowActorParent {
       }
 
       case "RedirectTo": {
-        gCachedArticles.set(message.data.newURL, message.data.article);
+        let { newURL, article } = message.data;
+        gCachedArticles.set(
+          newURL,
+          this.#processMayLoad(newURL) ? article : { isCrossSiteRedirect: true }
+        );
         // This is setup as a query so we can navigate the page after we've
         // cached the relevant info in the parent.
         return true;

@@ -43,6 +43,9 @@ support-files = ["readerModeArticle.html"]
 ["browser_readerMode_customColorScheme.js"]
 support-files = ["readerModeArticle.html"]
 
+["browser_readerMode_forged_messages.js"]
+support-files = ["readerModeArticle.html"]
+
 ["browser_readerMode_hidden_nodes.js"]
 support-files = ["readerModeArticleHiddenNodes.html"]
 

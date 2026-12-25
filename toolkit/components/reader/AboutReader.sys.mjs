@@ -1263,12 +1263,17 @@ AboutReader.prototype = {
       article = await this._articlePromise;
     }
 
-    if (!article) {
+    // The process of another site got redirected here. SameSite cookies mustn't
+    // be sent now either, so don't send any.
+    let omitCookies = article?.isCrossSiteRedirect;
+    if (!article || omitCookies) {
+      article = null;
       try {
         article = await ReaderMode.downloadAndParseDocument(
           url,
           { ...this._doc.nodePrincipal?.originAttributes },
-          docContentType
+          docContentType,
+          omitCookies
         );
       } catch (e) {
         if (e?.newURL && this._actor) {
