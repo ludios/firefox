@@ -1209,19 +1209,31 @@ struct HasSubstringFn {
 template <typename F>
 bool nsAttrValue::SubstringCheck(const nsAString& aValue,
                                  nsCaseTreatment aCaseSensitive) const {
+  auto check = [&](void* aPtr, bool aIsString) {
+    if (aIsString) {
+      auto* str = static_cast<mozilla::StringBuffer*>(aPtr);
+      return F::Check(static_cast<char16_t*>(str->Data()),
+                      str->StorageSize() / sizeof(char16_t) - 1, aValue,
+                      aCaseSensitive);
+    }
+    auto* atom = static_cast<nsAtom*>(aPtr);
+    return F::Check(atom->GetUTF16String(), atom->GetLength(), aValue,
+                    aCaseSensitive);
+  };
   switch (BaseType()) {
-    case eStringBase: {
-      if (auto* str = static_cast<mozilla::StringBuffer*>(GetPtr())) {
-        return F::Check(static_cast<char16_t*>(str->Data()),
-                        str->StorageSize() / sizeof(char16_t) - 1, aValue,
-                        aCaseSensitive);
+    case eStringBase:
+      if (void* str = GetPtr()) {
+        return check(str, true);
       }
       return aValue.IsEmpty();
-    }
-    case eAtomBase: {
-      auto* atom = static_cast<nsAtom*>(GetPtr());
-      return F::Check(atom->GetUTF16String(), atom->GetLength(), aValue,
-                      aCaseSensitive);
+    case eAtomBase:
+      return check(GetPtr(), false);
+    case eOtherBase: {
+      bool isString = false;
+      if (void* ptr = GetMiscContainer()->GetStringOrAtomPtr(isString)) {
+        return check(ptr, isString);
+      }
+      break;
     }
     default:
       break;
