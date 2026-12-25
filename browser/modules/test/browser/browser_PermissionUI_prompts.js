@@ -89,6 +89,21 @@ add_task(async function test_storage_access_permission_prompt() {
   Services.prefs.clearUserPref("dom.storage_access.auto_grants");
 });
 
+// Tests how the storage access prompt shows the hosts of its principals.
+add_task(async function test_storage_access_prettify_host_port() {
+  let { prettifyHostPort } =
+    PermissionUI.StorageAccessPermissionPrompt.prototype;
+  for (let [hostPort, expected] of [
+    ["example.com", "example.com"],
+    ["example.com:8080", "example.com:8080"],
+    ["xn--bcher-kva.example:8080", "b\u00FCcher.example:8080"],
+    ["[2001:db8::1]:8080", "[2001:db8::1]:8080"],
+    ["2001:db8::1", "2001:db8::1"],
+  ]) {
+    is(prettifyHostPort(hostPort), expected, `Display of ${hostPort}`);
+  }
+});
+
 // Tests that LNA prompts return a custom temporaryPermissionExpireTimeMS
 // while non-LNA prompts return undefined (using the default).
 add_task(async function test_lna_temporary_permission_expire_time_getter() {

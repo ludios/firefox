@@ -2310,7 +2310,11 @@ class StorageAccessPermissionPrompt extends PermissionPromptForRequest {
   }
 
   prettifyHostPort(hostport) {
-    let [host, port] = hostport.split(":");
+    let [host, port, ...rest] = hostport.split(":");
+    if (rest.length) {
+      // An IPv6 address.
+      return hostport;
+    }
     host = lazy.IDNService.convertToDisplayIDN(host);
     if (port) {
       return `${host}:${port}`;
