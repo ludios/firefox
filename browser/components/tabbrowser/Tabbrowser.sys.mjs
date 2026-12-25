@@ -2139,7 +2139,7 @@ export class Tabbrowser {
         ) {
           url = this.#getMozRemoteImageURLForSvg(browser, url);
         }
-        aTab.setAttribute("image", url);
+        Tabbrowser.#setImageAttribute(aTab, url);
       } else {
         aTab.removeAttribute("image");
       }
@@ -2151,6 +2151,40 @@ export class Tabbrowser {
       aIconURL,
       aOriginalURL,
     ]);
+  }
+
+  /**
+   * The `image` attributes of lazy tabs, by icon URL.
+   *
+   * @type {Map<string, string>}
+   */
+  static #imageAttributes = new Map();
+
+  /**
+   * Sets the tab's `image` attribute so that lazy tabs with the same icon share
+   * the memory of the URL, which is large for `data:` URLs.
+   *
+   * @param {MozTabbrowserTab} tab
+   * @param {string} url
+   */
+  static #setImageAttribute(tab, url) {
+    // The icon of a loaded tab can change often.
+    if (tab.linkedPanel) {
+      tab.setAttribute("image", url);
+      return;
+    }
+    let attributes = Tabbrowser.#imageAttributes;
+    let shared = attributes.get(url);
+    tab.setAttribute("image", shared ?? url);
+    if (!shared) {
+      // Don't keep the icons of closed tabs forever.
+      if (attributes.size == 1000) {
+        attributes.clear();
+      }
+      // A string from getAttribute uses the attribute's buffer, and so does any
+      // attribute that is set to it. Any other string would be copied.
+      attributes.set(url, tab.getAttribute("image"));
+    }
   }
 
   /**
