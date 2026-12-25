@@ -198,6 +198,9 @@ bool CopyExtradataToDescription(JSContext* aCx, Span<const uint8_t>& aSrc,
 
   JS::Rooted<JSObject*> data(aCx, JS::NewArrayBufferWithContents(
                                       aCx, lengthBytes, std::move(extradata)));
+  if (!data) {
+    return false;
+  }
   JS::Rooted<JS::Value> value(aCx, JS::ObjectValue(*data));
   return aDest.Init(aCx, value);
 }
