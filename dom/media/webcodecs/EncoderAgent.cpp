@@ -346,8 +346,19 @@ RefPtr<EncoderAgent::EncodePromise> EncoderAgent::Encode(
 RefPtr<EncoderAgent::EncodePromise> EncoderAgent::Drain() {
   MOZ_ASSERT(mOwnerThread->IsOnCurrentThread());
   // This can be called when reconfiguring the encoder.
-  MOZ_ASSERT(mState == State::Configured || mState == State::Configuring);
+  MOZ_ASSERT(mState == State::Configured || mState == State::Configuring ||
+             mState == State::Error);
   MOZ_ASSERT(mDrainPromise.IsEmpty());
+
+  if (mState == State::Error) {
+    LOGE("EncoderAgent #{} ({}) tried to drain in error state", mId,
+         fmt::ptr(this));
+    return EncodePromise::CreateAndReject(
+        MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
+                    "Cannot drain in error state"),
+        __func__);
+  }
+
   MOZ_ASSERT(mEncoder);
 
   SetState(State::Draining);
@@ -391,6 +402,7 @@ void EncoderAgent::Dry(MediaDataEncoder::EncodedData&& aPendingOutputs) {
 
             LOGE("EncoderAgent {} failed to drain encoder",
                  fmt::ptr(self.get()));
+            self->SetState(State::Error);
             self->mDrainPromise.Reject(aError, __func__);
           })
       ->Track(mDrainRequest);
