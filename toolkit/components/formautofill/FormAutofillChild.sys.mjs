@@ -834,7 +834,6 @@ export class FormAutofillChild extends JSWindowActorChild {
       this.#handlerWaitingForFillOnFormChangeComplete.add(handler);
       this.sendAsyncMessage("FormAutofill:FieldsUpdatedDuringAutofill", {
         elementId: elementToFocus,
-        profile: handler.fillOnFormChangeData.previouslyUsedProfile,
       });
     }
   }
@@ -872,7 +871,7 @@ export class FormAutofillChild extends JSWindowActorChild {
         // since the filling could trigger a form change and fields removal
         const handler = this.#getHandlerByElementId(focusedId);
         const result = this.fillFields(focusedId, ids, profile);
-        this.prepareFillingFieldsOnFormChange(handler, focusedId, ids, profile);
+        this.prepareFillingFieldsOnFormChange(handler, focusedId);
 
         // Return the autofilled result to the parent. The result
         // is used by both tests and telemetry.
@@ -1103,16 +1102,11 @@ export class FormAutofillChild extends JSWindowActorChild {
    * The timeout gets cancelled early and the data cleared if a "click" or "keydown" event
    * is dispatched on the form.
    */
-  prepareFillingFieldsOnFormChange(handler, focusedId, elementIds, profile) {
+  prepareFillingFieldsOnFormChange(handler, focusedId) {
     if (!lazy.FormAutofill.fillOnDynamicFormChanges) {
       return;
     }
 
-    // TODO bug 1953231:
-    // FormAutofillParent should keep of which profile is used for which section, e.g. by introducing profile
-    // ids. It's not ideal that we are cachine the whole used profile data in the child and then send it back to
-    // the parent when filling after a form change. The parent should let the child know what profile to use.
-    handler.fillOnFormChangeData.previouslyUsedProfile = profile;
     handler.fillOnFormChangeData.previouslyFocusedId = focusedId;
     handler.fillOnFormChangeData.isWithinDynamicFormChangeThreshold = true;
 

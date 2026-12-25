@@ -84,8 +84,6 @@ export class FormAutofillHandler {
    *              Flags if a "form-change" event is received within the timeout threshold
    *              (see FormAutofill.fillOnDynamicFormChangeTimeout), that we set
    *              in order to consider newly detected fields for filling.
-   * fillOnFormChangeData.previouslyUsedProfile
-   *              The previously used profile from the latest autocompletion.
    * fillOnFormChangeData.previouslyFocusedId
    *              The previously focused element id from the latest autocompletion
    *

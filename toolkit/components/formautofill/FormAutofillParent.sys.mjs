@@ -106,6 +106,9 @@ const { ENABLED_AUTOFILL_ADDRESSES_PREF, ENABLED_AUTOFILL_CREDITCARDS_PREF } =
 const { ADDRESSES_COLLECTION_NAME, CREDITCARDS_COLLECTION_NAME, FIELD_STATES } =
   FormAutofillUtils;
 
+// How much later than the child process allows a refill may still arrive.
+const REFILL_GRACE_MS = 5000;
+
 let gMessageObservers = new Set();
 
 const FORM_AUTOFILL_MESSAGES = new Set([
@@ -341,6 +344,14 @@ ChromeUtils.defineLazyGetter(lazy, "gFormAutofillStorage", () => {
 export class FormAutofillParent extends JSWindowActorParent {
   static #mlFeature;
 
+  /**
+   * What this frame was last filled with, for filling the fields that the form
+   * adds in response.
+   *
+   * @type {?{profile: object, time: number}}
+   */
+  #lastFill = null;
+
   constructor() {
     super();
     FormAutofillStatus.init();
@@ -431,10 +442,14 @@ export class FormAutofillParent extends JSWindowActorParent {
         break;
       }
       case "FormAutofill:FieldsUpdatedDuringAutofill": {
-        // TODO bug 1953231: The parent should introduce profile ids, so that
-        // the child can simply send a profile id instead of the whole profile data
-        const { elementId, profile } = data;
-        this.onFieldsUpdatedDuringAutofill(elementId, profile);
+        const fill = this.#lastFill;
+        if (
+          fill &&
+          Date.now() - fill.time <
+            FormAutofill.fillOnDynamicFormChangeTimeout + REFILL_GRACE_MS
+        ) {
+          this.onFieldsUpdatedDuringAutofill(data.elementId, fill.profile);
+        }
         break;
       }
 
@@ -549,7 +564,10 @@ export class FormAutofillParent extends JSWindowActorParent {
     const subTreeDetails = [];
     for (const field of identifiedFieldsIncludeIframe) {
       if (field.localName != "iframe") {
-        subTreeDetails.push(field);
+        // A frame can only speak for its own fields.
+        if (field.browsingContextId == browsingContext.id) {
+          subTreeDetails.push(field);
+        }
         continue;
       }
 
@@ -1583,16 +1601,20 @@ export class FormAutofillParent extends JSWindowActorParent {
 
       try {
         const actor = FormAutofillParent.getActor(bc);
+        const frameProfile =
+          profile &&
+          Object.fromEntries(
+            Object.entries(profile).filter(([fieldName]) =>
+              this.shouldAutofill(bc, { fieldName })
+            )
+          );
+        if (message == "FormAutofill:FillFields") {
+          actor.#lastFill = { profile: frameProfile, time: Date.now() };
+        }
         const ret = await actor.sendQuery(message, {
           focusedId: bc == this.manager.browsingContext ? focusedId : null,
           ids,
-          profile:
-            profile &&
-            Object.fromEntries(
-              Object.entries(profile).filter(([fieldName]) =>
-                this.shouldAutofill(bc, { fieldName })
-              )
-            ),
+          profile: frameProfile,
         });
         if (ret instanceof Map) {
           ret.forEach((value, key) => result.set(key, value));
