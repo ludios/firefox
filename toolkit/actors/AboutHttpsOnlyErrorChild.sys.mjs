@@ -31,22 +31,15 @@ export class AboutHttpsOnlyErrorChild extends RemotePageChild {
       return;
     }
 
-    // get the host url without the path with www in front
-    const wwwURL = "https://www." + this.contentWindow.location.host;
-    fetch(wwwURL, {
-      credentials: "omit",
-      cache: "no-store",
-    })
-      .then(data => {
-        if (data.status === 200) {
+    this.sendQuery("tryPingSecureWWWLink")
+      .then(success => {
+        if (success) {
           this.contentWindow.dispatchEvent(
             new this.contentWindow.CustomEvent("pingSecureWWWLinkSuccess")
           );
         }
       })
-      .catch(() => {
-        dump("No secure www suggestion possible for " + wwwURL);
-      });
+      .catch(() => {});
   }
 
   RPMOpenSecureWWWLink() {

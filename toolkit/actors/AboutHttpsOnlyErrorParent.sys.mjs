@@ -14,6 +14,29 @@ export class AboutHttpsOnlyErrorParent extends EscapablePageParent {
       case "goBack":
         this.leaveErrorPage(this.browser);
         break;
+      case "tryPingSecureWWWLink":
+        return this.tryPingSecureWWWLink();
+    }
+    return undefined;
+  }
+
+  async tryPingSecureWWWLink() {
+    const uri = this.browsingContext.currentURI;
+    if (!uri?.schemeIs("https") && !uri?.schemeIs("http")) {
+      return false;
+    }
+
+    // get the host url without the path with www in front
+    const wwwURL = "https://www." + uri.hostPort;
+    try {
+      const response = await fetch(wwwURL, {
+        credentials: "omit",
+        cache: "no-store",
+      });
+      return response.status === 200;
+    } catch {
+      dump("No secure www suggestion possible for " + wwwURL);
+      return false;
     }
   }
 }
