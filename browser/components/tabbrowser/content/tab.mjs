@@ -427,11 +427,12 @@ export class MozTabbrowserTab extends MozElements.MozTab {
    * is available.
    */
   get lastSeenActive() {
-    const isForegroundWindow =
-      this.documentGlobal ==
-      lazy.BrowserWindowTracker.getTopWindow({ allowPopups: true });
     // the timestamp for the selected tab in the active window is always now
-    if (isForegroundWindow && this.selected) {
+    if (
+      this.selected &&
+      this.documentGlobal ==
+        lazy.BrowserWindowTracker.getTopWindow({ allowPopups: true })
+    ) {
       return Date.now();
     }
     if (this._lastSeenActive) {
