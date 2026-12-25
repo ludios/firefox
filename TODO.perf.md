@@ -25,7 +25,7 @@ The user wants this file committed (2026-12-25) and said the websites listed so 
 ## Setup (all outside Syncthing)
 
 - **`aclank` also builds and tests** (since 05:50; much less load on the user's machine): `~/tmp/ffperf/rbuild NAME [BASE]` copies a working copy's source there and builds it (`FRESH=1` starts again from BASE's objdir; it gives changed files the current time, because with their own times objects of BASE that were younger than a change stayed, and b6 crashed), `~/tmp/ffperf/rtests NAME STREAM...` runs streams of `results/t/tests.sh` there (logs there in `~/tmp/ffperf/results/t/NAME-STREAM.log`). Its fonts differ, so reftests run on xclank. `toolkit/content/tests/chrome/test_autocomplete_with_composition_on_input.html` is flaky there, and `browser_appmenu.js` crashes in the PNG encoder at fractional scales, both without our changes too. Each stream has its own X server (`xt`) and a throwaway overlay of the copy. `wk main` (the build of batches 1 and 2) exists there too, to compare failures. `~/tmp/ffperf/tstat NAME` there shows the state of all streams, `/tmp/wptone.sh COPY LOGNAME DIR TEST...` runs single web platform tests (without `--no-pause-after-test`, `mach wpt` never ends with a single test). `results/t/cmp.sh` and `xcmp.sh NAME COPY TEST...` compare single tests between builds.
-- **`at@guest1` too** (since 10:15): a VM with 14 CPUs and 28 GB; `HOST=at@guest1` in front of `rbuild` and `rtests`. One build and three test runs at a time. A build with PGO and LTO: `~/tmp/ffperf/rpgo NAME` (`mozconfig-pgo`). Its Nix couldn't fetch some toolchain paths, so they are in `~/tmp/ffperf/nixstore` there, and `wk` lays them over `/nix/store`.
+- **`at@guest1` too** (since 10:15): a VM with 14 CPUs and 28 GB; `HOST=at@guest1` in front of `rbuild` and `rtests`. One build and three test runs at a time; tests with AddressSanitizer need up to 18 GB each and made it unreachable for three hours, so `/tmp/asan4.sh` there runs them in two lanes with 17 GB together. A build with PGO and LTO: `~/tmp/ffperf/rpgo NAME` (`mozconfig-pgo`). Its Nix couldn't fetch some toolchain paths, so they are in `~/tmp/ffperf/nixstore` there, and `wk` lays them over `/nix/store`.
 - ESLint, Prettier and tsc: `~/tmp/ffperf/eslint/node_modules`, linked into `~/tmp/ffperf-land` (`node_modules/.bin/eslint FILES`).
 - Whole-browser benchmarks run on `aclank` (CPUs 0-7,16-23, `bench.lock`; both halves have 32 MB of L3 there; the other half is noisy because of builds and tests): `~/tmp/ffperf/send-bin NAME` copies a build, `ssh aclank 'cd tmp/ffperf/bench && flock ../bench.lock node ab.mjs pages 5 base=../bin/base/firefox new=../bin/NAME/firefox'`.
 
@@ -73,9 +73,9 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 - WebRender: `FrameBuilder::build` 508 / 16036, `SceneBuilder::build_all` 1854 / 6562, `DlStores::apply` 3296
 - kernel without symbols: ntoskrnl 0x411D24 13703, 0x3F7D6A 6930, `ExpInterlockedPopEntrySList` 5419, 0x2BBDAF 4466, 0x411EA6 4388
 
-## Status (2026-12-25 19:30)
+## Status (2026-12-25 22:40)
 
-**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits), daa27a2484df..d0726c3dfd61 (batch 7, 31 commits), 2785c8d9dc67..dd63ff5069b3 (batch 8, 26 commits), 461d717010e3..2ee40ec4673c (batch 9, 22 commits), 993825a9e69e..e75cd65fa54e (6 commits). All reviewed.
+**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits), daa27a2484df..d0726c3dfd61 (batch 7, 31 commits), 2785c8d9dc67..dd63ff5069b3 (batch 8, 26 commits), 461d717010e3..2ee40ec4673c (batch 9, 22 commits), 993825a9e69e..e75cd65fa54e (6 commits), 210a748c4cd7..7a342d16cc7f (batch 10, 13 commits; being reviewed).
 
 **Builds from dfd1251aed97 to dd63ff5069b3 have a use-after-free, fixed in 4649852fc018**: the Cache API removed its actors from a list inside of a `MOZ_DIAGNOSTIC_ASSERT` that only Release builds skip, so tabs could crash when a worker that had used `caches.open()` ended. No other assertion with a side effect depends on the release channel (checked twice, with different scripts). None of our test streams had run the Cache API's tests; since then, a build with AddressSanitizer (`mozconfig-asan`, copy `n9-asan` on guest1) runs a much wider set (`results/t/asant.sh` there).
 
@@ -103,7 +103,19 @@ The address bar with 110,000 pages in the history: each search scans all of them
 - The UI with 7,000 lazy tabs, longest block of the main thread before and after, in ms: "List all tabs" opens 1107 -> 110-126 and closes 155 -> 13; context menu of a tab 67 -> 46, with all tabs selected 323 -> 78; window activated 117 -> 55-61; second window opens and closes 156 and 137 -> 88 and 69; a video enters and leaves fullscreen 443 and 570 -> 204-232 and 210-252; title change 11 -> 3; 1,000 tabs into a group 893 -> 225, ungrouping them 1025 -> 260; closing 300 tabs to the right 369 -> 85-108; closing all duplicates 282-347 -> 79-98; Firefox View the first time 280 -> 248, again 183 -> 117. Not fixed: selecting all tabs, a new theme or DPI (250-525 ms).
 - Two decisions in it: with more than 200 tabs, rows of "List all tabs" are empty until they are nearly in view (so screen readers don't find them before), and "Close duplicate tabs" compares URLs as text.
 
-**Running** (each subagent has a working copy of the same name): `jsdiff` (builtins that are several times slower than in V8: array spread, Promise.all, toLowerCase, localeCompare, super()), `frames` (the cost of a frame in which little changes, 5-10 times that of Chrome in the headless comparison), and one that measures the user's own fork of Dark Reader in Firefox. Results of the comparison with Chrome: `node cmp.mjs out/a-f30.json out/a-c30.json --min 3` in `~/tmp/ffperf/chromediff` on aclank.
+**Batch 10**: corrections of the reviews of batch 9; letter spacing (18% faster); microtask checkpoints without a loop over all zones; `delete` on a small object without a hash table; and the cost of a frame in which little changes, which was 5-10 times that of Chrome in the headless comparison:
+
+- The text runs of text frames that didn't change are pushed again instead of being drawn again: 13-41% fewer instructions of the main thread per frame on saved pages of Claude and Wikipedia.
+- Clip chains: one hash table, and no allocation for a chain that exists already.
+- Not landed yet: partial updates of the display list for pages with CSS anchor positioning (GitHub's code view, ChatGPT's composer), 26-39% fewer instructions per frame. The first version painted an anchored element under others after it changed and scrolled; subagent `frames` fixes it.
+
+**A regression that was in `prime` from 993825a9e69e to 64ca703ffc54**: the slices that free old styles had a short timeout, so they ran between the tasks of a busy page and took the idle time in which the cycle collector prepares its work (Speedometer 3: +2 to +4%). Fixed in 7a342d16cc7f. Lesson: compare each batch with the one before in Speedometer 3 before landing it, `ab.mjs sp3` with the lock held for the whole comparison, because single runs differ by up to 10% while other jobs run.
+
+**Running** (each subagent has a working copy of the same name): `stylediff` and `layoutdiff`, the scenarios of the comparison with Chrome in which style, DOM, layout and text are several times slower (`node cmp.mjs out/a-f30.json out/a-c30.json --min 2.5` in `~/tmp/ffperf/chromediff` on aclank); a build with `-march=znver5` (`/tmp/znv.sh` there) to compare with haswell.
+
+The array spread and `Array.from` got faster in a patch of 180 lines, but nothing in the capture would gain from it: `~/tmp/ffperf/shelved/js-spread-at-once.patch` (bug 2069741). `toLowerCase`, `localeCompare`, `super()` and `Promise.all` are slower than in V8, but take nearly no time in the capture.
+
+Dark Reader, the user's own fork: 10 live pages take 12.6 s of CPU without it, 31.1 with the released version, 21.7 with the fork. Three patches for the fork, not applied: `~/tmp/ffperf/dr/for-fork/`.
 
 Idle background tabs are fine: 18 loaded pages use 2% of one core in total, spread over their own scripts (`bench/idle.mjs`).
 
