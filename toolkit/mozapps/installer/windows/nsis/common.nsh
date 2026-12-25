@@ -4456,6 +4456,7 @@ SetDateSave off
     !define _MOZFUNC_UN_TMP ${_MOZFUNC_UN}
     !insertmacro ${_MOZFUNC_UN_TMP}GetParent
     !insertmacro ${_MOZFUNC_UN_TMP}TrimNewLines
+    !insertmacro ${_MOZFUNC_UN_TMP}WordFind
     !insertmacro ${_MOZFUNC_UN_TMP}WordReplace
     !undef _MOZFUNC_UN
     !define _MOZFUNC_UN ${_MOZFUNC_UN_TMP}
@@ -4493,6 +4494,15 @@ SetDateSave off
           ${EndIf}
 
           ${${_MOZFUNC_UN}TrimNewLines} "$R6" $R6
+
+          ; Skip entries that could point outside the install directory
+          ClearErrors
+          ${${_MOZFUNC_UN}WordFind} "$R6" ".." "E*" $R8
+          ${IfNot} ${Errors}
+            ${Continue}
+          ${EndIf}
+          ClearErrors
+
           ; Replace all occurrences of "/" with "\".
           ${${_MOZFUNC_UN}WordReplace} "$R6" "/" "\" "+" $R6
 
