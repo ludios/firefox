@@ -176,6 +176,17 @@ class WindowGlobalParent final : public WindowContext,
   void SetGeolocationAllowed() { mGeolocationAllowed = true; }
   bool GeolocationAllowed() const { return mGeolocationAllowed; }
 
+  // The principals for which a prompt for storage access was accepted in this
+  // window.
+  void SetStorageAccessAllowedFor(nsIPrincipal* aPrincipal) {
+    mStorageAccessAllowedFor.AppendElement(aPrincipal);
+  }
+  bool IsStorageAccessAllowedFor(nsIPrincipal* aPrincipal) const;
+
+  // The stored permission to use this window's unpartitioned storage under the
+  // current top-level window.
+  uint32_t GetStorageAccessPermission(bool aIncludeIdentityCredential);
+
   bool IsActiveInTab();
 
   bool IsFeatureAllowed(const nsAString& aFeature);
@@ -679,6 +690,8 @@ class WindowGlobalParent final : public WindowContext,
   bool mShouldReportHasBlockedOpaqueResponse = false;
 
   bool mGeolocationAllowed = false;
+
+  nsTArray<nsCOMPtr<nsIPrincipal>> mStorageAccessAllowedFor;
 
   // The per-principal set of media resources for which an initial no-cors media
   // request has passed the Opaque Response Blocking media checks, shared

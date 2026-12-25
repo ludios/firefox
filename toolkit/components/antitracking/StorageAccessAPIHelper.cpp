@@ -368,8 +368,8 @@ StorageAccessAPIHelper::AllowAccessForOnChildProcess(
             ContentBlockingNotifier::ePrivilegeStorageAccessForOriginAPI ||
         !isThirdParty) {
       return StorageAccessAPIHelper::CompleteAllowAccessForOnChildProcess(
-          aParentContext, topLevelWindowId, trackingPrincipal, trackingOrigin,
-          behavior, aReason, aPerformFinalChecks, aHadPriorUserInteraction);
+          aParentContext, trackingPrincipal, trackingOrigin, behavior, aReason,
+          aPerformFinalChecks, aHadPriorUserInteraction);
     }
   }
 
@@ -377,16 +377,16 @@ StorageAccessAPIHelper::AllowAccessForOnChildProcess(
   // the same process. This callback is only used by eStorageAccessAPI,
   // which is always runned in the same process.
   MOZ_ASSERT(!aPerformFinalChecks);
+  MOZ_ASSERT(aReason == ContentBlockingNotifier::eOpenerAfterUserInteraction);
 
   ContentChild* cc = ContentChild::GetSingleton();
   MOZ_ASSERT(cc);
 
   return cc
-      ->SendCompleteAllowAccessFor(aParentContext, topLevelWindowId,
-                                   trackingPrincipal, trackingOrigin, behavior,
-                                   aReason, aHadPriorUserInteraction)
+      ->SendAllowAccessForOpener(aParentContext, WrapNotNull(aPrincipal),
+                                 aHadPriorUserInteraction)
       ->Then(GetCurrentSerialEventTarget(), __func__,
-             [](const ContentChild::CompleteAllowAccessForPromise::
+             [](const ContentChild::AllowAccessForOpenerPromise::
                     ResolveOrRejectValue& aValue) {
                if (aValue.IsResolve() && aValue.ResolveValue().isSome()) {
                  return StorageAccessPermissionGrantPromise::CreateAndResolve(
@@ -549,9 +549,8 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnParentProcess(
 
 /* static */ RefPtr<StorageAccessAPIHelper::StorageAccessPermissionGrantPromise>
 StorageAccessAPIHelper::CompleteAllowAccessForOnChildProcess(
-    dom::BrowsingContext* aParentContext, uint64_t aTopLevelWindowId,
-    nsIPrincipal* aTrackingPrincipal, const nsACString& aTrackingOrigin,
-    uint32_t aCookieBehavior,
+    dom::BrowsingContext* aParentContext, nsIPrincipal* aTrackingPrincipal,
+    const nsACString& aTrackingOrigin, uint32_t aCookieBehavior,
     ContentBlockingNotifier::StorageAccessPermissionGrantedReason aReason,
     const PerformPermissionGrant& aPerformFinalChecks,
     const Maybe<bool>& aHadPriorUserInteraction) {
@@ -583,8 +582,8 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnChildProcess(
   }
 
   RefPtr<dom::BrowsingContext> parentBC = aParentContext;
-  auto storePermission = [parentBC, aTopLevelWindowId, trackingOrigin,
-                          trackingPrincipal, aCookieBehavior,
+  auto storePermission = [parentBC, trackingOrigin, trackingPrincipal,
+                          aCookieBehavior,
                           aReason](StorageAccessPromptChoices aAllowMode)
       -> RefPtr<StorageAccessPermissionGrantPromise> {
     if (parentBC->IsDiscarded()) {
@@ -596,19 +595,11 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnChildProcess(
     StorageAccessAPIHelper::OnAllowAccessFor(parentBC, trackingOrigin,
                                              aCookieBehavior, aReason);
 
-    Maybe<ContentBlockingNotifier::StorageAccessPermissionGrantedReason>
-        reportReason;
     // We can directly report here if we can know the origin of the top.
+    // Otherwise, the parent reports it.
     if (parentBC->Top()->IsInProcess()) {
       ContentBlockingNotifier::ReportUnblockingToConsole(
           parentBC, NS_ConvertUTF8toUTF16(trackingOrigin), aReason);
-
-      // Set the report reason to nothing if we've already reported.
-      reportReason = Nothing();
-    } else {
-      // Set the report reason, so that we can know the reason when reporting
-      // in the parent.
-      reportReason.emplace(aReason);
     }
 
     ContentChild* cc = ContentChild::GetSingleton();
@@ -619,17 +610,11 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnChildProcess(
          "trackingOrigin=%s",
          trackingOrigin.get()));
 
-    // This is not really secure, because here we have the content process
-    // sending the request of storing a permission.
-    bool frameOnly = StaticPrefs::dom_storage_access_frame_only() &&
-                     aReason == ContentBlockingNotifier::eStorageAccessAPI;
-
     uint64_t innerWindowId = parentBC->GetCurrentInnerWindowId();
 
     return cc
         ->SendStorageAccessPermissionGrantedForOrigin(
-            aTopLevelWindowId, parentBC, trackingPrincipal, trackingOrigin,
-            aAllowMode, reportReason, frameOnly)
+            parentBC, WrapNotNull(trackingPrincipal.get()), aReason)
         ->Then(GetCurrentSerialEventTarget(), __func__,
                [aReason, trackingPrincipal, innerWindowId](
                    const ContentChild::

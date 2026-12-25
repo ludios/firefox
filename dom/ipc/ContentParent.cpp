@@ -43,6 +43,7 @@
 #include "mozilla/Components.h"
 #include "mozilla/ContentBlockingUserInteraction.h"
 #include "mozilla/DebugOnly.h"
+#include "mozilla/ExtensionPolicyService.h"
 #include "mozilla/FOGIPC.h"
 #include "mozilla/GeckoArgs.h"
 #include "mozilla/GeckoTrace.h"
@@ -142,6 +143,7 @@
 #include "mozilla/dom/quota/QuotaManagerService.h"
 #include "mozilla/extensions/ExtensionsParent.h"
 #include "mozilla/extensions/StreamFilterParent.h"
+#include "mozilla/extensions/WebExtensionPolicy.h"
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/gfx/gfxVars.h"
 #include "mozilla/glean/bindings/jog/JOG.h"
@@ -6676,37 +6678,101 @@ ContentParent::RecvAutomaticStorageAccessPermissionCanBeGranted(
   return IPC_OK();
 }
 
-mozilla::ipc::IPCResult
-ContentParent::RecvStorageAccessPermissionGrantedForOrigin(
-    uint64_t aTopLevelWindowId,
-    const MaybeDiscarded<BrowsingContext>& aParentContext,
-    nsIPrincipal* aTrackingPrincipal, const nsACString& aTrackingOrigin,
-    const StorageAccessPromptChoices& aAllowMode,
-    const Maybe<ContentBlockingNotifier::StorageAccessPermissionGrantedReason>&
-        aReason,
-    const bool& aFrameOnly,
-    StorageAccessPermissionGrantedForOriginResolver&& aResolver) {
-  if (aParentContext.IsNullOrDiscarded()) {
-    return IPC_OK();
+Maybe<StorageAccessAPIHelper::StorageAccessPromptChoices>
+ContentParent::GetStorageAccessGrant(
+    WindowGlobalParent* aWindow, nsIPrincipal* aPrincipal,
+    ContentBlockingNotifier::StorageAccessPermissionGrantedReason aReason) {
+  nsIPrincipal* windowPrincipal = aWindow->DocumentPrincipal();
+  bool isOwn = aPrincipal->Equals(windowPrincipal);
+
+  if (aReason == ContentBlockingNotifier::eOpenerAfterUserInteraction) {
+    if (isOwn && StaticPrefs::privacy_antitracking_enableWebcompat() &&
+        StaticPrefs::
+            privacy_restrict3rdpartystorage_heuristic_opened_window_after_interaction() &&
+        mOpenersOfWindows.Contains(aWindow->BrowsingContext()->Id())) {
+      return Some(StorageAccessAPIHelper::eAllow);
+    }
+    return Nothing();
   }
 
-  if (!aTrackingPrincipal) {
+  if (aWindow->IsStorageAccessAllowedFor(aPrincipal)) {
+    return Some(StorageAccessAPIHelper::eAllow);
+  }
+
+  if (!isOwn) {
+    // Without a prompt, only the webcompat add-on can ask for another site.
+    nsCOMPtr<nsIPrincipal> webcompat;
+    bool isThirdParty = true;
+    if (auto* policy = ExtensionPolicyService::GetSingleton().GetByID(
+            u"webcompat@mozilla.org"_ns)) {
+      webcompat = BasePrincipal::CreateContentPrincipal(nsAutoCString(
+          "moz-extension://"_ns + policy->MozExtensionHostname()));
+    }
+    if (aReason !=
+            ContentBlockingNotifier::ePrivilegeStorageAccessForOriginAPI ||
+        !webcompat || !ValidatePrincipal(webcompat) ||
+        NS_FAILED(windowPrincipal->IsThirdPartyPrincipal(
+            aWindow->TopWindowContext()->DocumentPrincipal(), &isThirdParty)) ||
+        isThirdParty) {
+      return Nothing();
+    }
+  }
+
+  // With this pref, content processes don't ask, see
+  // ContentPermissionRequestBase::CheckPromptPrefs.
+  if ((Preferences::GetBool("dom.storage_access.prompt.testing") &&
+       Preferences::GetBool("dom.storage_access.prompt.testing.allow", true)) ||
+      aWindow->GetStorageAccessPermission(true) ==
+          nsIPermissionManager::ALLOW_ACTION) {
+    return Some(StorageAccessAPIHelper::eAllow);
+  }
+  if (StaticPrefs::privacy_antitracking_enableWebcompat() &&
+      Document::AutomaticStorageAccessPermissionCanBeGranted(windowPrincipal)) {
+    return Some(StorageAccessAPIHelper::eAllowAutoGrant);
+  }
+  return Nothing();
+}
+
+mozilla::ipc::IPCResult
+ContentParent::RecvStorageAccessPermissionGrantedForOrigin(
+    const MaybeDiscarded<BrowsingContext>& aParentContext,
+    nsIPrincipal* aTrackingPrincipal,
+    const ContentBlockingNotifier::StorageAccessPermissionGrantedReason&
+        aReason,
+    StorageAccessPermissionGrantedForOriginResolver&& aResolver) {
+  RefPtr<WindowGlobalParent> window =
+      aParentContext.IsNullOrDiscarded()
+          ? nullptr
+          : aParentContext.get_canonical()->GetCurrentWindowGlobal();
+  Maybe<StorageAccessPromptChoices> choice;
+  if (window && window->GetContentParent() == this &&
+      window->TopWindowContext()) {
+    choice = GetStorageAccessGrant(window, aTrackingPrincipal, aReason);
+  }
+  if (!choice) {
     aResolver(false);
     return IPC_OK();
   }
 
-  // We only report here if we cannot report the console directly in the content
-  // process. In that case, the `aReason` would be given a value. Otherwise, it
-  // will be nothing.
-  if (aReason) {
+  // Otherwise the content process has reported it.
+  if (window->TopWindowContext()->GetContentParent() != this) {
+    nsAutoCString trackingOrigin;
+    aTrackingPrincipal->GetOriginNoSuffix(trackingOrigin);
     ContentBlockingNotifier::ReportUnblockingToConsole(
-        aParentContext.get_canonical(), NS_ConvertUTF8toUTF16(aTrackingOrigin),
-        aReason.value());
+        window->BrowsingContext(), NS_ConvertUTF8toUTF16(trackingOrigin),
+        aReason);
   }
 
+  bool frameOnly =
+      StaticPrefs::dom_storage_access_frame_only() &&
+      aReason != ContentBlockingNotifier::eOpenerAfterUserInteraction &&
+      aTrackingPrincipal->Equals(window->DocumentPrincipal());
+  uint64_t topLevelWindowId = window->GetIsThirdPartyWindow()
+                                  ? window->TopWindowContext()->InnerWindowId()
+                                  : window->InnerWindowId();
   StorageAccessAPIHelper::SaveAccessForOriginOnParentProcess(
-      aTopLevelWindowId, aParentContext.get_canonical(), aTrackingPrincipal,
-      aAllowMode, aFrameOnly)
+      topLevelWindowId, window->BrowsingContext(), aTrackingPrincipal, *choice,
+      frameOnly)
       ->Then(GetCurrentSerialEventTarget(), __func__,
              [aResolver = std::move(aResolver)](
                  StorageAccessAPIHelper::ParentAccessGrantPromise::
@@ -6718,21 +6784,25 @@ ContentParent::RecvStorageAccessPermissionGrantedForOrigin(
   return IPC_OK();
 }
 
-mozilla::ipc::IPCResult ContentParent::RecvCompleteAllowAccessFor(
-    const MaybeDiscarded<BrowsingContext>& aParentContext,
-    uint64_t aTopLevelWindowId, nsIPrincipal* aTrackingPrincipal,
-    const nsACString& aTrackingOrigin, uint32_t aCookieBehavior,
-    const ContentBlockingNotifier::StorageAccessPermissionGrantedReason&
-        aReason,
+mozilla::ipc::IPCResult ContentParent::RecvAllowAccessForOpener(
+    const MaybeDiscarded<BrowsingContext>& aOpener,
+    Tainted<NotNull<RefPtr<nsIPrincipal>>>&& aPrincipal,
     const Maybe<bool>& aHadPriorUserInteraction,
-    CompleteAllowAccessForResolver&& aResolver) {
-  if (aParentContext.IsNullOrDiscarded()) {
+    AllowAccessForOpenerResolver&& aResolver) {
+  auto principal = ValidatePrincipal(aPrincipal);
+  if (!principal) {
+    return PrincipalValidationIpcFail(aPrincipal, this, __func__);
+  }
+
+  if (aOpener.IsNullOrDiscarded() ||
+      !mOpenersOfWindows.Contains(aOpener->Id())) {
+    aResolver(Nothing());
     return IPC_OK();
   }
 
-  StorageAccessAPIHelper::CompleteAllowAccessForOnParentProcess(
-      aParentContext.get_canonical(), aTopLevelWindowId, aTrackingPrincipal,
-      aTrackingOrigin, aCookieBehavior, aReason, nullptr,
+  StorageAccessAPIHelper::AllowAccessForOnParentProcess(
+      *principal, aOpener.get(),
+      ContentBlockingNotifier::eOpenerAfterUserInteraction, nullptr,
       aHadPriorUserInteraction)
       ->Then(GetCurrentSerialEventTarget(), __func__,
              [aResolver = std::move(aResolver)](

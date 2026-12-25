@@ -207,9 +207,8 @@ class StorageAccessAPIHelper final {
 
   [[nodiscard]] static RefPtr<StorageAccessPermissionGrantPromise>
   CompleteAllowAccessForOnChildProcess(
-      dom::BrowsingContext* aParentContext, uint64_t aTopLevelWindowId,
-      nsIPrincipal* aTrackingPrincipal, const nsACString& aTrackingOrigin,
-      uint32_t aCookieBehavior,
+      dom::BrowsingContext* aParentContext, nsIPrincipal* aTrackingPrincipal,
+      const nsACString& aTrackingOrigin, uint32_t aCookieBehavior,
       ContentBlockingNotifier::StorageAccessPermissionGrantedReason aReason,
       const PerformPermissionGrant& aPerformFinalChecks = nullptr,
       const Maybe<bool>& aHadPriorUserInteraction = Nothing());

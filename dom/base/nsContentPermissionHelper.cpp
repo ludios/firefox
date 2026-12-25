@@ -771,9 +771,13 @@ nsContentPermissionRequestProxy::Allow(JS::Handle<JS::Value> aChoices) {
     return rv;
   }
 
-  if (mPermissionRequests.Length() == 1 &&
-      mPermissionRequests[0].type().EqualsLiteral("geolocation")) {
-    mParent->mWindow->SetGeolocationAllowed();
+  if (mPermissionRequests.Length() == 1) {
+    const nsCString& type = mPermissionRequests[0].type();
+    if (type.EqualsLiteral("geolocation")) {
+      mParent->mWindow->SetGeolocationAllowed();
+    } else if (type.EqualsLiteral("storage-access")) {
+      mParent->mWindow->SetStorageAccessAllowedFor(mParent->mPrincipal);
+    }
   }
 
   (void)mParent->SendNotifyResult(true, choices);

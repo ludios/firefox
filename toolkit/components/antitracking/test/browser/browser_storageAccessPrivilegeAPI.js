@@ -624,3 +624,59 @@ add_task(async function test_invalid_input() {
 
   BrowserTestUtils.removeTab(tab);
 });
+
+// Tests that a content process can't get a permission for another site without
+// a prompt, unless the parent process knows that the webcompat add-on may be
+// running there. The system principal stands in for a compromised process.
+add_task(async function test_auto_grant_only_for_webcompat() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["dom.storage_access.auto_grants", true],
+      [
+        "network.cookie.cookieBehavior",
+        Ci.nsICookieService.BEHAVIOR_PARTITION_FOREIGN,
+      ],
+    ],
+  });
+  // Trackers don't get automatic grants.
+  let origin = "https://example.com";
+  // Automatic grants require that the user has interacted with the page.
+  await SpecialPowers.addPermission("storageAccessAPI", true, TEST_TOP_PAGE);
+
+  let tab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    TEST_TOP_PAGE
+  );
+  let browser = tab.linkedBrowser;
+
+  let request = () =>
+    SpecialPowers.spawn(browser, [origin], async requested => {
+      content.document.notifyUserGestureActivation();
+      try {
+        await content.document.requestStorageAccessForOrigin(requested);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    });
+  let hasPermission = () =>
+    SpecialPowers.testPermission(
+      `3rdPartyStorage^${origin}`,
+      SpecialPowers.Services.perms.ALLOW_ACTION,
+      TEST_TOP_PAGE
+    );
+
+  ok(!(await request()), "Not granted without the add-on");
+  ok(!(await hasPermission()), "There is no permission");
+
+  let webcompat = WebExtensionPolicy.getByID("webcompat@mozilla.org");
+  browser.browsingContext.currentWindowGlobal.domProcess.aboutToLoadOrigin(
+    webcompat.extension.principal
+  );
+  ok(await request(), "Granted with the add-on");
+  ok(await hasPermission(), "There is a permission");
+
+  await clearStoragePermission(origin);
+  await SpecialPowers.removePermission("storageAccessAPI", TEST_TOP_PAGE);
+  BrowserTestUtils.removeTab(tab);
+});

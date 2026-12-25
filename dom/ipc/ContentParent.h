@@ -1256,24 +1256,23 @@ class ContentParent final : public PContentParent,
       AutomaticStorageAccessPermissionCanBeGrantedResolver&& aResolver);
 
   mozilla::ipc::IPCResult RecvStorageAccessPermissionGrantedForOrigin(
-      uint64_t aTopLevelWindowId,
       const MaybeDiscarded<BrowsingContext>& aParentContext,
-      nsIPrincipal* aTrackingPrincipal, const nsACString& aTrackingOrigin,
-      const StorageAccessPromptChoices& aAllowMode,
-      const Maybe<
-          ContentBlockingNotifier::StorageAccessPermissionGrantedReason>&
-          aReason,
-      const bool& aFrameOnly,
-      StorageAccessPermissionGrantedForOriginResolver&& aResolver);
-
-  mozilla::ipc::IPCResult RecvCompleteAllowAccessFor(
-      const MaybeDiscarded<BrowsingContext>& aParentContext,
-      uint64_t aTopLevelWindowId, nsIPrincipal* aTrackingPrincipal,
-      const nsACString& aTrackingOrigin, uint32_t aCookieBehavior,
+      nsIPrincipal* aTrackingPrincipal,
       const ContentBlockingNotifier::StorageAccessPermissionGrantedReason&
           aReason,
+      StorageAccessPermissionGrantedForOriginResolver&& aResolver);
+
+  mozilla::ipc::IPCResult RecvAllowAccessForOpener(
+      const MaybeDiscarded<BrowsingContext>& aOpener,
+      Tainted<NotNull<RefPtr<nsIPrincipal>>>&& aPrincipal,
       const Maybe<bool>& aHadPriorUserInteraction,
-      CompleteAllowAccessForResolver&& aResolver);
+      AllowAccessForOpenerResolver&& aResolver);
+
+  // Whether the parent process knows a reason to store the permission for
+  // aWindow to access the unpartitioned storage of aPrincipal, and which.
+  Maybe<StorageAccessPromptChoices> GetStorageAccessGrant(
+      WindowGlobalParent* aWindow, nsIPrincipal* aPrincipal,
+      ContentBlockingNotifier::StorageAccessPermissionGrantedReason aReason);
 
   mozilla::ipc::IPCResult RecvStoreUserInteractionAsPermission(
       Tainted<NotNull<RefPtr<nsIPrincipal>>>&& aPrincipal);
@@ -1493,6 +1492,10 @@ class ContentParent final : public PContentParent,
   void AddBrowsingContextGroup(BrowsingContextGroup* aGroup);
   void RemoveBrowsingContextGroup(BrowsingContextGroup* aGroup);
 
+  void AddOpenerOfWindow(uint64_t aOpenerId) {
+    mOpenersOfWindows.Insert(aOpenerId);
+  }
+
   // See `BrowsingContext::mEpochs` for an explanation of this field.
   uint64_t GetBrowsingContextFieldEpoch() const {
     return mBrowsingContextFieldEpoch;
@@ -1689,6 +1692,10 @@ class ContentParent final : public PContentParent,
 #endif
 
   nsTHashSet<RefPtr<BrowsingContextGroup>> mGroups;
+
+  // The ids of the browsing contexts that opened windows which had a document
+  // in this process. The windows can be gone, as popups often close themselves.
+  nsTHashSet<uint64_t> mOpenersOfWindows;
 
   // When we request a content process to load a document on our behalf, we'll
   // record the nsDocShellLoadState we sent to the content process mapped by the

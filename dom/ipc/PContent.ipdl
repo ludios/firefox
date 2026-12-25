@@ -1696,25 +1696,22 @@ parent:
           returns (bool success);
 
     /*
-     * A 3rd party tracking origin (aTrackingOrigin) has received the permission
-     * granted to have access to aGrantedOrigin when loaded by aParentWindowId.
+     * A window of this process (the current one of aParentContext) was granted
+     * access to the unpartitioned storage of aTrackingPrincipal. This is the
+     * window's own principal, except for requestStorageAccessForOrigin().
      */
-    async StorageAccessPermissionGrantedForOrigin(uint64_t aTopLevelWindowId,
-                                                  MaybeDiscardedBrowsingContext aParentContext,
-                                                  [NoTaint="Bug 2014105"] nullable nsIPrincipal aTrackingPrincipal,
-                                                  nsCString aTrackingOrigin,
-                                                  StorageAccessPromptChoices aAllowMode,
-                                                  StorageAccessPermissionGrantedReason? aReason,
-                                                  bool aFrameOnly)
+    async StorageAccessPermissionGrantedForOrigin(MaybeDiscardedBrowsingContext aParentContext,
+                                                  [NoTaint="Checked by GetStorageAccessGrant"] nsIPrincipal aTrackingPrincipal,
+                                                  StorageAccessPermissionGrantedReason aReason)
           returns (bool granted);
 
-    async CompleteAllowAccessFor(MaybeDiscardedBrowsingContext aParentContext,
-                                 uint64_t aTopLevelWindowId,
-                                 [NoTaint="Bug 2014105"] nullable nsIPrincipal aTrackingPrincipal,
-                                 nsCString aTrackingOrigin,
-                                 uint32_t aCookieBehavior,
-                                 StorageAccessPermissionGrantedReason aReason,
-                                 bool? aHadPriorUserInteraction)
+    /*
+     * The user interacted with a document of aPrincipal, in a window that
+     * aOpener opened.
+     */
+    async AllowAccessForOpener(MaybeDiscardedBrowsingContext aOpener,
+                               nsIPrincipal aPrincipal,
+                               bool? aHadPriorUserInteraction)
           returns (StorageAccessPromptChoices? choice);
 
     async StoreUserInteractionAsPermission(nsIPrincipal aPrincipal);

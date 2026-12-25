@@ -255,6 +255,9 @@ void WindowGlobalParent::Init() {
   if (!IsInProcess()) {
     cp = static_cast<ContentParent*>(Manager()->Manager());
     processId = cp->ChildID();
+    if (uint64_t openerId = BrowsingContext()->GetOpenerId()) {
+      cp->AddOpenerOfWindow(openerId);
+    }
   }
 
   // Ensure we have a document URI
@@ -1888,41 +1891,48 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvReloadWithHttpsOnlyException() {
   return IPC_OK();
 }
 
-IPCResult WindowGlobalParent::RecvGetStorageAccessPermission(
-    bool aIncludeIdentityCredential,
-    GetStorageAccessPermissionResolver&& aResolve) {
-  WindowGlobalParent* top = TopWindowContext();
-  if (!top) {
-    return IPC_FAIL_NO_REASON(this);
-  }
-  nsIPrincipal* topPrincipal = top->DocumentPrincipal();
+bool WindowGlobalParent::IsStorageAccessAllowedFor(
+    nsIPrincipal* aPrincipal) const {
+  return std::any_of(
+      mStorageAccessAllowedFor.begin(), mStorageAccessAllowedFor.end(),
+      [&](const auto& allowed) { return allowed->Equals(aPrincipal); });
+}
+
+uint32_t WindowGlobalParent::GetStorageAccessPermission(
+    bool aIncludeIdentityCredential) {
+  nsIPrincipal* topPrincipal = TopWindowContext()->DocumentPrincipal();
   nsIPrincipal* principal = DocumentPrincipal();
   uint32_t result;
   nsresult rv = AntiTrackingUtils::TestStoragePermissionInParent(
       topPrincipal, principal, &result);
   if (NS_WARN_IF(NS_FAILED(rv))) {
-    aResolve(nsIPermissionManager::UNKNOWN_ACTION);
-    return IPC_OK();
+    return nsIPermissionManager::UNKNOWN_ACTION;
   }
   if (result == nsIPermissionManager::ALLOW_ACTION) {
-    aResolve(nsIPermissionManager::ALLOW_ACTION);
-    return IPC_OK();
+    return nsIPermissionManager::ALLOW_ACTION;
   }
 
   if (aIncludeIdentityCredential) {
     bool canCollect;
     rv = identity::CanSilentlyCollect(topPrincipal, principal, &canCollect);
     if (NS_WARN_IF(NS_FAILED(rv))) {
-      aResolve(nsIPermissionManager::UNKNOWN_ACTION);
-      return IPC_OK();
+      return nsIPermissionManager::UNKNOWN_ACTION;
     }
     if (canCollect) {
-      aResolve(nsIPermissionManager::ALLOW_ACTION);
-      return IPC_OK();
+      return nsIPermissionManager::ALLOW_ACTION;
     }
   }
 
-  aResolve(result);
+  return result;
+}
+
+IPCResult WindowGlobalParent::RecvGetStorageAccessPermission(
+    bool aIncludeIdentityCredential,
+    GetStorageAccessPermissionResolver&& aResolve) {
+  if (!TopWindowContext()) {
+    return IPC_FAIL_NO_REASON(this);
+  }
+  aResolve(GetStorageAccessPermission(aIncludeIdentityCredential));
   return IPC_OK();
 }
 
