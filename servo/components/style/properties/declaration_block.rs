@@ -172,12 +172,6 @@ impl PropertyDeclarationIdSet {
         self.longhands.contains_any_reset()
     }
 
-    /// Returns whether this set contains all longhands in the specified set.
-    #[inline]
-    pub fn contains_all_longhands(&self, longhands: &LonghandIdSet) -> bool {
-        self.longhands.contains_all(longhands)
-    }
-
     /// Returns whether this set contains all properties in the specified set.
     #[inline]
     pub fn contains_all(&self, properties: &PropertyDeclarationIdSet) -> bool {
