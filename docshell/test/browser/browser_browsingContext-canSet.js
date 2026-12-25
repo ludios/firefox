@@ -61,3 +61,24 @@ add_task(async function test_sandbox_flags() {
     );
   });
 });
+
+add_task(async function test_tracking_protection() {
+  await BrowserTestUtils.withNewTab(PAGE, async browser => {
+    const setFromContent = value =>
+      SpecialPowers.spawn(browser, [value], useTrackingProtection => {
+        content.browsingContext.useTrackingProtection = useTrackingProtection;
+      });
+
+    await setFromContent(true);
+    ok(browser.browsingContext.useTrackingProtection, "A page can turn it on");
+
+    await setFromContent(false);
+    ok(
+      browser.browsingContext.useTrackingProtection,
+      "A page can't turn it off"
+    );
+
+    browser.browsingContext.useTrackingProtection = false;
+    ok(!browser.browsingContext.useTrackingProtection, "The parent can");
+  });
+});

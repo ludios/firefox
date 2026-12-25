@@ -4074,6 +4074,16 @@ auto BrowsingContext::CanSetSandboxFlags(uint32_t aOldFlags, uint32_t aNewFlags,
              : CanSetResult::Revert;
 }
 
+auto BrowsingContext::CanSet(FieldIndex<IDX_ForceEnableTrackingProtection>,
+                             const bool& aValue, ContentParent* aSource)
+    -> CanSetResult {
+  // The owning process can't lift the protection that the parent process set.
+  return CheckOnlyParentProcessCanSet(aSource) ||
+                 (aValue && CheckOnlyOwningProcessCanSet(aSource))
+             ? CanSetResult::Allow
+             : CanSetResult::Revert;
+}
+
 auto BrowsingContext::CanSet(FieldIndex<IDX_OnePermittedSandboxedNavigatorId>,
                              const uint64_t& /*aValue*/, ContentParent* aSource)
     -> CanSetResult {

@@ -139,7 +139,7 @@ struct EmbedderColorSchemes {
   FIELD(OnePermittedSandboxedNavigatorId, uint64_t,                            \
         {.mCanSet = CanSet::Custom})                                           \
   FIELD(CurrentInnerWindowId, uint64_t, {.mCanSet = CanSet::Custom})           \
-  FIELD(HadOriginalOpener, bool, {.mCanSet = CanSet::Unrestricted})            \
+  FIELD(HadOriginalOpener, bool, {.mCanSet = CanSet::ParentOnly})              \
   /* Was this window created by a webpage through window.open or an anchor     \
    * link? In general, windows created this way may be manipulated (e.g.       \
    * closed, resized or moved) by content JS. */                               \
@@ -156,7 +156,7 @@ struct EmbedderColorSchemes {
   FIELD(IsMiniWindow, bool, {.mTopOnly = true, .mCanSet = CanSet::ParentOnly}) \
   /* Whether this is a captive portal tab. Should be used on top level         \
    * browsing contexts only */                                                 \
-  FIELD(IsCaptivePortalTab, bool, {.mCanSet = CanSet::Unrestricted})           \
+  FIELD(IsCaptivePortalTab, bool, {.mCanSet = CanSet::ParentOnly})             \
   /* Whether there's more than 1 tab / toplevel browsing context in this       \
    * parent window. Used to determine if a given BC is allowed to resize       \
    * and/or move the window or not. */                                         \
@@ -197,9 +197,8 @@ struct EmbedderColorSchemes {
         {.mCanSet = CanSet::Custom, .mDefault = [] { return true; }})          \
   FIELD(AllowContentRetargetingOnChildren, bool,                               \
         {.mCanSet = CanSet::Custom, .mDefault = [] { return true; }})          \
-  FIELD(ForceEnableTrackingProtection, bool,                                   \
-        {.mCanSet = CanSet::Unrestricted})                                     \
-  FIELD(UseGlobalHistory, bool, {.mCanSet = CanSet::Unrestricted})             \
+  FIELD(ForceEnableTrackingProtection, bool, {.mCanSet = CanSet::Custom})      \
+  FIELD(UseGlobalHistory, bool, {.mCanSet = CanSet::ParentOnly})               \
   FIELD(TargetTopLevelLinkClicksToBlankInternal, bool,                         \
         {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
   FIELD(FullscreenAllowedByOwner, bool, {.mCanSet = CanSet::EmbedderOnly})     \
@@ -261,7 +260,7 @@ struct EmbedderColorSchemes {
   /* Signals that session history is enabled for this browsing context tree.   \
    * This is only ever set to true on the top BC, so consumers need to get     \
    * the value from the top BC! */                                             \
-  FIELD(HasSessionHistory, bool, {.mCanSet = CanSet::Unrestricted})            \
+  FIELD(HasSessionHistory, bool, {.mCanSet = CanSet::ParentOnly})              \
   FIELD(UseErrorPages, bool,                                                   \
         {.mCanSet = CanSet::EmbedderOnly, .mDefault = [] { return true; }})    \
   FIELD(PlatformOverride, nsString,                                            \
@@ -287,7 +286,7 @@ struct EmbedderColorSchemes {
   FIELD(LanguageOverrideInternal, nsCString,                                   \
         {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
   FIELD(TimezoneOverride, nsString,                                            \
-        {.mTopOnly = true, .mCanSet = CanSet::Unrestricted})                   \
+        {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
   /* DevTools override for prefers-reduced-motion */                           \
   FIELD(PrefersReducedMotionOverride, dom::PrefersReducedMotionOverride,       \
         {.mTopOnly = true, .mCanSet = CanSet::Unrestricted})                   \
@@ -317,7 +316,7 @@ struct EmbedderColorSchemes {
    * browsing context. */                                                      \
   FIELD(HistoryEntryCount, uint32_t, {.mCanSet = CanSet::Unrestricted})        \
   FIELD(HasRestoreData, bool,                                                  \
-        {.mTopOnly = true, .mCanSet = CanSet::Unrestricted})                   \
+        {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
   FIELD(SessionStoreEpoch, uint32_t,                                           \
         {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
   /* Whether we can execute scripts in this BrowsingContext. Has no effect     \
@@ -1402,6 +1401,9 @@ class BrowsingContext : public nsILoadContext,
 
   bool CanSet(FieldIndex<IDX_OpenerPolicy>,
               nsILoadInfo::CrossOriginOpenerPolicy, ContentParent*);
+
+  CanSetResult CanSet(FieldIndex<IDX_ForceEnableTrackingProtection>,
+                      const bool& aValue, ContentParent* aSource);
 
   CanSetResult CanSet(FieldIndex<IDX_OnePermittedSandboxedNavigatorId>,
                       const uint64_t& aValue, ContentParent* aSource);
