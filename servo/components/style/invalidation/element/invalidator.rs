@@ -957,10 +957,6 @@ where
         // correctly on :host(..) changes. Instead of doing this, we could add
         // a third kind of invalidation list that walks shadow root children,
         // but it's not clear it's worth it.
-        //
-        // Also, it's needed as of right now for document state invalidation,
-        // where we rely on iterating every element that ends up in the composed
-        // doc, but we could fix that invalidating per subtree.
         if let Some(root) = self.element.shadow_root() {
             any_descendant |= self.invalidate_dom_descendants_of(root.as_node(), invalidations);
         }

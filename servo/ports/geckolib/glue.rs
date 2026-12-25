@@ -10082,45 +10082,18 @@ pub unsafe extern "C" fn Servo_InvalidateStyleForDocStateChanges(
     non_document_styles: &nsTArray<&AuthorStyles>,
     states_changed: u64,
 ) {
-    use style::invalidation::element::document_state::DocumentStateInvalidationProcessor;
-    use style::invalidation::element::invalidator::TreeStyleInvalidator;
-
     let document_data = document_style.borrow();
-
-    let iter = document_data
-        .stylist
-        .iter_origins()
-        .map(|(data, _origin)| data)
-        .chain(
-            non_document_styles
-                .iter()
-                .map(|author_styles| &*author_styles.data),
-        );
-
-    let mut selector_caches = SelectorCaches::default();
     let root = GeckoElement(root);
-    let mut processor = DocumentStateInvalidationProcessor::new(
-        iter,
+    let result = style::invalidation::element::document_state::invalidate(
+        root,
+        document_data.stylist.iter_origins().map(|(data, _)| data),
+        non_document_styles.iter().map(|styles| &*styles.data),
         DocumentState::from_bits_retain(states_changed),
-        &mut selector_caches,
         root.as_node().owner_doc().quirks_mode(),
     );
-
-    let result =
-        TreeStyleInvalidator::new(root, /* stack_limit_checker = */ None, &mut processor)
-            .invalidate();
-
-    debug_assert!(
-        !result.has_invalidated_siblings_or_sibling_descendants(),
-        "How in the world?"
-    );
-    if result.has_invalidated_descendants() {
+    if let Ok(true) = result {
         unsafe {
             bindings::Gecko_NoteDirtySubtreeForInvalidation(root.0);
-        }
-    } else if result.has_invalidated_self() {
-        unsafe {
-            bindings::Gecko_NoteDirtyElement(root.0);
         }
     }
 }
