@@ -1224,7 +1224,7 @@ export var ReportBrokenSite = new (class ReportBrokenSite {
     const principal = Services.scriptSecurityManager.createNullPrincipal({});
     const tab = await this.#loadTab(tabbrowser, endpointUrl, principal);
 
-    const actor = this.#getActor(tabbrowser.selectedBrowser);
+    const actor = this.#getActor(tab.linkedBrowser);
     return actor
       .sendQuery(
         "SendDataToWebcompatCom",
