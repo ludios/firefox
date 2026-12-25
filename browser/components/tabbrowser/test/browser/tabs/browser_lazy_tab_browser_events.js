@@ -185,7 +185,7 @@ add_task(async function test_property_access_inserts_only_that_browser() {
 
   await BrowserTestUtils.switchTab(gBrowser, originalTab);
   await gBrowser.prepareDiscardBrowser(tab1);
-  ok(gBrowser.discardBrowser(tab1, true), "Discarded tab1");
+  ok(gBrowser.discardBrowser(tab1), "Discarded tab1");
   is(tab1.linkedBrowser.currentURI.spec, URL_1, "tab1's currentURI");
   is(tab1.linkedPanel, null, "tab1 is lazy again");
 

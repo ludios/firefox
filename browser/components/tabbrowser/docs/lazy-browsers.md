@@ -152,8 +152,8 @@ flowchart TD
 tab already has a `linkedPanel` or the window is closing, so calling it
 defensively is fine. Otherwise, in order:
 
-1. Deletes the substituted properties, unmasking the element's own, and consumes
-   the browser parameters Tabbrowser has kept for the tab since it was created or
+1. Takes away the prototype with the substituted properties, unmasking the
+   element's own, and consumes the browser parameters Tabbrowser has kept for the tab since it was created or
    last discarded — `uriIsAboutBlank`, `remoteType` and `usingPreloadedContent`.
 2. Gives the panel a unique id and sets `tab.linkedPanel` to it.
 3. Appends the panel to `tabpanels`. That runs the browser element's
