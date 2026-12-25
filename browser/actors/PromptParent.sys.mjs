@@ -25,6 +25,20 @@ ChromeUtils.defineLazyGetter(lazy, "gTabBrowserLocalization", function () {
  */
 let gBrowserDialogs = new WeakMap();
 
+/**
+ * What a prompt says about its origin and looks like is up to the parent
+ * process.
+ */
+const PARENT_ONLY_ARGS = [
+  "allowFocusCheckbox",
+  "authOrigin",
+  "channel",
+  "headerIconCSSValue",
+  "isInsecureAuth",
+  "isTopLevelCrossDomainAuth",
+  "useTitle",
+];
+
 export class PromptParent extends JSWindowActorParent {
   didDestroy() {
     // In the event that the subframe or tab crashed, make sure that
@@ -128,15 +142,31 @@ export class PromptParent extends JSWindowActorParent {
 
   receiveMessage(message) {
     switch (message.name) {
-      case "Prompt:Open":
-        if (!this.windowContext.isActiveInTab) {
-          return undefined;
+      case "Prompt:Open": {
+        let args = message.data;
+        for (let name of PARENT_ONLY_ARGS) {
+          delete args[name];
         }
-
-        return this.openPromptWithTabDialogBox(message.data);
+        args.promptPrincipal = this.manager.documentPrincipal;
+        return this.openPrompt(args);
+      }
     }
 
     return undefined;
+  }
+
+  /**
+   * Opens a prompt with arguments from the parent process.
+   *
+   * @param {object} args
+   * @return {Promise<object>|undefined}
+   */
+  openPrompt(args) {
+    if (!this.windowContext.isActiveInTab) {
+      return undefined;
+    }
+
+    return this.openPromptWithTabDialogBox(args);
   }
 
   /**

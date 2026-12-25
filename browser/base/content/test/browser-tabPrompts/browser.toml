@@ -47,6 +47,8 @@ support-files = ["openPromptOffTimeout.html"]
 
 ["browser_promptFocus.js"]
 
+["browser_prompt_child_args.js"]
+
 ["browser_prompt_close_event.js"]
 
 ["browser_prompt_close_groups.js"]
