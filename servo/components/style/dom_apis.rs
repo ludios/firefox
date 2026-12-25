@@ -825,20 +825,31 @@ where
     Ok(())
 }
 
-/// Returns two hashes, at least one of which is in the subtree Bloom filter of any
-/// element that `selector` could match.
-fn subtree_filter_hashes(selector: &Selector<SelectorImpl>) -> Option<(u64, u64)> {
+/// Returns two sets of hashes, at least one of which is in the subtree Bloom filter of any element
+/// that `selector` could match. They are 0 if we know no name that such an element has.
+fn subtree_filter_hashes(
+    selector: &Selector<SelectorImpl>,
+    class_case_sensitivity: CaseSensitivity,
+) -> (u64, u64) {
     let hash = |name: &crate::LocalName| hash_for_subtree_filter(name.0.get_hash32());
-    selector.iter().find_map(|component| match *component {
-        Component::Class(ref class) => {
-            let hash = hash_for_subtree_filter(class.0.get_hash32());
-            Some((hash, hash))
-        },
-        Component::LocalName(ref local_name) => {
-            Some((hash(&local_name.name), hash(&local_name.lower_name)))
-        },
-        ref other => get_attr_name(other).map(|name| (hash(name), hash(name))),
-    })
+    selector
+        .iter()
+        .fold((0, 0), |(hashes, hashes_lower), component| {
+            let (exact, lower) = match *component {
+                // The Bloom filter can only be used for classes when case sensitive.
+                Component::Class(ref class)
+                    if class_case_sensitivity == CaseSensitivity::CaseSensitive =>
+                {
+                    let hash = hash_for_subtree_filter(class.0.get_hash32());
+                    (hash, hash)
+                },
+                Component::LocalName(ref local_name) => {
+                    (hash(&local_name.name), hash(&local_name.lower_name))
+                },
+                ref other => get_attr_name(other).map_or((0, 0), |name| (hash(name), hash(name))),
+            };
+            (hashes | exact, hashes_lower | lower)
+        })
 }
 
 /// Fast path for lists of selectors that each need some class, attribute or local name, like
@@ -853,21 +864,20 @@ where
     E: TElement,
     Q: SelectorQuery<E>,
 {
-    // The Bloom filter can only be used for classes when case sensitive.
-    if matching_context.classes_and_ids_case_sensitivity() != CaseSensitivity::CaseSensitive {
-        return Err(());
+    let class_case_sensitivity = matching_context.classes_and_ids_case_sensitivity();
+    let mut all_hashes = SmallVec::<[u64; 8]>::new();
+    for selector in selector_list.slice() {
+        let (hashes, hashes_lower) = subtree_filter_hashes(selector, class_case_sensitivity);
+        if hashes == 0 {
+            return Err(());
+        }
+        all_hashes.extend([hashes, hashes_lower]);
     }
-    let hashes = selector_list
-        .slice()
-        .iter()
-        .map(subtree_filter_hashes)
-        .collect::<Option<SmallVec<[(u64, u64); 8]>>>()
-        .ok_or(())?;
+    all_hashes.sort_unstable();
+    all_hashes.dedup();
     collect_all_elements::<E, Q, _>(root, results, |element| {
-        if !hashes.iter().any(|&(hash, hash_lower)| {
-            element.subtree_may_have_hashes(hash)
-                || (hash != hash_lower && element.subtree_may_have_hashes(hash_lower))
-        }) {
+        let filter = element.subtree_filter();
+        if !all_hashes.iter().any(|&hashes| filter & hashes == hashes) {
             return Operation::RejectSkippingChildren;
         }
         Operation::from(matching::matches_selector_list(
