@@ -73,9 +73,9 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 - WebRender: `FrameBuilder::build` 508 / 16036, `SceneBuilder::build_all` 1854 / 6562, `DlStores::apply` 3296
 - kernel without symbols: ntoskrnl 0x411D24 13703, 0x3F7D6A 6930, `ExpInterlockedPopEntrySList` 5419, 0x2BBDAF 4466, 0x411EA6 4388
 
-## Status (2026-12-25 17:40)
+## Status (2026-12-25 19:30)
 
-**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits), daa27a2484df..d0726c3dfd61 (batch 7, 31 commits), 2785c8d9dc67..dd63ff5069b3 (batch 8, 26 commits), batch 9 (21 commits, "Compare ASCII strings with atoms faster" to "mach build: use PGO for Rust code with --enable-lto=cross"). All reviewed.
+**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits), daa27a2484df..d0726c3dfd61 (batch 7, 31 commits), 2785c8d9dc67..dd63ff5069b3 (batch 8, 26 commits), 461d717010e3..2ee40ec4673c (batch 9, 22 commits), 993825a9e69e..e75cd65fa54e (6 commits). All reviewed.
 
 **Builds from dfd1251aed97 to dd63ff5069b3 have a use-after-free, fixed in 4649852fc018**: the Cache API removed its actors from a list inside of a `MOZ_DIAGNOSTIC_ASSERT` that only Release builds skip, so tabs could crash when a worker that had used `caches.open()` ended. No other assertion with a side effect depends on the release channel (checked twice, with different scripts). None of our test streams had run the Cache API's tests; since then, a build with AddressSanitizer (`mozconfig-asan`, copy `n9-asan` on guest1) runs a much wider set (`results/t/asant.sh` there).
 
@@ -103,7 +103,7 @@ The address bar with 110,000 pages in the history: each search scans all of them
 - The UI with 7,000 lazy tabs, longest block of the main thread before and after, in ms: "List all tabs" opens 1107 -> 110-126 and closes 155 -> 13; context menu of a tab 67 -> 46, with all tabs selected 323 -> 78; window activated 117 -> 55-61; second window opens and closes 156 and 137 -> 88 and 69; a video enters and leaves fullscreen 443 and 570 -> 204-232 and 210-252; title change 11 -> 3; 1,000 tabs into a group 893 -> 225, ungrouping them 1025 -> 260; closing 300 tabs to the right 369 -> 85-108; closing all duplicates 282-347 -> 79-98; Firefox View the first time 280 -> 248, again 183 -> 117. Not fixed: selecting all tabs, a new theme or DPI (250-525 ms).
 - Two decisions in it: with more than 200 tabs, rows of "List all tabs" are empty until they are nearly in view (so screen readers don't find them before), and "Close duplicate tabs" compares URLs as text.
 
-**Running** (each subagent has a working copy of the same name): `cands` (the ideas listed below that nobody has checked), `jsdiff` (builtins that are several times slower than in V8: array spread, Promise.all, toLowerCase, localeCompare, super()), `frames` (the cost of a frame in which little changes, 5-10 times that of Chrome in the headless comparison), and one that measures the user's own fork of Dark Reader in Firefox. Results of the comparison with Chrome: `node cmp.mjs out/a-f30.json out/a-c30.json --min 3` in `~/tmp/ffperf/chromediff` on aclank.
+**Running** (each subagent has a working copy of the same name): `jsdiff` (builtins that are several times slower than in V8: array spread, Promise.all, toLowerCase, localeCompare, super()), `frames` (the cost of a frame in which little changes, 5-10 times that of Chrome in the headless comparison), and one that measures the user's own fork of Dark Reader in Firefox. Results of the comparison with Chrome: `node cmp.mjs out/a-f30.json out/a-c30.json --min 3` in `~/tmp/ffperf/chromediff` on aclank.
 
 Idle background tabs are fine: 18 loaded pages use 2% of one core in total, spread over their own scripts (`bench/idle.mjs`).
 
@@ -148,15 +148,17 @@ Don't delete `~/tmp/ffperf/profiles/run-*` or `tabsui-*` while something runs: t
 
 ## Candidates
 
-Numbers with a check mark have landed or are in a batch.
+### From Astra, Neon and Bugzilla
 
-### From Astra (numbers as in astra.md), to verify and measure
+All checked. The last ones: the declarations of a block are read in order in linear time, property names are looked up without SipHash, and deferred style data is freed in slices of a millisecond (bug 2108892); 993825a9e69e..a528931aecc4.
 
-1-5 ✓; 6 `InsertRuleFontFace` extracts descriptors before the reuse check; 7 ✓; 8 `style[i]` + getPropertyValue is quadratic; 9 mutation receivers get all callbacks; 10 `rule.cssRules` of a leaf rule allocates; 13 `PlaceTopBottomCenterFrames` always traverses; 14 MaxAscent + MaxDescent; 16 empty font cleanup runnable; 17 ✓; 20 canvas color hashing.
+Measured and too small to bother with (at most 0.2% of the main thread on real pages, or already in the tree): bugs 2107007, 2038966, 2093751, 2013749, 2045455, 2100255, 2079371, 2105662, 2094898; use counters, `HasCharacter`, `gfxHarfBuzzShaper`'s language lookup, `PlaceTopBottomCenterFrames`, rayon's ScopeFifo, `rule.cssRules`, `mozglue/misc/SSE.h`, a shared CascadeDataCache for user-origin sheets. Upstream works on bugs 2100794 and 2102950.
 
-### From Neon, not in Astra's list (to verify)
+Still open:
 
-1 clang-cl lacks `-fno-math-errno`, LTO backend gets `-mcpu=x86-64` on Windows, Rust opt-level 2; 2 CFG / stack cookies (security trade-off: ask); 6 `privacy.timezone_override` (the fork's own) disables JIT inlining of Date getters; 7 Spectre mitigations still on in the extension and parent processes (security: ask); 8 ✓; 10 no shared CascadeDataCache for user-origin sheets (userContent.css, uBO); 11 `local()` faces bypass UserFontCache; 12 use counter `LOCK OR` per parsed declaration, Glean locks in `gfxFontCache::Lookup`; 13 webRequest / content script batch; 16 `mozglue/misc/SSE.h` doesn't presume AVX2 under clang-cl; 18 HasCharacter takes an RWLock per character for web fonts; 20 `gfxHarfBuzzShaper` language lookup per call; 22 rayon ScopeFifo for 1-node restyles.
+- `:has()` invalidation walks the subtree of the anchor on each append: 515 ms in a benchmark that appends many elements.
+- `privacy.timezone_override` (the fork's own) turns off JIT inlining of Date getters.
+- Control Flow Guard, stack cookies, and the Spectre mitigations in the parent and extension processes: security decisions, see the questions below.
 
 ### Measured: live Amazon search page (logged out, uBO + Dark Reader, baseline build; `~/tmp/ffperf/prof/amazon-search.data`), share of the page's main thread
 
@@ -164,10 +166,6 @@ Numbers with a check mark have landed or are in a batch.
 - 21.9% in mutation observer callbacks, 15% through Xray wrappers (Dark Reader / uBO content scripts).
 - 6.2% malloc/free, of which 4.1% is arena mutex lock + unlock (mozjemalloc has no thread cache).
 - 3.4% `PropertyDeclarationBlock::to_css` (Astra 1), 3.2% `Servo_SelectorList_QueryFirst` (Astra 3).
-
-### From Bugzilla (subagent read the causes in the checkout; numbers are from the bugs)
-
-1 (bug 2108810), 2, 3, 6, 8, 11, 20 ✓. 4 bug 2107007: `ScopeRootCache` inline in each matching context (18% on a :has() test). 5 bug 2108892: `drop_deferred_style_data` drops 20,000 styles in one idle task. 7 bug 2038966: `ModifyDeclaration` copies the block before knowing that anything changed. 9 bug 2093751: `[Priority=mediumhigh]` on 4 PNecko messages. 10 bug 2013749: check for :has() before `prev_sibling_element()`. 12 bug 2045455: early return in `process_sibling_invalidations`. 13 bug 2100794: D348201. 14 bug 2102950: URL classifier, 5-6% on navigation, backed out upstream. 16 transitions: bugs 2100255, 2079371. 17 bug 2105662: D352304 custom property enumeration. 18 bug 2094898: D344126. Dropped ones are listed in the subagent's report only.
 
 **How the user's build differs from Mozilla's**: with a plain `MOZ_PGO=1` and `--enable-lto`, `mach build` compiles Rust (Stylo, WebRender: 9% of the time of tabs in the capture, 24% of the GPU process) without PGO, does no inlining between C++ and Rust, and uses thin LTO; Mozilla's Windows builds use `=cross` for both, full LTO and context-sensitive PGO (bug 2105717). Since "mach build: use PGO for Rust code with --enable-lto=cross", `ac_add_options --enable-lto=cross` in the mozconfig gives Rust a profile too, and `MOZ_PGO_CS=1` adds the second training run. Needs a clang and a rustc with LLVM versions that fit together; tested only on Linux. On aclank, medians against `pgo-b7` (batch 7 with the user's options), with other jobs running: cross: StyleBench -6.7% (-5.6% for the fastest rounds), restyling saved pages -7 to -10%, loading them -2%, Speedometer 3 -3% (+1.5% for the fastest rounds, so noise). Context-sensitive on top (and `--enable-rust-simd`, which the user's build lacks): StyleBench -3.8%, Speedometer 3 -8% (-2% for the fastest rounds), so no clear gain over cross. Builds: `pgo-b7`, `pgo-b7x-cross`, `pgo-b7x-cs` in `bin/` on aclank, made with `rpgo` on guest1; `/tmp/pgo3.sh` compares them. Worth repeating on a quiet machine. Rust without LTO in instrumented builds saves 21 GB of RAM and 14 of 65 minutes. The training corpus itself is fine: functions that it never runs have only 0.6% of the capture's time (`~/tmp/ffperf/pgo/cov.py`).
 
