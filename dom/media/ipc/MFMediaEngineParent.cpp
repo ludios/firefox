@@ -295,7 +295,7 @@ void MFMediaEngineParent::HandleMediaEngineEvent(
       // transient failure on this playback is not constrained by earlier ones.
       if (mProxyId) {
         if (RefPtr<MFCDMParent> cdmParent =
-                MFCDMParent::GetCDMById(*mProxyId)) {
+                MFCDMParent::GetCDMById(*mProxyId, mManager)) {
           if (cdmParent->IsHardwareDRM()) {
             // Record before restoring the budget so the success event reports
             // how many recoveries it took to reach the first frame.
@@ -408,7 +408,7 @@ void MFMediaEngineParent::RecoverProtectedPlayback(HRESULT aResult) {
   // Media Foundation instead of leaving it wedged in the error state.
   sPendingHDCPCheck = nullptr;
   if (RefPtr<MFCDMParent> cdmParent =
-          mProxyId ? MFCDMParent::GetCDMById(*mProxyId) : nullptr) {
+          mProxyId ? MFCDMParent::GetCDMById(*mProxyId, mManager) : nullptr) {
     cdmParent->OnHardwareContextReset();
     sPendingHDCPCheck = cdmParent->WaitForHDCPSettleAfterReset();
   }
@@ -436,7 +436,8 @@ void MFMediaEngineParent::NotifyError(MF_MEDIA_ENGINE_ERR aError,
   // the protected pipeline within budget; once the budget is spent the error
   // falls through to the terminal handling below. SL3000 is never demoted.
   if (mProxyId) {
-    if (RefPtr<MFCDMParent> cdmParent = MFCDMParent::GetCDMById(*mProxyId);
+    if (RefPtr<MFCDMParent> cdmParent =
+            MFCDMParent::GetCDMById(*mProxyId, mManager);
         cdmParent && cdmParent->IsHardwareDRM()) {
       // The bounded-recovery decision only runs when the gate is enabled;
       // otherwise the reaction stays Nothing and the error falls through to the
@@ -678,7 +679,7 @@ void MFMediaEngineParent::SetMediaSourceOnEngine() {
       StaticPrefs::
           media_wmf_media_engine_protected_readiness_gate_enabled_AtStartup();
   RefPtr<MFCDMParent> cdmParent =
-      gateEnabled ? MFCDMParent::GetCDMById(*mProxyId) : nullptr;
+      gateEnabled ? MFCDMParent::GetCDMById(*mProxyId, mManager) : nullptr;
   const bool holdForReadiness =
       cdmParent && cdmParent->IsHardwareDRM() &&
       !cdmParent->ReadinessMonitor().AllActivationConditionsSettled();
@@ -814,7 +815,7 @@ mozilla::ipc::IPCResult MFMediaEngineParent::RecvSetCDMProxyId(
 #ifdef MOZ_WMF_CDM
   LOG("SetCDMProxy, Id={}", aProxyId);
   mProxyId = Some(aProxyId);
-  RefPtr<MFCDMParent> cdmParent = MFCDMParent::GetCDMById(aProxyId);
+  RefPtr<MFCDMParent> cdmParent = MFCDMParent::GetCDMById(aProxyId, mManager);
   if (!cdmParent) {
     LOG("No CDM found for Id={}", aProxyId);
     (void)SendNotifyError(MediaResult(NS_ERROR_DOM_MEDIA_CDM_NOT_FOUND_ERR,

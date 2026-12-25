@@ -517,10 +517,11 @@ void MFCDMParent::SetWidevineL1Path(const char* aPath) {
 }
 
 /* static */
-already_AddRefed<MFCDMParent> MFCDMParent::GetCDMById(uint64_t aId) {
+already_AddRefed<MFCDMParent> MFCDMParent::GetCDMById(
+    uint64_t aId, const RemoteMediaManagerParent* aManager) {
   StaticMutexAutoLock lock(sRegistryMutex);
-  RefPtr<MFCDMParent> cdm = sRegisteredCDMs.Get(aId);
-  return cdm.forget();
+  MFCDMParent* cdm = sRegisteredCDMs.Get(aId);
+  return do_AddRef(cdm && cdm->mManager.get() == aManager ? cdm : nullptr);
 }
 
 void MFCDMParent::Register() {

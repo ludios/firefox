@@ -75,7 +75,10 @@ class MFCDMParent final : public PMFCDMParent {
       MozPromise<CopyableTArray<MFCDMCapabilitiesIPDL>, nsresult, true>;
   static RefPtr<CapabilitiesPromise> GetAllKeySystemsCapabilities();
 
-  static already_AddRefed<MFCDMParent> GetCDMById(uint64_t aId);
+  // Returns null for a CDM that another manager, thus another content process,
+  // has created.
+  static already_AddRefed<MFCDMParent> GetCDMById(
+      uint64_t aId, const RemoteMediaManagerParent* aManager);
   uint64_t Id() const { return mId; }
   const nsString& GetKeySystem() const { return mKeySystem; }
 
