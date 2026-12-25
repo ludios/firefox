@@ -14,7 +14,12 @@ From the user's about:memory (2026-12-25): 14.4 GB resident over ~70 processes, 
 
 The user wants this file committed (2026-12-25) and said the websites listed so far are safe to include. The GitHub repo is public, so ask before adding other websites or personal details.
 
-**The user's limit on load (2026-12-25 03:38): don't build or start anything big while the load average is above 60 or more than 90 GB of RAM is in use.** Eight subagents building at once had filled the swap, and the user had to kill the compilers. `~/tmp/ffperf/gate` waits for both limits; `env.bash` and `bench/lib.mjs` go through it, `env.bash` lets only two `mach build` and three other `mach` runs of all agents run at a time, and everything shares the memory limit of the systemd user slice `ffperf.slice`. After a restart of the session, look for leftover processes with `ffperf` in their command lines and stop them.
+**The user's limit on load (2026-12-25 03:38): don't build or start anything big while the load average is above 60 or more than 90 GB of RAM is in use.** The user had to kill our compilers by hand twice, at loads above 500. Everything heavy goes through these:
+
+- `~/tmp/ffperf/gate` waits for both limits and lets one job pass every 10 seconds; `env.bash` and `bench/lib.mjs` use it. `env.bash` allows one `mach build` and two other `mach` runs at a time, first come, first served. It adds `-j12`, because `mach build` takes the number of jobs only from `-j` or the mozconfig and else starts one per CPU.
+- All jobs run in the systemd user slice `ffperf.slice` with `MemoryMax=36G`. Don't set `MemoryHigh`: it slows the compilers down in the kernel instead of stopping one, and each blocked one counts for the load average. The limits are set with `--runtime`, so set them again after a reboot.
+- `~/tmp/ffperf/watchdog` (user unit `ffperf-watchdog`, log `watchdog.log`) kills everything in the slice above a load of 300, as the user asked on 2026-12-25; a subagent watches it.
+- After a restart of the session, look for leftover processes with `ffperf` in their command lines and stop them.
 
 ## Setup (all outside Syncthing)
 
@@ -64,12 +69,12 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 
 ## Status (2026-12-25 04:45)
 
-Done: baseline build, ideas from Astra and Neon, Bugzilla research, profiles of real pages, batches 1 and 2 (built, tested, measured). Subagent `gfx` is finished; the others still work and report commits, which I review and collect.
+Done: baseline build, ideas from Astra and Neon, Bugzilla research, profiles of real pages, batches 1 and 2 (built, tested, measured). Subagent `gfx` is finished; `xray`, `alloc`, `parent` and `layout` work and report commits, which I review and collect; `stylo`, `gccc` and `ext` are paused since the restart at 04:58, to keep the load down.
 
 - **Landing**: `~/tmp/ffperf-land` (branch `land`) has the finished commits with their final messages on top of `prime`; `~/tmp/ffperf/land.sh` commits them here one by one. They wait for the comparison of the font reftests with the baseline. Then `review-commits c5ebe668a3f3..<last>` for everything.
 - Not on `land` yet: the Xray commits (`git log --grep -i xray` in `ffperf-dev`; squash the fixups, bug 2075624, D329223), waiting for jit-test and jstests.
 - **Batch 3**: `~/tmp/ffperf-wk/b3` (branch `b3`): `ffperf-dev` plus the four tab switch commits (`layout`) and the six commits of `alloc` (huge reallocations in place, no native message after each event, fewer message hooks, occlusion tracker, no memory telemetry). Four of those contain Windows code that was never compiled; `alloc` tries a cross-compile check (`~/tmp/ffperf/win/check`).
-- **The extension** that wrote one huge IndexedDB value about once a second is found and fixed in its own checkout; the working copy is `~/tmp/ffperf-tst`.
+- **The extension** that wrote one huge IndexedDB value about once a second is fixed and committed in its own checkout.
 - In progress: `parent` session store (only stringify what changed), `ext` tab strip caches and extension APIs, `gccc` garbage and cycle collector, `stylo` rebuilds, `layout` IndexedDB clone, JSON.stringify, flex and grid, `alloc` per-thread malloc cache.
 
 The user decided on 2026-12-25 that this Nightly should have the diagnostics of Release, without PHC.
