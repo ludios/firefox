@@ -953,9 +953,7 @@ export const TabContextMenu = {
     let contextMoveTabOptions = menuItemById("context_moveTabOptions");
     // gBrowser.visibleTabs excludes tabs in collapsed groups,
     // which we want to include in calculations for Move Tab items
-    let visibleOrCollapsedTabs = gBrowser.tabs.filter(
-      t => t.isOpen && !t.hidden
-    );
+    let visibleOrCollapsedTabs = gBrowser.nonHiddenTabs;
     let allTabsSelected =
       visibleOrCollapsedTabs.length == 1 ||
       visibleOrCollapsedTabs.every(t => t.multiselected);
@@ -1056,29 +1054,29 @@ export const TabContextMenu = {
     }
     document.l10n.setAttributes(closeTabsToTheEndItem, endTabString);
 
+    let isOtherTabToClose = tab =>
+      tab != this.contextTab &&
+      !(this.multiselected && tab.multiselected) &&
+      !tab.pinned &&
+      !tab.hidden;
+    let firstOtherTab = gBrowser.openTabs.find(isOtherTabToClose);
+    let lastOtherTab = gBrowser.openTabs.findLast(isOtherTabToClose);
+
     // Disable "Close Tabs to the Left/Right" if there are no tabs
     // preceding/following it.
-    let noTabsToStart = !gBrowser._getTabsToTheStartFrom(this.contextTab)
-      .length;
-    closeTabsToTheStartItem.disabled = noTabsToStart;
-
-    let noTabsToEnd = !gBrowser._getTabsToTheEndFrom(this.contextTab).length;
-    closeTabsToTheEndItem.disabled = noTabsToEnd;
-
-    // Disable "Close other Tabs" if there are no unpinned tabs.
-    let unpinnedTabsToClose = this.multiselected
-      ? gBrowser.openTabs.filter(
-          t => !t.multiselected && !t.pinned && !t.hidden
-        ).length
-      : gBrowser.openTabs.filter(
-          t => t != this.contextTab && !t.pinned && !t.hidden
-        ).length;
+    closeTabsToTheStartItem.disabled =
+      !this.contextTab.visible ||
+      !(firstOtherTab?.index < this.contextTab.index);
+    closeTabsToTheEndItem.disabled =
+      !this.contextTab.visible ||
+      !(lastOtherTab?.index > this.contextTab.index);
     let closeOtherTabsItem = menuItemById("context_closeOtherTabs");
     document.l10n.setAttributes(
       closeOtherTabsItem,
       this._altTabContextMenu ? "close-other-tabs-alt" : "close-other-tabs"
     );
-    closeOtherTabsItem.disabled = unpinnedTabsToClose < 1;
+    // Disable "Close other Tabs" if there are no unpinned tabs.
+    closeOtherTabsItem.disabled = !firstOtherTab;
 
     // Show separator before "Close Other Tabs" in alt layout only
     byId("context_closeOtherTabsSeparator").hidden = !this._altTabContextMenu;
