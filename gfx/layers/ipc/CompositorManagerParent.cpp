@@ -328,7 +328,9 @@ mozilla::ipc::IPCResult CompositorManagerParent::RecvAddSharedSurface(
 
   StaticMonitorAutoLock lock(sMonitor);
   uint32_t resourceId = static_cast<uint32_t>(wr::AsUint64(aId));
-  MOZ_RELEASE_ASSERT(mLastSharedSurfaceResourceId < resourceId);
+  if (NS_WARN_IF(mLastSharedSurfaceResourceId >= resourceId)) {
+    return IPC_FAIL(this, "Shared surface ids must increase");
+  }
   mLastSharedSurfaceResourceId = resourceId;
   sMonitor.NotifyAll();
   return IPC_OK();

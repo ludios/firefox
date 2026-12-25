@@ -1120,13 +1120,16 @@ void RenderThread::RegisterExternalImage(
   if (mHasShutdown) {
     return;
   }
-  MOZ_ASSERT(mRenderTextures.find(aExternalImageId) == mRenderTextures.end());
   RefPtr<RenderTextureHost> texture = aTexture;
+  auto [it, inserted] = mRenderTextures.emplace(aExternalImageId, texture);
+  if (!inserted) {
+    MOZ_ASSERT_UNREACHABLE("ExternalImageId collision");
+    gfxCriticalNoteOnce << "ExternalImageId collision";
+    return;
+  }
   if (texture->SyncObjectNeeded()) {
     mSyncObjectNeededRenderTextures.emplace(aExternalImageId, texture);
   }
-  auto [it, inserted] = mRenderTextures.emplace(aExternalImageId, texture);
-  MOZ_RELEASE_ASSERT(inserted, "ExternalImageId collision");
 
 #ifdef DEBUG
   int32_t maxAllowedIncrease =

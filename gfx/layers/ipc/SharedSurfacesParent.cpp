@@ -4,6 +4,7 @@
 
 #include "SharedSurfacesParent.h"
 
+#include "mozilla/DebugOnly.h"
 #include "mozilla/StaticPrefs_image.h"
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/gfx/Logging.h"
@@ -322,8 +323,8 @@ void SharedSurfacesParent::Add(const wr::ExternalImageId& aId,
 
 /* static */
 void SharedSurfacesParent::Remove(const wr::ExternalImageId& aId) {
-  bool rv = Release(aId, /* aForCreator */ true);
-  MOZ_RELEASE_ASSERT(rv);
+  DebugOnly<bool> rv = Release(aId, /* aForCreator */ true);
+  MOZ_ASSERT(rv);
 }
 
 /* static */
