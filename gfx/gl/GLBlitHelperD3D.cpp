@@ -392,6 +392,10 @@ bool GLBlitHelper::BlitAngleYCbCr(
       OpenSharedTexture(d3d, handleList[1]),
       OpenSharedTexture(d3d, handleList[2])};
   const BindAnglePlanes bindPlanes(this, 3, texList);
+  if (!bindPlanes.Success()) {
+    MOZ_GL_ASSERT(mGL, false);  // BindAnglePlanes failed.
+    return false;
+  }
 
   const bool yFlip = destOrigin != srcOrigin;
   const DrawBlitProg::BaseArgs baseArgs = {SubRectMat3(clipRect, ySize), yFlip,
