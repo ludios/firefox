@@ -11,6 +11,21 @@
 namespace mozilla {
 namespace wr {
 
+static int64_t BytesPerPixel(GLenum aInternalFormat) {
+  switch (aInternalFormat) {
+    case LOCAL_GL_R8:
+      return 1;
+    case LOCAL_GL_RG8:
+    case LOCAL_GL_R16:
+    case LOCAL_GL_RGB_RAW_422_APPLE:
+      return 2;
+    default:
+      MOZ_ASSERT(aInternalFormat == LOCAL_GL_RGBA8 ||
+                 aInternalFormat == LOCAL_GL_RG16);
+      return 4;
+  }
+}
+
 bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
   wr_swgl_make_current(mContext);
   size_t planeCount = GetPlaneCount();
@@ -52,6 +67,7 @@ bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
         }
         break;
       case gfx::SurfaceFormat::NV12:
+      case gfx::SurfaceFormat::NV16:
         switch (colorDepth) {
           case gfx::ColorDepth::COLOR_8:
             internalFormat = i > 0 ? LOCAL_GL_RG8 : LOCAL_GL_R8;
@@ -64,6 +80,7 @@ bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
         }
         break;
       case gfx::SurfaceFormat::P010:
+      case gfx::SurfaceFormat::P210:
         MOZ_ASSERT(colorDepth == gfx::ColorDepth::COLOR_10);
         internalFormat = i > 0 ? LOCAL_GL_RG16 : LOCAL_GL_R16;
         break;
@@ -78,6 +95,14 @@ bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
       default:
         MOZ_RELEASE_ASSERT(false, "Unhandled external image format");
         break;
+    }
+    // The planes of a surface from another process can have any stride, and
+    // SWGL only asserts that rows are long enough.
+    if (NS_WARN_IF(!plane.mData ||
+                   plane.mStride <
+                       plane.mSize.width * BytesPerPixel(internalFormat))) {
+      UnmapPlanes();
+      return false;
     }
     wr_swgl_set_texture_buffer(mContext, plane.mTexture, internalFormat,
                                plane.mSize.width, plane.mSize.height,
@@ -182,8 +207,10 @@ bool RenderTextureHostSWGL::LockSWGLCompositeSurface(
   switch (GetFormat()) {
     case gfx::SurfaceFormat::YUV420:
     case gfx::SurfaceFormat::NV12:
+    case gfx::SurfaceFormat::NV16:
     case gfx::SurfaceFormat::P010:
     case gfx::SurfaceFormat::P016:
+    case gfx::SurfaceFormat::P210:
     case gfx::SurfaceFormat::YUY2: {
       aInfo->yuv_planes = mPlanes.size();
       auto colorSpace = GetYUVColorSpace();
