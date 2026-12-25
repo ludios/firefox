@@ -27,6 +27,7 @@
 #include "nsIEventTarget.h"
 #include "nsIInputStream.h"
 #include "nsILineInputStream.h"
+#include "nsILoadInfo.h"
 #include "nsIObserverService.h"
 #include "nsIOutputStream.h"
 #include "nsISafeOutputStream.h"
@@ -133,6 +134,10 @@ nsresult CreatePrincipalInfo(nsILineInputStream* aStream,
 
   return NS_OK;
 }
+
+// The registration's address space is stored like an expando, because versions
+// that don't know it can skip those.
+constexpr auto kIPAddressSpaceKey = "ip-address-space"_ns;
 
 MOZ_RUNINIT const IPCNavigationPreloadState
     gDefaultNavigationPreloadState(false, "true"_ns);
@@ -716,6 +721,14 @@ nsresult ServiceWorkerRegistrar::ReadData() {
 
             nsAutoCString value;
             GET_LINE(value);
+
+            if (key == kIPAddressSpaceKey) {
+              uint32_t addressSpace = value.ToUnsignedInteger(&rv);
+              if (NS_SUCCEEDED(rv) && addressSpace <= nsILoadInfo::Public) {
+                entry->mRegistration.ipAddressSpace() = addressSpace;
+              }
+              continue;
+            }
 
             for (const ExpandoHandler& handler : mExpandoHandlers) {
               if (handler.mKey == key) {
@@ -1500,8 +1513,18 @@ nsresult ServiceWorkerRegistrar::WriteData(
     buffer.Append(data.mRegistration.navigationPreloadState().headerValue());
     buffer.Append('\n');
 
-    buffer.AppendInt(static_cast<uint32_t>(data.mExpandos.Length()), 16);
+    const uint32_t addressSpace = data.mRegistration.ipAddressSpace();
+    const uint32_t expandoCount =
+        data.mExpandos.Length() + (addressSpace != nsILoadInfo::Unknown);
+    buffer.AppendInt(expandoCount, 16);
     buffer.Append('\n');
+
+    if (addressSpace != nsILoadInfo::Unknown) {
+      buffer.Append(kIPAddressSpaceKey);
+      buffer.Append('\n');
+      buffer.AppendInt(addressSpace);
+      buffer.Append('\n');
+    }
 
     for (const ExpandoData& expando : data.mExpandos) {
       buffer.Append(expando.mKey);

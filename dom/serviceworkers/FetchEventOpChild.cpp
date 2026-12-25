@@ -519,6 +519,13 @@ nsresult FetchEventOpChild::StartSynthesizedResponse(
   auto castLoadInfo = static_cast<mozilla::net::LoadInfo*>(loadInfo.get());
   castLoadInfo->SynthesizeServiceWorkerTainting(response->GetTainting());
 
+  // A document made from this response has no address of its own, but is as
+  // public as the page that registered the service worker.
+  if (mArgs.common().isNonSubresourceRequest()) {
+    castLoadInfo->SetIpAddressSpace(static_cast<nsILoadInfo::IPAddressSpace>(
+        mRegistration->GetIPAddressSpace()));
+  }
+
   // Get the preferred alternative data type of the outer channel
   nsAutoCString preferredAltDataType(""_ns);
   nsCOMPtr<nsICacheInfoChannel> outerChannel =

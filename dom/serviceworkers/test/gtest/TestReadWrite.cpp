@@ -390,6 +390,7 @@ TEST(ServiceWorkerRegistrar, TestWriteData)
     reg.currentWorkerInstalledTime() = PR_Now();
     reg.currentWorkerActivatedTime() = PR_Now();
     reg.lastUpdateTime() = PR_Now();
+    reg.ipAddressSpace() = nsILoadInfo::Public;
 
     const auto spec = "spec write 0"_ns;
     reg.principal() = mozilla::ipc::ContentPrincipalInfo(
@@ -440,6 +441,8 @@ TEST(ServiceWorkerRegistrar, TestWriteData)
   ASSERT_NE((int64_t)0, data.mRegistration.currentWorkerInstalledTime());
   ASSERT_NE((int64_t)0, data.mRegistration.currentWorkerActivatedTime());
   ASSERT_NE((int64_t)0, data.mRegistration.lastUpdateTime());
+  ASSERT_EQ((uint32_t)nsILoadInfo::Public, data.mRegistration.ipAddressSpace());
+  ASSERT_TRUE(data.mExpandos.IsEmpty());
 }
 
 TEST(ServiceWorkerRegistrar, TestVersion2Migration)

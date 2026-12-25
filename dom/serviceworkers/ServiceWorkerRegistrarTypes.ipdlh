@@ -37,6 +37,9 @@ struct ServiceWorkerRegistrationData
   int64_t lastUpdateTime;
 
   IPCNavigationPreloadState navigationPreloadState;
+
+  // An nsILoadInfo::IPAddressSpace.
+  uint16_t ipAddressSpace;
 };
 
 } // namespace dom

@@ -20,6 +20,7 @@ add_setup(async function () {
       ["network.loopback-network.prompt.testing", true],
       ["network.loopback-network.prompt.testing.allow", false],
       ["dom.disable_open_during_load", false],
+      ["dom.serviceWorkers.testing.enabled", true],
       ["browser.cache.disk.enable", true],
       ["browser.cache.memory.enable", true],
     ],
@@ -273,6 +274,32 @@ add_task(async function test_request_of_a_removed_frame() {
       await status,
       Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
       "The request is blocked"
+    );
+  });
+});
+
+add_task(async function test_document_from_a_service_worker() {
+  await withPublicPage(async browser => {
+    await runInPage(
+      browser,
+      `const registration = await navigator.serviceWorker.register(
+         "lna_document_worker.js", { scope: "lna_document_worker/" });
+       const worker = registration.installing;
+       await new Promise(resolve => {
+         worker.onstatechange = () => worker.state == "activated" && resolve();
+       });`
+    );
+    await BrowserTestUtils.withNewTab(
+      `${LNA_BASE_URL}lna_document_worker/page`,
+      async workerBrowser => {
+        is(workerBrowser.contentTitle, "worker", "The worker made the page");
+        ok(!(await canFetchFromLocalServer(workerBrowser)), "It is blocked");
+      }
+    );
+    await runInPage(
+      browser,
+      `const [registration] = await navigator.serviceWorker.getRegistrations();
+       await registration.unregister();`
     );
   });
 });

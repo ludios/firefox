@@ -213,6 +213,8 @@ nsresult PopulateRegistrationData(
 
   aData.cacheAPIId() = aRegistration->GetCacheAPIId();
 
+  aData.ipAddressSpace() = aRegistration->GetIPAddressSpace();
+
   MOZ_ASSERT(ServiceWorkerRegistrationDataIsValid(aData));
 
   return NS_OK;
@@ -1722,6 +1724,7 @@ void ServiceWorkerManager::LoadRegistration(
   }
 
   registration->SetLastUpdateTime(aRegistration.lastUpdateTime());
+  registration->SetIPAddressSpace(aRegistration.ipAddressSpace());
 
   nsLoadFlags importsLoadFlags = nsIChannel::LOAD_BYPASS_SERVICE_WORKER;
   if (aRegistration.updateViaCache() !=

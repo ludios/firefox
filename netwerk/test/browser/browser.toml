@@ -277,6 +277,7 @@ support-files = [
 support-files = [
   "head_local_network_access.js",
   "lna_document.sjs",
+  "lna_document_worker.js",
 ]
 
 ["browser_test_local_network_access_feature_policy.js"]
