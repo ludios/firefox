@@ -1403,31 +1403,29 @@ parent:
     async FinishShutdown();
 
     /**
-     * Initiates an asynchronous request for permission for the
-     * provided principal.
+     * Asks the parent process to show a permission prompt for a window. The
+     * parent process takes the principals from that window.
      *
      * @param aRequests
      *   The array of permissions to request.
+     * @param aContext
+     *   The window whose document asks.
      * @param aPrincipal
-     *   The principal of the request.
-     * @param aTopLevelPrincipal
-     *   The principal of the top level page the request comes from.
-     * @param tabId
-     *   To identify which tab issues this request.
+     *   The principal of the request. Only used for "storage-access", where a
+     *   document can ask for a site that it embeds.
+     * @param aIsHandlingUserInput
+     *   Whether the user was interacting with the document.
+     * @param aMaybeUnsafePermissionDelegate
+     *   Whether the document has the permission only because an ancestor allows
+     *   it for every origin.
      * @param aIgnoreAllowSitePermission
-     *   If true, ignore SitePermissions that indicate that this request
-     *   should be permitted.
-     *
-     * NOTE: The principal is untrusted in the parent process. Only
-     *       principals that can live in the content process should
-     *       provided.
+     *   Whether to show a prompt even if the site has the permission.
      */
     async PContentPermissionRequest(PermissionRequest[] aRequests,
-                                    [NoTaint="Bug 1501072"] nullable nsIPrincipal aPrincipal,
-                                    [NoTaint="Bug 1501072"] nullable nsIPrincipal aTopLevelPrincipal,
+                                    MaybeDiscardedWindowContext aContext,
+                                    [NoTaint="Only used for storage-access"] nullable nsIPrincipal aPrincipal,
                                     bool aIsHandlingUserInput,
                                     bool aMaybeUnsafePermissionDelegate,
-                                    TabId tabId,
                                     bool aIgnoreAllowSitePermission);
 
     /**

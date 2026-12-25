@@ -11,9 +11,12 @@
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/StaticPrefs_permissions.h"
 #include "mozilla/dom/BrowsingContext.h"
+#include "mozilla/dom/CanonicalBrowsingContext.h"
 #include "mozilla/dom/Document.h"
+#include "mozilla/dom/PermissionsPolicy.h"
 #include "mozilla/dom/PermissionsPolicyUtils.h"
 #include "mozilla/dom/WindowContext.h"
+#include "mozilla/dom/WindowGlobalParent.h"
 #include "mozilla/PermissionManager.h"
 
 using namespace mozilla::dom;
@@ -138,6 +141,43 @@ nsresult PermissionDelegateHandler::GetDelegatePrincipal(
   }
 
   return aRequest->GetPrincipal(aResult);
+}
+
+/* static */
+bool PermissionDelegateHandler::EmbeddersAllowPermission(
+    WindowGlobalParent* aWindow, const nsACString& aType) {
+  const DelegateInfo* info =
+      GetPermissionDelegateInfo(NS_ConvertUTF8toUTF16(aType));
+  if (!info || info->mPolicy != DelegatePolicy::eDelegateUsePermissionsPolicy ||
+      !info->mFeatureName) {
+    return true;
+  }
+
+  nsDependentString feature(info->mFeatureName);
+  if (!PermissionsPolicyUtils::IsSupportedFeature(feature)) {
+    return true;
+  }
+
+  RefPtr<WindowGlobalParent> window = aWindow;
+  while (RefPtr<WindowGlobalParent> embedder =
+             window->GetParentWindowContext()) {
+    const auto& container =
+        window->BrowsingContext()->GetContainerPermissionsPolicy();
+    if (container &&
+        embedder->GetContentParent() != aWindow->GetContentParent()) {
+      if (!container->mSelfOrigin) {
+        return false;
+      }
+      auto policy = MakeRefPtr<PermissionsPolicy>(nullptr);
+      policy->SetDefaultOrigin(window->DocumentPrincipal());
+      policy->InheritPolicy(*container);
+      if (!policy->AllowsFeature(feature, Optional<nsAString>())) {
+        return false;
+      }
+    }
+    window = embedder;
+  }
+  return true;
 }
 
 bool PermissionDelegateHandler::Initialize() {

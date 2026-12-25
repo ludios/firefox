@@ -303,6 +303,7 @@
 #  include "gfxAndroidPlatform.h"
 #endif
 
+#include "mozilla/PermissionDelegateHandler.h"
 #include "mozilla/PermissionManager.h"
 
 #ifdef MOZ_WIDGET_ANDROID
@@ -5325,37 +5326,59 @@ bool ContentParent::DeallocPWebrtcGlobalParent(PWebrtcGlobalParent* aActor) {
 
 already_AddRefed<PContentPermissionRequestParent>
 ContentParent::AllocPContentPermissionRequestParent(
-    const nsTArray<PermissionRequest>& aRequests, nsIPrincipal* aPrincipal,
-    nsIPrincipal* aTopLevelPrincipal, const bool& aIsHandlingUserInput,
-    const bool& aMaybeUnsafePermissionDelegate, const TabId& aTabId,
+    const nsTArray<PermissionRequest>& aRequests,
+    const MaybeDiscarded<WindowContext>& aContext, nsIPrincipal* aPrincipal,
+    const bool& aIsHandlingUserInput,
+    const bool& aMaybeUnsafePermissionDelegate,
     const bool& aIgnoreAllowSitePermission) {
-  RefPtr<BrowserParent> tp;
-  ContentProcessManager* cpm = ContentProcessManager::GetSingleton();
-  if (cpm) {
-    tp =
-        cpm->GetTopLevelBrowserParentByProcessAndTabId(this->ChildID(), aTabId);
-  }
-  if (!tp) {
-    return nullptr;
+  RefPtr<Element> element;
+  nsCOMPtr<nsIPrincipal> principal;
+  nsCOMPtr<nsIPrincipal> topPrincipal;
+  TabId tabId{};
+
+  RefPtr<WindowGlobalParent> window =
+      aContext.IsNullOrDiscarded() ? nullptr : aContext.get_canonical();
+  if (window && window->GetContentParent() == this &&
+      window->IsCurrentGlobal() && aRequests.Length() == 1 &&
+      PermissionDelegateHandler::EmbeddersAllowPermission(
+          window, aRequests[0].type())) {
+    tabId = window->GetBrowserParent()->GetTabId();
+    RefPtr<BrowserParent> topBrowser =
+        ContentProcessManager::GetSingleton()
+            ->GetTopLevelBrowserParentByProcessAndTabId(ChildID(), tabId);
+    element = topBrowser ? topBrowser->GetOwnerElement() : nullptr;
+    principal = window->DocumentPrincipal();
+    topPrincipal = window->TopWindowContext()->DocumentPrincipal();
+
+    // requestStorageAccessForOrigin() asks for a site that the page embeds.
+    bool isThirdParty = true;
+    if (aPrincipal && aRequests[0].type().EqualsLiteral("storage-access") &&
+        NS_SUCCEEDED(
+            principal->IsThirdPartyPrincipal(topPrincipal, &isThirdParty)) &&
+        !isThirdParty) {
+      principal = aPrincipal;
+    }
   }
 
-  nsCOMPtr<nsIPrincipal> topPrincipal = aTopLevelPrincipal;
-  if (!topPrincipal) {
-    topPrincipal = tp->GetContentPrincipal();
-  }
   return nsContentPermissionUtils::CreateContentPermissionRequestParent(
-      tp->GetOwnerElement(), aPrincipal, topPrincipal, aIsHandlingUserInput,
-      aMaybeUnsafePermissionDelegate, aTabId, aIgnoreAllowSitePermission);
+      element, principal, topPrincipal, aIsHandlingUserInput,
+      aMaybeUnsafePermissionDelegate, tabId, aIgnoreAllowSitePermission);
 }
 
 mozilla::ipc::IPCResult ContentParent::RecvPContentPermissionRequestConstructor(
     PContentPermissionRequestParent* aActor,
-    nsTArray<PermissionRequest>&& aRequests, nsIPrincipal* aPrincipal,
-    nsIPrincipal* aTopLevelPrincipal, const bool& aIsHandlingUserInput,
-    const bool& aMaybeUnsafePermissionDelegate, const TabId& tabId,
+    nsTArray<PermissionRequest>&& aRequests,
+    const MaybeDiscarded<WindowContext>& aContext, nsIPrincipal* aPrincipal,
+    const bool& aIsHandlingUserInput,
+    const bool& aMaybeUnsafePermissionDelegate,
     const bool& aIgnoreAllowSitePermission) {
-  mozilla::ipc::ActorCast<ContentPermissionRequestParent>(aActor)->Init(
-      std::move(aRequests));
+  auto* actor = mozilla::ipc::ActorCast<ContentPermissionRequestParent>(aActor);
+  if (!actor->mElement) {
+    // The window is gone, or it may not ask for this.
+    (void)actor->SendNotifyResult(false, {});
+    return IPC_OK();
+  }
+  actor->Init(std::move(aRequests));
   return IPC_OK();
 }
 

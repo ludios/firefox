@@ -38,6 +38,7 @@ namespace mozilla {
 namespace dom {
 class Document;
 class WindowContext;
+class WindowGlobalParent;
 }  // namespace dom
 
 class PermissionDelegateHandler final : public nsIPermissionDelegateHandler {
@@ -154,6 +155,14 @@ class PermissionDelegateHandler final : public nsIPermissionDelegateHandler {
   static nsresult GetDelegatePrincipal(const nsACString& aType,
                                        nsIContentPermissionRequest* aRequest,
                                        nsIPrincipal** aResult);
+
+  /**
+   * Whether the documents that embed aWindow delegate the permission aType to
+   * it. Only the parent process can ask this. Embedders in the process of
+   * aWindow are left out, because their answer is worth as much as the request.
+   */
+  static bool EmbeddersAllowPermission(dom::WindowGlobalParent* aWindow,
+                                       const nsACString& aType);
 
   /**
    * Populate all delegated permissions to the WindowContext of the associated

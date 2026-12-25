@@ -245,10 +245,6 @@ nsresult nsContentPermissionUtils::AskPermission(
     rv = aRequest->GetPrincipal(getter_AddRefs(principal));
     NS_ENSURE_SUCCESS(rv, rv);
 
-    nsCOMPtr<nsIPrincipal> topLevelPrincipal;
-    rv = aRequest->GetTopLevelPrincipal(getter_AddRefs(topLevelPrincipal));
-    NS_ENSURE_SUCCESS(rv, rv);
-
     bool hasValidTransientUserGestureActivation;
     rv = aRequest->GetHasValidTransientUserGestureActivation(
         &hasValidTransientUserGestureActivation);
@@ -265,10 +261,9 @@ nsresult nsContentPermissionUtils::AskPermission(
 
     ContentPermissionRequestChildMap().InsertOrUpdate(req, child->GetTabId());
     if (!ContentChild::GetSingleton()->SendPContentPermissionRequestConstructor(
-            req, permArray, principal, topLevelPrincipal,
+            req, permArray, aWindow->GetWindowContext(), principal,
             hasValidTransientUserGestureActivation,
-            isRequestDelegatedToUnsafeThirdParty, child->GetTabId(),
-            ignoreAllowSitePermission)) {
+            isRequestDelegatedToUnsafeThirdParty, ignoreAllowSitePermission)) {
       return NS_ERROR_FAILURE;
     }
 

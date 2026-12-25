@@ -559,16 +559,18 @@ class ContentParent final : public PContentParent,
 
   already_AddRefed<PContentPermissionRequestParent>
   AllocPContentPermissionRequestParent(
-      const nsTArray<PermissionRequest>& aRequests, nsIPrincipal* aPrincipal,
-      nsIPrincipal* aTopLevelPrincipal, const bool& aIsHandlingUserInput,
-      const bool& aMaybeUnsafePermissionDelegate, const TabId& aTabId,
+      const nsTArray<PermissionRequest>& aRequests,
+      const MaybeDiscarded<WindowContext>& aContext, nsIPrincipal* aPrincipal,
+      const bool& aIsHandlingUserInput,
+      const bool& aMaybeUnsafePermissionDelegate,
       const bool& aIgnoreAllowSitePermission);
 
   mozilla::ipc::IPCResult RecvPContentPermissionRequestConstructor(
       PContentPermissionRequestParent* aActor,
-      nsTArray<PermissionRequest>&& aRequests, nsIPrincipal* aPrincipal,
-      nsIPrincipal* aTopLevelPrincipal, const bool& aIsHandlingUserInput,
-      const bool& aMaybeUnsafePermissionDelegate, const TabId& tabId,
+      nsTArray<PermissionRequest>&& aRequests,
+      const MaybeDiscarded<WindowContext>& aContext, nsIPrincipal* aPrincipal,
+      const bool& aIsHandlingUserInput,
+      const bool& aMaybeUnsafePermissionDelegate,
       const bool& aIgnoreAllowSitePermission) override;
 
   void ForkNewProcess(bool aBlocking);
