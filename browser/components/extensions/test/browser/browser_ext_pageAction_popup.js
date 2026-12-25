@@ -265,6 +265,49 @@ add_task(async function testPageActionPopup() {
   BrowserTestUtils.removeTab(tab);
 });
 
+add_task(async function test_openPopup_without_private_browsing_access() {
+  let extension = ExtensionTestUtils.loadExtension({
+    manifest: {
+      page_action: {
+        default_popup: "popup.html",
+        show_matches: ["https://example.com/*"],
+      },
+    },
+    background() {
+      browser.test.onMessage.addListener(() => {
+        browser.test.withHandlingUserInput(() => {
+          browser.pageAction.openPopup();
+        });
+      });
+      browser.test.sendMessage("ready");
+    },
+    files: {
+      "popup.html": `<!DOCTYPE html><meta charset="utf-8">popup`,
+    },
+  });
+  await extension.startup();
+  await extension.awaitMessage("ready");
+
+  await BrowserTestUtils.withNewTab("https://example.com/", async () => {
+    let privateWindow = await BrowserTestUtils.openNewBrowserWindow({
+      private: true,
+    });
+    await BrowserTestUtils.openNewForegroundTab(
+      privateWindow.gBrowser,
+      "https://example.com/"
+    );
+
+    let panelShown = awaitExtensionPanel(extension);
+    extension.sendMessage("open");
+    await panelShown;
+    ok(getPageActionPopup(extension), "The popup is in the accessible window");
+
+    await BrowserTestUtils.closeWindow(privateWindow);
+    await closePageAction(extension);
+  });
+  await extension.unload();
+});
+
 add_task(async function testPageActionSecurity() {
   const URL = "chrome://browser/content/browser.xhtml";
 

@@ -404,7 +404,10 @@ this.pageAction = class extends ExtensionAPIPersistent {
         }).api(),
 
         openPopup: () => {
-          let window = windowTracker.topWindow;
+          let window = windowTracker.getTopWindow(context);
+          if (!window) {
+            throw new ExtensionError("No accessible window");
+          }
           action.throwIfOpenPopupIsBlockedByAnyAction(window);
           this.triggerAction(window);
         },
