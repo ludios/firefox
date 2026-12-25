@@ -9,6 +9,7 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/gfx/2D.h"
 #include "mozilla/gfx/DrawTargetWebgl.h"
+#include "mozilla/gfx/Filters.h"
 #include "mozilla/gfx/gfxVars.h"
 
 namespace mozilla {
@@ -75,6 +76,22 @@ TEST_F(DrawTargetWebglTester, SourceWithTwoBytesPerPixel) {
   mDT->DrawSurface(source, rect, rect);
 
   EXPECT_EQ(CountPixelsOtherThan(0xff00ff00), 0u);
+}
+
+TEST_F(DrawTargetWebglTester, FilterGraphHasNoCycles) {
+  RefPtr<FilterNode> first = mDT->CreateFilter(FilterType::COMPOSITE);
+  RefPtr<FilterNode> second = mDT->CreateFilter(FilterType::COMPOSITE);
+  ASSERT_TRUE(first);
+  ASSERT_TRUE(second);
+  second->SetInput(IN_COMPOSITE_IN_START, first);
+  first->SetInput(IN_COMPOSITE_IN_START, second);
+  first->SetInput(IN_COMPOSITE_IN_START, first);
+
+  // This walks through all inputs recursively. Debug builds assert that no
+  // input is missing.
+#ifndef DEBUG
+  mDT->DrawFilter(second, Rect(0, 0, 64, 64), Point());
+#endif
 }
 
 }  // namespace mozilla

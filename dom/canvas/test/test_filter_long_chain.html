@@ -1,0 +1,42 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Very long filter chains don't overflow the stack</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" href="/tests/SimpleTest/test.css">
+</head>
+<body>
+<script>
+SimpleTest.waitForExplicitFinish();
+
+function draw(length, accelerated) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d", { willReadFrequently: !accelerated });
+  ctx.fillStyle = "lime";
+  ctx.filter = "invert(1) ".repeat(length);
+  ctx.fillRect(0, 0, 256, 256);
+  return [...ctx.getImageData(128, 128, 1, 1).data].join();
+}
+
+async function runTest() {
+  await SpecialPowers.pushPrefEnv({ set: [
+    ["gfx.canvas.accelerated", true],
+    ["gfx.canvas.accelerated.force-enabled", true],
+  ] });
+  for (const accelerated of [false, true]) {
+    is(draw(20, accelerated), "0,255,0,255", "a chain that can be drawn");
+    draw(20000, accelerated);
+    is(draw(20, accelerated), "0,255,0,255", "drawing still works");
+  }
+  SimpleTest.finish();
+}
+
+runTest().catch(error => {
+  ok(false, `Unexpected exception: ${error}`);
+  SimpleTest.finish();
+});
+</script>
+</body>
+</html>

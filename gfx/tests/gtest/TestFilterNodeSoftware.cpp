@@ -10,6 +10,8 @@
 #include "2D.h"
 #include "FilterNodeSoftware.h"
 #include "gtest/gtest.h"
+#include "mozilla/SyncRunnable.h"
+#include "nsThreadUtils.h"
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -53,6 +55,15 @@ class TileTestNode final : public FilterNodeTileSoftware {
   using FilterNodeTileSoftware::Render;
 };
 
+class CompositeTestNode final : public FilterNodeCompositeSoftware {
+ public:
+  MOZ_DECLARE_REFCOUNTED_VIRTUAL_TYPENAME(CompositeTestNode, override)
+  using FilterNodeCompositeSoftware::InputIndex;
+  using FilterNodeCompositeSoftware::kMaxDepth;
+  using FilterNodeCompositeSoftware::mInputFilters;
+  using FilterNodeCompositeSoftware::NumberOfSetInputs;
+};
+
 }  // namespace
 
 TEST(Moz2D, TileAcrossCoordinateLimits)
@@ -80,5 +91,88 @@ TEST(Moz2D, TileAcrossCoordinateLimits)
     for (int32_t x = 0; x < 4; ++x) {
       EXPECT_EQ(map.GetData()[y * map.GetStride() + x], 0x7f);
     }
+  }
+}
+
+TEST(Moz2D, FilterGraphHasNoCycles)
+{
+  RefPtr<CompositeTestNode> first = MakeRefPtr<CompositeTestNode>();
+  RefPtr<CompositeTestNode> second = MakeRefPtr<CompositeTestNode>();
+
+  first->SetInput(IN_COMPOSITE_IN_START, first.get());
+  EXPECT_FALSE(first->mInputFilters[0]);
+  second->SetInput(IN_COMPOSITE_IN_START, first.get());
+  EXPECT_EQ(second->mInputFilters[0], first);
+  first->SetInput(IN_COMPOSITE_IN_START, second.get());
+  EXPECT_FALSE(first->mInputFilters[0]);
+
+  // This goes through all filters that depend on this one.
+  first->SetAttribute(ATT_COMPOSITE_OPERATOR,
+                      uint32_t(COMPOSITE_OPERATOR_OVER));
+}
+
+TEST(Moz2D, DeepestFilterChainFitsOnTheStack)
+{
+  RefPtr<DataSourceSurface> surface = Factory::CreateDataSourceSurface(
+      IntSize(4, 4), SurfaceFormat::B8G8R8A8, true);
+  ASSERT_TRUE(surface);
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
+  ASSERT_TRUE(dt);
+
+  // This is the kind of filter that needs the most stack.
+  const auto createNode = [] {
+    RefPtr<FilterNode> node =
+        FilterNodeSoftware::Create(FilterType::TABLE_TRANSFER);
+    const Float invert[] = {1.0f, 0.0f};
+    node->SetAttribute(ATT_TABLE_TRANSFER_DISABLE_R, false);
+    node->SetAttribute(ATT_TABLE_TRANSFER_TABLE_R, invert, 2);
+    const Float opaque[] = {1.0f, 1.0f};
+    node->SetAttribute(ATT_TABLE_TRANSFER_DISABLE_A, false);
+    node->SetAttribute(ATT_TABLE_TRANSFER_TABLE_A, opaque, 2);
+    return node;
+  };
+  RefPtr<FilterNode> last = createNode();
+  last->SetInput(IN_TABLE_TRANSFER_IN, surface.get());
+  for (uint32_t i = 0; i < CompositeTestNode::kMaxDepth; i++) {
+    RefPtr<FilterNode> node = createNode();
+    node->SetInput(IN_TABLE_TRANSFER_IN, last.get());
+    last = std::move(node);
+  }
+  RefPtr<CompositeTestNode> tooDeep = MakeRefPtr<CompositeTestNode>();
+  tooDeep->SetInput(IN_COMPOSITE_IN_START, last.get());
+  EXPECT_FALSE(tooDeep->mInputFilters[0]);
+
+  // The threads that rasterize blob images have the smallest stack.
+  nsCOMPtr<nsIThread> thread;
+  ASSERT_EQ(NS_NewNamedThread("FilterStack", getter_AddRefs(thread), nullptr,
+                              {.stackSize = 2 * 1024 * 1024}),
+            NS_OK);
+  SyncRunnable::DispatchToThread(
+      thread, NS_NewRunnableFunction("DeepestFilterChainFitsOnTheStack", [&] {
+        dt->DrawFilter(last, Rect(0, 0, 4, 4), Point());
+      }));
+  thread->Shutdown();
+
+  RefPtr<SourceSurface> snapshot = dt->Snapshot();
+  RefPtr<DataSourceSurface> data = snapshot->GetDataSurface();
+  DataSourceSurface::ScopedMap map(data, DataSourceSurface::READ);
+  ASSERT_TRUE(map.IsMapped());
+  EXPECT_EQ(*reinterpret_cast<const uint32_t*>(map.GetData()), 0xffff0000);
+}
+
+TEST(Moz2D, CompositeInputsAreSetInOrder)
+{
+  RefPtr<DataSourceSurface> surface =
+      Factory::CreateDataSourceSurface(IntSize(1, 1), SurfaceFormat::B8G8R8A8);
+  ASSERT_TRUE(surface);
+  RefPtr<CompositeTestNode> node = MakeRefPtr<CompositeTestNode>();
+
+  for (uint32_t i = 0; i < 3; i++) {
+    EXPECT_EQ(node->InputIndex(IN_COMPOSITE_IN_START + i), int32_t(i));
+    EXPECT_EQ(node->InputIndex(IN_COMPOSITE_IN_START + i + 1), -1);
+    EXPECT_EQ(node->InputIndex(0x7fffffff), -1);
+    node->SetInput(IN_COMPOSITE_IN_START + i, surface.get());
+    EXPECT_EQ(node->NumberOfSetInputs(), i + 1);
   }
 }

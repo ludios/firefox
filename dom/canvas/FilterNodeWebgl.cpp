@@ -122,6 +122,11 @@ void FilterNodeWebgl::SetInput(uint32_t aIndex, FilterNode* aFilter) {
   }
 
   auto* webglFilter = static_cast<FilterNodeWebgl*>(aFilter);
+  if (webglFilter && mSoftwareFilter && webglFilter->mSoftwareFilter &&
+      !mSoftwareFilter->AcceptsInput(webglFilter->mSoftwareFilter)) {
+    gfxWarning() << "Refusing filter input " << inputIndex;
+    webglFilter = nullptr;
+  }
   mInputFilters[inputIndex] = webglFilter;
   mInputSurfaces[inputIndex] = nullptr;
   if (mSoftwareFilter) {

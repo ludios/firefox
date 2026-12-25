@@ -926,6 +926,11 @@ void FilterNodeSoftware::SetInput(uint32_t aIndex, SourceSurface* aSurface) {
   SetInput(aIndex, aSurface, nullptr);
 }
 
+bool FilterNodeSoftware::AcceptsInput(const FilterNodeSoftware* aFilter) const {
+  return aFilter != this && mInvalidationListeners.empty() &&
+         aFilter->mDepth < kMaxDepth;
+}
+
 void FilterNodeSoftware::SetInput(uint32_t aInputEnumIndex,
                                   SourceSurface* aSurface,
                                   FilterNodeSoftware* aFilter) {
@@ -933,6 +938,10 @@ void FilterNodeSoftware::SetInput(uint32_t aInputEnumIndex,
   if (inputIndex < 0) {
     gfxDevCrash(LogReason::FilterInputSet) << "Invalid set " << inputIndex;
     return;
+  }
+  if (aFilter && !AcceptsInput(aFilter)) {
+    gfxWarning() << "Refusing filter input " << inputIndex;
+    aFilter = nullptr;
   }
   if ((uint32_t)inputIndex >= NumberOfSetInputs()) {
     mInputSurfaces.resize(inputIndex + 1);
@@ -944,6 +953,7 @@ void FilterNodeSoftware::SetInput(uint32_t aInputEnumIndex,
   }
   if (aFilter) {
     aFilter->AddInvalidationListener(this);
+    mDepth = std::max(mDepth, aFilter->mDepth + 1);
   }
   mInputFilters[inputIndex] = aFilter;
   if (!aSurface && !aFilter && (size_t)inputIndex == NumberOfSetInputs()) {
@@ -2912,7 +2922,9 @@ FilterNodeCompositeSoftware::FilterNodeCompositeSoftware()
     : mOperator(COMPOSITE_OPERATOR_OVER) {}
 
 int32_t FilterNodeCompositeSoftware::InputIndex(uint32_t aInputEnumIndex) {
-  return aInputEnumIndex - IN_COMPOSITE_IN_START;
+  // The number of inputs isn't limited, but they have to be set in order.
+  uint32_t index = aInputEnumIndex - IN_COMPOSITE_IN_START;
+  return index <= NumberOfSetInputs() ? int32_t(index) : -1;
 }
 
 void FilterNodeCompositeSoftware::SetAttribute(uint32_t aIndex,

@@ -68,6 +68,13 @@ class FilterNodeSoftware : public FilterNode,
    */
   virtual int32_t InputIndex(uint32_t aInputEnumIndex) { return -1; }
 
+  /**
+   * Returns whether aFilter can become an input of this filter. A filter that
+   * is an input itself doesn't accept any, so that there can't be cycles. The
+   * depth is limited because filters are evaluated recursively.
+   */
+  bool AcceptsInput(const FilterNodeSoftware* aFilter) const;
+
  protected:
   // The following methods are intended to be overriden by subclasses.
 
@@ -193,6 +200,14 @@ class FilterNodeSoftware : public FilterNode,
    */
   std::vector<RefPtr<SourceSurface> > mInputSurfaces;
   std::vector<RefPtr<FilterNodeSoftware> > mInputFilters;
+
+  /**
+   * The length of the longest chain of filters that ends in this one, not
+   * counting this one. Inputs that were replaced still count.
+   */
+  uint32_t mDepth = 0;
+  // Each filter needs up to 2.2 KB of stack, and there are threads with 2 MB.
+  static constexpr uint32_t kMaxDepth = 500;
 
   /**
    * Weak pointers to our invalidation listeners, i.e. to those filters who
