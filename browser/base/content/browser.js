@@ -1977,6 +1977,22 @@ var XULBrowserWindow = {
     delete this.reloadCommand;
     return (this.reloadCommand = document.getElementById("Browser:Reload"));
   },
+  // These are live lists because a selector query on each tab switch would visit
+  // every element of every tab.
+  get _tabSpecificElements() {
+    delete this._tabSpecificElements;
+    return (this._tabSpecificElements = document.getElementsByAttribute(
+      "tabspecific",
+      "true"
+    ));
+  },
+  get _locationSpecificElements() {
+    delete this._locationSpecificElements;
+    return (this._locationSpecificElements = document.getElementsByAttribute(
+      "locationspecific",
+      "true"
+    ));
+  },
   get _elementsForTextBasedTypes() {
     delete this._elementsForTextBasedTypes;
     return (this._elementsForTextBasedTypes = [
@@ -2339,10 +2355,10 @@ var XULBrowserWindow = {
       AIWindow.updateImmersiveView(gBrowser.currentURI, window);
     }
 
-    let closeOpenPanels = selector => {
-      for (let panel of document.querySelectorAll(selector)) {
-        if (panel.state != "closed") {
-          panel.hidePopup();
+    let closeOpenPanels = elements => {
+      for (let element of Array.from(elements)) {
+        if (XULPopupElement.isInstance(element) && element.state != "closed") {
+          element.hidePopup();
         }
       }
     };
@@ -2350,12 +2366,12 @@ var XULBrowserWindow = {
     // If the location is changed due to switching tabs,
     // ensure we close any open tabspecific popups.
     if (aIsSimulated) {
-      closeOpenPanels(":is(panel, menupopup)[tabspecific='true']");
+      closeOpenPanels(this._tabSpecificElements);
     }
 
     // Ensure we close any remaining open locationspecific panels
     if (!isSameDocument) {
-      closeOpenPanels(":is(panel, menupopup)[locationspecific='true']");
+      closeOpenPanels(this._locationSpecificElements);
     }
 
     this._updateElementsForContentType();
