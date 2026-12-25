@@ -9537,9 +9537,6 @@ export class Tabbrowser {
    * @typedef {object} TabMoveState
    * @property {number} tabIndex
    *   The tab's position within the `tabs` array.
-   * @property {number} [elementIndex]
-   *   Its position within the `MozTabbrowserTabs::dragAndDropElements` array,
-   *   for a visible tab.
    * @property {string} [tabGroupId]
    *   ID of the tab group the tab is in, if any.
    * @property {number} [splitViewId]
@@ -9558,9 +9555,6 @@ export class Tabbrowser {
     let state = {
       tabIndex: tab.index,
     };
-    if (tab.visible) {
-      state.elementIndex = tab.elementIndex;
-    }
     if (tab.group) {
       state.tabGroupId = tab.group.id;
     }

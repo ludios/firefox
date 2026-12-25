@@ -71,12 +71,16 @@ export class MozTabSplitViewWrapper extends MozXULElement {
    */
   #firstPanelInitialWidthPercent = null;
 
-  constructor() {
-    super();
+  /** @type {number} */
+  #elementIndex;
+  get elementIndex() {
+    // Make sure the index is up to date.
+    this.container.dragAndDropElements;
+    return this.#elementIndex;
+  }
 
-    // Assigned by the tab strip.
-    /** @type {number} */
-    this.elementIndex;
+  set elementIndex(index) {
+    this.#elementIndex = index;
   }
 
   /**
