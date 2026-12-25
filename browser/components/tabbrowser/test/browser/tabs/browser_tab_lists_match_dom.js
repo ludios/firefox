@@ -221,6 +221,9 @@ const CHANGES = {
     let method = pick(["moveTabBefore", "moveTabAfter"]);
     tabbrowser[method](tab, pick(tabbrowser.tabs));
   },
+  moveSelected() {
+    tabbrowser[pick(["moveTabForward", "moveTabBackward"])]();
+  },
   moveSeveral() {
     let { tabs } = tabbrowser;
     let first = random(tabs.length);

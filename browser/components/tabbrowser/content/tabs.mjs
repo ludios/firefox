@@ -1290,9 +1290,43 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
     }
   }
 
-  _invalidateCachedTabs() {
-    this.#allTabs = null;
+  /**
+   * To be called after the tabs in the DOM have changed.
+   *
+   * @param {MozTabbrowserTab} [tab]
+   *   The tab that was moved or removed, if that was the only change. The list
+   *   of all tabs is then corrected, which is much faster with thousands of
+   *   tabs than reading it from the DOM again.
+   */
+  _invalidateCachedTabs(tab) {
+    this.#allTabs = tab ? this.#correctAllTabs(tab) : null;
     this._invalidateCachedVisibleTabs();
+  }
+
+  /**
+   * @param {MozTabbrowserTab} tab
+   *   The only tab that isn't where `#allTabs` has it.
+   * @returns {MozTabbrowserTab[]|null}
+   *   A new list, because callers can still use the old one, or null if the
+   *   list has to be read from the DOM.
+   */
+  #correctAllTabs(tab) {
+    let index = this.#allTabs?.indexOf(tab) ?? -1;
+    if (index < 0) {
+      return null;
+    }
+    let tabs = this.#allTabs.toSpliced(index, 1);
+    if (!tab.isConnected) {
+      return tabs;
+    }
+    let indexOf = element =>
+      tabs.indexOf(/** @type {MozTabbrowserTab} */ (element));
+    let previousIndex = indexOf(tab.previousElementSibling);
+    if (previousIndex >= 0) {
+      return tabs.toSpliced(previousIndex + 1, 0, tab);
+    }
+    let nextIndex = indexOf(tab.nextElementSibling);
+    return nextIndex < 0 ? null : tabs.toSpliced(nextIndex, 0, tab);
   }
 
   _invalidateCachedVisibleTabs() {

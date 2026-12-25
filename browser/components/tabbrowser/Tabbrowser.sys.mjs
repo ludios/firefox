@@ -4766,6 +4766,7 @@ export class Tabbrowser {
       console.error("Failed to create tab");
       console.error(e);
       t?.remove();
+      this.tabContainer._invalidateCachedTabs();
       if (t?.linkedBrowser) {
         Tabbrowser.#tabFilters.delete(t);
         Tabbrowser.#tabListeners.delete(t);
@@ -7775,7 +7776,7 @@ export class Tabbrowser {
 
     aTab.closing = true;
     this._removingTabs.add(aTab);
-    this.tabContainer._invalidateCachedTabs();
+    this.tabContainer._invalidateCachedVisibleTabs();
 
     // Invalidate hovered tab state tracking for this closing tab. The pointer
     // stays put while the tab goes away, so hand the hover over to the tab
@@ -7956,11 +7957,12 @@ export class Tabbrowser {
 
     // Remove the tab ...
     aTab.remove();
-    this.tabContainer._invalidateCachedTabs();
+    this.tabContainer._invalidateCachedTabs(aTab);
 
     // ... and fix up the _index properties immediately.
-    for (let i = aTab.index; i < this.tabs.length; i++) {
-      this.tabs[i]._index = i;
+    let remainingTabs = this.tabs;
+    for (let i = aTab.index; i < remainingTabs.length; i++) {
+      remainingTabs[i]._index = i;
     }
 
     if (!this.#windowIsClosing) {
@@ -9708,7 +9710,9 @@ export class Tabbrowser {
 
     // Clear tabs cache after moving nodes because the order of tabs may have
     // changed.
-    this.tabContainer._invalidateCachedTabs();
+    this.tabContainer._invalidateCachedTabs(
+      tabs.length == 1 && !tabs[0].splitview ? tabs[0] : undefined
+    );
     this.#lastRelatedTabMap = new WeakMap();
     this.#updateTabsAfterInsert();
 
@@ -9877,6 +9881,7 @@ export class Tabbrowser {
       // selectedTab is the last tab and is grouped.
       // remove it from its group.
       selectedTab.group.after(selectedTabOrSplitview);
+      this.tabContainer._invalidateCachedTabs();
     }
   }
 
@@ -9926,6 +9931,7 @@ export class Tabbrowser {
       // selectedTab is the first tab and is grouped.
       // remove it from its group.
       selectedTab.group.before(selectedTabOrSplitview);
+      this.tabContainer._invalidateCachedTabs();
     }
   }
 
