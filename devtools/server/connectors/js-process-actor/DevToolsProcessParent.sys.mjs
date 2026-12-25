@@ -28,6 +28,12 @@ loader.lazyRequireGetter(
   "devtools/shared/transport/js-window-actor-transport",
   true
 );
+loader.lazyRequireGetter(
+  lazy,
+  ["assertFormActorIDs", "assertJSON"],
+  "devtools/server/connectors/content-checks",
+  true
+);
 
 export class DevToolsProcessParent extends JSProcessActorParent {
   constructor() {
@@ -157,16 +163,7 @@ export class DevToolsProcessParent extends JSProcessActorParent {
     }
     this.#assertTargetActorForm(targetActorForm, watcher.sessionContext);
 
-    for (const name in targetActorForm) {
-      if (name === "actor" || name.endsWith("Actor")) {
-        const actorID = targetActorForm[name];
-        if (!actorID.startsWith(expectedPrefix)) {
-          throw new Error(
-            `Unexpected actor ID on target. ${name}=${actorID} prefix:${expectedPrefix}`
-          );
-        }
-      }
-    }
+    lazy.assertFormActorIDs(targetActorForm, expectedPrefix);
 
     const connection = watcher.conn;
 
@@ -558,7 +555,7 @@ export class DevToolsProcessParent extends JSProcessActorParent {
    */
   receiveMessage(message) {
     // Assert all incoming objects, but this can be later refined via bug 1456526.
-    assertJSON(message.data);
+    lazy.assertJSON(message.data);
     switch (message.name) {
       case "DevToolsProcessChild:targetAvailable":
         return this.#onTargetAvailable(message.data);
@@ -588,47 +585,6 @@ export class DevToolsProcessParent extends JSProcessActorParent {
    */
   didDestroy() {
     this.#destroy();
-  }
-}
-
-/**
- * Check that all incoming values from the content processes are JSON-like.
- *
- * @param {any} obj
- * @param {object} global
- *        Self defined argument to be used recursively.
- *        Helps compute the packet's global only once.
- *        We have to care about the packet's global in the context of the browser toolbox
- *        where "Object" in the current scope, may not be the same as packet's one.
- */
-function assertJSON(obj, global = Cu.getGlobalForObject(obj)) {
-  const type = typeof obj;
-  // All these types are fine, no matter what the actual value
-  if (
-    type === "string" ||
-    type === "boolean" ||
-    type === "number" ||
-    type === "undefined"
-  ) {
-    return;
-  }
-
-  // Reject all other types: bigint, function, symbol
-  if (type !== "object") {
-    throw new Error("Invalid object type: " + type);
-  }
-
-  if (obj === null) {
-    return;
-  }
-
-  const proto = Object.getPrototypeOf(obj);
-  if (proto !== global.Object.prototype && proto !== global.Array.prototype) {
-    throw new Error("Invalid object with non object proto: " + proto);
-  }
-
-  for (const name in obj) {
-    assertJSON(obj[name], global);
   }
 }
 

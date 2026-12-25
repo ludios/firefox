@@ -174,6 +174,8 @@ run-if = [
 
 ["test_connection_closes_all_pools.js"]
 
+["test_connectors_actor_ids.js"]
+
 ["test_console_eval-01.js"]
 
 ["test_console_eval-02.js"]

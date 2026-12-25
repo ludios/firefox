@@ -6,6 +6,10 @@
 
 var DevToolsUtils = require("devtools/shared/DevToolsUtils");
 var { dumpn } = DevToolsUtils;
+var {
+  assertFormActorIDs,
+  assertJSON,
+} = require("resource://devtools/server/connectors/content-checks.js");
 
 loader.lazyRequireGetter(
   this,
@@ -68,6 +72,8 @@ function connectToFrame(connection, frame, onDestroy) {
       if (msg.json.prefix != prefix) {
         return;
       }
+      assertJSON(msg.json);
+      assertFormActorIDs(msg.json.actor, connPrefix);
       mm.removeMessageListener("debug:actor", onActorCreated);
 
       // Pipe Debugger message from/to parent/child via the message manager
@@ -75,7 +81,10 @@ function connectToFrame(connection, frame, onDestroy) {
       childTransport.hooks = {
         // Pipe all the messages from content process actors back to the client
         // through the parent process connection.
-        onPacket: connection.send.bind(connection),
+        onPacket: packet => {
+          assertJSON(packet);
+          connection.sendForwarded(prefix, packet);
+        },
       };
       childTransport.ready();
 

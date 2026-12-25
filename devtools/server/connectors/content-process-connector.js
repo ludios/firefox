@@ -9,6 +9,10 @@ var { dumpn } = DevToolsUtils;
 var {
   createContentProcessSessionContext,
 } = require("resource://devtools/server/actors/watcher/session-context.js");
+var {
+  assertFormActorIDs,
+  assertJSON,
+} = require("resource://devtools/server/connectors/content-checks.js");
 
 loader.lazyRequireGetter(
   this,
@@ -38,17 +42,21 @@ function connectToContentProcess(connection, mm, onDestroy) {
     mm.addMessageListener(
       "debug:content-process-actor",
       function listener(msg) {
-        // Ignore actors being created by a Watcher actor,
-        // they will be handled by devtools/server/watcher/target-helpers/process.js
-        if (msg.watcherActorID) {
+        // Ignore actors created for other connections.
+        if (msg.json.prefix != prefix) {
           return;
         }
+        assertJSON(msg.json);
+        assertFormActorIDs(msg.json.actor, prefix + "/");
         mm.removeMessageListener("debug:content-process-actor", listener);
 
         // Pipe Debugger message from/to parent/child via the message manager
         childTransport = new ChildDebuggerTransport(mm, prefix);
         childTransport.hooks = {
-          onPacket: connection.send.bind(connection),
+          onPacket: packet => {
+            assertJSON(packet);
+            connection.sendForwarded(prefix, packet);
+          },
         };
         childTransport.ready();
 

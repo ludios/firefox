@@ -5,6 +5,9 @@
 "use strict";
 
 var DevToolsUtils = require("resource://devtools/shared/DevToolsUtils.js");
+var {
+  assertFormActorIDs,
+} = require("resource://devtools/server/connectors/content-checks.js");
 
 loader.lazyRequireGetter(
   this,
@@ -156,6 +159,7 @@ function connectToWorker(connection, dbg, forwardingPrefix, options) {
         ) {
           return;
         }
+        assertFormActorIDs(message.workerTargetForm, forwardingPrefix + "/");
 
         // The initial connection message has been received, don't
         // need to listen any longer
@@ -200,7 +204,7 @@ function connectToWorker(connection, dbg, forwardingPrefix, options) {
             // Ensure that any packets received from the server on the worker
             // thread are forwarded to the client on the main thread, as if
             // they had been sent by the server on the main thread.
-            connection.send(packet);
+            connection.sendForwarded(forwardingPrefix, packet);
           },
         };
 

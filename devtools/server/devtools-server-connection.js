@@ -299,6 +299,27 @@ class DevToolsServerConnection extends EventEmitter {
     this._forwardingPrefixes.set(prefix, transport);
   }
 
+  /**
+   * Send to the client a packet received from the server we forward |prefix| to.
+   * Such server can run in another process, which must not speak for our own actors,
+   * nor for the ones of other processes.
+   *
+   * @param {string} prefix
+   *    The actor name prefix, not including the '/'.
+   * @param {object} packet
+   */
+  sendForwarded(prefix, packet) {
+    if (
+      typeof packet.from != "string" ||
+      !packet.from.startsWith(prefix + "/")
+    ) {
+      throw new Error(
+        `Unexpected 'from' attribute on forwarded packet: ${packet.from} (expected prefix: ${prefix}/)`
+      );
+    }
+    this.send(packet);
+  }
+
   /*
    * Stop forwarding messages to actors whose names begin with
    * |prefix+'/'|. Such messages will now elicit 'noSuchActor' errors.
