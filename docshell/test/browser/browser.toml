@@ -304,6 +304,9 @@ https_first_disabled = true
 
 ["browser_frameloader_swap_with_bfcache.js"]
 
+["browser_history_entry_copies.js"]
+support-files = ["file_history_entry_copies.sjs"]
+
 ["browser_history_triggeringprincipal_viewsource.js"]
 https_first_disabled = true
 

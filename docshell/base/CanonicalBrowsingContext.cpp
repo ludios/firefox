@@ -1351,6 +1351,16 @@ void CanonicalBrowsingContext::CallOnTopDescendants(
   }
 }
 
+// Replaces the info of aEntry, and of its copies in the entries that
+// navigations of other frames have added.
+static void ReplaceInfoOfAllCopies(nsSHistory* aSHistory,
+                                   SessionHistoryEntry* aEntry,
+                                   SessionHistoryInfo* aInfo) {
+  aEntry->ReplaceInfo(aInfo);
+  aSHistory->ForEachReplicatedEntryOf(
+      aEntry, [&](SessionHistoryEntry* aCopy) { aCopy->ReplaceInfo(aInfo); });
+}
+
 void CanonicalBrowsingContext::SessionHistoryCommit(
     uint64_t aLoadId, const nsID& aChangeID, uint32_t aLoadType,
     bool aCloneEntryChildren, bool aChannelExpired, uint32_t aCacheKey) {
@@ -1370,7 +1380,8 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
 
       RefPtr<SessionHistoryEntry> newActiveEntry = mLoadingEntries[i].mEntry;
       if (mLoadingEntries[i].mInfoOnCommit) {
-        newActiveEntry->ReplaceInfo(mLoadingEntries[i].mInfoOnCommit.get());
+        ReplaceInfoOfAllCopies(shistory, newActiveEntry,
+                               mLoadingEntries[i].mInfoOnCommit.get());
       }
 
       uint64_t innerWindowId = 0;
@@ -1863,12 +1874,16 @@ void CanonicalBrowsingContext::ReplaceActiveSessionHistoryEntry(
   // aInfo comes from the entry stored in the current document's docshell, whose
   // interaction state does not get updated. So we instead propagate state from
   // the previous canonical entry. See bug 1917369.
-  const bool hasUserInteraction = mActiveEntry->GetHasUserInteraction();
-  mActiveEntry->ReplaceInfo(aInfo);
-  mActiveEntry->SetHasUserInteraction(hasUserInteraction);
+  const auto replaceInfo = [&](SessionHistoryEntry* aEntry) {
+    const bool hasUserInteraction = aEntry->GetHasUserInteraction();
+    aEntry->ReplaceInfo(aInfo);
+    aEntry->SetHasUserInteraction(hasUserInteraction);
+  };
+  replaceInfo(mActiveEntry);
   // Notify children of the update
   nsSHistory* shistory = static_cast<nsSHistory*>(GetSessionHistory());
   if (shistory) {
+    shistory->ForEachReplicatedEntryOf(mActiveEntry, replaceInfo);
     shistory->NotifyOnHistoryReplaceEntry();
     shistory->NotifyOnEntryUpdated(mActiveEntry);
   }
