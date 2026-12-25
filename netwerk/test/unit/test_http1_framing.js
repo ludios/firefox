@@ -322,3 +322,30 @@ add_task(async function test_reuse_after_excess_data() {
     ))
   );
 });
+
+add_task(async function test_carriage_return_at_the_end_of_a_read() {
+  async function headersOf(response) {
+    responses.set("/response", response);
+    const channel = makeChannel(`${base}/response`);
+    Assert.equal(await load(channel), "OK");
+    const headers = [];
+    channel.visitResponseHeaders((name, value) => headers.push([name, value]));
+    return headers;
+  }
+
+  for (const eol of ["\r\n", "\r"]) {
+    const whole =
+      `HTTP/1.1 200 OK\r\nX-Header: 5${eol}0: 1\r\n` +
+      "Content-Length: 2\r\n\r\nOK";
+    const expected = await headersOf(whole);
+    for (let i = 1; i < whole.length; i++) {
+      if (whole[i - 1] == "\r") {
+        Assert.deepEqual(
+          await headersOf([whole.slice(0, i), whole.slice(i)]),
+          expected,
+          `read of ${i} bytes`
+        );
+      }
+    }
+  }
+});

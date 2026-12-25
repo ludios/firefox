@@ -2458,6 +2458,11 @@ nsresult nsHttpTransaction::ParseLineSegment(char* segment, uint32_t len) {
     }
   }
 
+  // the carriage return of a line ending that came in two segments
+  if (*segment == '\n' && !mLineBuf.IsEmpty() && mLineBuf.Last() == '\r') {
+    mLineBuf.Truncate(mLineBuf.Length() - 1);
+  }
+
   // append segment to mLineBuf...
   mLineBuf.Append(segment, len);
 
@@ -2666,9 +2671,6 @@ nsresult nsHttpTransaction::ParseHead(char* buf, uint32_t count,
   // do something about a partial header line
   if (!mHaveAllHeaders && (len = count - *countRead)) {
     *countRead = count;
-    // ignore a trailing carriage return, and don't bother calling
-    // ParseLineSegment if buf only contains a carriage return.
-    if ((buf[len - 1] == '\r') && (--len == 0)) return NS_OK;
     rv = ParseLineSegment(buf, len);
     if (NS_FAILED(rv)) return rv;
   }
