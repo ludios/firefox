@@ -81,6 +81,29 @@ function createICO(images) {
   return buffer;
 }
 
+// The image loader looks at the data and not at the type, so it would decode a
+// raster image that is labelled as SVG in the parent process.
+function isSVGDataURL(url) {
+  if (!url.startsWith(SVG_DATA_URI_PREFIX)) {
+    return false;
+  }
+  let data;
+  try {
+    data = Uint8Array.fromBase64(url.slice(SVG_DATA_URI_PREFIX.length));
+  } catch (ex) {
+    return false;
+  }
+  try {
+    Cc["@mozilla.org/image/loader;1"]
+      .createInstance(Ci.nsIContentSniffer)
+      .getMIMETypeFromContent(null, data, data.length);
+  } catch (ex) {
+    // The sniffer only knows raster formats.
+    return true;
+  }
+  return false;
+}
+
 // Places keeps one icon for each icon URL, whatever the sites of the pages are
 // that use it. As a page could send anything as the icon of another site, such
 // an icon gets a URL of its own.
@@ -266,7 +289,7 @@ export class LinkHandlerParent extends JSWindowActorParent {
     if (
       !images &&
       !TRUSTED_FAVICON_SCHEMES.includes(iconURI.scheme) &&
-      !iconURL.startsWith(SVG_DATA_URI_PREFIX)
+      !isSVGDataURL(iconURL)
     ) {
       console.error(
         `Not allowed to set favicon "${iconURL}" with that scheme!`
