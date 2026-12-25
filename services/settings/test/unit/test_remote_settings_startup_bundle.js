@@ -258,3 +258,37 @@ add_task(async function test_bundle_is_imported_for_other_bucket_than_client() {
   Assert.equal(RemoteSettings("same-name"), registered);
 });
 add_task(clear_state);
+
+add_task(async function test_bundle_does_not_replace_newer_local_data() {
+  const c = RemoteSettings("rollback");
+  c._verifier = { asyncVerifyContentSignature: async () => true };
+  const local = [{ id: "new", last_modified: 333 }];
+  const metadata = signedMetadata("main", "rollback");
+  await c.db.importChanges(metadata, 333, local);
+
+  for (const timestamp of [222, 333]) {
+    Assert.deepEqual(
+      await pullBundle([
+        { metadata, timestamp, changes: [{ id: "old", last_modified: 222 }] },
+      ]),
+      [],
+      `Changeset of ${timestamp} was not imported`
+    );
+    Assert.equal(await c.db.getLastModified(), 333);
+    Assert.deepEqual(await c.db.list(), local);
+    RemoteSettings._ongoingExtractBundlePromise = null;
+  }
+
+  Assert.deepEqual(
+    await pullBundle([
+      {
+        metadata,
+        timestamp: 444,
+        changes: [{ id: "newer", last_modified: 444 }],
+      },
+    ]),
+    ["main/rollback"]
+  );
+  Assert.equal(await c.db.getLastModified(), 444);
+});
+add_task(clear_state);

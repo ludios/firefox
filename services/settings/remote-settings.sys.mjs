@@ -333,6 +333,13 @@ function remoteSettingsFunction() {
             continue;
           }
         }
+        if (timestamp <= (await client.db.getLastModified())) {
+          // An old changeset keeps its valid signature. Never go back to it.
+          lazy.console.info(
+            `${identifier}: Bundled changeset isn't newer than local data, ignore.`
+          );
+          continue;
+        }
         // Only import changes if the signature succeeds.
         await client.db.importChanges(metadata, timestamp, records, {
           clear: true,
