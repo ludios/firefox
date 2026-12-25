@@ -677,19 +677,11 @@ RefPtr<CompositorBridgeParent>
 CompositorBridgeParent::GetCompositorBridgeParentFromWindowId(
     const wr::WindowId& aWindowId) {
   StaticMonitorAutoLock lock(sIndirectLayerTreesLock);
-  for (auto it = sIndirectLayerTrees.begin(); it != sIndirectLayerTrees.end();
-       it++) {
-    LayerTreeState* state = &it->second;
-    if (!state->mWrBridge) {
-      continue;
-    }
-    // state->mWrBridge might be a root WebRenderBridgeParent or one of a
-    // content process, but in either case the state->mParent will be the same.
-    // So we don't need to distinguish between the two.
-    if (RefPtr<wr::WebRenderAPI> api = state->mWrBridge->GetWebRenderAPI()) {
-      if (api->GetId() == aWindowId) {
-        return state->mParent;
-      }
+  // Don't use WebRenderBridgeParent::GetWebRenderAPI() here, since it can wait
+  // for the initialization of WebRender, which takes the lock as well.
+  for (const auto& [layersId, state] : sIndirectLayerTrees) {
+    if (state.mWebRenderAPI && state.mWebRenderAPI->GetId() == aWindowId) {
+      return state.mParent;
     }
   }
   return nullptr;
