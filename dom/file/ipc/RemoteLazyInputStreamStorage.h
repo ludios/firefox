@@ -39,6 +39,11 @@ class RemoteLazyInputStreamStorage final : public nsIObserver {
 
   void AddStream(nsIInputStream* aInputStream, const nsID& aID);
 
+  // Makes a part of the stream aSourceID available as aID. Whoever knows only
+  // aID can't read the rest. Returns false if there's no stream aSourceID.
+  bool AddSlice(const nsID& aSourceID, uint64_t aStart, uint64_t aLength,
+                const nsID& aID);
+
   // Removes and returns the stream corresponding to the nsID. May return a
   // nullptr if there's no stream stored for the nsID.
   nsCOMPtr<nsIInputStream> ForgetStream(const nsID& aID);
@@ -67,6 +72,18 @@ class RemoteLazyInputStreamStorage final : public nsIObserver {
     nsCOMPtr<nsICloneableInputStream> mInputStream;
     RefPtr<RemoteLazyInputStreamParentCallback> mCallback;
     size_t mActorCount = 0;
+
+    // Set for a slice: the stream it is a part of (never a slice itself), which
+    // it keeps alive like an actor does, and the part.
+    Maybe<nsID> mSourceID;
+    uint64_t mStart = 0;
+    uint64_t mLength = UINT64_MAX;
+
+    void NarrowRange(uint64_t& aStart, uint64_t& aLength) const {
+      aStart = std::min(aStart, mLength);
+      aLength = std::min(aLength, mLength - aStart);
+      aStart += mStart;
+    }
   };
 
   nsClassHashtable<nsIDHashKey, StreamData> mStorage;

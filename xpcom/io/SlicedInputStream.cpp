@@ -9,6 +9,7 @@
 #include "mozilla/ipc/InputStreamUtils.h"
 #include "nsISeekableStream.h"
 #include "nsStreamUtils.h"
+#include "nsXULAppAPI.h"
 
 namespace mozilla {
 
@@ -498,6 +499,11 @@ void SlicedInputStream::SerializedComplexity(uint32_t aMaxSize,
                                              uint32_t* aSizeUsed,
                                              uint32_t* aPipes,
                                              uint32_t* aTransferables) {
+  if (XRE_IsParentProcess() && !mMaySerializeSource) {
+    *aPipes = 1;
+    return;
+  }
+
   InputStreamHelper::SerializedComplexity(mInputStream, aMaxSize, aSizeUsed,
                                           aPipes, aTransferables);
 

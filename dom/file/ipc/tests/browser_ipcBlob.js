@@ -246,3 +246,44 @@ add_task(async function test_CtoPsize_multipart() {
 
   BrowserTestUtils.removeTab(tab);
 });
+
+// Slices of a file childA-parent-childB.
+add_task(async function test_CtoPtoC_file_slice() {
+  let path = PathUtils.join(PathUtils.tempDir, "ipcBlob_slice.txt");
+  await IOUtils.writeUTF8(path, "0123456789");
+  let file = await File.createFromFileName(path);
+
+  let tab1 = await BrowserTestUtils.openNewForegroundTab(gBrowser, BASE_URI);
+  let slices = await SpecialPowers.spawn(
+    tab1.linkedBrowser,
+    [file],
+    function (innerFile) {
+      let slice = innerFile.slice(2, 7);
+      return [slice, new Blob(["<", slice, ">"])];
+    }
+  );
+  is(slices[0].size, 5, "CtoPtoC-file-slice: The size matches");
+
+  let tab2 = await BrowserTestUtils.openNewForegroundTab(gBrowser, BASE_URI);
+  let texts = await SpecialPowers.spawn(
+    tab2.linkedBrowser,
+    [slices],
+    function (innerSlices) {
+      let [slice, multipart] = innerSlices;
+      return Promise.all([
+        slice.text(),
+        slice.slice(1, 3).text(),
+        multipart.text(),
+      ]);
+    }
+  );
+  Assert.deepEqual(
+    texts,
+    ["23456", "34", "<23456>"],
+    "CtoPtoC-file-slice: Data match!"
+  );
+
+  BrowserTestUtils.removeTab(tab1);
+  BrowserTestUtils.removeTab(tab2);
+  await IOUtils.remove(path);
+});

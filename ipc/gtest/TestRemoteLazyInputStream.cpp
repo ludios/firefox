@@ -7,8 +7,10 @@
 #include "IPCTestUtils.h"
 #include "mozilla/RemoteLazyInputStream.h"
 #include "mozilla/RemoteLazyInputStreamStorage.h"
+#include "mozilla/SlicedInputStream.h"
 #include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/gtest/MozAssertions.h"
+#include "mozilla/ipc/IPCStreamUtils.h"
 #include "nsStringStream.h"
 
 namespace mozilla::ipc {
@@ -63,6 +65,38 @@ TEST(RemoteLazyInputStream, StreamWithoutActor)
       RemoteLazyInputStream::WrapStream(digits);
   // An empty clone has a stream of its own, but no actor.
   EXPECT_EQ(ReadByID(Transfer(whole, 3, 0), 0, UINT64_MAX), ""_ns);
+}
+
+TEST(RemoteLazyInputStream, SliceCannotReachRestOfStream)
+{
+  nsCOMPtr<nsIInputStream> digits = DigitStream();
+  RefPtr<RemoteLazyInputStream> whole =
+      RemoteLazyInputStream::WrapStream(digits);
+  EXPECT_EQ(ReadByID(Transfer(whole, 0, UINT64_MAX), 0, UINT64_MAX),
+            "0123456789"_ns);
+
+  RefPtr<RemoteLazyInputStream> slice = Transfer(whole, 2, 5);
+  EXPECT_EQ(ReadByID(slice, 0, UINT64_MAX), "23456"_ns);
+  EXPECT_EQ(ReadByID(slice, 1, 3), "345"_ns);
+  EXPECT_EQ(ReadByID(slice, 5, 1), ""_ns);
+
+  RefPtr<RemoteLazyInputStream> inner = Transfer(slice, 1, 3);
+  whole = nullptr;
+  slice = nullptr;
+  EXPECT_EQ(ReadByID(inner, 0, UINT64_MAX), "345"_ns);
+}
+
+TEST(SlicedInputStream, SerializesOnlyTheSlice)
+{
+  nsCOMPtr<nsIInputStream> slice = new SlicedInputStream(DigitStream(), 2, 5);
+  IPCStream params;
+  ASSERT_TRUE(
+      SerializeIPCStream(slice.forget(), params, /* aAllowLazy */ false));
+  EXPECT_NE(params.stream().type(),
+            InputStreamParams::TSlicedInputStreamParams);
+  nsCOMPtr<nsIInputStream> received = DeserializeIPCStream(params);
+  ASSERT_TRUE(received);
+  EXPECT_EQ(ReadAll(received), "23456"_ns);
 }
 
 }  // namespace mozilla::ipc

@@ -1298,10 +1298,18 @@ void RemoteLazyInputStream::IPCWrite(IPC::MessageWriter* aWriter) {
     return;
   }
 
+  // The receiver of a slice must not be able to read the rest of the stream, so
+  // the parent process gives the slice an ID and an actor of its own.
+  auto streamStorage = RemoteLazyInputStreamStorage::Get();
+  nsID id = nsID::GenerateUUID();
+  bool isSlice =
+      actor && (mStart > 0 || mLength < UINT64_MAX) && streamStorage.isOk() &&
+      streamStorage.inspect()->AddSlice(actor->StreamID(), mStart, mLength, id);
+
   // If we still have a connection to our remote actor, create a clone endpoint
   // for it and tell it that the stream has been consumed. The clone of the
   // connection can be transferred to another process.
-  if (actor) {
+  if (actor && !isSlice) {
     MOZ_LOG(
         gRemoteLazyStreamLog, LogLevel::Debug,
         ("Serializing as actor: %s", nsIDToCString(actor->StreamID()).get()));
@@ -1345,14 +1353,19 @@ void RemoteLazyInputStream::IPCWrite(IPC::MessageWriter* aWriter) {
 
   // If we have a stream and are in the parent process, create a new actor pair
   // and transfer ownership of the stream into storage.
-  auto streamStorage = RemoteLazyInputStreamStorage::Get();
   if (streamStorage.isOk()) {
     MOZ_ASSERT(XRE_IsParentProcess());
-    nsID id = nsID::GenerateUUID();
     MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Debug,
             ("Serializing as new stream: %s", nsIDToCString(id).get()));
 
-    streamStorage.inspect()->AddStream(innerStream, id);
+    if (isSlice) {
+      actor->StreamConsumed();
+      if (innerStream) {
+        innerStream->Close();
+      }
+    } else {
+      streamStorage.inspect()->AddStream(innerStream, id);
+    }
 
     mozilla::ipc::Endpoint<PRemoteLazyInputStreamParent> parentEp;
     mozilla::ipc::Endpoint<PRemoteLazyInputStreamChild> childEp;

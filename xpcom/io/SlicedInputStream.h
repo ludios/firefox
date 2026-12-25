@@ -64,6 +64,11 @@ class SlicedInputStream final : public nsIAsyncInputStream,
   // This CTOR is meant to be used just for IPC.
   SlicedInputStream();
 
+  // The parent process serializes a slice as a pipe, because its source (e.g. a
+  // file descriptor) would give the receiver access to the data around it. Call
+  // this if the receiver may read all of the source anyway.
+  void AllowSerializingSource() { mMaySerializeSource = true; }
+
  private:
   ~SlicedInputStream();
 
@@ -87,6 +92,7 @@ class SlicedInputStream final : public nsIAsyncInputStream,
   uint64_t mStart;
   uint64_t mLength;
   bool mExactLength;
+  bool mMaySerializeSource = false;
   uint64_t mCurPos MOZ_GUARDED_BY(mMutex);
 
   bool mClosed MOZ_GUARDED_BY(mMutex);

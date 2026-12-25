@@ -6,6 +6,7 @@
 
 #include "RemoteLazyInputStreamStorage.h"
 #include "mozilla/InputStreamLengthHelper.h"
+#include "mozilla/SlicedInputStream.h"
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/ipc/IPCStreamUtils.h"
 #include "mozilla/ipc/InputStreamParams.h"
@@ -54,7 +55,7 @@ mozilla::ipc::IPCResult RemoteLazyInputStreamParent::RecvStreamNeeded(
   nsCOMPtr<nsIInputStream> stream;
   auto storage = RemoteLazyInputStreamStorage::Get().unwrapOr(nullptr);
   if (storage) {
-    storage->GetStream(mID, aStart, aLength, getter_AddRefs(stream));
+    storage->GetStream(mID, 0, UINT64_MAX, getter_AddRefs(stream));
   }
 
   if (!stream) {
@@ -63,6 +64,13 @@ mozilla::ipc::IPCResult RemoteLazyInputStreamParent::RecvStreamNeeded(
              nsIDToCString(mID).get()));
     aResolver(Nothing());
     return IPC_OK();
+  }
+
+  if (aStart > 0 || aLength < UINT64_MAX) {
+    auto slice =
+        MakeRefPtr<SlicedInputStream>(stream.forget(), aStart, aLength);
+    slice->AllowSerializingSource();
+    stream = slice.forget();
   }
 
   Maybe<IPCStream> ipcStream;

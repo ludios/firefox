@@ -102,6 +102,34 @@ void RemoteLazyInputStreamStorage::AddStream(nsIInputStream* aInputStream,
   mStorage.InsertOrUpdate(aID, std::move(data));
 }
 
+bool RemoteLazyInputStreamStorage::AddSlice(const nsID& aSourceID,
+                                            uint64_t aStart, uint64_t aLength,
+                                            const nsID& aID) {
+  MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Verbose,
+          ("Storage::AddSlice(%s, %" PRIu64 " %" PRIu64 ") = %s",
+           nsIDToCString(aSourceID).get(), aStart, aLength,
+           nsIDToCString(aID).get()));
+
+  mozilla::StaticMutexAutoLock lock(gMutex);
+  StreamData* source = mStorage.Get(aSourceID);
+  if (!source) {
+    return false;
+  }
+
+  auto data = std::make_unique<StreamData>();
+  data->mInputStream = source->mInputStream;
+  data->mSourceID = Some(source->mSourceID.valueOr(aSourceID));
+  source->NarrowRange(aStart, aLength);
+  data->mStart = aStart;
+  data->mLength = aLength;
+
+  if (StreamData* root = mStorage.Get(*data->mSourceID)) {
+    ++root->mActorCount;
+  }
+  mStorage.InsertOrUpdate(aID, std::move(data));
+  return true;
+}
+
 nsCOMPtr<nsIInputStream> RemoteLazyInputStreamStorage::ForgetStream(
     const nsID& aID) {
   MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Verbose,
@@ -145,6 +173,7 @@ void RemoteLazyInputStreamStorage::GetStream(const nsID& aID, uint64_t aStart,
     }
 
     inputStream = data->mInputStream;
+    data->NarrowRange(aStart, aLength);
   }
 
   MOZ_ASSERT(inputStream && inputStream->GetCloneable());
@@ -231,6 +260,9 @@ void RemoteLazyInputStreamStorage::ActorDestroyed(const nsID& aID) {
 
   if (entry && entry->mCallback) {
     entry->mCallback->ActorDestroyed(aID);
+  }
+  if (entry && entry->mSourceID) {
+    ActorDestroyed(*entry->mSourceID);
   }
 }
 
