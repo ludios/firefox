@@ -1566,6 +1566,11 @@ void WebRenderBridgeParent::SanitizeScrollData(
     return;
   }
   ClearUnconfirmedReferentIds(aScrollData, GetLayersId());
+  // APZ sets the transforms of these ids for the whole window.
+  for (size_t i = 0; i < aScrollData.GetLayerCount(); i++) {
+    aScrollData.GetLayerData(i)->RetainAnimationIds(
+        [&](uint64_t aId) { return OwnsCompositorAnimationsId(aId); });
+  }
 }
 
 Maybe<nsTArray<uint32_t>> WebRenderBridgeParent::ComputeEmbedPolicy() const {

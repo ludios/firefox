@@ -271,3 +271,25 @@ TEST_F(WebRenderScrollDataWrapperTester, MultiFramemetricsTree) {
   }
   ASSERT_FALSE(wrapper.IsValid());
 }
+
+TEST_F(WebRenderScrollDataWrapperTester, RetainAnimationIds) {
+  WebRenderLayerScrollData layer;
+  const auto countIds = [&] {
+    return layer.GetScrollbarAnimationId().isSome() +
+           layer.GetFixedPositionAnimationId().isSome() +
+           layer.GetStickyPositionAnimationId().isSome() +
+           layer.GetZoomAnimationId().isSome();
+  };
+  layer.SetScrollbarAnimationId(1);
+  layer.SetFixedPositionAnimationId(2);
+  layer.SetStickyPositionAnimationId(3);
+  layer.SetZoomAnimationId(4);
+
+  layer.RetainAnimationIds([](uint64_t aId) { return aId <= 4; });
+  EXPECT_EQ(countIds(), 4);
+  layer.RetainAnimationIds([](uint64_t aId) { return aId == 3; });
+  EXPECT_EQ(countIds(), 1);
+  EXPECT_EQ(layer.GetStickyPositionAnimationId(), mozilla::Some(uint64_t(3)));
+  layer.RetainAnimationIds([](uint64_t) { return false; });
+  EXPECT_EQ(countIds(), 0);
+}

@@ -159,6 +159,18 @@ class WebRenderLayerScrollData final {
   void SetZoomAnimationId(const uint64_t& aId) { mZoomAnimationId = Some(aId); }
   Maybe<uint64_t> GetZoomAnimationId() const { return mZoomAnimationId; }
 
+  // Drop the animation ids for which aPredicate returns false.
+  template <typename Predicate>
+  void RetainAnimationIds(Predicate&& aPredicate) {
+    for (Maybe<uint64_t>* id :
+         {&mScrollbarAnimationId, &mFixedPositionAnimationId,
+          &mStickyPositionAnimationId, &mZoomAnimationId}) {
+      if (*id && !aPredicate(**id)) {
+        id->reset();
+      }
+    }
+  }
+
   void SetAsyncZoomContainerId(const ViewID& aId) {
     mAsyncZoomContainerId = Some(aId);
   }
