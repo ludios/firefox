@@ -120,9 +120,9 @@ If set, the Glean SDK is assumed to be managed by something other than FOG, mean
 * FOG doesn't initialize Glean
 * FOG doesn't relay (in)activity or experiment annotations to Glean
 
-`MOZILLA_OFFICIAL`
+`MOZILLA_OFFICIAL` and `MOZ_TELEMETRY_REPORTING`
 
-If unset, we set a `glean_disable_upload` Rust feature in
+If one of these is unset, we set a `glean_disable_upload` Rust feature in
 `gkrust` and `gkrust-shared` which is forwarded to `fog_control` as `disable_upload`.
 This feature defaults FOG to an "upload disabled"
 mode where collection on the client proceeds as normal but no ping is sent.
@@ -140,6 +140,7 @@ This mode can be overridden at runtime in two ways:
 including builds distributed by Linux distributions.
 It tends to not be set on local developer builds.
 See [bug 1680025](https://bugzilla.mozilla.org/show_bug.cgi?id=1680025) for details.
+`MOZ_TELEMETRY_REPORTING` is set by default if `MOZILLA_OFFICIAL` is.
 
 `MOZ_ARTIFACT_BUILDS`
 

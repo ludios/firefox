@@ -54,7 +54,7 @@ add_task(
   {
     // Only builds that can't send pings stop recording.
     skip_if: () =>
-      AppConstants.MOZILLA_OFFICIAL ||
+      (AppConstants.MOZILLA_OFFICIAL && AppConstants.MOZ_TELEMETRY_REPORTING) ||
       Services.prefs.getBoolPref("telemetry.fog.artifact_build", false),
   },
   async function test_nothing_is_recorded_without_upload() {
