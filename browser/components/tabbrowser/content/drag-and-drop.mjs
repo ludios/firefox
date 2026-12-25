@@ -70,6 +70,7 @@ export class TabDragAndDrop {
   #pinnedDropIndicatorTimeout = null;
   #staleDragCheckTimer = null;
   #dropAnimationFrame = 0;
+  #itemsAnimatingDrop = new Set();
   #dragData = new WeakMap();
   #moveTogetherData = new WeakMap();
   #currentIndex = new WeakMap();
@@ -2913,10 +2914,12 @@ export class TabDragAndDrop {
         item.removeEventListener("transitionend", onTransitionDone);
         item.removeEventListener("transitioncancel", onTransitionDone);
         item.removeAttribute("tabdrop-samewindow");
+        this.#itemsAnimatingDrop.delete(item);
       };
       item.addEventListener("transitionend", onTransitionDone);
       item.addEventListener("transitioncancel", onTransitionDone);
       item.toggleAttribute("tabdrop-samewindow", true);
+      this.#itemsAnimatingDrop.add(item);
       item.style.transform = "";
     }
   }
@@ -2927,7 +2930,9 @@ export class TabDragAndDrop {
    * @type {boolean}
    */
   get isAnimatingDrop() {
-    return !!this._tabbrowserTabs.querySelector("[tabdrop-samewindow]");
+    return this.#itemsAnimatingDrop
+      .values()
+      .some(item => this._tabbrowserTabs.contains(item));
   }
 
   /**
@@ -2957,9 +2962,8 @@ export class TabDragAndDrop {
   #finishDropAnimation() {
     cancelAnimationFrame(this.#dropAnimationFrame);
     this.#dropAnimationFrame = 0;
-    let animatingItems = this._tabbrowserTabs.dragAndDropElements
-      .map(elementToMove)
-      .filter(item => item.hasAttribute("tabdrop-samewindow"));
+    let animatingItems = [...this.#itemsAnimatingDrop];
+    this.#itemsAnimatingDrop.clear();
     if (!animatingItems.length) {
       return;
     }
