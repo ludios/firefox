@@ -9157,9 +9157,9 @@ export class Tabbrowser {
    * `selectedTab` as the only selected tab again.
    */
   #updateTabsAfterInsert() {
-    for (let i = 0; i < this.tabs.length; i++) {
-      this.tabs[i]._index = i;
-      this.tabs[i]._selected = false;
+    let { tabs, selectedTab } = this;
+    for (let i = 0; i < tabs.length; i++) {
+      tabs[i]._index = i;
     }
 
     // If we're in the midst of an async tab switch while calling
@@ -9177,7 +9177,12 @@ export class Tabbrowser {
     // correct, and if we are in the midst of a tab switch, then the async
     // tab switcher will set the visually selected tab once the tab switch
     // has completed.
-    this.selectedTab._selected = true;
+    for (let tab of this.tabContainer.tabsMarkedSelected) {
+      if (tab != selectedTab) {
+        tab._selected = false;
+      }
+    }
+    selectedTab._selected = true;
   }
 
   /**
