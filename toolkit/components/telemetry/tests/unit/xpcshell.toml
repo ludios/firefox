@@ -198,6 +198,7 @@ skip-if = [
   "os == 'mac' && os_version == '10.15' && arch == 'x86_64'", # Bug 1713329
   "os == 'mac' && os_version == '15.30' && arch == 'aarch64'", # Bug 1707747
   "release_or_beta",
+  "!telemetry", # Without it, the hang monitor isn't built
   "tsan",
 ]
 
