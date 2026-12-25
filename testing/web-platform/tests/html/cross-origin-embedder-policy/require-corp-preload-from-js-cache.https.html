@@ -44,13 +44,15 @@ function expectedResult(coep, corp, site) {
 }
 
 function scriptUrl(corp, site) {
+  const pipes = ["header(Cache-Control,max-age=3600)"];
+  if (corp) {
+    pipes.push(`header(Cross-Origin-Resource-Policy,${corp})`);
+  }
   // The token makes sure no earlier test run has cached the script.
-  const url = new URL("/html/cross-origin-embedder-policy/resources/cacheable-script.py",
+  const url = new URL("/html/cross-origin-embedder-policy/resources/cacheable-script.js",
                       ORIGINS[site]);
   url.searchParams.set("token", token());
-  if (corp) {
-    url.searchParams.set("corp", corp);
-  }
+  url.searchParams.set("pipe", pipes.join("|"));
   return url.href;
 }
 
