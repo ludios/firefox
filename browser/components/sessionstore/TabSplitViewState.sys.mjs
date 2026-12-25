@@ -10,6 +10,8 @@ export const TabSplitViewState = {
    * example an about:privatebrowsing tab. See bug 2079808.
    *
    * @param {TabStateData[]} tabs
+   *   Tabs are modified in place, or replaced if they are frozen (see
+   *   `SessionStore.#collectTab`).
    * @param {TabSplitViewStateData[]} splitViews
    * @returns {TabSplitViewStateData[]} The remaining split definitions.
    */
@@ -28,8 +30,14 @@ export const TabSplitViewState = {
         retained.set(splitView.id, { ...splitView, numberOfTabs });
       }
     }
-    for (let tab of tabs) {
-      if (tab.pinned || !retained.has(tab.splitViewId)) {
+    for (let [i, tab] of tabs.entries()) {
+      if (
+        tab.splitViewId !== undefined &&
+        (tab.pinned || !retained.has(tab.splitViewId))
+      ) {
+        if (Object.isFrozen(tab)) {
+          tab = tabs[i] = { ...tab };
+        }
         delete tab.splitViewId;
       }
     }

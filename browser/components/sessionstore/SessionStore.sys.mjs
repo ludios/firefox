@@ -171,6 +171,12 @@ const PERSIST_SESSIONS = Services.prefs.getBoolPref(
 );
 const TAB_CUSTOM_VALUES = new WeakMap();
 const TAB_LAZY_STATES = new WeakMap();
+/**
+ * What `TabState.collect` returned for lazy tabs. See `#collectTab`.
+ *
+ * @type {WeakMap<MozTabbrowserTab, {tabData: TabStateData, cached: object, extData: object}>}
+ */
+const COLLECTED_LAZY_TABS = new WeakMap();
 const TAB_STATE_NEEDS_RESTORE = 1;
 const TAB_STATE_RESTORING = 2;
 const TAB_STATE_FOR_BROWSER = new WeakMap();
@@ -277,6 +283,7 @@ const TAB_EVENTS = [
   "TabHide",
   "TabPinned",
   "TabUnpinned",
+  "TabAttrModified",
   "TabGroupCreate",
   "TabGroupRemoveRequested",
   "TabGroupRemoved",
@@ -343,7 +350,9 @@ const lazy = XPCOMUtils.declareLazy({
     "moz-src:///browser/components/BrowserContentHandler.sys.mjs",
   HomePage: "resource:///modules/HomePage.sys.mjs",
   JsonSchema: "resource://gre/modules/JsonSchema.sys.mjs",
+  ObjectUtils: "resource://gre/modules/ObjectUtils.sys.mjs",
   PrivacyFilter: "resource://gre/modules/sessionstore/PrivacyFilter.sys.mjs",
+  PrivacyLevel: "resource://gre/modules/sessionstore/PrivacyLevel.sys.mjs",
   sessionStoreLogger:
     "moz-src:///browser/components/sessionstore/SessionLogger.sys.mjs",
   RunState: "moz-src:///browser/components/sessionstore/RunState.sys.mjs",
@@ -375,6 +384,10 @@ const lazy = XPCOMUtils.declareLazy({
   gScreenManager: {
     service: "@mozilla.org/gfx/screenmanager;1",
     iid: Ci.nsIScreenManager,
+  },
+  validateStateOnWrite: {
+    pref: "browser.sessionstore.debug.validate_state",
+    default: false,
   },
 });
 
@@ -1676,8 +1689,14 @@ class _SessionStore {
       case "TabHide":
         this.#onTabHide(win, /** @type {MozTabbrowserTab} */ (target));
         break;
+      case "TabAttrModified":
+        COLLECTED_LAZY_TABS.delete(/** @type {MozTabbrowserTab} */ (target));
+        return;
       case "TabPinned":
       case "TabUnpinned":
+        COLLECTED_LAZY_TABS.delete(/** @type {MozTabbrowserTab} */ (target));
+        this.#saveStateDelayed(win);
+        break;
       case "SwapDocShells":
         this.#saveStateDelayed(win);
         break;
@@ -2700,6 +2719,13 @@ class _SessionStore {
         "Wait until SessionStore.#flushAllWindowsAsync finishes.",
         () => isDone
       );
+
+      if (progress.current != progress.total) {
+        // A tab hangs. Save what the windows after its window have flushed.
+        for (let window of this.#orderedBrowserWindows) {
+          this.#collectWindowData(window);
+        }
+      }
     } else {
       Glean.sessionRestore.shutdownType.sync.add(1);
       // We have to shut down NOW, which means we only get to save whatever
@@ -3087,6 +3113,7 @@ class _SessionStore {
 
     // The browser has been inserted now, so lazy data is no longer relevant.
     TAB_LAZY_STATES.delete(aTab);
+    COLLECTED_LAZY_TABS.delete(aTab);
   }
 
   /**
@@ -3576,6 +3603,8 @@ class _SessionStore {
    * @param {MozTabbrowserTab} aTab
    */
   #onTabShow(aWindow, aTab) {
+    COLLECTED_LAZY_TABS.delete(aTab);
+
     // If the tab hasn't been restored yet, move it into the right bucket
     if (
       TAB_STATE_FOR_BROWSER.get(aTab.linkedBrowser) == TAB_STATE_NEEDS_RESTORE
@@ -3598,6 +3627,8 @@ class _SessionStore {
    * @param {MozTabbrowserTab} aTab
    */
   #onTabHide(aWindow, aTab) {
+    COLLECTED_LAZY_TABS.delete(aTab);
+
     // If the tab hasn't been restored yet, move it into the right bucket
     if (
       TAB_STATE_FOR_BROWSER.get(aTab.linkedBrowser) == TAB_STATE_NEEDS_RESTORE
@@ -5150,13 +5181,11 @@ class _SessionStore {
       throw new TypeError("setCustomTabValue only accepts string values");
     }
 
-    // If the tab hasn't been restored, then set the data there, otherwise we
-    // could lose newly added data.
-    if (!TAB_CUSTOM_VALUES.has(aTab)) {
-      TAB_CUSTOM_VALUES.set(aTab, {});
-    }
-
-    TAB_CUSTOM_VALUES.get(aTab)[aKey] = aStringValue;
+    // Collected tab data has the old object.
+    TAB_CUSTOM_VALUES.set(aTab, {
+      ...TAB_CUSTOM_VALUES.get(aTab),
+      [aKey]: aStringValue,
+    });
     this.#saveStateDelayed(/** @type {BrowserWindow} */ (aTab.documentGlobal));
   }
 
@@ -5171,7 +5200,9 @@ class _SessionStore {
   deleteCustomTabValue(aTab, aKey) {
     let state = TAB_CUSTOM_VALUES.get(aTab);
     if (state && aKey in state) {
+      state = { ...state };
       delete state[aKey];
+      TAB_CUSTOM_VALUES.set(aTab, state);
       this.#saveStateDelayed(
         /** @type {BrowserWindow} */ (aTab.documentGlobal)
       );
@@ -5874,7 +5905,7 @@ class _SessionStore {
    * @param {boolean} [aUpdateAll]
    *        Update all windows
    * @returns {object}
-   *          The current session state
+   *          The current session state. The data of lazy tabs can be frozen.
    */
   getCurrentState(aUpdateAll) {
     this.#handleClosedWindows().then(() => {
@@ -5893,7 +5924,7 @@ class _SessionStore {
           continue;
         }
         if (aUpdateAll || DirtyWindows.has(window) || window == activeWindow) {
-          this.#collectWindowData(window);
+          this.#collectWindowData(window, true);
         } else {
           // always update the window features (whose change alone never triggers a save operation)
           this.#updateWindowFeatures(window);
@@ -6053,16 +6084,79 @@ class _SessionStore {
   }
 
   /**
+   * Like `TabState.collect`, but returns the same object as the last time for a
+   * lazy tab that hasn't changed since. With thousands of tabs, collecting all
+   * of them for each save would take a while. That object is frozen, because
+   * SessionSerializer keeps the JSON of frozen objects.
+   *
+   * This isn't for data that has to be modified later: `#onClose` adds the last
+   * data of the tabs to that of the closed window.
+   *
+   * @param {MozTabbrowserTab} tab
+   * @returns {TabStateData}
+   */
+  #collectTab(tab) {
+    let extData = TAB_CUSTOM_VALUES.get(tab);
+    if (
+      !TAB_LAZY_STATES.has(tab) ||
+      !lazy.PrivacyLevel.shouldSaveEverything()
+    ) {
+      return lazy.TabState.collect(tab, extData);
+    }
+
+    let cached = lazy.TabStateCache.get(tab.linkedBrowser.permanentKey);
+    let collected = COLLECTED_LAZY_TABS.get(tab);
+    if (
+      collected &&
+      collected.cached == cached &&
+      collected.extData == extData &&
+      collected.tabData.groupId == tab.group?.id &&
+      collected.tabData.splitViewId == tab.splitview?.splitViewId &&
+      collected.tabData.canonicalUrl == tab.canonicalUrl &&
+      collected.tabData.lastAccessed == tab.lastAccessed
+    ) {
+      if (lazy.validateStateOnWrite) {
+        this.#validateCollectedTab(tab, collected.tabData);
+      }
+      return collected.tabData;
+    }
+
+    let freeze = lazy.validateStateOnWrite ? deepFreeze : Object.freeze;
+    let tabData = freeze(lazy.TabState.collect(tab, extData));
+    COLLECTED_LAZY_TABS.set(tab, { tabData, cached, extData });
+    return tabData;
+  }
+
+  /**
+   * Fails the running test if `tabData` is out of date.
+   *
+   * @param {MozTabbrowserTab} tab
+   * @param {TabStateData} tabData
+   */
+  #validateCollectedTab(tab, tabData) {
+    let current = lazy.TabState.collect(tab, TAB_CUSTOM_VALUES.get(tab));
+    if (!lazy.ObjectUtils.deepEqual(tabData, current)) {
+      Promise.reject(
+        new Error(
+          "SessionStateValidationError: the collected data of a lazy tab is out of date"
+        )
+      );
+    }
+  }
+
+  /**
    * Gathers data about a window and its tabs, and updates its
    * entry in this.#windows.
    *
    * @param {BrowserWindow} aWindow
    *        Window references.
+   * @param {boolean} [reuseLazyTabs]
+   *        Whether to use `#collectTab`.
    * @returns {Map<MozTabbrowserTab, TabStateData>}
    *          A Map mapping the browser tabs from aWindow to the tab
    *          entry that was put into the window data in this.#windows.
    */
-  #collectWindowData(aWindow) {
+  #collectWindowData(aWindow, reuseLazyTabs = false) {
     let tabMap = new Map();
 
     if (!this.#isWindowLoaded(aWindow)) {
@@ -6080,7 +6174,9 @@ class _SessionStore {
       if (tab == aWindow.FirefoxViewHandler.tab) {
         continue;
       }
-      let tabData = lazy.TabState.collect(tab, TAB_CUSTOM_VALUES.get(tab));
+      let tabData = reuseLazyTabs
+        ? this.#collectTab(tab)
+        : lazy.TabState.collect(tab, TAB_CUSTOM_VALUES.get(tab));
       tabMap.set(tab, tabData);
       tabsData.push(tabData);
     }
@@ -7018,6 +7114,8 @@ class _SessionStore {
     if (tabData.canonicalUrl) {
       tab.canonicalUrl = tabData.canonicalUrl;
     }
+
+    COLLECTED_LAZY_TABS.delete(tab);
 
     // Update tab label and icon to show something
     // while we wait for the messages to be processed.
@@ -9890,6 +9988,19 @@ function removeWhere(array, predicate) {
       array.splice(i, 1);
     }
   }
+}
+
+/**
+ * @param {object} object
+ * @returns {object} The same object.
+ */
+function deepFreeze(object) {
+  for (let value of Object.values(object)) {
+    if (typeof value == "object" && value) {
+      deepFreeze(value);
+    }
+  }
+  return Object.freeze(object);
 }
 
 // Exposed for tests

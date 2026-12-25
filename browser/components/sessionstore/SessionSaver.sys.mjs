@@ -345,9 +345,11 @@ class _SessionSaver {
 
       // Remove DOMSessionStorage data.
       for (let window of state.windows) {
-        for (let tab of window.tabs) {
-          delete tab.storage;
-        }
+        window.tabs = window.tabs.map(tab => {
+          let copy = { ...tab };
+          delete copy.storage;
+          return copy;
+        });
       }
     }
   }

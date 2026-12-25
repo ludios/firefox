@@ -47,8 +47,10 @@ function createSessionState(index) {
 }
 
 async function writeAndParse(state, path, options = {}) {
-  // We clone here because `write` can change the data passed.
+  // We clone here because `write` can change the data passed, except the tabs,
+  // which SessionStore can freeze.
   let data = structuredClone(state);
+  data.windows.forEach(win => win.tabs.forEach(Object.freeze));
   await SessionWriter.write(data, options);
   return IOUtils.readJSON(path, sessionStoreReadOptions());
 }

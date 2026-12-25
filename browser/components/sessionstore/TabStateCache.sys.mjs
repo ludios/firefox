@@ -8,8 +8,8 @@
  * This cache implements a weak map from tabs (as XUL elements)
  * to tab data (as objects).
  *
- * The objects in the data of a tab are never modified, only replaced, because
- * SessionSerializer reads them after the data has been collected.
+ * The data of a tab and the objects in it are never modified, only replaced,
+ * because SessionStore and SessionSerializer keep what they made of them.
  *
  * Note that we should never cache private data, as:
  * - that data is used very seldom by SessionStore;
@@ -106,7 +106,7 @@ export class TabStateCache {
    *        The new data to be stored for the given permanent key.
    */
   static update(permanentKey, newData) {
-    let data = TabStateCache.#data.get(permanentKey) || {};
+    let data = { ...TabStateCache.#data.get(permanentKey) };
 
     for (let key of Object.keys(newData)) {
       if (key == "storagechange") {

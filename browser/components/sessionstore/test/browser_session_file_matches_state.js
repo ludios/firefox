@@ -5,7 +5,9 @@
 
 /*
  * Changes tabs, tab groups and windows at random, and ensures that the session
- * file always has what JSON.stringify returns for the collected state.
+ * file always has what JSON.stringify returns for the collected state. In
+ * addition, browser.sessionstore.debug.validate_state makes SessionStore compare
+ * the data that it reuses for lazy tabs with the tabs.
  */
 
 const { ObjectUtils } = ChromeUtils.importESModule(
@@ -159,14 +161,23 @@ add_task(async function test_random_changes() {
     ["browser.tabs.splitView.enabled", true]
   );
 
-  let expected;
+  let expected = [];
+  let completedWrites = 0;
+  let countWrite = () => completedWrites++;
+  const WRITE_COMPLETE = "sessionstore-state-write-complete";
+  Services.obs.addObserver(countWrite, WRITE_COMPLETE);
+  let frozenTabs = 0;
   let { serialize } = SessionSerializer.prototype;
   SessionSerializer.prototype.serialize = function (state, options) {
-    expected = JSON.stringify(state);
+    expected.push(JSON.stringify(state));
+    frozenTabs += state.windows
+      .flatMap(win => win.tabs)
+      .filter(Object.isFrozen).length;
     return serialize.call(this, state, options);
   };
   registerCleanupFunction(() => {
     SessionSerializer.prototype.serialize = serialize;
+    Services.obs.removeObserver(countWrite, WRITE_COMPLETE);
   });
 
   for (let i = 0; i < 2; i++) {
@@ -198,19 +209,27 @@ add_task(async function test_random_changes() {
       );
     }
 
-    let saved = TestUtils.topicObserved("sessionstore-state-write-complete");
+    // Another save can still be in progress.
+    let previousWrites = expected.length;
     SessionSaver.cancel();
     SessionSaver.runDelayed(0);
-    await saved;
+    do {
+      await TestUtils.topicObserved(WRITE_COMPLETE);
+    } while (
+      expected.length == previousWrites ||
+      completedWrites < expected.length
+    );
     let written = await IOUtils.readJSON(
       SessionFile.Paths.recovery,
       sessionStoreReadOptions()
     );
     SessionSerializer.expandIcons(written);
     Assert.ok(
-      ObjectUtils.deepEqual(written, JSON.parse(expected)),
+      ObjectUtils.deepEqual(written, JSON.parse(expected.at(-1))),
       `The file is up to date after: ${names.join(", ")}`
     );
   }
+  Assert.greater(frozenTabs, 0, "The JSON of some tabs was reused");
+
   await promiseAllButPrimaryWindowClosed();
 });

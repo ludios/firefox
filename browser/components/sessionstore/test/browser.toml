@@ -263,6 +263,8 @@ skip-if = [
 
 ["browser_restored_window_features.js"]
 
+["browser_reuse_lazy_tab_data.js"]
+
 ["browser_revive_crashed_bg_tabs.js"]
 https_first_disabled = true
 run-if = [

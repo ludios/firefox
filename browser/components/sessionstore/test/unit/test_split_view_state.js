@@ -42,6 +42,14 @@ add_task(function test_pinned_member() {
   Assert.deepEqual(tabs, [{ pinned: true }, {}]);
 });
 
+add_task(function test_frozen_tab() {
+  let tab = Object.freeze({ entries: [], splitViewId: 1 });
+  let tabs = [tab];
+  TabSplitViewState.normalize(tabs, []);
+  Assert.deepEqual(tabs, [{ entries: [] }], "The tab is replaced");
+  Assert.equal(tab.splitViewId, 1, "The object isn't modified");
+});
+
 add_task(function test_nested_collections() {
   function group() {
     return {

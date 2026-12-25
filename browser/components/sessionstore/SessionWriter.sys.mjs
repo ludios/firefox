@@ -212,7 +212,7 @@ export const SessionWriter = new (class {
     // Cap the number of backward and forward shistory entries on shutdown.
     if (options.isFinalWrite) {
       for (let window of state.windows) {
-        for (let tab of window.tabs) {
+        window.tabs = window.tabs.map(tab => {
           let lower = 0;
           let upper = tab.entries.length;
 
@@ -223,9 +223,13 @@ export const SessionWriter = new (class {
             upper = Math.min(upper, tab.index + this.#maxSerializeForward);
           }
 
-          tab.entries = tab.entries.slice(lower, upper);
-          tab.index -= lower;
-        }
+          // The tab can be frozen.
+          return {
+            ...tab,
+            entries: tab.entries.slice(lower, upper),
+            index: tab.index - lower,
+          };
+        });
       }
     }
 

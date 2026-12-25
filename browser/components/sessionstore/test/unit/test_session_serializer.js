@@ -124,6 +124,67 @@ function getStateWithTabs(...tabs) {
   return { windows: [{ tabs }] };
 }
 
+add_task(async function test_frozen_tabs() {
+  let count = 0;
+  let scroll = {
+    toJSON() {
+      count++;
+      return { scroll: "0,1" };
+    },
+  };
+  let frozen = Object.freeze({ entries: [], image: ICON_A, scroll });
+  let other = { ...frozen };
+  let serializer = new SessionSerializer();
+
+  let pieces = await serializer.serialize(getStateWithTabs(frozen, frozen));
+  let expected = { entries: [], image: ICON_A, scroll: { scroll: "0,1" } };
+  Assert.deepEqual(parse(pieces), getStateWithTabs(expected, expected));
+  Assert.equal(count, 1, "The JSON of a frozen object is kept.");
+
+  await serializer.serialize({ windows: [] });
+  let { windows } = parse(
+    await serializer.serialize(
+      getStateWithTabs(frozen, { image: ICON_B }, { image: ICON_A })
+    )
+  );
+  Assert.deepEqual(
+    windows[0].tabs,
+    [expected, { image: ICON_B }, { image: ICON_A }],
+    "An icon can come back."
+  );
+  Assert.equal(count, 1, "The JSON of a frozen object is kept.");
+
+  for (let index of [1, 2]) {
+    other.index = index;
+    let state = parse(await serializer.serialize(getStateWithTabs(other)));
+    Assert.equal(
+      state.windows[0].tabs[0].index,
+      index,
+      "The JSON of an object that can be modified isn't kept."
+    );
+  }
+});
+
+add_task(async function test_memory_of_frozen_tabs() {
+  let { byteSize } = Cu.getJSTestingFunctions();
+  let serializeTitle = async title => {
+    let tab = Object.freeze({ title, extData: { key: "x".repeat(10000) } });
+    let pieces = await new SessionSerializer().serialize(getStateWithTabs(tab));
+    Assert.deepEqual(parse(pieces), getStateWithTabs(tab));
+    return pieces.find(piece => piece.length > 10000);
+  };
+
+  let json = await serializeTitle('\u732b \u{1f408} \ud800 "\\');
+  Assert.less(
+    byteSize(json),
+    json.length * 2,
+    "A few characters don't make the string take two bytes per character."
+  );
+
+  json = await serializeTitle("\u732b".repeat(10000));
+  Assert.ok(json.includes("\u732b"), "Many characters aren't escaped.");
+});
+
 add_task(async function test_changes_while_yielding() {
   let slow = {
     toJSON() {

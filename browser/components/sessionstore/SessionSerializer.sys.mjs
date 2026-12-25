@@ -45,6 +45,28 @@ function copyTab(tab) {
 }
 
 /**
+ * Makes a string take one byte per character if it only has a few characters
+ * outside of Latin-1, e.g. in the title of a page.
+ *
+ * @param {string} json
+ * @returns {string} Equivalent JSON.
+ */
+function compactJSON(json) {
+  if (!/[\u0100-\uffff]/.test(json)) {
+    return json;
+  }
+  let escaped = json.replace(
+    /[\u0100-\uffff]/g,
+    c => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
+  // What replace() returns still takes two bytes per character. JSON.parse()
+  // makes a new string.
+  return escaped.length < json.length * 2
+    ? JSON.parse(JSON.stringify(escaped))
+    : json;
+}
+
+/**
  * Collects the JSON of a state in the order in which it is written.
  */
 class Output {
@@ -132,10 +154,18 @@ class Output {
  * Converts session states to JSON without keeping the main thread busy for
  * long, even if there are thousands of tabs.
  *
- * Icons of open tabs are written once, in the `_cachedObjs` list of [key, URL]
- * pairs, and the tabs have the key instead. `expandIcons` undoes that.
+ * - The JSON of tabs that are frozen objects is kept for the next time. Those
+ *   are the lazy tabs that SessionStore hasn't collected again, see
+ *   `SessionStore.#collectTab`. All others are converted each time, because
+ *   SessionStore can modify them, for example while their window is closing.
+ * - Icons of open tabs are written once, in the `_cachedObjs` list of
+ *   [key, URL] pairs, and the tabs have the key instead. `expandIcons` undoes
+ *   that.
  */
 export class SessionSerializer {
+  /** @type {WeakMap<object, {json: string, icon: Icon|null}>} */
+  #frozenTabs = new WeakMap();
+
   /**
    * The icons in the last state, by URL.
    *
@@ -238,8 +268,8 @@ export class SessionSerializer {
       output.writeLater(() => JSON.stringify(copy));
     };
     let writeTabWithSharedIcon = tab => {
-      let copy = copyTab(tab);
-      output.writeLater(() => this.#getTabJSON(copy, usedIcons));
+      let data = Object.isFrozen(tab) ? tab : copyTab(tab);
+      output.writeLater(() => this.#getTabJSON(data, usedIcons));
     };
     let writeGroup = group =>
       output.writeObject(group, {
@@ -270,12 +300,20 @@ export class SessionSerializer {
    * @returns {string}
    */
   #getTabJSON(tab, usedIcons) {
-    let icon = this.#getIcon(tab.image);
-    if (!icon) {
-      return JSON.stringify(tab);
+    let converted = this.#frozenTabs.get(tab);
+    if (!converted) {
+      let icon = this.#getIcon(tab.image);
+      let json = JSON.stringify(icon ? { ...tab, image: icon.key } : tab);
+      converted = { json, icon };
+      if (Object.isFrozen(tab)) {
+        converted.json = compactJSON(json);
+        this.#frozenTabs.set(tab, converted);
+      }
     }
-    usedIcons.add(icon);
-    return JSON.stringify({ ...tab, image: icon.key });
+    if (converted.icon) {
+      usedIcons.add(converted.icon);
+    }
+    return converted.json;
   }
 
   /**
