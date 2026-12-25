@@ -4275,6 +4275,21 @@ int NS_main(int argc, NS_tchar** argv) {
       return 1;
     }
   }
+#elif defined(XP_MACOSX)
+  // The elevated updater gets its arguments from another process, so it only
+  // does what an elevated update needs: applying the signed MAR file to the
+  // installation directory. Staging removes whatever directory the arguments
+  // name, and a replace request installs one without any signature check.
+  if (isElevationTypeElevated(sElevationType) &&
+      (sStagedUpdate || sReplaceRequest ||
+       strcmp(gWorkingDirPath, gInstallDirPath) != 0)) {
+    WriteStatusFile(INVALID_APPLYTO_DIR_ERROR);
+    LOG(("An elevated update must be applied to the installation directory! "
+         "Exiting."));
+    freeArguments(argc, argv);
+    output_finish();
+    CleanupElevatedMacUpdate(true);
+  }
 #endif
 
 #ifdef XP_WIN

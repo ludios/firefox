@@ -504,6 +504,9 @@ static void ApplyUpdate(nsIFile* greDir, nsIFile* updateDir, nsIFile* appDir,
         // InstallPrivilegedHelper), not the updater.
         return;
       }
+      // The elevated updater doesn't replace the installation with a staged
+      // update, so apply the mar file instead.
+      isStaged = false;
     }
   }
 #endif
