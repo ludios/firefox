@@ -1,0 +1,6 @@
+<!doctype html>
+<script>
+navigator.permissions.query({ name: "geolocation" }).then(({ state }) => {
+  top.postMessage({ geolocation: state }, "*");
+});
+</script>

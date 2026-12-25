@@ -30,6 +30,8 @@ class HTMLFrameElement final : public nsGenericHTMLFrameElement {
                       nsAttrValue& aResult) override;
   nsresult Clone(dom::NodeInfo*, nsINode** aResult) const override;
 
+  void BindToBrowsingContext(BrowsingContext* aBrowsingContext);
+
   // WebIDL API
   void GetFrameBorder(DOMString& aFrameBorder) const {
     GetHTMLAttr(nsGkAtoms::frameborder, aFrameBorder);

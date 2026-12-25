@@ -53,7 +53,6 @@
 #include "mozilla/ProfilerLabels.h"
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/BindingUtils.h"
-#include "mozilla/dom/ContentChild.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/Event.h"
 #include "mozilla/dom/HTMLEmbedElement.h"
@@ -1885,10 +1884,7 @@ void nsObjectLoadingContent::MaybeStoreCrossOriginPermissionsPolicy() {
     return;
   }
 
-  if (ContentChild* cc = ContentChild::GetSingleton()) {
-    (void)cc->SendSetContainerPermissionsPolicy(
-        browsingContext, Some(mPermissionsPolicy->ToPermissionsPolicyInfo()));
-  }
+  mPermissionsPolicy->StoreForContext(browsingContext);
 }
 
 /* static */ already_AddRefed<nsIPrincipal>

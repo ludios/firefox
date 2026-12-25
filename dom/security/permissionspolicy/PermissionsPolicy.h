@@ -102,6 +102,14 @@ class PermissionsPolicy final : public nsISupports, public nsWrapperCache {
   void InheritPolicy(
       const PermissionsPolicyInfo& aContainerPermissionsPolicyInfo);
 
+  // For a document in a container whose policy isn't known: denies every
+  // feature that a cross-origin container would have to allow explicitly.
+  void InheritUnknownPolicy();
+
+  // Keeps this policy of a container element in the parent process, for the
+  // documents that get loaded in aContext.
+  void StoreForContext(BrowsingContext* aContext) const;
+
   // Parses and sets a policy from an iframe `allow` attribute. Attribute
   // policies use a different syntax from Permissions-Policy response headers.
   void SetDeclaredAttributePolicy(mozilla::dom::Document* aDocument,

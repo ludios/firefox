@@ -4,7 +4,10 @@
 
 #include "mozilla/dom/HTMLFrameElement.h"
 
+#include "mozilla/dom/BrowsingContext.h"
+#include "mozilla/dom/Document.h"
 #include "mozilla/dom/HTMLFrameElementBinding.h"
+#include "mozilla/dom/PermissionsPolicy.h"
 
 NS_IMPL_NS_NEW_HTML_ELEMENT_CHECK_PARSER(Frame)
 
@@ -17,6 +20,16 @@ HTMLFrameElement::HTMLFrameElement(
 HTMLFrameElement::~HTMLFrameElement() = default;
 
 NS_IMPL_ELEMENT_CLONE(HTMLFrameElement)
+
+void HTMLFrameElement::BindToBrowsingContext(
+    BrowsingContext* aBrowsingContext) {
+  // A frame can't declare a container policy, so its documents inherit from
+  // the policy of this document alone.
+  auto policy = MakeRefPtr<PermissionsPolicy>(this);
+  policy->SetDefaultOrigin(NodePrincipal());
+  policy->InheritPolicy(OwnerDoc()->PermissionsPolicy());
+  policy->StoreForContext(aBrowsingContext);
+}
 
 bool HTMLFrameElement::ParseAttribute(int32_t aNamespaceID, nsAtom* aAttribute,
                                       const nsAString& aValue,

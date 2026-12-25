@@ -33,6 +33,7 @@
 #include "mozilla/dom/DocumentPictureInPicture.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/HTMLEmbedElement.h"
+#include "mozilla/dom/HTMLFrameElement.h"
 #include "mozilla/dom/HTMLIFrameElement.h"
 #include "mozilla/dom/Location.h"
 #include "mozilla/dom/LocationBinding.h"
@@ -924,7 +925,9 @@ bool BrowsingContext::IsEmbedderTypeObjectOrEmbed() {
 }
 
 void BrowsingContext::Embed() {
-  if (auto* frame = HTMLIFrameElement::FromNode(mEmbedderElement)) {
+  if (auto* iframe = HTMLIFrameElement::FromNode(mEmbedderElement)) {
+    iframe->BindToBrowsingContext(this);
+  } else if (auto* frame = HTMLFrameElement::FromNode(mEmbedderElement)) {
     frame->BindToBrowsingContext(this);
   }
 }

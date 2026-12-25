@@ -1,0 +1,56 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Documents in a frame element inherit the policy of the document that contains it</title>
+<link rel="help" href="https://w3c.github.io/webappsec-permissions-policy/#algo-define-inherited-policy-in-container">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<body>
+<script>
+const { ORIGIN, HTTPS_REMOTE_ORIGIN, HTTPS_NOTSAMESITE_ORIGIN } = get_host_info();
+const RESOURCES = "/permissions-policy/resources/";
+
+// Loads an iframe with a frameset, whose only frame reports whether it may use
+// geolocation.
+async function geolocationStateInFrame(t, framesetOrigin, frameOrigin, allow) {
+  const framesetUrl = new URL(RESOURCES + "permissions-policy-frameset.sub.html", framesetOrigin);
+  framesetUrl.searchParams.set(
+    "src", frameOrigin + RESOURCES + "permissions-policy-query-geolocation.html");
+  const iframe = document.createElement("iframe");
+  iframe.allow = allow;
+  iframe.src = framesetUrl;
+  t.add_cleanup(() => iframe.remove());
+  const reported = new Promise(resolve => {
+    window.addEventListener("message", e => resolve(e.data.geolocation), { once: true });
+  });
+  document.body.append(iframe);
+  return reported;
+}
+
+promise_test(async t => {
+  assert_not_equals(await geolocationStateInFrame(t, ORIGIN, ORIGIN, ""), "denied");
+}, "Allowed in a same-origin frame of a same-origin iframe");
+
+promise_test(async t => {
+  assert_not_equals(
+    await geolocationStateInFrame(t, HTTPS_REMOTE_ORIGIN, HTTPS_REMOTE_ORIGIN, "geolocation"),
+    "denied");
+}, "Allowed in a same-origin frame of a cross-origin iframe that is allowed to use it");
+
+promise_test(async t => {
+  assert_equals(
+    await geolocationStateInFrame(t, HTTPS_REMOTE_ORIGIN, HTTPS_REMOTE_ORIGIN, ""),
+    "denied");
+}, "Not allowed in a same-origin frame of a cross-origin iframe");
+
+promise_test(async t => {
+  assert_equals(await geolocationStateInFrame(t, ORIGIN, HTTPS_REMOTE_ORIGIN, ""), "denied");
+}, "Not allowed in a cross-origin frame of a same-origin iframe");
+
+promise_test(async t => {
+  assert_equals(
+    await geolocationStateInFrame(t, HTTPS_REMOTE_ORIGIN, HTTPS_NOTSAMESITE_ORIGIN, "geolocation"),
+    "denied");
+}, "Not allowed in a cross-origin frame of a cross-origin iframe that is allowed to use it");
+</script>
+</body>

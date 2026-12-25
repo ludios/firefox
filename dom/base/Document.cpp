@@ -190,6 +190,7 @@
 #include "mozilla/dom/HTMLDialogElement.h"
 #include "mozilla/dom/HTMLEmbedElement.h"
 #include "mozilla/dom/HTMLFormElement.h"
+#include "mozilla/dom/HTMLFrameElement.h"
 #include "mozilla/dom/HTMLIFrameElement.h"
 #include "mozilla/dom/HTMLImageElement.h"
 #include "mozilla/dom/HTMLInputElement.h"
@@ -4408,7 +4409,8 @@ static PermissionsPolicy* GetPermissionsPolicyFromElement(Element* aElement) {
   }
 
   if (!HTMLObjectElement::FromNodeOrNull(aElement) &&
-      !HTMLEmbedElement::FromNodeOrNull(aElement)) {
+      !HTMLEmbedElement::FromNodeOrNull(aElement) &&
+      !HTMLFrameElement::FromNodeOrNull(aElement)) {
     return nullptr;
   }
 
@@ -4446,7 +4448,12 @@ void Document::InitPermissionsPolicy(
   permissionsPolicy->SetDefaultOrigin(NodePrincipal());
 
   aContainerPermissionsPolicy.match(
-      [](const Nothing&) {},
+      [&](const Nothing&) {
+        if (BrowsingContext* bc = GetBrowsingContext();
+            bc && bc->IsContentSubframe()) {
+          permissionsPolicy->InheritUnknownPolicy();
+        }
+      },
       [permissionsPolicy](
           const PermissionsPolicyInfo& aContainerPermissionsPolicy) {
         // Let's inherit the policy from the possibly cross-origin container.

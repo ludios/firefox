@@ -7,6 +7,8 @@
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/BrowsingContext.h"
+#include "mozilla/dom/CanonicalBrowsingContext.h"
+#include "mozilla/dom/ContentChild.h"
 #include "mozilla/dom/Feature.h"
 #include "mozilla/dom/HTMLIFrameElement.h"
 #include "mozilla/dom/PermissionsPolicyBinding.h"
@@ -158,6 +160,32 @@ void PermissionsPolicy::InheritPolicy(
   }
 
   InheritPolicy(permissionsPolicy);
+}
+
+void PermissionsPolicy::InheritUnknownPolicy() {
+  mInheritedDeniedFeatureNames.Clear();
+  PermissionsPolicyUtils::ForEachFeature([this](const char* aFeatureName) {
+    nsString featureName;
+    featureName.AppendASCII(aFeatureName);
+    if (PermissionsPolicyUtils::DefaultAllowListFeature(featureName) !=
+        PermissionsPolicyUtils::PermissionsPolicyValue::eAll) {
+      SetInheritedDeniedFeature(featureName);
+    }
+  });
+}
+
+void PermissionsPolicy::StoreForContext(BrowsingContext* aContext) const {
+  if (!aContext->IsContentSubframe()) {
+    return;
+  }
+
+  if (XRE_IsParentProcess()) {
+    aContext->Canonical()->SetContainerPermissionsPolicy(
+        Some(ToPermissionsPolicyInfo()));
+  } else if (ContentChild* cc = ContentChild::GetSingleton()) {
+    (void)cc->SendSetContainerPermissionsPolicy(
+        aContext, Some(ToPermissionsPolicyInfo()));
+  }
 }
 
 // https://www.w3.org/TR/permissions-policy/#get-feature-value-for-origin

@@ -264,13 +264,8 @@ void HTMLIFrameElement::MaybeStoreCrossOriginPermissionsPolicy() {
 
   RefPtr<BrowsingContext> browsingContext = mFrameLoader->GetBrowsingContext();
 
-  if (!browsingContext || !browsingContext->IsContentSubframe()) {
-    return;
-  }
-
-  if (ContentChild* cc = ContentChild::GetSingleton()) {
-    (void)cc->SendSetContainerPermissionsPolicy(
-        browsingContext, Some(mPermissionsPolicy->ToPermissionsPolicyInfo()));
+  if (browsingContext) {
+    mPermissionsPolicy->StoreForContext(browsingContext);
   }
 }
 
