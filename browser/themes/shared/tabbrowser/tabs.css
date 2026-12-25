@@ -379,6 +379,20 @@ tab-split-view-wrapper[dragtarget] {
     color: var(--tab-text-color-selected);
     color-scheme: var(--tab-selected-color-scheme);
   }
+
+  #tabbrowser-tabs[orient="horizontal"] &:not([pinned]),
+  #tabbrowser-tabs[orient="vertical"][expanded] & {
+    /* This 'contain' styling lets us have efficient reflows inside of the
+       tab, e.g. to hide/show the tab close icon. The drawback of doing
+       this is that this element won't automagically grow the tab to fit
+       the height of our contents (the tab label).  So, to preserve that
+       behavior, we use 'contain-intrinsic-block-size' to mock the label's
+       exact content-size (a single line of text with our hardcoded
+       tab-label line-height). */
+    contain: size layout;
+    line-height: var(--tab-label-line-height);
+    contain-intrinsic-block-size: 1lh;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1576,6 +1590,10 @@ tab-group > tab-split-view-wrapper {
 
     /* With a relatively larger font, the label's line box can be taller than
        --split-view-tab-height in compact mode. */
+    .tab-content {
+      contain-intrinsic-block-size: var(--split-view-tab-height);
+    }
+
     .tab-label-container {
       height: var(--split-view-tab-height);
     }
@@ -3362,19 +3380,6 @@ tab-group {
 
     .tabbrowser-tab {
       max-width: none;
-
-      .tab-content {
-        /* This 'contain' styling lets us have efficient reflows inside of the
-           tab, e.g. to hide/show the tab close icon. The drawback of doing
-           this is that this element won't automagically grow the tab to fit
-           the height of our contents (the tab label).  So, to preserve that
-           behavior, we use 'contain-intrinsic-block-size' to mock the label's
-           exact content-size (a single line of text with our hardcoded
-           tab-label line-height). */
-        contain: size layout;
-        line-height: var(--tab-label-line-height);
-        contain-intrinsic-block-size: 1lh;
-      }
 
       .tab-close-button {
         margin-inline-end: calc(var(--tab-close-button-padding) / -2);
