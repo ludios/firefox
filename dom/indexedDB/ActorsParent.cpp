@@ -11902,8 +11902,9 @@ bool Cursor<CursorType>::VerifyRequestParams(
         const Key& key = aParams.get_ContinuePrimaryKeyParams().key();
         const Key& primaryKey =
             aParams.get_ContinuePrimaryKeyParams().primaryKey();
-        MOZ_ASSERT(!key.IsUnset());
-        MOZ_ASSERT(!primaryKey.IsUnset());
+        if (NS_AUUF_OR_WARN_IF(key.IsUnset() || primaryKey.IsUnset())) {
+          return false;
+        }
         switch (mDirection) {
           case IDBCursorDirection::Next:
             if (NS_AUUF_OR_WARN_IF(key < sortKey ||
@@ -11922,7 +11923,8 @@ bool Cursor<CursorType>::VerifyRequestParams(
             break;
 
           default:
-            MOZ_CRASH("Should never get here!");
+            NS_AUUF_OR_WARN("Direction doesn't allow a primary key!");
+            return false;
         }
       }
       break;
