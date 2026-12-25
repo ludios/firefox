@@ -96,8 +96,11 @@ static CharT* TransformWhiteSpaces(
   // out, and isSegmentBreakSkippable is simply initialized to false.
   bool isSegmentBreakSkippable = false;
   if constexpr (sizeof(CharT) > 1) {
-    if ((aBegin > 0 && IS_ZERO_WIDTH_SPACE(aText[aBegin - 1])) ||
-        (aEnd < aLength && IS_ZERO_WIDTH_SPACE(aText[aEnd]))) {
+    if (!aHasSegmentBreak ||
+        aCompression != nsTextFrameUtils::COMPRESS_WHITESPACE_NEWLINE) {
+      // Only collapsible segment breaks look at isSegmentBreakSkippable.
+    } else if ((aBegin > 0 && IS_ZERO_WIDTH_SPACE(aText[aBegin - 1])) ||
+               (aEnd < aLength && IS_ZERO_WIDTH_SPACE(aText[aEnd]))) {
       isSegmentBreakSkippable = true;
     } else if (aBegin > 0 && aEnd < aLength) {
       // Get the characters before and after the segment break, skipping past
