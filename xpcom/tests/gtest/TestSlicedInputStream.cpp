@@ -929,3 +929,36 @@ TEST(TestSlicedInputStream, ExactLengthClone)
   ASSERT_EQ(10u, count);
   ASSERT_EQ(NS_BASE_STREAM_INCOMPLETE, clone->Read(buf, sizeof(buf), &count));
 }
+
+TEST(TestSlicedInputStream, CloneAfterRead)
+{
+  constexpr auto kData = "0123456789"_ns;
+
+  nsCOMPtr<nsIAsyncInputStream> pipeIn;
+  nsCOMPtr<nsIAsyncOutputStream> pipeOut;
+  NS_NewPipe2(getter_AddRefs(pipeIn), getter_AddRefs(pipeOut), true, true);
+  uint32_t count;
+  ASSERT_EQ(NS_OK, pipeOut->Write(kData.get(), kData.Length(), &count));
+
+  nsCOMPtr<nsIInputStream> string;
+  ASSERT_EQ(NS_OK, NS_NewCStringInputStream(getter_AddRefs(string), kData));
+
+  for (const nsCOMPtr<nsIInputStream>& source :
+       {string, nsCOMPtr<nsIInputStream>(pipeIn)}) {
+    RefPtr<SlicedInputStream> sis =
+        new SlicedInputStream(do_AddRef(source), 0, 6, true);
+
+    char buf[10];
+    ASSERT_EQ(NS_OK, sis->Read(buf, 2, &count));
+    ASSERT_EQ(2u, count);
+
+    nsCOMPtr<nsIInputStream> clone;
+    ASSERT_EQ(NS_OK, sis->Clone(getter_AddRefs(clone)));
+    for (nsIInputStream* stream : {clone.get(), (nsIInputStream*)sis.get()}) {
+      ASSERT_EQ(NS_OK, stream->Read(buf, sizeof(buf), &count));
+      EXPECT_TRUE(nsDependentCSubstring(buf, count).EqualsLiteral("2345"));
+      ASSERT_EQ(NS_OK, stream->Read(buf, sizeof(buf), &count));
+      EXPECT_EQ(0u, count);
+    }
+  }
+}

@@ -323,8 +323,26 @@ SlicedInputStream::Clone(nsIInputStream** aResult) {
     return rv;
   }
 
-  nsCOMPtr<nsIInputStream> sis = new SlicedInputStream(
+  RefPtr<SlicedInputStream> sis = new SlicedInputStream(
       clonedStream.forget(), mStart, mLength, mExactLength);
+
+  uint64_t curPos;
+  {
+    MutexAutoLock lock(mMutex);
+    curPos = mCurPos;
+  }
+  if (curPos) {
+    // Not every seekable stream has the position of the original when cloned.
+    if (mWeakSeekableInputStream && sis->mWeakSeekableInputStream) {
+      int64_t position;
+      rv = mWeakSeekableInputStream->Tell(&position);
+      NS_ENSURE_SUCCESS(rv, rv);
+      rv = sis->mWeakSeekableInputStream->Seek(NS_SEEK_SET, position);
+      NS_ENSURE_SUCCESS(rv, rv);
+    }
+    MutexAutoLock lock(sis->mMutex);
+    sis->mCurPos = curPos;
+  }
 
   sis.forget(aResult);
   return NS_OK;
