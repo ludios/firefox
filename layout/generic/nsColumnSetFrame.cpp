@@ -627,21 +627,22 @@ nsColumnSetFrame::ColumnBalanceData nsColumnSetFrame::ReflowColumns(
       ReflowInput kidReflowInput(PresContext(), aReflowInput, child, availSize,
                                  Some(kidCBSize));
       kidReflowInput.mFlags.mIsTopOfPage = [&]() {
+        if (aConfig.mForceAuto || colData.mColCount > aConfig.mUsedColCount) {
+          // If we are forced to fill columns sequentially, or this is an
+          // overflow column, no next-in-flow can take the content. Force fit it
+          // whether we are at top of page or not.
+          return true;
+        }
+        if (aReflowInput.mFlags.mIsTopOfPage) {
+          // If this is the last balancing reflow, we want to force fit
+          // content to avoid infinite loops.
+          return !aConfig.mIsBalancing || aConfig.mIsLastBalancingReflow;
+        }
         const bool isNestedMulticolOrInRootPaginatedDoc =
             aReflowInput.mParentReflowInput->mFrame->HasAnyStateBits(
                 NS_FRAME_HAS_MULTI_COLUMN_ANCESTOR) ||
             PresContext()->IsRootPaginatedDocument();
         if (isNestedMulticolOrInRootPaginatedDoc) {
-          if (aConfig.mForceAuto) {
-            // If we are forced to fill columns sequentially, force fit the
-            // content whether we are at top of page or not.
-            return true;
-          }
-          if (aReflowInput.mFlags.mIsTopOfPage) {
-            // If this is the last balancing reflow, we want to force fit
-            // content to avoid infinite loops.
-            return !aConfig.mIsBalancing || aConfig.mIsLastBalancingReflow;
-          }
           // If we are a not at the top of page, we shouldn't force fit content.
           // This is because our ColumnSetWrapperFrame can be pushed to the next
           // column or page and reflowed again with a potentially larger

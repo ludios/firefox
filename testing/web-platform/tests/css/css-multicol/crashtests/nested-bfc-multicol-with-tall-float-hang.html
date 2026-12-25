@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Balanced multicol in its own formatting context inside a shorter column</title>
+<link rel="help" href="https://drafts.csswg.org/css-multicol-1/#pagination-and-overflow-outside-multicol">
+<style>
+.outer { columns: 3 40px; column-fill: auto; width: 300px; height: 40px; }
+.inner { columns: 2; }
+.float { float: left; padding: 10px; border: 2px solid; }
+.tall { height: 60px; }
+</style>
+<div class="outer">
+  <div style="position: relative">
+    <div style="position: absolute">
+      <div class="inner"><div class="float"><div class="tall"></div></div></div>
+    </div>
+  </div>
+</div>
+<div class="outer">
+  <div style="display: flex">
+    <div class="inner"><div class="float"><div class="tall"></div></div></div>
+  </div>
+</div>
+<div class="outer">
+  <div style="float: left">
+    <div class="inner"><div class="float"><div class="tall"></div></div></div>
+  </div>
+</div>
+<div class="outer">
+  <div style="display: flow-root">
+    <div class="inner"><div class="float"><div class="tall"></div></div></div>
+  </div>
+</div>
