@@ -2706,6 +2706,7 @@ impl<'a> StyleBuilder<'a> {
         let line_height = font.get_line_height();
         if matches!(line_height, computed::LineHeight::Normal) {
             self.add_flags(flag);
+            device.set_used_font_metrics();
         }
         let lh = device.calc_line_height(font, writing_mode, None);
         if line_height_base == LineHeightBase::InheritedStyle {

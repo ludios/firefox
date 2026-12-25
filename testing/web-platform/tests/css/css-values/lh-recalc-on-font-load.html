@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<title>Length unit 'lh' should be recalculated after loading a web font</title>
+<link rel="help" href="https://drafts.csswg.org/css-font-loading/#font-face-load">
+<link rel="help" href="https://drafts.csswg.org/css-values/#font-relative-lengths">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.container {
+  font: 25px "custom font", monospace;
+}
+
+.test {
+  width: 1lh;
+}
+</style>
+
+<div class="container">
+  <div class="test"></div>
+</div>
+
+<div id="root"></div>
+
+<script>
+const width = element => getComputedStyle(element).width;
+
+const customFont = new FontFace("custom font", "url(/fonts/Ahem.ttf)", {ascentOverride: "200%"});
+document.fonts.add(customFont);
+
+const first = document.querySelector(".test");
+const fallbackWidth = width(first);
+
+// The second element's line height is the same length for now, but depends on the font.
+document.getElementById("root").innerHTML = `
+  <div class="container" style="line-height: ${fallbackWidth}"><div class="test"></div></div>
+  <div class="container"><div class="test"></div></div>`;
+const [fixed, normal] = document.querySelectorAll("#root .test");
+
+promise_test(async () => {
+  assert_equals(width(fixed), fallbackWidth, "width with a fixed line height");
+  assert_equals(width(normal), fallbackWidth, "width with line-height: normal");
+  await customFont.load();
+  const reference = document.querySelector(".container").appendChild(document.createElement("div"));
+  reference.style.width = "1lh";
+  const loadedWidth = width(reference);
+  assert_not_equals(loadedWidth, fallbackWidth, "width with the web font");
+  assert_equals(width(first), loadedWidth, "width of the first element with the web font");
+  assert_equals(width(fixed), fallbackWidth, "width with a fixed line height and the web font");
+  assert_equals(width(normal), loadedWidth, "width with line-height: normal and the web font");
+}, "lh is recalculated, also if another element has the same line height without the font");
+</script>

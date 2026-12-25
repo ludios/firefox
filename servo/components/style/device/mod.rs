@@ -277,6 +277,11 @@ impl Device {
         self.used_dynamic_viewport_size.load(Ordering::Relaxed)
     }
 
+    /// Notes that a style depends on font metrics.
+    pub fn set_used_font_metrics(&self) {
+        self.used_font_metrics.store(true, Ordering::Relaxed);
+    }
+
     /// Returns whether font metrics have been queried.
     pub fn used_font_metrics(&self) -> bool {
         self.used_font_metrics.load(Ordering::Relaxed)

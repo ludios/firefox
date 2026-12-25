@@ -15,6 +15,7 @@ use crate::selector_parser::PseudoElement;
 use crate::shared_lock::StylesheetGuards;
 use crate::values::computed::{Context, NonNegativeLength};
 use crate::values::specified::color::ColorSchemeFlags;
+use crate::values::specified::length::LineHeightBase;
 use servo_arc::Arc;
 use smallvec::SmallVec;
 use style_traits::dom::OpaqueNode;
@@ -110,10 +111,12 @@ impl CachedConditions {
         }
 
         if let Some(lh) = self.line_height {
-            let new_line_height =
-                style
-                    .device
-                    .calc_line_height(style.get_font(), style.writing_mode, None);
+            // This also marks the style as dependent on the font if needed.
+            let new_line_height = style.calc_line_height(
+                style.device,
+                LineHeightBase::CurrentStyle,
+                style.writing_mode,
+            );
             if new_line_height != lh {
                 return false;
             }
