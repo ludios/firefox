@@ -271,6 +271,9 @@ subsuite = "gpu"
 
 ["test_filter_opacity_a8.html"]
 
+["test_filter_table_transfer.html"]
+subsuite = "gpu"
+
 ["test_filter_tainted.html"]
 
 ["test_imagebitmap.html"]

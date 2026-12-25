@@ -94,4 +94,29 @@ TEST_F(DrawTargetWebglTester, FilterGraphHasNoCycles) {
 #endif
 }
 
+TEST_F(DrawTargetWebglTester, TableTransferWithThreeValues) {
+  RefPtr<DrawTarget> black =
+      mDT->CreateSimilarDrawTarget(mSize, SurfaceFormat::B8G8R8A8);
+  ASSERT_TRUE(black);
+  const Rect rect(0, 0, mSize.width, mSize.height);
+  black->FillRect(rect, ColorPattern(DeviceColor(0.0f, 0.0f, 0.0f, 1.0f)));
+  RefPtr<SourceSurface> source = black->Snapshot();
+
+  // Transfers are drawn with a color matrix between these two filters.
+  RefPtr<FilterNode> unpremultiply =
+      mDT->CreateFilter(FilterType::UNPREMULTIPLY);
+  RefPtr<FilterNode> transfer = mDT->CreateFilter(FilterType::TABLE_TRANSFER);
+  RefPtr<FilterNode> premultiply = mDT->CreateFilter(FilterType::PREMULTIPLY);
+  ASSERT_TRUE(unpremultiply && transfer && premultiply);
+  const Float table[] = {1.0f, 0.0f, 1.0f};
+  unpremultiply->SetInput(IN_UNPREMULTIPLY_IN, source);
+  transfer->SetInput(IN_TABLE_TRANSFER_IN, unpremultiply);
+  transfer->SetAttribute(ATT_TABLE_TRANSFER_DISABLE_R, false);
+  transfer->SetAttribute(ATT_TABLE_TRANSFER_TABLE_R, table, 3);
+  premultiply->SetInput(IN_PREMULTIPLY_IN, transfer);
+  mDT->DrawFilter(premultiply, rect, Point());
+
+  EXPECT_EQ(CountPixelsOtherThan(0xffff0000), 0u);
+}
+
 }  // namespace mozilla

@@ -1,0 +1,55 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Table transfers with more than two values on accelerated canvases</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" href="/tests/SimpleTest/test.css">
+</head>
+<body>
+<svg width="0" height="0">
+  <filter id="two" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="1 0"/>
+    </feComponentTransfer>
+  </filter>
+  <filter id="three" color-interpolation-filters="sRGB" x="0" y="0" width="1" height="1">
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues="0 1 0"/>
+      <feFuncG type="table" tableValues="1 0"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+<script>
+SimpleTest.waitForExplicitFinish();
+
+function check(filter, expected) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.filter = `url(#${filter})`;
+  ctx.fillStyle = "rgb(128, 51, 51)";
+  ctx.fillRect(0, 0, 256, 256);
+  const pixel = ctx.getImageData(128, 128, 1, 1).data;
+  for (let i = 0; i < 4; i++) {
+    isfuzzy(pixel[i], expected[i], 2, `${filter}: channel ${i}`);
+  }
+}
+
+async function runTest() {
+  await SpecialPowers.pushPrefEnv({ set: [
+    ["gfx.canvas.accelerated", true],
+    ["gfx.canvas.accelerated.force-enabled", true],
+  ] });
+  check("two", [127, 51, 51, 255]);
+  check("three", [254, 204, 51, 255]);
+  SimpleTest.finish();
+}
+
+runTest().catch(error => {
+  ok(false, `Unexpected exception: ${error}`);
+  SimpleTest.finish();
+});
+</script>
+</body>
+</html>

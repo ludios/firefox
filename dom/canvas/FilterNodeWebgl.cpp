@@ -938,7 +938,7 @@ bool FilterNodeTableTransferWebgl::ToColorMatrix(Matrix5x4& aMatrix) const {
     }
     return true;
   }
-  return true;
+  return false;
 }
 
 int32_t FilterNodePremultiplyWebgl::InputIndex(uint32_t aInputEnumIndex) const {
