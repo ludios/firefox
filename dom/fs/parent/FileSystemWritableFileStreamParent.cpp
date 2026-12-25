@@ -52,7 +52,9 @@ FileSystemWritableFileStreamParent::~FileSystemWritableFileStreamParent() {
 
 mozilla::ipc::IPCResult FileSystemWritableFileStreamParent::RecvClose(
     bool aAbort, CloseResolver&& aResolver) {
-  Close(aAbort);
+  if (!IsClosed()) {
+    Close(aAbort);
+  }
 
   aResolver(void_t());
 
