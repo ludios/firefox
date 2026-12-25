@@ -822,7 +822,10 @@ nsWindow::nsWindow()
       KeyboardLayout::GetInstance()->OnLayoutChange(::GetKeyboardLayout(0));
     }
 #if defined(ACCESSIBILITY)
-    mozilla::TIPMessageHandler::Initialize();
+    // The handler only keeps tiptsf from starting accessibility.
+    if (a11y::PlatformDisabledState() != a11y::ePlatformIsDisabled) {
+      mozilla::TIPMessageHandler::Initialize();
+    }
 #endif  // defined(ACCESSIBILITY)
     if (SUCCEEDED(::OleInitialize(nullptr))) {
       sIsOleInitialized = true;
