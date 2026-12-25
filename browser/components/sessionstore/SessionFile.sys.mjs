@@ -21,6 +21,8 @@ const lazy = XPCOMUtils.declareLazy({
   sessionStoreLogger:
     "moz-src:///browser/components/sessionstore/SessionLogger.sys.mjs",
   RunState: "moz-src:///browser/components/sessionstore/RunState.sys.mjs",
+  SessionSerializer:
+    "moz-src:///browser/components/sessionstore/SessionSerializer.sys.mjs",
   SessionStore:
     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   SessionWriteError:
@@ -238,24 +240,7 @@ export class SessionFile {
         let source = await IOUtils.readUTF8(path, options);
         let parsed = JSON.parse(source);
 
-        if (parsed._cachedObjs) {
-          try {
-            let cacheMap = new Map(parsed._cachedObjs);
-            for (let win of parsed.windows.concat(
-              parsed._closedWindows || []
-            )) {
-              for (let tab of win.tabs.concat(win._closedTabs || [])) {
-                tab.image = cacheMap.get(tab.image) || tab.image;
-              }
-            }
-          } catch (e) {
-            // This is temporary code to clean up after the backout of bug
-            // 1546847. Just in case there are problems in the format of
-            // the parsed data, continue on. Favicons might be broken, but
-            // the session will at least be recovered
-            lazy.sessionStoreLogger.error(e);
-          }
-        }
+        lazy.SessionSerializer.expandIcons(parsed);
 
         if (
           !lazy.SessionStore.isFormatVersionCompatible(
@@ -732,7 +717,7 @@ export class SessionFile {
    */
   static #describeErrorType(error) {
     // SpiderMonkey throws this string on OOM, e.g. from JSON serialization
-    // in IOUtils.writeJSON.
+    // in SessionSerializer.
     if (error === "out of memory") {
       return "out_of_memory";
     }

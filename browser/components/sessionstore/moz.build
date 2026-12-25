@@ -25,6 +25,7 @@ MOZ_SRC_FILES += [
     "SessionLogger.sys.mjs",
     "SessionMigration.sys.mjs",
     "SessionSaver.sys.mjs",
+    "SessionSerializer.sys.mjs",
     "SessionStartup.sys.mjs",
     "SessionStore.sys.mjs",
     "SessionStoreFunctions.sys.mjs",

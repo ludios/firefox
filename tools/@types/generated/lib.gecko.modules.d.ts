@@ -525,6 +525,7 @@ export interface Modules {
   "moz-src:///browser/components/sessionstore/SessionLogger.sys.mjs": typeof import("moz-src:///browser/components/sessionstore/SessionLogger.sys.mjs"),
   "moz-src:///browser/components/sessionstore/SessionMigration.sys.mjs": typeof import("moz-src:///browser/components/sessionstore/SessionMigration.sys.mjs"),
   "moz-src:///browser/components/sessionstore/SessionSaver.sys.mjs": typeof import("moz-src:///browser/components/sessionstore/SessionSaver.sys.mjs"),
+  "moz-src:///browser/components/sessionstore/SessionSerializer.sys.mjs": typeof import("moz-src:///browser/components/sessionstore/SessionSerializer.sys.mjs"),
   "moz-src:///browser/components/sessionstore/SessionStartup.sys.mjs": typeof import("moz-src:///browser/components/sessionstore/SessionStartup.sys.mjs"),
   "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs": typeof import("moz-src:///browser/components/sessionstore/SessionStore.sys.mjs"),
   "moz-src:///browser/components/sessionstore/SessionWindowUI.sys.mjs": typeof import("moz-src:///browser/components/sessionstore/SessionWindowUI.sys.mjs"),

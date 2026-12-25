@@ -50,6 +50,18 @@
         "$ref": "#/definitions/cookie"
       }
     },
+    "_cachedObjs": {
+      "description": "Icons as [key, URL] pairs. In the file, the `image` of a tab can be one of the keys",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "string"
+        }
+      }
+    },
     "browserConsole": {
       "type": "boolean"
     },
@@ -443,6 +455,14 @@
         "pinned": {
           "$comment": "Introduced Firefox 4, bug 575560",
           "type": "boolean"
+        },
+        "muted": {
+          "$comment": "Introduced Firefox 44, bug 1211314",
+          "type": "boolean"
+        },
+        "muteReason": {
+          "$comment": "Introduced Firefox 47, bug 1238311",
+          "type": ["null", "string"]
         },
         "extData": {
           "$comment": "Introduced Firefox 3, bug 328162",

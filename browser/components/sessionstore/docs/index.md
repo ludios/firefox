@@ -21,6 +21,9 @@ groups, and to save and restore whole sessions. The remaining modules in
 `SessionSaver`, `SessionFile` and `SessionWriter`
 : Schedule and perform the disk I/O that persists the session state.
 
+`SessionSerializer`
+: Converts the session state to JSON.
+
 `TabState`, `TabStateCache` and `TabStateFlusher`
 : Collect per-tab state, cache it, and let callers wait for a tab's latest data.
 

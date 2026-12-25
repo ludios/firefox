@@ -229,7 +229,7 @@ add_task(async function test_backup_failure_after_session_written() {
 add_task(async function test_thrown_string_causes() {
   await resetSession();
 
-  // IOUtils.writeJSON rejects with whatever its JSON serialization throws,
+  // SessionSerializer rejects with whatever its JSON serialization throws,
   // such as the "out of memory" string SpiderMonkey throws on OOM.
   let throwing = value => ({
     windows: [],

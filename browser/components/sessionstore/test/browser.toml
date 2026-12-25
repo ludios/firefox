@@ -269,6 +269,8 @@ run-if = [
   "crashreporter",
 ]
 
+["browser_save_while_window_closes.js"]
+
 ["browser_scrollPositions.js"]
 https_first_disabled = true
 run-if = [
@@ -291,6 +293,8 @@ tags = "os_integration"
 ["browser_sessionStorage_size.js"]
 
 ["browser_sessionStoreContainer.js"]
+
+["browser_session_file_matches_state.js"]
 
 ["browser_should_restore_tab.js"]
 skip-if = [

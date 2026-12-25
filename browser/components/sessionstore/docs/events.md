@@ -169,7 +169,9 @@ observer, not from the code that made the change.
 subject is an `nsISupportsString` holding the session file's JSON, and
 `SessionStartup` reparses the string after notifying: an observer that assigns
 to `subject.data` changes the session that gets restored. Rewriting it to
-something that does not parse leaves the browser with no session at all.
+something that does not parse leaves the browser with no session at all. In that
+JSON, the `image` of a tab can be a key of the `_cachedObjs` list instead of a
+URL, so an observer has to keep that list.
 
 ## DOM events
 

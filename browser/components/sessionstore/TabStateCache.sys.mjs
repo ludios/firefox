@@ -8,6 +8,9 @@
  * This cache implements a weak map from tabs (as XUL elements)
  * to tab data (as objects).
  *
+ * The objects in the data of a tab are never modified, only replaced, because
+ * SessionSerializer reads them after the data has been collected.
+ *
  * Note that we should never cache private data, as:
  * - that data is used very seldom by SessionStore;
  * - caching private data in addition to public data is memory consuming.
@@ -39,32 +42,28 @@ export class TabStateCache {
    *        The actual changed values per domain.
    */
   static #updatePartialStorageChange(data, change) {
-    if (!data.storage) {
-      data.storage = {};
-    }
-
-    let storageData = data.storage;
+    let storageData = { ...data.storage };
     for (let domain of Object.keys(change)) {
       if (!change[domain]) {
         // We were sent null in place of the change object, which means
         // we should delete session storage entirely for this domain.
         delete storageData[domain];
-      } else {
-        for (let key of Object.keys(change[domain])) {
-          let value = change[domain][key];
-          if (value === null) {
-            if (storageData[domain] && storageData[domain][key]) {
-              delete storageData[domain][key];
-            }
-          } else {
-            if (!storageData[domain]) {
-              storageData[domain] = {};
-            }
-            storageData[domain][key] = value;
-          }
+        continue;
+      }
+      let values = { ...storageData[domain] };
+      for (let key of Object.keys(change[domain])) {
+        let value = change[domain][key];
+        if (value === null) {
+          delete values[key];
+        } else {
+          values[key] = value;
         }
       }
+      if (storageData[domain] || Object.keys(values).length) {
+        storageData[domain] = values;
+      }
     }
+    data.storage = storageData;
   }
 
   /**
@@ -82,16 +81,15 @@ export class TabStateCache {
   static #updatePartialHistoryChange(data, change) {
     const kLastIndex = Number.MAX_SAFE_INTEGER - 1;
 
-    if (!data.history) {
-      data.history = { entries: [] };
-    }
-
-    let history = data.history;
+    let history = { entries: [], ...data.history };
+    data.history = history;
     for (let key of Object.keys(change)) {
       if (key == "entries") {
         if (change.fromIdx != kLastIndex) {
           let start = change.fromIdx + 1;
-          history.entries.splice(start, Infinity, ...change.entries);
+          history.entries = history.entries
+            .slice(0, start)
+            .concat(change.entries);
         }
       } else if (key != "fromIdx") {
         history[key] = change[key];

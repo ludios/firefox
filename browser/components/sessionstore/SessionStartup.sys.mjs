@@ -43,6 +43,8 @@ const lazy = XPCOMUtils.declareLazy({
   RECEIVE_PUSH_MESSAGES_MARK:
     "moz-src:///browser/components/BrowserGlue.sys.mjs",
   SessionFile: "moz-src:///browser/components/sessionstore/SessionFile.sys.mjs",
+  SessionSerializer:
+    "moz-src:///browser/components/sessionstore/SessionSerializer.sys.mjs",
   StartupPerformance:
     "moz-src:///browser/components/sessionstore/StartupPerformance.sys.mjs",
   TabGroupIntegrity:
@@ -283,6 +285,7 @@ class _SessionStartup {
       );
       try {
         this.#initialState = JSON.parse(stateString);
+        lazy.SessionSerializer.expandIcons(this.#initialState);
       } catch (ex) {
         // That's not very good, an add-on has rewritten the initial
         // state to something that won't parse.

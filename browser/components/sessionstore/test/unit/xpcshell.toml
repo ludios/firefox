@@ -51,6 +51,11 @@ support-files = [
   "data/sessionstore_complete.json",
 ]
 
+["test_session_serializer.js"]
+support-files = [
+  "data/sessionstore_complete.json",
+]
+
 ["test_shutdown_success_final_write_incomplete.js"]
 
 ["test_shutdown_success_no_checkpoints.js"]

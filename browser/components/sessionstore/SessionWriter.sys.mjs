@@ -2,11 +2,17 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { SessionSerializer } from "moz-src:///browser/components/sessionstore/SessionSerializer.sys.mjs";
 import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 const lazy = XPCOMUtils.declareLazy({
+  ObjectUtils: "resource://gre/modules/ObjectUtils.sys.mjs",
   sessionStoreLogger:
     "moz-src:///browser/components/sessionstore/SessionLogger.sys.mjs",
+  validateStateOnWrite: {
+    pref: "browser.sessionstore.debug.validate_state",
+    default: false,
+  },
 });
 
 const DEK_NAME_SESSIONSTORE = "sessionstore";
@@ -113,6 +119,8 @@ export const SessionWriter = new (class {
   #maxSerializeForward = null;
 
   #upgradeBackupNeeded = false;
+
+  #serializer = new SessionSerializer();
 
   /**
    * Initialize (or reinitialize) the writer.
@@ -260,9 +268,8 @@ export const SessionWriter = new (class {
         // $Paths.cleanBackup a long time ago. We can therefore write
         // with the guarantees that we erase no important data.
         step = "write_clean";
-        await IOUtils.writeJSON(this.#paths.clean, state, {
-          tmpPath: this.#paths.clean + ".tmp",
-          compress: true,
+        await this.#writeState(this.#paths.clean, state, {
+          isFinalWrite: true,
           encrypt,
         });
         sessionWritten = true;
@@ -276,10 +283,8 @@ export const SessionWriter = new (class {
         // $Path.recoveryBackup without erasing a good file with a bad
         // file.
         step = "write_recovery";
-        await IOUtils.writeJSON(this.#paths.recovery, state, {
-          tmpPath: this.#paths.recovery + ".tmp",
+        await this.#writeState(this.#paths.recovery, state, {
           backupFile: this.#paths.recoveryBackup,
-          compress: true,
           encrypt,
         });
         sessionWritten = true;
@@ -290,11 +295,7 @@ export const SessionWriter = new (class {
         // it doesn't exist or it has been corrupted. Regardless,
         // don't backup $Path.recovery.
         step = "write_recovery";
-        await IOUtils.writeJSON(this.#paths.recovery, state, {
-          tmpPath: this.#paths.recovery + ".tmp",
-          compress: true,
-          encrypt,
-        });
+        await this.#writeState(this.#paths.recovery, state, { encrypt });
         sessionWritten = true;
         step = "stat";
         fileStat = await IOUtils.stat(this.#paths.recovery);
@@ -407,6 +408,48 @@ export const SessionWriter = new (class {
       },
       telemetry,
     };
+  }
+
+  /**
+   * @param {string} path
+   * @param {object} state
+   * @param {object} options
+   * @param {boolean} [options.isFinalWrite]
+   * @param {string} [options.backupFile] See IOUtils.WriteOptions.
+   * @param {string} options.encrypt See IOUtils.WriteOptions.
+   */
+  async #writeState(path, state, { isFinalWrite, backupFile, encrypt }) {
+    let expected = lazy.validateStateOnWrite ? JSON.stringify(state) : null;
+    let pieces = await this.#serializer.serialize(state, {
+      canYield: !isFinalWrite,
+    });
+    if (expected) {
+      this.#validatePieces(pieces, expected);
+    }
+    await IOUtils.writeUTF8Pieces(path, pieces, {
+      tmpPath: path + ".tmp",
+      backupFile,
+      compress: true,
+      encrypt,
+    });
+  }
+
+  /**
+   * Fails the running test if the JSON in `pieces` isn't equivalent to
+   * `expected`, e.g. because something modified an object whose JSON
+   * SessionSerializer keeps.
+   *
+   * @param {string[]} pieces
+   * @param {string} expected
+   */
+  #validatePieces(pieces, expected) {
+    let written = JSON.parse(pieces.join(""));
+    SessionSerializer.expandIcons(written);
+    if (!lazy.ObjectUtils.deepEqual(written, JSON.parse(expected))) {
+      Promise.reject(
+        new Error("SessionStateValidationError: the JSON isn't up to date")
+      );
+    }
   }
 
   /**
