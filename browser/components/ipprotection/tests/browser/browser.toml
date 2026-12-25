@@ -62,6 +62,8 @@ skip-if = ["enterprise"]
 
 ["browser_ipprotection_message_bar.js"]
 
+["browser_ipprotection_neterror.js"]
+
 ["browser_ipprotection_network_error.js"]
 
 ["browser_ipprotection_optout.js"]

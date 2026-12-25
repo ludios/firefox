@@ -21,7 +21,31 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs",
   IPPTabRules:
     "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs",
+  getFailedURI: "moz-src:///toolkit/actors/NetErrorParent.sys.mjs",
 });
+
+// The failures that nsDocShell::DisplayLoadError reports as proxyConnectFailure
+// or proxyResolveFailure.
+const PROXY_FAILURES = new Set([
+  Cr.NS_ERROR_UNKNOWN_PROXY_HOST,
+  Cr.NS_ERROR_PROXY_CONNECTION_REFUSED,
+  Cr.NS_ERROR_PROXY_FORBIDDEN,
+  Cr.NS_ERROR_PROXY_NOT_IMPLEMENTED,
+  Cr.NS_ERROR_PROXY_AUTHENTICATION_FAILED,
+  Cr.NS_ERROR_PROXY_TOO_MANY_REQUESTS,
+]);
+
+/**
+ * Whether the error page stands for a load whose proxy failed. The page's
+ * process can't be trusted to ask only then.
+ *
+ * @param {BrowsingContext} browsingContext
+ * @returns {boolean}
+ */
+function isProxyFailure(browsingContext) {
+  const { failedChannel } = browsingContext.currentWindowGlobal;
+  return PROXY_FAILURES.has(failedChannel?.status);
+}
 
 /**
  * The principal IPPChannelFilter attributes a document load to: the embedding
@@ -36,7 +60,7 @@ function principalForDocumentLoad(browsingContext) {
     return embedder.documentPrincipal;
   }
   return Services.scriptSecurityManager.createContentPrincipal(
-    browsingContext.currentURI,
+    lazy.getFailedURI(browsingContext.currentWindowGlobal),
     browsingContext.originAttributes
   );
 }
@@ -62,7 +86,7 @@ export const IPPNetErrorUtils = {
    * @returns {boolean}
    */
   isVPNError(browsingContext) {
-    if (!lazy.IPPProxyManager.active) {
+    if (!lazy.IPPProxyManager.active || !isProxyFailure(browsingContext)) {
       return false;
     }
     const rule = lazy.IPPSiteRuleManager.getRule(
@@ -92,6 +116,9 @@ export const IPPNetErrorUtils = {
    * @param {BrowsingContext} browsingContext - context showing the error page
    */
   continueWithoutVPN(browsingContext) {
+    if (!isProxyFailure(browsingContext)) {
+      return;
+    }
     lazy.IPPTabRules.setTabRule(
       lazy.IPPPrincipalRules.EXCLUDED,
       browsingContext.top.browserId,
