@@ -122,6 +122,12 @@ class DirectedAcyclicGraph {
     mDirectPredecessorList.SetCapacity(aOther.mDirectPredecessorList.Length());
   }
 
+  // Makes space for aLength nodes that each depend on the one before.
+  void SetCapacityForChain(size_t aLength) {
+    mNodesInfo.SetCapacity(aLength);
+    mDirectPredecessorList.SetCapacity(aLength ? aLength - 1 : 0);
+  }
+
   void Clear() {
     mNodesInfo.Clear();
     mDirectPredecessorList.Clear();
@@ -132,8 +138,8 @@ class DirectedAcyclicGraph {
              size_t aDirectPredecessorCount)
         : mIndexInDirectPredecessorList(aIndexInDirectPredecessorList),
           mDirectPredecessorCount(aDirectPredecessorCount) {}
-    size_t mIndexInDirectPredecessorList;
-    size_t mDirectPredecessorCount;
+    uint32_t mIndexInDirectPredecessorList;
+    uint32_t mDirectPredecessorCount;
   };
 
   nsTArray<NodeInfo> mNodesInfo;

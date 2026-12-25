@@ -179,6 +179,9 @@ bool RetainedDisplayListBuilder::PreProcessDisplayList(
   } else {
     MOZ_RELEASE_ASSERT(!initializeDAG);
   }
+  if (initializeDAG) {
+    aList->mDAG.SetCapacityForChain(aList->Length());
+  }
 
   MOZ_RELEASE_ASSERT(
       initializeDAG ||
