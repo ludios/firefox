@@ -13,6 +13,8 @@ support-files = ""
 
 ["test_protocol_children.js"]
 
+["test_protocol_front_actor_ids.js"]
+
 ["test_protocol_index.js"]
 
 ["test_protocol_invalid_response.js"]

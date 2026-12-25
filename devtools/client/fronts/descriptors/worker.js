@@ -44,6 +44,12 @@ class WorkerDescriptorFront extends DescriptorMixin(
     this.traits = json.traits;
   }
 
+  // This front is also the target front, whose actors run in the worker thread
+  // and use this actor's ID as prefix. See worker-connector.js.
+  get childActorIDPrefix() {
+    return `${this.actorID}/`;
+  }
+
   get name() {
     // this._url is nullified in TargetMixin#destroy.
     if (!this.url) {

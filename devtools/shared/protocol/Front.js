@@ -132,7 +132,30 @@ class Front extends Pool {
     this._beforeListeners = null;
   }
 
-  async manage(front, form, ctx, type) {
+  /**
+   * Prefix that the actor IDs of all children of this front have to start with.
+   * All actors running in a given content process or worker thread share the same one.
+   * This is empty for actors running in the parent process.
+   */
+  get childActorIDPrefix() {
+    return this.actorID.slice(0, this.actorID.lastIndexOf("/") + 1);
+  }
+
+  /**
+   * Throw if the given actor ID can't be the one of a child of this front.
+   */
+  assertChildActorID(actorID) {
+    // Ignore the check if this front is already destroyed.
+    if (this.actorID && !actorID.startsWith(this.childActorIDPrefix)) {
+      throw new Error(
+        `Parent front (${this.actorID}) can't manage ${actorID} because of prefix mismatch: ${this.childActorIDPrefix}`
+      );
+    }
+  }
+
+  // This method isn't async, so that a failing check also throws for the callers
+  // which ignore the returned promise.
+  manage(front, form, ctx, type) {
     if (!front.actorID) {
       throw new Error(
         "Can't manage front without an actor ID.\n" +
@@ -153,19 +176,17 @@ class Front extends Pool {
       );
     }
 
-    // Ignore the following check if the parent managing front is already destroyed.
-    if (this.actorID) {
-      // Ensure that each new Front relates to its parent by matching their actor IDs.
-      const prefix = this.actorID.substr(0, this.actorID.lastIndexOf("/"));
-      if (!type?.bypassActorIDCheck && !front.actorID.startsWith(prefix)) {
-        throw new Error(
-          `Parent front (${this.actorID}) can't manage ${front.actorID} because of prefix mismatch: ${prefix}`
-        );
-      }
+    // Ensure that each new Front relates to its parent by matching their actor IDs.
+    if (!type?.bypassActorIDCheck) {
+      this.assertChildActorID(front.actorID);
     }
 
     super.manage(front);
 
+    return this._initializeChild(front, form, ctx);
+  }
+
+  async _initializeChild(front, form, ctx) {
     if (typeof front.initialize == "function") {
       await front.initialize();
     }

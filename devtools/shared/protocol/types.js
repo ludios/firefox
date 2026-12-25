@@ -351,18 +351,8 @@ types.addActorType = function (name) {
 
         parentFront.manage(front, form, ctx, type);
       } else if (form) {
-        // Ensure that each new Front relates to its parent by matching their actor IDs.
-        // Front.manage() will execute similar check, but we can't only do this check from this method
-        // as target scoped actors (like console, inspector,...) aren't going through this protocol.js logic.
-        const prefix = parentFront.actorID.substr(
-          0,
-          parentFront.actorID.lastIndexOf("/")
-        );
-        if (!actorID.startsWith(prefix)) {
-          throw new Error(
-            `Parent front (${parentFront.actorID}) can't manage ${actorID} because of prefix mismatch: ${prefix}`
-          );
-        }
+        // Front.manage() does the same check, but it isn't called for existing fronts.
+        parentFront.assertChildActorID(actorID);
 
         front.form(form, ctx);
       }
