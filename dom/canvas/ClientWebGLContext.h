@@ -1129,8 +1129,10 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
 
  private:
   RefPtr<gfx::DataSourceSurface> BackBufferSnapshot();
-  [[nodiscard]] bool DoReadPixels(const webgl::ReadPixelsDesc&,
-                                  Span<uint8_t>) const;
+  // Returns the part of `dest` from the first to the last pixel that was read,
+  // or Nothing on failure.
+  [[nodiscard]] Maybe<Span<uint8_t>> DoReadPixels(const webgl::ReadPixelsDesc&,
+                                                  Span<uint8_t> dest) const;
 
   RefPtr<dom::HTMLCanvasElement::SurfaceSnapshotPromise>
   BackBufferSnapshotAsync();

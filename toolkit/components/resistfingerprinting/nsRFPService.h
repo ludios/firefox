@@ -566,7 +566,7 @@ class nsRFPService final : public nsIObserver, public nsIRFPService {
   // 4 channels per pixel. We use aElementsPerGroup to randomize at most one of
   // elements per group, i.e. one channel per pixel.
   static nsresult RandomizeElements(nsICookieJarSettings* aCookieJarSettings,
-                                    uint8_t* aData, uint32_t aSizeInBytes,
+                                    uint8_t* aData, size_t aSizeInBytes,
                                     uint8_t aElementsPerGroup,
                                     uint8_t aBytesPerElement,
                                     uint8_t aElementOffset,
@@ -702,7 +702,7 @@ class nsRFPService final : public nsIObserver, public nsIRFPService {
   // randomization key.
   static nsresult GenerateCanvasKeyFromImageData(
       nsICookieJarSettings* aCookieJarSettings, uint8_t* aImageData,
-      uint32_t aSize, nsTArray<uint8_t>& aCanvasKey);
+      size_t aSize, nsTArray<uint8_t>& aCanvasKey);
 
   // Generate the session key if it hasn't been generated.
   nsresult GetBrowsingSessionKey(const OriginAttributes& aOriginAttributes,

@@ -12,7 +12,7 @@ const emptyPage =
     "https://example.com"
   ) + "empty.html";
 
-const extractCanvas = async () => {
+const extractCanvas = async (extraViewBytes = 0) => {
   const canvas = new content.OffscreenCanvas(64, 64);
   const gl = canvas.getContext("webgl");
   if (!gl) {
@@ -124,10 +124,9 @@ const extractCanvas = async () => {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   // Read back from the page, as the checks apply to the calling script.
-  const readPixels = content.eval(`gl => {
-    const pixels = new Uint8Array(
-      gl.drawingBufferWidth * gl.drawingBufferHeight * 4
-    );
+  const readPixels = content.eval(`(gl, extraViewBytes) => {
+    const byteLength = gl.drawingBufferWidth * gl.drawingBufferHeight * 4;
+    const pixels = new Uint8Array(byteLength + extraViewBytes);
     gl.readPixels(
       1,
       1,
@@ -137,7 +136,7 @@ const extractCanvas = async () => {
       gl.UNSIGNED_BYTE,
       pixels
     );
-    return pixels.join(",");
+    return pixels.subarray(0, byteLength).join(",");
   }`);
 
   const vertCoordArr1 = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
@@ -146,7 +145,7 @@ const extractCanvas = async () => {
   draw("vs", "fs1", vertCoordArr1);
   draw("vs", "fs2", vertCoordArr2);
 
-  return readPixels(gl);
+  return readPixels(gl, extraViewBytes);
 };
 
 add_task(async function test_randomization() {
@@ -180,6 +179,12 @@ add_task(async function test_randomization() {
     extractCanvas
   );
 
+  const randomizedInBigView = await SpecialPowers.spawn(
+    tab.linkedBrowser,
+    [2 ** 24],
+    extractCanvas
+  );
+
   await SpecialPowers.popPrefEnv();
 
   const nonRandomized = await SpecialPowers.spawn(
@@ -202,6 +207,11 @@ add_task(async function test_randomization() {
 
   isnot(randomized, nonRandomized, "Canvas is randomized");
   is(randomized, randomizedAgain, "Randomization is stable");
+  is(
+    randomized,
+    randomizedInBigView,
+    "Randomization doesn't depend on the size of the view"
+  );
   // Randomization only flips the low two bits of color channels.
   const actual = randomized.split(",").map(Number);
   const expected = nonRandomized.split(",").map(Number);

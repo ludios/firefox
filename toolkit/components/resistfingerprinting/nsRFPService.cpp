@@ -1713,8 +1713,8 @@ nsRFPService::TestGenerateRandomKey(nsIChannel* aChannel,
 
 // static
 nsresult nsRFPService::GenerateCanvasKeyFromImageData(
-    nsICookieJarSettings* aCookieJarSettings, uint8_t* aImageData,
-    uint32_t aSize, nsTArray<uint8_t>& aCanvasKey) {
+    nsICookieJarSettings* aCookieJarSettings, uint8_t* aImageData, size_t aSize,
+    nsTArray<uint8_t>& aCanvasKey) {
   NS_ENSURE_ARG_POINTER(aCookieJarSettings);
   AUTO_PROFILER_MARKER_TEXT("nsRFPService", OTHER, {},
                             "nsRFPService::GenerateCanvasKeyFromImageData"_ns);
@@ -1769,7 +1769,8 @@ nsresult nsRFPService::GenerateCanvasKeyFromImageData(
     rv = hmac.Begin(SEC_OID_SHA256, Span(randomKey));
     NS_ENSURE_SUCCESS(rv, rv);
 
-    rv = hmac.Update(aImageData, aSize);
+    // The first 4 GiB are enough to tell canvases apart.
+    rv = hmac.Update(aImageData, std::min<size_t>(aSize, UINT32_MAX));
     NS_ENSURE_SUCCESS(rv, rv);
 
     rv = hmac.End(aCanvasKey);
@@ -1910,7 +1911,7 @@ nsresult nsRFPService::RandomizePixels(nsICookieJarSettings* aCookieJarSettings,
 // static
 nsresult nsRFPService::RandomizeElements(
     nsICookieJarSettings* aCookieJarSettings, uint8_t* aData,
-    uint32_t aSizeInBytes, uint8_t aElementsPerGroup, uint8_t aBytesPerElement,
+    size_t aSizeInBytes, uint8_t aElementsPerGroup, uint8_t aBytesPerElement,
     uint8_t aElementOffset, bool aSkipLastElement) {
   NS_ENSURE_ARG_POINTER(aData);
   MOZ_ASSERT(aElementsPerGroup >= 1);
@@ -1922,7 +1923,7 @@ nsresult nsRFPService::RandomizeElements(
   }
 
   uint32_t groupSize = aElementsPerGroup * aBytesPerElement;
-  uint32_t groupCount = aSizeInBytes / groupSize;
+  size_t groupCount = aSizeInBytes / groupSize;
 
   if (groupCount <= 1) {
     return NS_OK;
@@ -2020,7 +2021,7 @@ nsresult nsRFPService::RandomizeElements(
     // This is what we want, as we want to introduce very small
     // changes to the elements.
 
-    uint32_t idx =
+    size_t idx =
         groupSize * (rng1.next() % groupCount) + element * aBytesPerElement;
     MOZ_ASSERT(idx < aSizeInBytes,
                "Index should be less than the size of the data");
