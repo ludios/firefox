@@ -152,6 +152,19 @@ struct AtomTableKey {
 
   bool Equals(const nsAtom* aAtom) const {
     if (mUTF8String) {
+      // Nearly all strings are ASCII, with one byte per UTF-16 unit.
+      if (aAtom->GetLength() == mLength) {
+        const char16_t* utf16 = aAtom->GetUTF16String();
+        uint16_t difference = 0;
+        uint8_t bits = 0;
+        for (uint32_t i = 0; i < mLength; i++) {
+          difference |= utf16[i] ^ uint8_t(mUTF8String[i]);
+          bits |= mUTF8String[i];
+        }
+        if (bits < 0x80) {
+          return !difference;
+        }
+      }
       // UTF-8 can't encode lone surrogates, so atoms with them never match.
       bool hadUTF16Error = false;
       int32_t comparison = CompareUTF8toUTF16(
