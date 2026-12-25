@@ -11,6 +11,7 @@ use crate::metrics::__glean_metric_maps as metric_maps;
 
 #[no_mangle]
 pub extern "C" fn fog_object_set_string(id: u32, value: &nsACString) {
+    return_unless_recording!(id);
     let value = value.to_utf8().to_string();
 
     if id & (1 << crate::factory::DYNAMIC_METRIC_BIT) > 0 {

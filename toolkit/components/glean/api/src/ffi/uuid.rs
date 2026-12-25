@@ -20,6 +20,7 @@ pub extern "C" fn fog_uuid_test_get_value(id: u32, ping_name: &nsACString, value
 
 #[no_mangle]
 pub extern "C" fn fog_uuid_set(id: u32, value: &nsACString) {
+    return_unless_recording!(id);
     if let Ok(uuid) = Uuid::parse_str(&value.to_utf8()) {
         with_metric!(UUID_MAP, id, metric, metric.set(uuid));
     }
@@ -27,6 +28,7 @@ pub extern "C" fn fog_uuid_set(id: u32, value: &nsACString) {
 
 #[no_mangle]
 pub extern "C" fn fog_uuid_generate_and_set(id: u32) {
+    return_unless_recording!(id);
     with_metric!(UUID_MAP, id, metric, metric.generate_and_set());
 }
 

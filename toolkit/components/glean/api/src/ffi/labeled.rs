@@ -20,6 +20,7 @@ pub extern "C" fn fog_labeled_enum_to_str(id: u32, label: u16, value: &mut nsACS
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_boolean_get(id: u32, label: &nsACString) -> u32 {
+    return_unless_recording!(id);
     let label = &label.to_utf8();
     if is_jog_id(id) {
         just_with_jog_metric!(
@@ -35,6 +36,7 @@ pub extern "C" fn fog_labeled_boolean_get(id: u32, label: &nsACString) -> u32 {
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_boolean_enum_get(id: u32, label: u16) -> u32 {
+    return_unless_recording!(id);
     assert!(!is_jog_id(id), "No enum_get support for JOG");
     metric_maps::labeled_submetric_id_get(id, metric_maps::labeled_enum_to_str(id, label))
 }
@@ -83,6 +85,7 @@ pub extern "C" fn fog_labeled_boolean_test_get_error(id: u32, error_str: &mut ns
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_counter_get(id: u32, label: &nsACString) -> u32 {
+    return_unless_recording!(id);
     let label = &label.to_utf8();
     if is_jog_id(id) {
         just_with_jog_metric!(
@@ -98,6 +101,7 @@ pub extern "C" fn fog_labeled_counter_get(id: u32, label: &nsACString) -> u32 {
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_counter_enum_get(id: u32, label: u16) -> u32 {
+    return_unless_recording!(id);
     assert!(!is_jog_id(id), "No enum_get support for JOG");
     metric_maps::labeled_submetric_id_get(id, metric_maps::labeled_enum_to_str(id, label))
 }
@@ -146,6 +150,7 @@ pub extern "C" fn fog_labeled_counter_test_get_error(id: u32, error_str: &mut ns
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_custom_distribution_get(id: u32, label: &nsACString) -> u32 {
+    return_unless_recording!(id);
     let label = &label.to_utf8();
     if is_jog_id(id) {
         just_with_jog_metric!(
@@ -161,6 +166,7 @@ pub extern "C" fn fog_labeled_custom_distribution_get(id: u32, label: &nsACStrin
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_custom_distribution_enum_get(id: u32, label: u16) -> u32 {
+    return_unless_recording!(id);
     assert!(!is_jog_id(id), "No enum_get support for JOG");
     metric_maps::labeled_submetric_id_get(id, metric_maps::labeled_enum_to_str(id, label))
 }
@@ -245,6 +251,7 @@ pub extern "C" fn fog_labeled_custom_distribution_test_get_error(
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_memory_distribution_get(id: u32, label: &nsACString) -> u32 {
+    return_unless_recording!(id);
     let label = &label.to_utf8();
     if is_jog_id(id) {
         just_with_jog_metric!(
@@ -260,6 +267,7 @@ pub extern "C" fn fog_labeled_memory_distribution_get(id: u32, label: &nsACStrin
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_memory_distribution_enum_get(id: u32, label: u16) -> u32 {
+    return_unless_recording!(id);
     assert!(!is_jog_id(id), "No enum_get support for JOG");
     metric_maps::labeled_submetric_id_get(id, metric_maps::labeled_enum_to_str(id, label))
 }
@@ -316,6 +324,7 @@ pub extern "C" fn fog_labeled_memory_distribution_test_get_error(
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_string_get(id: u32, label: &nsACString) -> u32 {
+    return_unless_recording!(id);
     let label = &label.to_utf8();
     if is_jog_id(id) {
         just_with_jog_metric!(
@@ -331,6 +340,7 @@ pub extern "C" fn fog_labeled_string_get(id: u32, label: &nsACString) -> u32 {
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_string_enum_get(id: u32, label: u16) -> u32 {
+    return_unless_recording!(id);
     assert!(!is_jog_id(id), "No enum_get support for JOG");
     metric_maps::labeled_submetric_id_get(id, metric_maps::labeled_enum_to_str(id, label))
 }
@@ -374,6 +384,7 @@ pub extern "C" fn fog_labeled_string_test_get_error(id: u32, error_str: &mut nsC
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_timing_distribution_get(id: u32, label: &nsACString) -> u32 {
+    return_unless_recording!(id);
     let label = &label.to_utf8();
     if is_jog_id(id) {
         just_with_jog_metric!(
@@ -389,6 +400,7 @@ pub extern "C" fn fog_labeled_timing_distribution_get(id: u32, label: &nsACStrin
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_timing_distribution_enum_get(id: u32, label: u16) -> u32 {
+    return_unless_recording!(id);
     assert!(!is_jog_id(id), "No enum_get support for JOG");
     metric_maps::labeled_submetric_id_get(id, metric_maps::labeled_enum_to_str(id, label))
 }
@@ -445,6 +457,7 @@ pub extern "C" fn fog_labeled_timing_distribution_test_get_error(
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_quantity_get(id: u32, label: &nsACString) -> u32 {
+    return_unless_recording!(id);
     let label = &label.to_utf8();
     if is_jog_id(id) {
         just_with_jog_metric!(
@@ -460,6 +473,7 @@ pub extern "C" fn fog_labeled_quantity_get(id: u32, label: &nsACString) -> u32 {
 
 #[no_mangle]
 pub extern "C" fn fog_labeled_quantity_enum_get(id: u32, label: u16) -> u32 {
+    return_unless_recording!(id);
     assert!(!is_jog_id(id), "No enum_get support for JOG");
     metric_maps::labeled_submetric_id_get(id, metric_maps::labeled_enum_to_str(id, label))
 }
@@ -512,6 +526,7 @@ pub extern "C" fn fog_dual_labeled_counter_get(
     key: &nsACString,
     category: &nsACString,
 ) -> u32 {
+    return_unless_recording!(id);
     let key = &key.to_utf8();
     let category = &category.to_utf8();
     if is_jog_id(id) {

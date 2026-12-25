@@ -26,11 +26,13 @@ pub extern "C" fn fog_string_list_test_get_value(
 
 #[no_mangle]
 pub extern "C" fn fog_string_list_add(id: u32, value: &nsACString) {
+    return_unless_recording!(id);
     with_metric!(STRING_LIST_MAP, id, metric, metric.add(value.to_utf8()));
 }
 
 #[no_mangle]
 pub extern "C" fn fog_string_list_set(id: u32, value: &ThinVec<nsCString>) {
+    return_unless_recording!(id);
     let value = value.iter().map(|s| s.to_utf8().into()).collect();
     with_metric!(STRING_LIST_MAP, id, metric, metric.set(value));
 }

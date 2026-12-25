@@ -62,6 +62,14 @@ metrics longer than just a few records.
 Read-only. This pref is `true` only if `MOZ_ARTIFACT_BUILDS` was set during configure.
 If true, [JOG](./jog) is enabled so that artifact builds will exhibit changes to their Glean metrics.
 
+`telemetry.fog.recording`
+
+Defaults to `true`.
+FOG turns this off when it initializes, or when one of the prefs changes, if `glean_disable_upload` is set (see `MOZILLA_OFFICIAL` below),
+`datareporting.healthreport.uploadEnabled` is `false`, and `telemetry.fog.test.localhost_port` is 0.
+The C++ and JS APIs then record nothing in any process, not even for pings that don't follow the upload pref.
+They skip profiler markers and most legacy mirrors of metrics too.
+
 `telemetry.fog.init_on_shutdown`
 
 Defaults to `true`.
@@ -118,6 +126,7 @@ If unset, we set a `glean_disable_upload` Rust feature in
 `gkrust` and `gkrust-shared` which is forwarded to `fog_control` as `disable_upload`.
 This feature defaults FOG to an "upload disabled"
 mode where collection on the client proceeds as normal but no ping is sent.
+While `datareporting.healthreport.uploadEnabled` is `false` as well, C++ and JS don't record anything, see `telemetry.fog.recording`.
 This mode can be overridden at runtime in two ways:
 * If the ping has a
   [Debug Tag](https://mozilla.github.io/glean/book/user/debugging/index.html)

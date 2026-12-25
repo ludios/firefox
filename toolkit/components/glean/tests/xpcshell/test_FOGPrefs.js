@@ -3,6 +3,10 @@
 
 "use strict";
 
+const { AppConstants } = ChromeUtils.importESModule(
+  "resource://gre/modules/AppConstants.sys.mjs"
+);
+
 const TELEMETRY_SERVER_PREF = "toolkit.telemetry.server";
 const UPLOAD_PREF = "datareporting.healthreport.uploadEnabled";
 const LOCALHOST_PREF = "telemetry.fog.test.localhost_port";
@@ -45,3 +49,72 @@ add_task(function test_fog_upload_only() {
     Glean.testOnly.meaningOfLife.testGetValue("test-ping")
   );
 });
+
+add_task(
+  {
+    // Only builds that can't send pings stop recording.
+    skip_if: () =>
+      AppConstants.MOZILLA_OFFICIAL ||
+      Services.prefs.getBoolPref("telemetry.fog.artifact_build", false),
+  },
+  async function test_nothing_is_recorded_without_upload() {
+    do_load_child_test_harness();
+    const addInChild = async amount => {
+      await new Promise(resolve =>
+        sendCommand(
+          `Glean.testOnly.collectionDisabledCounter.add(${amount});`,
+          resolve
+        )
+      );
+      await Services.fog.testFlushAllChildren();
+    };
+
+    // This counter's ping doesn't follow the upload pref, so Glean itself would
+    // record it.
+    GleanPings.collectionDisabledPing.setEnabled(true);
+    const counter = Glean.testOnly.collectionDisabledCounter;
+    const labeled = Glean.testOnly.mabelsKitchenCounters;
+    const timer = Glean.testOnly.whatTimeIsIt;
+
+    Services.prefs.setIntPref(LOCALHOST_PREF, -1);
+    const recordedTimer = timer.start();
+    Services.prefs.setBoolPref(UPLOAD_PREF, false);
+    Services.prefs.setIntPref(LOCALHOST_PREF, 0);
+
+    counter.add(1);
+    await addInChild(10);
+    const unrecorded = labeled.unrecorded;
+    unrecorded.add(1);
+    const unrecordedTimers = [timer.start(), timer.start()];
+    Assert.ok(unrecordedTimers[0], "Some callers use 0 for no timer");
+    timer.stopAndAccumulate(recordedTimer);
+
+    Services.prefs.setIntPref(LOCALHOST_PREF, -1);
+    Assert.equal(undefined, counter.testGetValue());
+
+    // What was looked up or started in the meantime stays usable, but records
+    // nothing, not even an error.
+    unrecorded.add(1);
+    Assert.equal(undefined, unrecorded.testGetValue());
+    Assert.equal(undefined, labeled.unrecorded.testGetValue());
+    timer.stopAndAccumulate(unrecordedTimers[0]);
+    timer.cancel(unrecordedTimers[1]);
+    Assert.equal(undefined, timer.testGetValue());
+
+    counter.add(2);
+    await addInChild(20);
+    Assert.equal(22, counter.testGetValue());
+    labeled.recorded.add(3);
+    Assert.equal(3, labeled.recorded.testGetValue());
+    timer.stopAndAccumulate(timer.start());
+    Assert.equal(1, timer.testGetValue().count);
+
+    Services.prefs.setIntPref(LOCALHOST_PREF, 0);
+    counter.add(4);
+    Assert.equal(
+      22,
+      counter.testGetValue(),
+      "What was recorded is still there"
+    );
+  }
+);

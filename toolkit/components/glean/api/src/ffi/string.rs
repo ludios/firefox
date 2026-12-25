@@ -23,6 +23,7 @@ pub extern "C" fn fog_string_test_get_value(
 
 #[no_mangle]
 pub extern "C" fn fog_string_set(id: u32, value: &nsACString) {
+    return_unless_recording!(id);
     with_metric!(STRING_MAP, id, metric, metric.set(value.to_utf8()));
 }
 

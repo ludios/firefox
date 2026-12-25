@@ -8,6 +8,7 @@ use nsstring::nsACString;
 
 #[no_mangle]
 pub extern "C" fn fog_timespan_start(id: u32) {
+    return_unless_recording!(id);
     with_metric!(TIMESPAN_MAP, id, metric, metric.start());
 }
 
@@ -23,6 +24,7 @@ pub extern "C" fn fog_timespan_cancel(id: u32) {
 
 #[no_mangle]
 pub extern "C" fn fog_timespan_set_raw(id: u32, duration: u32) {
+    return_unless_recording!(id);
     with_metric!(
         TIMESPAN_MAP,
         id,

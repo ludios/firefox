@@ -8,6 +8,7 @@ use nsstring::nsACString;
 
 #[no_mangle]
 pub unsafe extern "C" fn fog_denominator_add(id: u32, amount: u32) {
+    return_unless_recording!(id);
     with_metric!(DENOMINATOR_MAP, id, metric, metric.add(amount));
 }
 

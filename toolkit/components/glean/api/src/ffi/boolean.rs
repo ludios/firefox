@@ -24,5 +24,6 @@ pub extern "C" fn fog_boolean_test_get_error(id: u32, error_str: &mut nsACString
 
 #[no_mangle]
 pub extern "C" fn fog_boolean_set(id: u32, value: bool) {
+    return_unless_recording!(id);
     with_metric!(BOOLEAN_MAP, id, metric, metric.set(value));
 }

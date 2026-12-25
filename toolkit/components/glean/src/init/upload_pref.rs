@@ -17,6 +17,22 @@ use xpcom::{
 /// metric recording (even if upload is disabled).
 static RECORDING_ENABLED: AtomicBool = AtomicBool::new(false);
 
+extern "C" {
+    fn FOG_SetRecording(recording: bool);
+}
+
+/// Lets the C++ and JS APIs of all processes skip recording while nothing can
+/// be sent: the uploader is disabled in this build, see `ViaductUploader`, and
+/// Glean only keeps the metrics of the few pings that don't follow the upload
+/// pref.
+fn update_recording() {
+    let recording = !cfg!(feature = "disable_upload")
+        || static_prefs::pref!("datareporting.healthreport.uploadEnabled")
+        || static_prefs::pref!("telemetry.fog.test.localhost_port") != 0;
+    // SAFETY: Takes a primitive by value. We're on the main thread.
+    unsafe { FOG_SetRecording(recording) };
+}
+
 // Partially cargo-culted from https://searchfox.org/mozilla-central/rev/598e50d2c3cd81cd616654f16af811adceb08f9f/security/manager/ssl/cert_storage/src/lib.rs#1192
 #[xpcom(implement(nsIObserver), atomic)]
 pub(crate) struct UploadPrefObserver {}
@@ -27,6 +43,7 @@ impl UploadPrefObserver {
         // Ensure we begin with the correct current value of RECORDING_ENABLED.
         let recording_enabled = static_prefs::pref!("telemetry.fog.test.localhost_port") < 0;
         RECORDING_ENABLED.store(recording_enabled, Ordering::SeqCst);
+        update_recording();
 
         // SAFETY: Everything here is self-contained.
         //
@@ -94,6 +111,7 @@ impl UploadPrefObserver {
         }
         RECORDING_ENABLED.store(recording_enabled, Ordering::SeqCst);
         glean::set_collection_enabled(upload_enabled || recording_enabled);
+        update_recording();
         NS_OK
     }
 }

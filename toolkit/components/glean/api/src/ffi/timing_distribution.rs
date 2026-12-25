@@ -8,13 +8,19 @@ use nsstring::nsACString;
 use std::time::Duration;
 use thin_vec::ThinVec;
 
+use super::NOT_RECORDED_TIMER_ID;
+
 #[no_mangle]
 pub extern "C" fn fog_timing_distribution_start(id: u32) -> u64 {
+    return_unless_recording!(id, NOT_RECORDED_TIMER_ID);
     with_metric!(TIMING_DISTRIBUTION_MAP, id, metric, metric.start().id)
 }
 
 #[no_mangle]
 pub extern "C" fn fog_timing_distribution_stop_and_accumulate(id: u32, timing_id: u64) {
+    if timing_id == NOT_RECORDED_TIMER_ID {
+        return;
+    }
     with_metric!(
         TIMING_DISTRIBUTION_MAP,
         id,
@@ -25,6 +31,7 @@ pub extern "C" fn fog_timing_distribution_stop_and_accumulate(id: u32, timing_id
 
 #[no_mangle]
 pub extern "C" fn fog_timing_distribution_accumulate_raw_nanos(id: u32, sample: u64) {
+    return_unless_recording!(id);
     with_metric!(
         TIMING_DISTRIBUTION_MAP,
         id,
@@ -35,6 +42,9 @@ pub extern "C" fn fog_timing_distribution_accumulate_raw_nanos(id: u32, sample: 
 
 #[no_mangle]
 pub extern "C" fn fog_timing_distribution_cancel(id: u32, timing_id: u64) {
+    if timing_id == NOT_RECORDED_TIMER_ID {
+        return;
+    }
     with_metric!(
         TIMING_DISTRIBUTION_MAP,
         id,
@@ -45,6 +55,7 @@ pub extern "C" fn fog_timing_distribution_cancel(id: u32, timing_id: u64) {
 
 #[no_mangle]
 pub extern "C" fn fog_timing_distribution_accumulate_samples(id: u32, samples: &ThinVec<u64>) {
+    return_unless_recording!(id);
     // N.B.: Avoid reallocation here by making the underlying type take a slice.
     let samples = samples.to_vec();
     with_metric!(
@@ -57,6 +68,7 @@ pub extern "C" fn fog_timing_distribution_accumulate_samples(id: u32, samples: &
 
 #[no_mangle]
 pub extern "C" fn fog_timing_distribution_accumulate_single_sample(id: u32, sample: u64) {
+    return_unless_recording!(id);
     with_metric!(
         TIMING_DISTRIBUTION_MAP,
         id,

@@ -8,6 +8,7 @@ use nsstring::nsACString;
 
 #[no_mangle]
 pub unsafe extern "C" fn fog_counter_add(id: u32, amount: u32) {
+    return_unless_recording!(id);
     with_metric!(COUNTER_MAP, id, metric, metric.add(amount));
 }
 
@@ -29,6 +30,7 @@ pub extern "C" fn fog_counter_test_get_error(id: u32, error_str: &mut nsACString
 
 #[no_mangle]
 pub unsafe extern "C" fn fog_dual_labeled_counter_add(id: u32, amount: u32) {
+    return_unless_recording!(id);
     with_metric!(DUAL_COUNTER_MAP, id, metric, metric.add(amount));
 }
 

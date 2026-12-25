@@ -172,6 +172,14 @@ extern "C" void FOG_SetPrefOnMainThread(const nsCString* aPrefName,
       }));
 }
 
+// Must be called on the main thread. Not a user pref, so that it doesn't
+// persist.
+extern "C" void FOG_SetRecording(bool aRecording) {
+  MOZ_ASSERT(XRE_IsParentProcess());
+  Preferences::SetBool("telemetry.fog.recording", aRecording,
+                       PrefValueKind::Default);
+}
+
 NS_IMETHODIMP
 FOG::InitializeFOG(const nsACString& aDataPathOverride,
                    const nsACString& aAppIdOverride,

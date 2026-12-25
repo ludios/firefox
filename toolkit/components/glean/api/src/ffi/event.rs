@@ -16,6 +16,7 @@ pub extern "C" fn fog_event_record(
     extra_keys: &ThinVec<nsCString>,
     extra_values: &ThinVec<nsCString>,
 ) {
+    return_unless_recording!(id);
     // If no extra keys are passed, we can shortcut here.
     if extra_keys.is_empty() {
         if id & (1 << crate::factory::DYNAMIC_METRIC_BIT) > 0 {

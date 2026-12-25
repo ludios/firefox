@@ -4,6 +4,20 @@
 
 //! Helper macros for implementing the FFI API for metric types.
 
+/// Return the default value, or `$value`, from the calling function if nothing
+/// is recorded, or if nothing was when the label with this ID was looked up.
+/// Every function that records something new starts with it.
+macro_rules! return_unless_recording {
+    ($id:ident) => {
+        return_unless_recording!($id, Default::default())
+    };
+    ($id:ident, $value:expr) => {
+        if $id == $crate::ffi::NOT_RECORDED_ID || !$crate::ffi::is_recording() {
+            return $value;
+        }
+    };
+}
+
 /// Get a metric object by ID from the corresponding map, then
 /// execute the provided closure with it.
 ///
@@ -117,7 +131,9 @@ macro_rules! just_with_metric {
 /// * `$f`   - The expression to execute with the retrieved metric `$m`.
 macro_rules! maybe_labeled_with_metric {
     ($map:ident, $id:ident, $m:ident, $f:expr) => {
-        if $id & (1 << $crate::metrics::__glean_metric_maps::submetric_maps::SUBMETRIC_BIT) > 0 {
+        if $id & (1 << $crate::metrics::__glean_metric_maps::submetric_maps::SUBMETRIC_BIT) > 0
+            || $id == $crate::ffi::NOT_RECORDED_ID
+        {
             just_labeled_with_metric!($map, $id, $m, $f)
         } else {
             just_with_metric!($map, $id, $m, $f)
@@ -134,12 +150,17 @@ macro_rules! maybe_labeled_with_metric {
 ///            `metrics::__glean_metric_maps::submetric_maps` as generated
 ///            by glean_parser.
 /// * `$id`  - The ID of the metric to get.
-///            Definitely has `submetric_maps::SUBMETRIC_BIT` set.
+///            Definitely has `submetric_maps::SUBMETRIC_BIT` set, or is
+///            `NOT_RECORDED_ID`, which makes the calling function return the
+///            default value.
 /// * `$m`   - The identifier to use for the retrieved metric.
 ///            The expression `$f` can use this identifier.
 /// * `$f`   - The expression to execute with the retrieved metric `$m`.
 macro_rules! just_labeled_with_metric {
     ($map:ident, $id:ident, $m:ident, $f:expr) => {{
+        if $id == $crate::ffi::NOT_RECORDED_ID {
+            return Default::default();
+        }
         let map = $crate::metrics::__glean_metric_maps::submetric_maps::$map
             .read()
             .expect("Read lock for labeled metric map was poisoned");

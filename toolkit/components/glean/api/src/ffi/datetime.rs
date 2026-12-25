@@ -42,6 +42,7 @@ pub extern "C" fn fog_datetime_test_get_value(
 
 #[no_mangle]
 pub extern "C" fn fog_datetime_set(id: u32, dt: &FogDatetime) {
+    return_unless_recording!(id);
     with_metric!(
         DATETIME_MAP,
         id,

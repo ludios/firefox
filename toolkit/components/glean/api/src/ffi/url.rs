@@ -19,6 +19,7 @@ pub extern "C" fn fog_url_test_get_value(id: u32, ping_name: &nsACString, value:
 
 #[no_mangle]
 pub extern "C" fn fog_url_set(id: u32, value: &nsACString) {
+    return_unless_recording!(id);
     with_metric!(URL_MAP, id, metric, metric.set(value.to_utf8()));
 }
 

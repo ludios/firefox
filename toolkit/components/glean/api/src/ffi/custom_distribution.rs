@@ -43,6 +43,7 @@ pub extern "C" fn fog_custom_distribution_test_get_value(
 
 #[no_mangle]
 pub extern "C" fn fog_custom_distribution_accumulate_samples(id: u32, samples: &ThinVec<u64>) {
+    return_unless_recording!(id);
     let samples = samples.to_vec();
     with_metric!(
         CUSTOM_DISTRIBUTION_MAP,
@@ -54,6 +55,7 @@ pub extern "C" fn fog_custom_distribution_accumulate_samples(id: u32, samples: &
 
 #[no_mangle]
 pub extern "C" fn fog_custom_distribution_accumulate_single_sample(id: u32, sample: u64) {
+    return_unless_recording!(id);
     with_metric!(
         CUSTOM_DISTRIBUTION_MAP,
         id,

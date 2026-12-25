@@ -20527,6 +20527,14 @@
   value: 300000
   mirror: always
 
+# Whether the C++ and JS APIs of FOG record anything. FOG turns this off itself
+# while nothing can be sent.
+- name: telemetry.fog.recording
+  type: RelaxedAtomicBool
+  value: true
+  mirror: always
+  rust: true
+
 - name: telemetry.fog.test.localhost_port
   type: RelaxedAtomicInt32
   value: 0

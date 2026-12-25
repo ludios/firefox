@@ -8,6 +8,7 @@ use nsstring::nsACString;
 
 #[no_mangle]
 pub extern "C" fn fog_quantity_set(id: u32, value: u64) {
+    return_unless_recording!(id);
     with_metric!(QUANTITY_MAP, id, metric, metric.set(value));
 }
 

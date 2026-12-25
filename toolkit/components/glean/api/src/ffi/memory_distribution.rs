@@ -42,6 +42,7 @@ pub extern "C" fn fog_memory_distribution_test_get_value(
 
 #[no_mangle]
 pub extern "C" fn fog_memory_distribution_accumulate(id: u32, sample: u64) {
+    return_unless_recording!(id);
     with_metric!(
         MEMORY_DISTRIBUTION_MAP,
         id,
