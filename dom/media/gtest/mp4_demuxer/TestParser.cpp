@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include "Box.h"
 #include "BufferStream.h"
 #include "MP4Metadata.h"
 #include "MediaData.h"
@@ -1516,4 +1517,19 @@ TEST(MoofParser, BadFragmentedSaioOffset)
   EXPECT_FALSE(parser.Moofs()[0].SencIsValid());
   ASSERT_FALSE(parser.Moofs()[0].mIndex.IsEmpty());
   EXPECT_TRUE(parser.Moofs()[0].mIndex[0].mCencRange.IsEmpty());
+}
+
+TEST(MP4Box, EndOffsetOverflow)
+{
+  // An empty 'free' box, then a 'free' box with a 64-bit size of INT64_MAX.
+  const uint8_t bytes[] = {0,    0,    0,    8,    'f',  'r',  'e',  'e',
+                           0,    0,    0,    1,    'f',  'r',  'e',  'e',
+                           0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
+  RefPtr<ByteStream> stream = new TestStream(bytes, sizeof(bytes));
+  const MediaByteRangeSet byteRanges(MediaByteRange(0, sizeof(bytes)));
+  BoxContext context(stream, byteRanges);
+
+  Box first(&context, 0);
+  ASSERT_TRUE(first.IsAvailable());
+  EXPECT_FALSE(first.Next().IsAvailable());
 }

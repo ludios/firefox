@@ -111,14 +111,10 @@ Box::Box(BoxContext* aContext, uint64_t aOffset, const Box* aParent)
     mBodyOffset = headerRange.mEnd;
   }
 
-  if (size > INT64_MAX) {
+  if (size > INT64_MAX - aOffset) {
     return;
   }
-  int64_t end = static_cast<int64_t>(aOffset) + static_cast<int64_t>(size);
-  if (end < static_cast<int64_t>(aOffset)) {
-    // Overflowed.
-    return;
-  }
+  const int64_t end = static_cast<int64_t>(aOffset + size);
 
   mType = BigEndian::readUint32(&header[4]);
   mChildOffset = mBodyOffset + BoxOffset(mType);
