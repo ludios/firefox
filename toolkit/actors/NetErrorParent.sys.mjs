@@ -10,6 +10,15 @@ const PREF_SSL_IMPACT_ROOTS = [
   "security.tls13.",
 ];
 
+// Messages that change settings, and that an error page only sends after a load
+// that the parent process saw fail.
+const FAILED_LOAD_MESSAGES = new Set([
+  "Browser:AddTRRExcludedDomain",
+  "Browser:ResetEnterpriseRootsPref",
+  "Browser:ResetSSLPreferences",
+  "IPP:ContinueWithoutVPN",
+]);
+
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -86,6 +95,21 @@ class CaptivePortalObserver {
         break;
     }
   }
+}
+
+/**
+ * The address of the load that an error page stands for. It comes from the
+ * channel that failed in the parent process. The page's process can choose
+ * browsingContext.currentURI, but not this.
+ *
+ * @param {WindowGlobalParent} windowGlobal
+ * @returns {?nsIURI}
+ */
+export function getFailedURI(windowGlobal) {
+  let channel = windowGlobal.failedChannel;
+  return (
+    channel && (channel.loadInfo.resultPrincipalURI ?? channel.originalURI)
+  );
 }
 
 export class EscapablePageParent extends JSWindowActorParent {
@@ -593,6 +617,10 @@ export class NetErrorParent extends EscapablePageParent {
   }
 
   receiveMessage(message) {
+    if (FAILED_LOAD_MESSAGES.has(message.name) && !this.manager.failedChannel) {
+      return undefined;
+    }
+
     switch (message.name) {
       case "Browser:EnableOnlineMode":
         // Reset network state and refresh the page.
@@ -653,18 +681,20 @@ export class NetErrorParent extends EscapablePageParent {
         }
         break;
       case "Browser:AddTRRExcludedDomain": {
-        let uri = this.browsingContext.currentURI;
+        let uri = getFailedURI(this.manager);
         if (uri instanceof Ci.nsINestedURI) {
           uri = uri.QueryInterface(Ci.nsINestedURI).innermostURI;
         }
         let excludedDomains = Services.prefs.getStringPref(
           "network.trr.excluded-domains"
         );
-        excludedDomains += `, ${uri.asciiHost}`;
-        Services.prefs.setStringPref(
-          "network.trr.excluded-domains",
-          excludedDomains
-        );
+        if (!excludedDomains.split(/[\s,]+/).includes(uri.asciiHost)) {
+          excludedDomains += `, ${uri.asciiHost}`;
+          Services.prefs.setStringPref(
+            "network.trr.excluded-domains",
+            excludedDomains
+          );
+        }
         break;
       }
       case "OpenTRRPreferences": {

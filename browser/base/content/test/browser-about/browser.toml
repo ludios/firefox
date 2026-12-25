@@ -86,6 +86,8 @@ support-files = [
 
 ["browser_aboutNetError_fileNotFound.js"]
 
+["browser_aboutNetError_forgedMessages.js"]
+
 ["browser_aboutNetError_httpAuthDisabled.js"]
 
 ["browser_aboutNetError_httpAuthSchemeDisabled.js"]
