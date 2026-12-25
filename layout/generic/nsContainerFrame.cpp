@@ -1174,7 +1174,7 @@ nsFrameList nsContainerFrame::StealFramesAfter(nsIFrame* aChild) {
   if (nsFrameList* overflowFrames = GetOverflowFrames()) {
     for (nsIFrame* f : *overflowFrames) {
       if (f == aChild) {
-        return mFrames.TakeFramesAfter(f);
+        return overflowFrames->TakeFramesAfter(f);
       }
     }
   }
