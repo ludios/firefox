@@ -508,7 +508,7 @@ void BlitFramebuffer(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1,
   if (!srcReq.same_size(dstReq) && srctex.width >= 2 && filter == GL_LINEAR &&
       srctex.internal_format == dsttex.internal_format &&
       is_renderable_format(srctex.internal_format)) {
-    linear_blit(srctex, srcReq, dsttex, dstReq, false, invertY, dstReq);
+    linear_blit(srctex, srcReq, dsttex, dstReq, false, invertY, clipRect);
   } else {
     scale_blit(srctex, srcReq, dsttex, dstReq, invertY, clipRect);
   }
