@@ -50,6 +50,11 @@
 
 #include "crc32c.h"
 
+#if defined(__SSE4_2__) && defined(__x86_64__)
+#  include <nmmintrin.h>
+#  include <string.h>
+#endif
+
 /* CRC32C routines, these use a different polynomial */
 /*****************************************************************/
 /*                                                               */
@@ -146,6 +151,16 @@ ComputeCrc32c(uint32_t crc, const void *buf, size_t size)
 {
 	const uint8_t *p = buf;
 
+#if defined(__SSE4_2__) && defined(__x86_64__)
+	uint64_t crc64 = crc;
+	for (; size >= sizeof(uint64_t); size -= sizeof(uint64_t)) {
+		uint64_t chunk;
+		memcpy(&chunk, p, sizeof(chunk));
+		crc64 = _mm_crc32_u64(crc64, chunk);
+		p += sizeof(chunk);
+	}
+	crc = (uint32_t)crc64;
+#endif
 
 	while (size--)
 		crc = crc32Table[(crc ^ *p++) & 0xff] ^ (crc >> 8);
