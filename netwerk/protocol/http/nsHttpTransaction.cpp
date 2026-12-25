@@ -2931,12 +2931,6 @@ nsresult nsHttpTransaction::HandleContentStart() {
                     : nsHttpChunkedDecoder::Connection::Direct,
             requireCRLF);
         LOG(("nsHttpTransaction %p chunked decoder created\n", this));
-        // If chunked isn't the final coding the response is delimited by the
-        // connection close (RFC 9112 section 6.3), not by the last chunk.
-        if (!IsChunkedFinalCoding(mResponseHead) && mConnection) {
-          LOG(("nsHttpTransaction %p chunked is not the final coding\n", this));
-          mConnection->DontReuse();
-        }
         // Ignore server specified Content-Length.
         if (mContentLength != int64_t(-1)) {
           LOG(("nsHttpTransaction %p chunked with C-L ignores C-L\n", this));
@@ -2947,6 +2941,17 @@ nsresult nsHttpTransaction::HandleContentStart() {
         }
       } else if (mContentLength == int64_t(-1)) {
         LOG(("waiting for the server to close the connection.\n"));
+      }
+
+      // If chunked isn't the final coding the response is delimited by the
+      // connection close (RFC 9112 section 6.3), not by the last chunk or by
+      // the Content-Length. We still stop there if a Content-Length comes with
+      // a coding that we don't know, because some servers send that and keep
+      // the connection open, but what follows can't be the next response.
+      if (mResponseHead->HasHeader(nsHttp::Transfer_Encoding) &&
+          !IsChunkedFinalCoding(mResponseHead) && mConnection) {
+        LOG(("nsHttpTransaction %p chunked is not the final coding\n", this));
+        mConnection->DontReuse();
       }
     }
   }

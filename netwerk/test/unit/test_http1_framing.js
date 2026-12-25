@@ -277,3 +277,38 @@ add_task(async function test_body_sent_again() {
     ]
   );
 });
+
+// Whether the request after one for /response comes on the same connection.
+async function isConnectionReused(response, body) {
+  responses.set("/response", response);
+  requests = [];
+  Assert.equal(await load(makeChannel(`${base}/response`)), body);
+  Assert.equal(await load(makeChannel(`${base}/next`)), "OK");
+  Assert.equal(requests.length, 2);
+  return requests[0].connection == requests[1].connection;
+}
+
+add_task(async function test_reuse_after_transfer_coding() {
+  const response = codings =>
+    `HTTP/1.1 200 OK\r\n${codings}Content-Length: 5\r\n\r\nhello`;
+  Assert.ok(await isConnectionReused(response(""), "hello"));
+  for (const coding of ["gzip", "xchunked", "chunked;q=1", "identity"]) {
+    Assert.ok(
+      !(await isConnectionReused(
+        response(`Transfer-Encoding: ${coding}\r\n`),
+        "hello"
+      )),
+      `not reused after ${coding}`
+    );
+  }
+  const chunked = "5\r\nhello\r\n0\r\n\r\n";
+  for (const coding of ["chunked", "Chunked"]) {
+    Assert.ok(
+      await isConnectionReused(
+        `HTTP/1.1 200 OK\r\nTransfer-Encoding: ${coding}\r\n\r\n${chunked}`,
+        "hello"
+      ),
+      `reused after ${coding}`
+    );
+  }
+});
