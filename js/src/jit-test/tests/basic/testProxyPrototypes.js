@@ -79,3 +79,10 @@ assertEq(child.accessorProp, 5);
 assertEq(child.accessorPropShadowed, 6);
 assertEq(child.accessorProp_, 5);
 assertEq(child.accessorPropShadowed__, 6);
+
+// Own properties are read through the target's get trap.
+var trapped = wrapWithProto(new Proxy({ own: 1 }, { get: () => 'trap' }), { inherited: 2 });
+assertEq(trapped.own, 'trap');
+assertEq(trapped.inherited, 2);
+assertEq(trapped.missing, undefined);
+assertEq(wrapWithProto({}, null).missing, undefined);

@@ -190,6 +190,7 @@ static bool WrapReceiver(JSContext* cx, HandleObject wrapper,
 bool CrossCompartmentWrapper::get(JSContext* cx, HandleObject wrapper,
                                   HandleValue receiver, HandleId id,
                                   MutableHandleValue vp) const {
+  MOZ_ASSERT(!hasPrototype());  // Subclasses with a prototype override this.
   RootedValue receiverCopy(cx, receiver);
   Rooted<jsid> idCopy(cx, id);
   {

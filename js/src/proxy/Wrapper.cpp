@@ -139,6 +139,24 @@ bool ForwardingProxyHandler::get(JSContext* cx, HandleObject proxy,
                                  HandleValue receiver, HandleId id,
                                  MutableHandleValue vp) const {
   assertEnteredPolicy(cx, proxy, id, GET);
+  if (hasPrototype()) {
+    // The target can have another prototype than the proxy.
+    bool own;
+    if (!hasOwn(cx, proxy, id, &own)) {
+      return false;
+    }
+    if (!own) {
+      RootedObject proto(cx);
+      if (!GetPrototype(cx, proxy, &proto)) {
+        return false;
+      }
+      if (!proto) {
+        vp.setUndefined();
+        return true;
+      }
+      return GetProperty(cx, proto, receiver, id, vp);
+    }
+  }
   RootedObject target(cx, proxy->as<ProxyObject>().target());
   return GetProperty(cx, target, receiver, id, vp);
 }

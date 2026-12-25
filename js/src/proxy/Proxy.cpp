@@ -521,23 +521,6 @@ MOZ_ALWAYS_INLINE bool Proxy::getInternal(JSContext* cx, HandleObject proxy,
     return ProxyGetOnExpando(cx, proxy, receiver, id, vp);
   }
 
-  if (handler->hasPrototype()) {
-    bool own;
-    if (!handler->hasOwn(cx, proxy, id, &own)) {
-      return false;
-    }
-    if (!own) {
-      RootedObject proto(cx);
-      if (!GetPrototype(cx, proxy, &proto)) {
-        return false;
-      }
-      if (!proto) {
-        return true;
-      }
-      return GetProperty(cx, proto, receiver, id, vp);
-    }
-  }
-
   return handler->get(cx, proxy, receiver, id, vp);
 }
 

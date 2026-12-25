@@ -2073,35 +2073,8 @@ template <typename Base, typename Traits>
 bool XrayWrapper<Base, Traits>::get(JSContext* cx, HandleObject wrapper,
                                     HandleValue receiver, HandleId id,
                                     MutableHandleValue vp) const {
-  // This is called by Proxy::get, but since we return true for hasPrototype()
-  // it's only called for properties that hasOwn() claims we have as own
-  // properties.  Since we only need to worry about own properties, we can use
-  // getOwnPropertyDescriptor here.
-  Rooted<Maybe<PropertyDescriptor>> desc(cx);
-  if (!getOwnPropertyDescriptor(cx, wrapper, id, &desc)) {
-    return false;
-  }
-
-  MOZ_ASSERT(desc.isSome(),
-             "hasOwn() claimed we have this property, so why would we not get "
-             "a descriptor here?");
-  desc->assertComplete();
-
-  // Everything after here follows [[Get]] for ordinary objects.
-  if (desc->isDataDescriptor()) {
-    vp.set(desc->value());
-    return true;
-  }
-
-  MOZ_ASSERT(desc->isAccessorDescriptor());
-  RootedObject getter(cx, desc->getter());
-
-  if (!getter) {
-    vp.setUndefined();
-    return true;
-  }
-
-  return Call(cx, receiver, getter, HandleValueArray::empty(), vp);
+  // Skip our Base if it isn't already ProxyHandler.
+  return js::BaseProxyHandler::get(cx, wrapper, receiver, id, vp);
 }
 
 template <typename Base, typename Traits>

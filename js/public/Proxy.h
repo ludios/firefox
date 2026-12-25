@@ -179,12 +179,10 @@ class JS_PUBLIC_API BaseProxyHandler {
    *     defineProperty, getOwnEnumerablePropertyKeys, etc.,
    *     and consults the prototype chain if needed.
    *
-   *   - When mHasPrototype is true, the engine calls handler->get() only if
-   *     handler->hasOwn() says an own property exists on the proxy. If not,
-   *     it consults the prototype chain.
-   *
    * This is useful because it frees the ProxyHandler from having to implement
-   * any behavior having to do with the prototype chain.
+   * any behavior having to do with the prototype chain. The exception is get(),
+   * which has to consult the prototype chain itself, as BaseProxyHandler::get()
+   * does, so that a property is looked up only once.
    */
   bool mHasPrototype;
 
