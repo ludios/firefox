@@ -150,6 +150,11 @@ const Curl = {
       if (ignoredHeaders.has(header.name.toLowerCase())) {
         continue;
       }
+      // `-H @file` makes cURL read headers from a file. Real headers can't start with @,
+      // but the ones found in the text of a multipart request can.
+      if (header.name.startsWith("@")) {
+        continue;
+      }
       commandParts.push(
         "-H " + escapeStringifNeeded(`${header.name}: ${header.value}`)
       );
