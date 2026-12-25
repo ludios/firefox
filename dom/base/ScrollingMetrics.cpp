@@ -5,6 +5,7 @@
 #include "ScrollingMetrics.h"
 
 #include "mozilla/StaticPrefs_browser.h"
+#include "mozilla/dom/ContentChild.h"
 #include "mozilla/dom/ContentParent.h"
 
 namespace mozilla {
@@ -13,6 +14,7 @@ static TimeStamp gScrollingStartTime;
 static TimeStamp gScrollingEndTime;
 static uint32_t gScrollDistanceCSSPixels = 0;
 constinit static dom::InteractionData gScrollingInteraction = {};
+static bool gNotifiedParent = false;
 
 void ScrollingMetrics::OnScrollingInteractionEnded() {
   // We are only interested in content process scrolling
@@ -61,6 +63,11 @@ void ScrollingMetrics::OnScrollingInteraction(CSSCoord distanceScrolled) {
   }
   gScrollingEndTime = now;
   gScrollDistanceCSSPixels += static_cast<uint32_t>(distanceScrolled);
+
+  if (!gNotifiedParent) {
+    gNotifiedParent =
+        dom::ContentChild::GetSingleton()->SendHasScrollingMetrics();
+  }
 }
 
 StaticAutoPtr<ScrollingMetrics> ScrollingMetrics::sSingleton;
@@ -98,6 +105,9 @@ auto ScrollingMetrics::CollectScrollingMetricsInternal()
   nsTArray<dom::ContentParent*> contentParents;
   dom::ContentParent::GetAll(contentParents);
   for (dom::ContentParent* parent : contentParents) {
+    if (!parent->TakeHasScrollingMetrics()) {
+      continue;
+    }
     RefPtr<dom::ContentParent> parentRef = parent;
     parent->SendCollectScrollingMetrics(
         [collector, parentRef](const std::tuple<uint32_t, uint32_t>& aMetrics) {
@@ -117,6 +127,7 @@ ScrollingMetrics::CollectLocalScrollingMetricsInternal() {
       std::make_tuple(gScrollingInteraction.mInteractionTimeInMilliseconds,
                       gScrollingInteraction.mScrollingDistanceInPixels);
   gScrollingInteraction = {};
+  gNotifiedParent = false;
   return metrics;
 }
 

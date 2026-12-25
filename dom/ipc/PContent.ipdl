@@ -1683,6 +1683,9 @@ parent:
     async RecordChildEvents(ChildEventData[] events);
     async RecordDiscardedData(DiscardedData data);
 
+    // Sent for the first scrolling interaction after CollectScrollingMetrics.
+    async HasScrollingMetrics();
+
     async AddMemoryReport(MemoryReport aReport);
 
     async BHRThreadHang(HangDetails aHangDetails);

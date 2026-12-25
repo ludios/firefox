@@ -5,6 +5,8 @@
 #ifndef mozilla_dom_ContentParent_h
 #define mozilla_dom_ContentParent_h
 
+#include <utility>
+
 #include "DriverCrashGuard.h"
 #include "MainThreadUtils.h"
 #include "PermissionMessageUtils.h"
@@ -697,6 +699,12 @@ class ContentParent final : public PContentParent,
   void SetInputPriorityEventEnabled(bool aEnabled);
   bool IsInputPriorityEventEnabled() { return mIsInputPriorityEventEnabled; }
 
+  // Whether the user has scrolled in this process since the last call. A scroll
+  // that the process hasn't told us about yet counts for the next call.
+  bool TakeHasScrollingMetrics() {
+    return std::exchange(mHasScrollingMetrics, false);
+  }
+
   mozilla::ipc::IPCResult RecvCreateBrowsingContext(
       uint64_t aGroupId, BrowsingContext::IPCInitializer&& aInit);
 
@@ -1221,6 +1229,8 @@ class ContentParent final : public PContentParent,
       nsTArray<KeyedScalarAction>&& aScalarActions);
   mozilla::ipc::IPCResult RecvRecordChildEvents(
       nsTArray<ChildEventData>&& events);
+  mozilla::ipc::IPCResult RecvHasScrollingMetrics();
+
   mozilla::ipc::IPCResult RecvRecordDiscardedData(
       const DiscardedData& aDiscardedData);
   mozilla::ipc::IPCResult RecvRecordPageLoadEvent(
@@ -1611,6 +1621,8 @@ class ContentParent final : public PContentParent,
   uint8_t mClipboardContentAnalysisCreated : 1;
 
   bool mWasA11yEverActivated : 1 = false;
+
+  bool mHasScrollingMetrics = false;
 
 #ifdef MOZ_DIAGNOSTIC_ASSERT_ENABLED
   bool mBlockShutdownCalled;

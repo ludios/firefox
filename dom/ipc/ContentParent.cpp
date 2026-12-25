@@ -6268,6 +6268,11 @@ mozilla::ipc::IPCResult ContentParent::RecvRecordChildEvents(
   return IPC_OK();
 }
 
+mozilla::ipc::IPCResult ContentParent::RecvHasScrollingMetrics() {
+  mHasScrollingMetrics = true;
+  return IPC_OK();
+}
+
 mozilla::ipc::IPCResult ContentParent::RecvRecordDiscardedData(
     const mozilla::Telemetry::DiscardedData& aDiscardedData) {
   TelemetryIPC::RecordDiscardedData(GetTelemetryProcessID(mRemoteType),
