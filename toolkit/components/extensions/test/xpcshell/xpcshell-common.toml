@@ -247,6 +247,8 @@ run-if = [
 
 ["test_ext_cookies_partitionKey.js"]
 
+["test_ext_cookies_restricted_domains.js"]
+
 ["test_ext_cookies_samesite.js"]
 
 ["test_ext_cookies_sort.js"]

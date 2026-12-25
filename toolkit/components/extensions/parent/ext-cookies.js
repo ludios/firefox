@@ -156,6 +156,24 @@ const convertCookie = ({ cookie, isPrivate }) => {
   return result;
 };
 
+// Whether extensions, or this one, are kept away from the host in spite of their
+// host permissions.
+const isRestrictedHost = (extension, host) => {
+  // The cookies of file: URLs have no host.
+  const uri = URL.parse(`https://${addBracketIfIPv6(host)}/`)?.URI;
+  return (
+    !!uri &&
+    !extension.policy.canAccessURI(
+      uri,
+      WebExtensionPolicy.ACCESS_WITHOUT_HOST_PERMISSIONS
+    )
+  );
+};
+
+const canAccessCookie = (extension, cookie) =>
+  extension.allowedOrigins.matchesCookie(cookie) &&
+  !isRestrictedHost(extension, cookie.rawHost);
+
 // Checks that the given extension has permission to set the given cookie for
 // the given URI.
 const checkSetCookiePermissions = (extension, uri, cookie) => {
@@ -187,7 +205,7 @@ const checkSetCookiePermissions = (extension, uri, cookie) => {
     return false;
   }
 
-  if (!extension.allowedOrigins.matches(uri)) {
+  if (!extension.policy.canAccessURI(uri)) {
     return false;
   }
 
@@ -234,7 +252,8 @@ const checkSetCookiePermissions = (extension, uri, cookie) => {
     // unrelated domains.
     if (
       !isSubdomain(cookie.host, baseDomain) ||
-      !isSubdomain(uri.host, cookie.host)
+      !isSubdomain(uri.host, cookie.host) ||
+      isRestrictedHost(extension, cookie.host)
     ) {
       return false;
     }
@@ -494,7 +513,7 @@ const query = function* (detailsIn, props, context, allowPattern) {
     }
 
     // Check that the extension has permissions for this host.
-    if (!context.extension.allowedOrigins.matchesCookie(cookie)) {
+    if (!canAccessCookie(context.extension, cookie)) {
       return false;
     }
 
@@ -549,7 +568,7 @@ this.cookies = class extends ExtensionAPIPersistent {
         let notify = (removed, cookie, cause) => {
           cookie.QueryInterface(Ci.nsICookie);
 
-          if (this.extension.allowedOrigins.matchesCookie(cookie)) {
+          if (canAccessCookie(this.extension, cookie)) {
             fire.async({
               removed,
               cookie: convertCookie({
