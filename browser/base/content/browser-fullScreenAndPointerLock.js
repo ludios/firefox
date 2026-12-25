@@ -689,6 +689,8 @@ var FullScreen = {
       }
     }
     document.documentElement.setAttribute("inDOMFullscreen", true);
+    // The toolbox has no margin in DOM fullscreen; don't animate that.
+    gNavToolbox.removeAttribute("fullscreenShouldAnimate");
     // DOM fullscreen hides the nav toolbox, so the sidebar should hide too.
     document.documentElement.toggleAttribute(
       "fullscreenNavToolboxHidden",

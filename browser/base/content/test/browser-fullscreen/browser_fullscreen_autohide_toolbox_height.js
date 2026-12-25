@@ -149,3 +149,35 @@ add_task(async function test_density_change_while_collapsed() {
 
   await exitFullscreen();
 });
+
+// In DOM fullscreen the toolbox is hidden by CSS instead, whatever its margin.
+add_task(async function test_dom_fullscreen() {
+  for (let collapsed of [false, true]) {
+    info(`Entering DOM fullscreen with a collapsed toolbox: ${collapsed}`);
+    await BrowserTestUtils.withNewTab("https://example.com/", async browser => {
+      if (collapsed) {
+        await enterFullscreenWithCollapsedToolbox();
+      }
+      await DOMFullscreenTestUtils.changeFullscreen(browser, true);
+
+      let { top, height } = browser.getBoundingClientRect();
+      is(top, 0, "The browser starts at the top of the window");
+      is(height, window.innerHeight, "The browser is as high as the window");
+      for (let element of [gBrowser.selectedTab, gURLBar, gNavToolbox]) {
+        ok(
+          !element.checkVisibility({ visibilityProperty: true }),
+          `${element.id || element.localName} is hidden`
+        );
+        ok(!isElementVisible(element), "Nothing opens a panel at it either");
+      }
+
+      await DOMFullscreenTestUtils.changeFullscreen(browser, false);
+      if (collapsed) {
+        await assertToolboxFlushWithWindowTop(
+          "Toolbox is fully hidden after leaving DOM fullscreen"
+        );
+        await exitFullscreen();
+      }
+    });
+  }
+});

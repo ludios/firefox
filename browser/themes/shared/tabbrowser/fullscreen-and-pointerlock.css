@@ -2,7 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-:root[inDOMFullscreen] #navigator-toolbox,
+:root[inDOMFullscreen] #navigator-toolbox > :not(#TabsToolbar),
+:root[inDOMFullscreen] #TabsToolbar-customization-target > :not(#tabbrowser-tabs),
 :root[inDOMFullscreen] #fullscr-toggler,
 :root[inDOMFullscreen] #sidebar-container,
 :root[fullscreenNavToolboxHidden] #sidebar-launcher-splitter,
@@ -10,6 +11,20 @@
 :root[inDOMFullscreen] #sidebar-splitter,
 :root[inFullscreen]:not([macOSNativeFullscreen]) toolbar:not([fullscreentoolbar="true"]) {
   visibility: collapse;
+}
+
+/* Collapsing the tabs or anything around them, or removing the border, would lay
+ * out every tab again. */
+:root[inDOMFullscreen] #navigator-toolbox {
+  visibility: hidden;
+  height: 0;
+  /* Overrides the inline margin that hides the toolbox in fullscreen. */
+  margin-top: 0 !important;
+
+  @media not (-moz-pref("sidebar.verticalTabs") or -moz-pref("browser.nova.enabled")) {
+    /* Covers the border. */
+    margin-bottom: calc(-1 * env(hairline));
+  }
 }
 
 /* Skip the subtree rather than collapse it: `visibility` is inherited, so it

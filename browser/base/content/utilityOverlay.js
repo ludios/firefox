@@ -580,9 +580,13 @@ function isElementVisible(aElement) {
   }
 
   // If aElement or a direct or indirect parent is hidden or collapsed,
-  // height, width or both will be 0.
+  // height, width or both will be 0, except with `visibility: hidden`.
   var rect = aElement.getBoundingClientRect();
-  return rect.height > 0 && rect.width > 0;
+  return (
+    rect.height > 0 &&
+    rect.width > 0 &&
+    aElement.checkVisibility({ visibilityProperty: true })
+  );
 }
 
 function makeURLAbsolute(aBase, aUrl) {
