@@ -130,7 +130,7 @@ nsIFrame::SizeComputationResult nsFirstLetterFrame::ComputeSize(
     const LogicalSize& aCBSize, nscoord aAvailableISize,
     const LogicalSize& aMargin, const LogicalSize& aBorderPadding,
     const StyleSizeOverrides& aSizeOverrides, ComputeSizeFlags aFlags) {
-  if (GetPrevInFlow()) {
+  if (GetPrevContinuation()) {
     // We're wrapping the text *after* the first letter, so behave like an
     // inline frame.
     return {LogicalSize(aWM, NS_UNCONSTRAINEDSIZE, NS_UNCONSTRAINEDSIZE),

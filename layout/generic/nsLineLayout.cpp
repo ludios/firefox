@@ -2139,7 +2139,7 @@ void nsLineLayout::VerticalAlignFrames(PerSpanData* psd) {
 
     // Special-case for a ::first-letter frame, set the line height to
     // the frame block size if the user has left line-height == normal
-    if (spanFramePFD->mIsLetterFrame && !spanFrame->GetPrevInFlow() &&
+    if (spanFramePFD->mIsLetterFrame && !spanFrame->GetPrevContinuation() &&
         spanFrame->StyleFont()->mLineHeight.IsNormal()) {
       logicalBSize = spanFramePFD->mBounds.BSize(lineWM);
     }

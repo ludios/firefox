@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>CSS Pseudo-Elements Test: wrapping of bidi text in a block with ::first-letter</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-letter-pseudo">
+<link rel="match" href="first-letter-bidi-wrap-ref.html">
+<meta name="assert" content="Text of both directions after the ::first-letter wraps where the line is full">
+<style>
+div {
+  width: 6ch;
+  margin-bottom: 1em;
+  font: 20px monospace;
+}
+div::first-letter {
+  color: blue;
+}
+</style>
+<div>aa bb &#1488; cc dd &#1489; ee ff</div>
+<div dir="rtl">&#1488;&#1488; &#1489;&#1489; aa &#1490; bb &#1491;&#1491;</div>
