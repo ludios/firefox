@@ -4277,6 +4277,7 @@ void nsFlexContainerFrame::GenerateFlexLines(
   auto ConstructNewFlexLine = [&aLines, aMainGapSize]() {
     return aLines.EmplaceBack(aMainGapSize);
   };
+  constexpr uint32_t kInitialFlexLineItemCapacity = 4;
 
   // We have at least one FlexLine. Even an empty flex container has a single
   // (empty) flex line.
@@ -4331,6 +4332,10 @@ void nsFlexContainerFrame::GenerateFlexLines(
     const bool collapsed = childFrame->StyleVisibility()->IsCollapse();
     aHasCollapsedItems = aHasCollapsedItems || collapsed;
 
+    if (curLine->IsEmpty()) {
+      curLine->Items().SetCapacity(kInitialFlexLineItemCapacity);
+    }
+
     if (useMozBoxCollapseBehavior && collapsed) {
       // Legacy visibility:collapse behavior: make a 0-sized strut. (No need to
       // bother with aStruts and remembering cross size.)
@@ -4371,6 +4376,7 @@ void nsFlexContainerFrame::GenerateFlexLines(
         FlexLine& prevLine = aLines[aLines.Length() - 2];
 
         // Move the item from the end of prevLine to the end of curLine.
+        curLine->Items().SetCapacity(kInitialFlexLineItemCapacity);
         curLine->Items().AppendElement(prevLine.Items().PopLastElement());
       }
     }
