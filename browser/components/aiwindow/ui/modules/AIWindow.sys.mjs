@@ -97,6 +97,21 @@ const lazy = XPCOMUtils.declareLazy({
 });
 
 /**
+ * Hides the sidebar on some pages, whether it's open or not. The attribute
+ * isn't on the root element because then the style of the whole window,
+ * including all tabs, would have to be checked. The ids aren't those of
+ * AIWindowUI because classic windows don't load that module.
+ *
+ * @param {Window} win
+ * @param {boolean} hide Whether to hide the sidebar, or to stop hiding it
+ */
+function hideSidebar(win, hide) {
+  for (const id of ["ai-window-box", "ai-window-splitter"]) {
+    win.document.getElementById(id).toggleAttribute("hide-ai-sidebar", hide);
+  }
+}
+
+/**
  * AI Window Service
  */
 
@@ -1084,7 +1099,7 @@ export const AIWindow = {
       currentURI.equalsExceptRef(aboutHomeURI);
 
     if (!this.isAIWindowActiveAndEnabled(win)) {
-      root.toggleAttribute("hide-ai-sidebar", shouldHideSidebarForNewtab);
+      hideSidebar(win, shouldHideSidebarForNewtab);
       root.removeAttribute("aiwindow-immersive-view");
       root.removeAttribute("aiwindow-first-run");
       lazy.AIWindowToolbarButtons.updateWindow(win);
@@ -1094,7 +1109,7 @@ export const AIWindow = {
     /* any URL that should have the immersive view */
     const isImmersiveView = this.shouldUseImmersiveView(currentURI);
 
-    root.toggleAttribute("hide-ai-sidebar", isImmersiveView);
+    hideSidebar(win, isImmersiveView);
 
     if (isImmersiveView) {
       lazy.AIWindowUI.closeSidebar(win);

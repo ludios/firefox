@@ -9,11 +9,9 @@
 }
 
 /* Hide AI window sidebar on about:newtab, about:home, firstrun, and AI Window URL */
-:root[hide-ai-sidebar] {
-  #ai-window-box,
-  #ai-window-splitter {
-    display: none;
-  }
+#ai-window-box[hide-ai-sidebar],
+#ai-window-splitter[hide-ai-sidebar] {
+  display: none;
 }
 
 .ai-window-right-sidebar {
