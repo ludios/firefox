@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Changing a @position-try rule in a sheet that was removed and added again</title>
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/#fallback-rule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container { position: relative; width: 200px; height: 200px }
+  #target {
+    position: absolute; left: 300px; width: 50px; height: 50px;
+    position-try-fallbacks: --a;
+  }
+</style>
+<div id="container"><div id="target"></div></div>
+<script>
+test(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync("@position-try --a { left: 10px }");
+  document.adoptedStyleSheets = [sheet];
+  assert_equals(target.offsetLeft, 10, "before");
+  document.adoptedStyleSheets = [];
+  document.adoptedStyleSheets = [sheet];
+  sheet.cssRules[0].style.left = "20px";
+  assert_equals(target.offsetLeft, 20, "after");
+}, "The new position is used");
+</script>

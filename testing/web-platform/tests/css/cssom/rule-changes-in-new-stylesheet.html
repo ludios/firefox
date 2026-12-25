@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rule changes in a sheet before and after it is first used</title>
+<link rel="help" href="https://drafts.csswg.org/cssom/#dom-cssstylesheet-insertrule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .a, .b, .c { color: rgb(1, 1, 1) }
+</style>
+<body>
+<div class="a"></div>
+<div class="b"></div>
+<div class="c"></div>
+<div id="host"><template shadowrootmode="open"><style>p { color: rgb(2, 2, 2) }</style><p></p></template></div>
+<style>
+  .c { background-color: rgb(3, 3, 3) }
+</style>
+<script>
+const inShadow = host.shadowRoot.querySelector("p");
+
+function check(name, expected) {
+  const colors = [...".a .b .c".split(" ").map(s => document.querySelector(s)), inShadow]
+    .map(e => getComputedStyle(e).color.match(/\d+/)[0]);
+  assert_equals(colors.join(" "), expected, name);
+}
+
+function testSheet(name, attach, detach, inDocument = true) {
+  test(t => {
+    t.add_cleanup(detach);
+    check("before", "1 1 1 2");
+    testChanges(attach(), inDocument);
+    detach();
+    check("after", "1 1 1 2");
+  }, name);
+}
+
+// The sheet is attached, but there was no reason to look at it yet.
+function testChanges(sheet, inDocument) {
+  sheet.insertRule(".a { color: rgb(10, 0, 0) }");
+  sheet.insertRule(".b { color: rgb(11, 0, 0) }", 1);
+  sheet.insertRule("p { color: rgb(12, 0, 0) }", 2);
+  sheet.insertRule("@media all { .c { color: rgb(13, 0, 0) } }", 3);
+  sheet.cssRules[0].style.color = "rgb(20, 0, 0)";
+  sheet.cssRules[1].selectorText = ".b, .c";
+  sheet.cssRules[3].deleteRule(0);
+  const colors = (...inDoc) => (inDocument ? [...inDoc, 2] : [1, 1, 1, 12]).join(" ");
+  check("new sheet", colors(20, 11, 11));
+
+  sheet.cssRules[3].insertRule(".a { color: rgb(30, 0, 0) }");
+  sheet.cssRules[1].style.color = "rgb(31, 0, 0)";
+  check("used sheet", colors(30, 31, 31));
+
+  sheet.deleteRule(1);
+  sheet.insertRule(".b { color: rgb(40, 0, 0) }", 1);
+  sheet.deleteRule(1);
+  check("deleted rules", colors(30, 1, 1));
+}
+
+for (const position of ["afterbegin", "beforeend"]) {
+  const style = document.createElement("style");
+  testSheet(`<style> ${position}`, () => {
+    document.body.insertAdjacentElement(position, style);
+    return style.sheet;
+  }, () => style.remove());
+}
+
+for (const root of [document, host.shadowRoot]) {
+  testSheet(`Adopted by ${root.nodeName}`, () => {
+    root.adoptedStyleSheets = [new CSSStyleSheet()];
+    return root.adoptedStyleSheets[0];
+  }, () => { root.adoptedStyleSheets = []; }, root == document);
+}
+</script>

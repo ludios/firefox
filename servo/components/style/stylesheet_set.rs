@@ -248,6 +248,13 @@ where
         sheet.committed
     }
 
+    /// Whether the given sheet is in the collection, but hasn't been part of a flush. `@import`ed
+    /// sheets aren't in the collection.
+    fn is_uncommitted(&self, sheet: &S) -> bool {
+        self.find_sheet_index(sheet)
+            .is_some_and(|index| !self.entries[index].committed)
+    }
+
     fn contains(&self, sheet: &S) -> bool {
         self.entries.iter().any(|e| e.sheet == *sheet)
     }
@@ -416,6 +423,18 @@ macro_rules! sheet_set_methods {
             change_kind: RuleChangeKind,
             ancestors: &[CssRuleRef],
         ) {
+            // Nothing was built yet from a sheet that hasn't been part of a flush, and its
+            // invalidations are collected when flushing. Sites fill new sheets rule by rule.
+            // But if a sheet was removed and added again, only `invalidations.rule_changed` can
+            // tell that a @position-try rule isn't the same as in the last flush.
+            let collection = self.collection_for(sheet, guard);
+            if collection.is_uncommitted(sheet)
+                && change_kind != RuleChangeKind::PositionTryDeclarations
+            {
+                collection.dirty = true;
+                return;
+            }
+
             if let Some(device) = device {
                 let quirks_mode = device.quirks_mode();
                 self.invalidations.rule_changed(

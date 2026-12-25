@@ -425,6 +425,9 @@ impl CascadeDataCacheEntry for UserAgentCascadeData {
             )?;
         }
 
+        // The line below ensures the "committed" bit is updated properly.
+        collection.each(|_, _, _| true);
+
         new_data.cascade_data.did_finish_rebuild();
         difference.update(&old.cascade_data, &new_data.cascade_data);
 
