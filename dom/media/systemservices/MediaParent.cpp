@@ -505,6 +505,11 @@ template <class Super>
 mozilla::ipc::IPCResult Parent<Super>::RecvSanitizeOriginKeys(
     const uint64_t& aSinceWhen, const bool& aOnlyPrivateBrowsing) {
   MOZ_ASSERT(NS_IsMainThread());
+  if constexpr (std::is_same_v<Super, PMediaParent>) {
+    if (!aOnlyPrivateBrowsing) {
+      return IPC_FAIL(this, "Only the parent process clears persistent keys");
+    }
+  }
   nsCOMPtr<nsIFile> profileDir;
   nsresult rv = NS_GetSpecialDirectory(NS_APP_USER_PROFILE_50_DIR,
                                        getter_AddRefs(profileDir));
