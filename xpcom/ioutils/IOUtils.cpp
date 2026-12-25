@@ -13,6 +13,7 @@
 #include "js/ArrayBuffer.h"
 #include "js/ColumnNumber.h"  // JS::ColumnNumberOneOrigin
 #include "js/JSON.h"
+#include "js/String.h"
 #include "js/Utility.h"
 #include "js/experimental/TypedData.h"
 #include "jsfriendapi.h"
@@ -34,6 +35,7 @@
 #include "mozilla/TextUtils.h"
 #include "mozilla/Try.h"
 #include "mozilla/Utf8.h"
+#include "mozilla/Variant.h"
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/IOUtilsBinding.h"
 #include "mozilla/dom/Promise.h"
@@ -48,6 +50,7 @@
 #include "nsIGlobalObject.h"
 #include "nsIInputStream.h"
 #include "nsISupports.h"
+#include "nsJSUtils.h"
 #include "nsLocalFile.h"
 #include "nsNSSComponent.h"
 #include "nsNetUtil.h"
@@ -64,6 +67,7 @@
 #include "prtime.h"
 #include "prtypes.h"
 #include "secoidt.h"
+#include "xpcpublic.h"
 
 #if defined(XP_UNIX) && !defined(ANDROID)
 #  include "nsSystemInfo.h"
@@ -638,6 +642,107 @@ already_AddRefed<Promise> IOUtils::WriteUTF8(GlobalObject& aGlobal,
             [file = std::move(file), str = nsCString(aString),
              opts = std::move(opts), lockstore = std::move(lockstore)]() {
               return WriteSync(file, AsBytes(Span(str)), opts, lockstore.get());
+            });
+      });
+}
+
+/* static */
+already_AddRefed<Promise> IOUtils::WriteUTF8Pieces(
+    GlobalObject& aGlobal, const nsAString& aPath,
+    const Sequence<JS::Value>& aPieces, const WriteOptions& aOptions,
+    ErrorResult& aError) {
+  using Latin1 = nsCString;
+  using UTF16 = nsString;
+
+  return WithPromiseAndState(
+      aGlobal, aError, [&](Promise* promise, auto& state) {
+        nsCOMPtr<nsIFile> file = new nsLocalFile();
+        REJECT_IF_INIT_PATH_FAILED(file, aPath, promise,
+                                   "Could not write to `%s'",
+                                   NS_ConvertUTF16toUTF8(aPath).get());
+
+        auto result = InternalWriteOpts::FromBinding(aOptions);
+        if (result.isErr()) {
+          RejectJSPromise(
+              promise,
+              IOError::WithCause(result.unwrapErr(), "Could not write to `%s'",
+                                 file->HumanReadablePath().get()));
+          return;
+        }
+
+        // Long strings, such as those from JSON.stringify, have a buffer that
+        // can be shared. The background thread converts them to UTF-8.
+        JSContext* cx = aGlobal.Context();
+        nsTArray<Variant<Latin1, UTF16>> pieces(aPieces.Length());
+        for (const JS::Value& value : aPieces) {
+          if (!value.isString()) {
+            promise->MaybeRejectWithTypeError(
+                nsPrintfCString("Could not write to `%s': the pieces must be "
+                                "strings",
+                                file->HumanReadablePath().get()));
+            return;
+          }
+          JSString* string = value.toString();
+          Latin1 latin1;
+          if (XPCStringConvert::MaybeAssignLatin1StringChars(
+                  string, JS::GetStringLength(string), latin1)) {
+            pieces.AppendElement(AsVariant(std::move(latin1)));
+            continue;
+          }
+          UTF16 piece;
+          if (!AssignJSString(cx, piece, string)) {
+            JS_ClearPendingException(cx);
+            RejectJSPromise(
+                promise,
+                IOError(NS_ERROR_OUT_OF_MEMORY,
+                        "Failed to write to `%s': could not copy a string",
+                        file->HumanReadablePath().get()));
+            return;
+          }
+          pieces.AppendElement(AsVariant(std::move(piece)));
+        }
+
+        auto opts = result.unwrap();
+        RefPtr<LockstoreService> lockstore =
+            opts.mEncryptKeyId.IsEmpty() ? nullptr
+                                         : LockstoreService::GetSingleton();
+
+        DispatchAndResolve<uint32_t>(
+            state->mEventQueue, promise,
+            [file = std::move(file), pieces = std::move(pieces),
+             opts = std::move(opts),
+             lockstore = std::move(lockstore)]() -> Result<uint32_t, IOError> {
+              auto outOfMemory = [&] {
+                return Err(IOError(
+                    NS_ERROR_OUT_OF_MEMORY,
+                    "Failed to write to `%s': could not allocate buffer",
+                    file->HumanReadablePath().get()));
+              };
+
+              CheckedInt<uint32_t> length = 0;
+              for (const auto& piece : pieces) {
+                length += piece.match([](const auto& s) { return s.Length(); });
+              }
+              nsCString string;
+              if (!length.isValid() ||
+                  !string.SetCapacity(length.value(), fallible)) {
+                return outOfMemory();
+              }
+              for (const auto& piece : pieces) {
+                bool ok = piece.match(
+                    [&](const Latin1& latin1) {
+                      return AppendLatin1toUTF8(latin1, string, fallible);
+                    },
+                    [&](const UTF16& utf16) {
+                      return AppendUTF16toUTF8(utf16, string, fallible);
+                    });
+                if (!ok) {
+                  return outOfMemory();
+                }
+              }
+
+              return WriteSync(file, AsBytes(Span(string)), opts,
+                               lockstore.get());
             });
       });
 }

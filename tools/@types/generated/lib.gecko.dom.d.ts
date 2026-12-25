@@ -43307,6 +43307,8 @@ declare namespace IOUtils {
     function writeJSON(path: string, value: any, options?: WriteJSONOptions): Promise<WriteJSONResult>;
     /** <!-- binding_to(idl, method, WEBIDL_IOUtils_writeUTF8) --> */
     function writeUTF8(path: string, string: string, options?: WriteOptions): Promise<number>;
+    /** <!-- binding_to(idl, method, WEBIDL_IOUtils_writeUTF8Pieces) --> */
+    function writeUTF8Pieces(path: string, pieces: any[], options?: WriteOptions): Promise<number>;
 }
 
 /** <!-- binding_to(idl, class, WEBIDL_InspectorUtils) --> */

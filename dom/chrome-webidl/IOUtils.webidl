@@ -95,6 +95,29 @@ namespace IOUtils {
   [NewObject]
   Promise<unsigned long long> writeUTF8(DOMString path, UTF8String string, optional WriteOptions options = {});
   /**
+   * Safely write the concatenation of |pieces| to a file at |path|. Works like
+   * |writeUTF8|, but the pieces are encoded as UTF-8 and joined on the background
+   * thread. For long one-byte strings, such as those that JSON.stringify returns
+   * for text without characters outside of Latin-1, the calling thread doesn't
+   * even read or copy the characters.
+   *
+   * Each piece is encoded on its own, so a surrogate pair that is split between
+   * two pieces is written as two U+FFFD.
+   *
+   * @param path      An absolute file path.
+   * @param pieces    The strings to write to the file at path. Other values
+   *                  aren't converted to strings. This isn't a
+   *                  `sequence<UTF8String>` because the calling thread would
+   *                  read all characters to convert those.
+   * @param options   Options for writing the file.
+   *
+   * @return Resolves with the number of bytes successfully written to the file,
+   *         otherwise rejects with a DOMException, or with a TypeError if not all
+   *         pieces are strings.
+   */
+  [NewObject]
+  Promise<unsigned long long> writeUTF8Pieces(DOMString path, sequence<any> pieces, optional WriteOptions options = {});
+  /**
    * Attempts to serialize |value| into a JSON string and encode it as a UTF-8
    * string, then safely write the result to a file at |path|. Works exactly
    * like |write|.
@@ -543,8 +566,8 @@ enum WriteMode {
 };
 
 /**
- * Options to be passed to the |IOUtils.write| and |writeUTF8|
- * methods.
+ * Options to be passed to the |IOUtils.write|, |writeUTF8| and
+ * |writeUTF8Pieces| methods.
  */
 dictionary WriteOptions {
   /**

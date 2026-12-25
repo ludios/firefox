@@ -96,6 +96,11 @@ class IOUtils final {
       const nsACString& aString, const dom::WriteOptions& aOptions,
       ErrorResult& aError);
 
+  static already_AddRefed<dom::Promise> WriteUTF8Pieces(
+      dom::GlobalObject& aGlobal, const nsAString& aPath,
+      const dom::Sequence<JS::Value>& aPieces,
+      const dom::WriteOptions& aOptions, ErrorResult& aError);
+
   static already_AddRefed<dom::Promise> WriteJSON(
       dom::GlobalObject& aGlobal, const nsAString& aPath,
       JS::Handle<JS::Value> aValue, const dom::WriteJSONOptions& aOptions,
