@@ -1343,14 +1343,14 @@ bool SharedContextWebgl::ReadInto(uint8_t* aDstData, int32_t aDstStride,
   desc.pi.format = aFormat == SurfaceFormat::A8 ? LOCAL_GL_RED : LOCAL_GL_RGBA;
   desc.pi.type = LOCAL_GL_UNSIGNED_BYTE;
   desc.packState.rowLength = aDstStride / BytesPerPixel(aFormat);
-  bool success = true;
+  webgl::ReadPixelsResult result;
   if (aBuffer) {
     mWebgl->BindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, aBuffer);
-    mWebgl->ReadPixelsPbo(desc, 0);
+    result = mWebgl->ReadPixelsPbo(desc, 0);
     mWebgl->BindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, nullptr);
   } else {
     Range<uint8_t> range = {aDstData, size_t(aDstStride) * aBounds.height};
-    success = !mWebgl->ReadPixelsInto(desc, range).subrect.IsEmpty();
+    result = mWebgl->ReadPixelsInto(desc, range);
   }
 
   // Restore the actual framebuffer after reading is done.
@@ -1362,7 +1362,8 @@ bool SharedContextWebgl::ReadInto(uint8_t* aDstData, int32_t aDstStride,
     return false;
   }
 
-  return success;
+  // Pixels that weren't read are still uninitialized.
+  return result.subrect.Size() == aBounds.Size();
 }
 
 already_AddRefed<DataSourceSurface> SharedContextWebgl::ReadSnapshot(

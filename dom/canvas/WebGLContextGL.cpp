@@ -914,13 +914,13 @@ webgl::ReadPixelsResult WebGLContext::ReadPixelsInto(
                         dest.length());
 }
 
-void WebGLContext::ReadPixelsPbo(const webgl::ReadPixelsDesc& desc,
-                                 const uint64_t offset) {
+webgl::ReadPixelsResult WebGLContext::ReadPixelsPbo(
+    const webgl::ReadPixelsDesc& desc, const uint64_t offset) {
   const FuncScope funcScope(*this, "readPixels");
-  if (IsContextLost()) return;
+  if (IsContextLost()) return {};
 
   const auto& buffer = ValidateBufferSelection(LOCAL_GL_PIXEL_PACK_BUFFER);
-  if (!buffer) return;
+  if (!buffer) return {};
 
   //////
 
@@ -934,14 +934,14 @@ void WebGLContext::ReadPixelsPbo(const webgl::ReadPixelsDesc& desc,
       GenerateError(err, "`format` (%s) and/or `type` (%s) not acceptable.",
                     EnumString(desc.pi.format).c_str(),
                     EnumString(desc.pi.type).c_str());
-      return;
+      return {};
     }
 
     if (offset % pii->bytesPerElement != 0) {
       ErrorInvalidOperation(
           "`offset` must be divisible by the size of `type`"
           " in bytes.");
-      return;
+      return {};
     }
   }
 
@@ -950,7 +950,7 @@ void WebGLContext::ReadPixelsPbo(const webgl::ReadPixelsDesc& desc,
   auto bytesAvailable = buffer->ByteLength();
   if (offset > bytesAvailable) {
     ErrorInvalidOperation("`offset` too large for bound PIXEL_PACK_BUFFER.");
-    return;
+    return {};
   }
   bytesAvailable -= offset;
 
@@ -958,9 +958,11 @@ void WebGLContext::ReadPixelsPbo(const webgl::ReadPixelsDesc& desc,
 
   const ScopedLazyBind lazyBind(gl, LOCAL_GL_PIXEL_PACK_BUFFER, buffer);
 
-  ReadPixelsImpl(desc, offset, bytesAvailable);
+  const auto res = ReadPixelsImpl(desc, offset, bytesAvailable);
 
   buffer->ResetLastUpdateFenceId();
+
+  return res;
 }
 
 static webgl::PackingInfo DefaultReadPixelPI(

@@ -650,7 +650,8 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
                               uint64_t dataLen, uint32_t rowStride);
 
  public:
-  void ReadPixelsPbo(const webgl::ReadPixelsDesc&, uint64_t offset);
+  webgl::ReadPixelsResult ReadPixelsPbo(const webgl::ReadPixelsDesc&,
+                                        uint64_t offset);
   webgl::ReadPixelsResult ReadPixelsInto(const webgl::ReadPixelsDesc&,
                                          const mozilla::Range<uint8_t>& dest);
 
