@@ -32,23 +32,21 @@ bool DisplayItemClipChain::Equal(const DisplayItemClipChain* aClip1,
              Equal(aClip1->mParent, aClip2->mParent);
   // Sanity check: if two clip chains are equal they must hash to the same
   // thing too, or Bad Things (TM) will happen.
-  MOZ_ASSERT(!ret || (Hash(aClip1) == Hash(aClip2)));
+  MOZ_ASSERT(!ret || (Hash(aClip1->mClip, aClip1->mASR) ==
+                      Hash(aClip2->mClip, aClip2->mASR)));
   return ret;
 }
 
-uint32_t DisplayItemClipChain::Hash(const DisplayItemClipChain* aClip) {
-  if (!aClip) {
-    return 0;
-  }
-
+HashNumber DisplayItemClipChain::Hash(const DisplayItemClip& aClip,
+                                      const ActiveScrolledRoot* aASR) {
   // We include the number of rounded rects in the hash but not their contents.
   // This is to keep the hash fast, because most clips will not have rounded
   // rects and including them will slow down the hash in the common case. Note
   // that the ::Equal check still checks the rounded rect contents, so in case
   // of hash collisions the clip chains can still be distinguished using that.
-  uint32_t hash = HashGeneric(aClip->mASR, aClip->mClip.GetRoundedRectCount());
-  if (aClip->mClip.HasClip()) {
-    const nsRect& rect = aClip->mClip.GetClipRect();
+  HashNumber hash = HashGeneric(aASR, aClip.GetRoundedRectCount());
+  if (aClip.HasClip()) {
+    const nsRect& rect = aClip.GetClipRect();
     // empty rects are considered equal in DisplayItemClipChain::Equal, even
     // though they may have different x and y coordinates. So make sure they
     // hash to the same thing in those cases too.

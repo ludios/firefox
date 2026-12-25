@@ -28,6 +28,7 @@
 #include "mozilla/DisplayListArenaObjectId.h"
 #include "mozilla/EffectCompositor.h"
 #include "mozilla/EnumSet.h"
+#include "mozilla/HashTable.h"
 #include "mozilla/Logging.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/MotionPathUtils.h"
@@ -39,6 +40,7 @@
 #include "mozilla/layers/BSPTree.h"
 #include "mozilla/layers/ScrollableLayerGuid.h"
 #include "mozilla/layers/ScrollbarData.h"
+#include "mozilla/mozalloc.h"
 #include "nsAutoLayoutPhase.h"
 #include "nsCOMPtr.h"
 #include "nsCSSRenderingBorders.h"
@@ -1868,8 +1870,8 @@ class nsDisplayListBuilder {
   // Window opaque region is calculated during layer building.
   WeakFrameRegion<nsRegion> mRetainedWindowOpaqueRegion;
 
-  std::unordered_set<const DisplayItemClipChain*, DisplayItemClipChainHasher,
-                     DisplayItemClipChainEqualer>
+  HashSet<const DisplayItemClipChain*, DisplayItemClipChainHasher,
+          InfallibleAllocPolicy>
       mClipDeduplicator;
   std::unordered_set<ScrollContainerFrame*> mScrollContainerFramesToNotify;
 

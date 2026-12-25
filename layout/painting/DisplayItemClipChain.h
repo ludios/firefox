@@ -7,6 +7,7 @@
 
 #include "DisplayItemClip.h"
 #include "mozilla/Assertions.h"
+#include "mozilla/HashFunctions.h"
 #include "nsString.h"
 
 namespace mozilla {
@@ -45,7 +46,8 @@ struct DisplayItemClipChain {
    * Hash function that returns the same value for any two clips A and B
    * where Equal(A, B) is true.
    */
-  static uint32_t Hash(const DisplayItemClipChain* aClip);
+  static HashNumber Hash(const DisplayItemClip& aClip,
+                         const ActiveScrolledRoot* aASR);
 
   static nsCString ToString(const DisplayItemClipChain* aClipChain);
 
@@ -98,18 +100,19 @@ struct DisplayItemClipChain {
 };
 
 struct DisplayItemClipChainHasher {
-  typedef const DisplayItemClipChain* Key;
+  using Key = const DisplayItemClipChain*;
+  struct Lookup {
+    const DisplayItemClip& mClip;
+    const ActiveScrolledRoot* mASR;
+    const DisplayItemClipChain* mParent;
+  };
 
-  std::size_t operator()(const Key& aKey) const {
-    return DisplayItemClipChain::Hash(aKey);
+  static HashNumber hash(const Lookup& aLookup) {
+    return DisplayItemClipChain::Hash(aLookup.mClip, aLookup.mASR);
   }
-};
-
-struct DisplayItemClipChainEqualer {
-  typedef const DisplayItemClipChain* Key;
-
-  bool operator()(const Key& lhs, const Key& rhs) const {
-    return DisplayItemClipChain::Equal(lhs, rhs);
+  static bool match(const Key& aKey, const Lookup& aLookup) {
+    return aKey->mASR == aLookup.mASR && aKey->mClip == aLookup.mClip &&
+           DisplayItemClipChain::Equal(aKey->mParent, aLookup.mParent);
   }
 };
 

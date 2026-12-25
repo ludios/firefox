@@ -1496,7 +1496,8 @@ void nsDisplayListBuilder::FreeClipChains() {
     if (!(*indirect)->mRefCount) {
       DisplayItemClipChain* next = (*indirect)->mNextClipChainToDestroy;
 
-      mClipDeduplicator.erase(*indirect);
+      mClipDeduplicator.remove(DisplayItemClipChainHasher::Lookup{
+          (*indirect)->mClip, (*indirect)->mASR, (*indirect)->mParent});
       (*indirect)->DisplayItemClipChain::~DisplayItemClipChain();
       DisplayListArena::Free(DisplayListArenaObjectId::CLIPCHAIN, *indirect);
 
@@ -1666,6 +1667,17 @@ const DisplayItemClipChain* nsDisplayListBuilder::AllocateDisplayItemClipChain(
     const DisplayItemClip& aClip, const ActiveScrolledRoot* aASR,
     const DisplayItemClipChain* aParent) {
   MOZ_DIAGNOSTIC_ASSERT(!(aParent && aParent->mOnStack));
+  auto entry = mClipDeduplicator.lookupForAdd(
+      DisplayItemClipChainHasher::Lookup{aClip, aASR, aParent});
+  if (entry) {
+    // An equivalent clip chain item was already created, so let's return that
+    // instead.
+    // Note that this can cause clip chains from different coordinate systems to
+    // collapse into the same clip chain object, because clip chains do not keep
+    // track of the reference frame that they were created in.
+    return *entry;
+  }
+
   void* p = DisplayListArena::Allocate(DisplayListArenaObjectId::CLIPCHAIN,
                                        sizeof(DisplayItemClipChain));
   DisplayItemClipChain* c = new (KnownNotNull, p)
@@ -1673,24 +1685,16 @@ const DisplayItemClipChain* nsDisplayListBuilder::AllocateDisplayItemClipChain(
 #if defined(DEBUG) || defined(MOZ_DIAGNOSTIC_ASSERT_ENABLED)
   c->mOnStack = false;
 #endif
-  auto result = mClipDeduplicator.insert(c);
-  if (!result.second) {
-    // An equivalent clip chain item was already created, so let's return that
-    // instead. Destroy the one we just created.
-    // Note that this can cause clip chains from different coordinate systems to
-    // collapse into the same clip chain object, because clip chains do not keep
-    // track of the reference frame that they were created in.
-    c->DisplayItemClipChain::~DisplayItemClipChain();
-    DisplayListArena::Free(DisplayListArenaObjectId::CLIPCHAIN, c);
-    return *(result.first);
-  }
+  MOZ_ALWAYS_TRUE(mClipDeduplicator.add(entry, c));
   mFirstClipChainToDestroy = c;
   return c;
 }
 
 struct ClipChainItem {
-  DisplayItemClip clip;
-  const ActiveScrolledRoot* asr;
+  // The clip to use, unless it's null, which means that it's mIntersection.
+  const DisplayItemClip* mClip;
+  DisplayItemClip mIntersection;
+  const ActiveScrolledRoot* mASR;
 };
 
 static const DisplayItemClipChain* FindCommonAncestorClipForIntersection(
@@ -1741,14 +1745,14 @@ const DisplayItemClipChain* nsDisplayListBuilder::CreateClipChainIntersection(
         DisplayItemClip intersection = clip1->mClip;
         intersection.IntersectWith(clip2->mClip);
         intersectedClips.AppendElement(
-            ClipChainItem{std::move(intersection), asr});
+            ClipChainItem{nullptr, std::move(intersection), asr});
         clip2 = clip2->mParent;
       } else {
-        intersectedClips.AppendElement(ClipChainItem{clip1->mClip, asr});
+        intersectedClips.AppendElement(ClipChainItem{&clip1->mClip, {}, asr});
       }
       clip1 = clip1->mParent;
     } else if (clip2 && clip2->mASR == asr) {
-      intersectedClips.AppendElement(ClipChainItem{clip2->mClip, asr});
+      intersectedClips.AppendElement(ClipChainItem{&clip2->mClip, {}, asr});
       clip2 = clip2->mParent;
     }
     if (!asr) {
@@ -1760,8 +1764,9 @@ const DisplayItemClipChain* nsDisplayListBuilder::CreateClipChainIntersection(
 
   // Convert intersectedClips into a DisplayItemClipChain.
   const DisplayItemClipChain* parentSC = aAncestor;
-  for (auto& sc : Reversed(intersectedClips)) {
-    parentSC = AllocateDisplayItemClipChain(sc.clip, sc.asr, parentSC);
+  for (const auto& sc : Reversed(intersectedClips)) {
+    parentSC = AllocateDisplayItemClipChain(
+        sc.mClip ? *sc.mClip : sc.mIntersection, sc.mASR, parentSC);
   }
   return parentSC;
 }
@@ -2021,7 +2026,7 @@ void nsDisplayListBuilder::AddSizeOfExcludingThis(nsWindowSizes& aSizes) const {
   n += mRetainedWindowDraggingRegion.SizeOfExcludingThis(mallocSizeOf);
   n += mRetainedWindowNoDraggingRegion.SizeOfExcludingThis(mallocSizeOf);
   n += mRetainedWindowOpaqueRegion.SizeOfExcludingThis(mallocSizeOf);
-  // XXX can't measure mClipDeduplicator since it uses std::unordered_set.
+  n += mClipDeduplicator.shallowSizeOfExcludingThis(mallocSizeOf);
 
   aSizes.mLayoutRetainedDisplayListSize += n;
 }
