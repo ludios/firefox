@@ -243,12 +243,12 @@ void BufferSurface::ReleaseTextures() {
 
   if (mGL->MakeCurrent()) {
     mGL->fDeleteTextures(BUFFER_SURFACE_PLANES, mTexture);
-    std::fill(std::begin(mTexture), std::end(mTexture), 0);
   } else {
     NS_WARNING(
         "BufferSurface::ReleaseTextures(): MakeCurrent failed. We're "
         "leaking textures!");
   }
+  std::fill(std::begin(mTexture), std::end(mTexture), 0);
 
   const auto& gle = gl::GLContextEGL::Cast(mGL);
   const auto& egl = gle->mEgl;
