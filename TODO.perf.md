@@ -1,0 +1,111 @@
+# TODO.perf.md: handoff for the performance work started 2026-12-25
+
+Re-read this file after a compaction. Session file: `~/.claude/projects/-home-at-code-firefox-firefox/247124cd-8ec0-449b-9e72-a8541614a541.jsonl`.
+
+## The task
+
+The user wants performance improvements in `prime`, especially on 9950X3D / 9950X3D2 and on Windows 10 (clang-cl, PGO+LTO, `--enable-release`, haswell). Ideas from the user: text rendering, CSS and layout; Bugzilla reports of Chrome or Safari being faster; silly mistakes that nobody scanned for. Ask Astra (codex) and Neon (agy) for ideas, use subagents as needed, fix the good ones.
+
+The user on building (2026-12-25 01:42): building and testing here is allowed, but "develop some confidence in your ideas and changes and don't do a fresh build every single time, i.e. consider batching some changes together; there's about 30 hours left". So until about 2026-12-26 07:00.
+
+What the user really runs (from the PGO training commits): uBlock Origin, Dark Reader, `build/pgo/userContent.css` (`@font-face` with `local()`), Inter Display + PragmataPro Mono, `accessibility.force_disabled=1`, reduced motion, Safe Browsing off, `privacy.timezone_override`.
+
+From the user's about:memory (2026-12-25): 14.4 GB resident over ~70 processes, many container tabs. Most memory: Amazon (up to 1.7 GB in one process; the user calls it "slow and bad but probably mostly amazon's fault"), an 851 MB media-amazon.com process, x.com, claude.ai, chatgpt.com, then GitHub, HN, Google, Reddit, Kagi, Fastmail. Main process 1.4 GB, of which 492 MB js-non-window with 259 MB of strings in one zone (odd, look into it). An `inference` process runs (`browser.ml.enable`). The user will attach Superluminal data; I asked for exports, a saved memory report, about:support text, the add-on list and what exactly feels slow.
+
+The user wants this file committed (2026-12-25) and said the websites listed so far are safe to include. The GitHub repo is public, so ask before adding other websites or personal details.
+
+## Setup (all outside Syncthing)
+
+- `~/tmp/ffperf-src`: `git clone --shared` of this repo, branch `perf`, objdir `obj-perf`. Edit and build there; commit onto `prime` here with the patch recipe from AGENTS.md.
+- `~/tmp/ffperf-dev`: second clone with batch 1 applied and all later work; build it with `MOZCONFIG=/home/at/tmp/ffperf/mozconfig-dev` set. Logs: `~/tmp/ffperf/build-dev.log`.
+- Profiling: `node bench/prof.mjs OUT.data BIN load PAGE` (see its first line), then `bench/incl.sh OUT.data "Isolated Web Co" N REGEX`. Only the baseline has frame pointers.
+- `~/tmp/ffperf/env.bash CMD`: runs CMD with nixpkgs' Firefox toolchain (clang 23.1.6, rustc 1.99.1) and `~/tmp/ffperf/mozconfig` (opt, no LTO/PGO, `-g1`, `--enable-profiling`, tests on, haswell).
+- Build: `cd ~/tmp/ffperf-src && bash ../ffperf/env.bash ./mach build > ../ffperf/build.log 2>&1`
+- xclank is itself a 9950X3D. Pin benchmarks to one CCD: CPUs 0-7,16-23 or 8-15,24-31 (check which has the 96 MB with `/sys/devices/system/cpu/cpu0/cache/index3/size`).
+- Benchmark harness: `~/tmp/ffperf/bench/ab.mjs` (usage in its first line; `suites.mjs` has the suites, `lib.mjs` the BiDi driver and the profile with uBO, Dark Reader and userContent.css). Saved pages: `~/tmp/ffperf/pages/`.
+- Outside ideas: prompt `~/tmp/ffperf/ideas.prompt`, answers `astra.md` and `neon.json` (`jq -r .response`) there.
+
+## THE USER'S OWN PROFILE (Superluminal, 13.5 min of real browsing on their Windows PGO build, all processes; screenshots received 2026-12-25 02:21). Use this to prioritize
+
+Milliseconds, exclusive / inclusive. Main threads of all processes together: 408 s in `DoExecuteNextTaskOnlyMainThreadInternal`.
+
+- GC marking `GCMarker::markCurrentColorInParallel` 47170 / 50912 (half on main threads; 11291 calls, max 59 ms)
+- `ComputeCrc32c` 20883 (batch 2 fixes it); `snappy::RawCompress` 2489; `sqlite3VdbeExec` 1509 / 28458
+- allocator: `je_free` 14697 / 18615, `je_malloc` 11285, `moz_arena_malloc` 4960 / 6503, `MutexImpl::lock` 2865 / 6748, `unlock` 1664, `RtlEnterCriticalSection` 2373, `RtlLeaveCriticalSection` 1627
+- `Gecko_Element_GetSubtreeBloomFilter` 11946; `Servo_SelectorList_QueryAll` 5141 / 16101, `QueryFirst` 2345 / 5596
+- cycle collector: `CCGraphBuilder::BuildGraph` 3045 / 36869, `JS::TraceChildren` 11479 / 23873, `NoteXPCOMChild` 7558, `NoteJSChild` 6680, `TraverseRoots` 2373 / 15602, `EventListenerManager::MarkForCC` 5176 / 11014, `nsCCUncollectableMarker::Cleanup` 1283 / 14020, `CallbackObject::Trace` 4932, `WeakMap::fixGrayMappings` 4085, `WeakMap::traceMappings` 3966 / 9288, PtrInfo `HashTable::changeTableSize` 2316 / 7042, `NoteWeakMapping` 1863 / 5228, `UnmarkSkippableJSHolders` 849 / 5275
+- `serde ... serialize<TabsRecordTab, ByteCountWriter>` 8440 / 8544 (Sync's tabs engine measuring sizes)
+- maybe session store: `js::Stringify` 5550 / 18843, `WriteStructuredClone` 2494 / 14917, `ReadStructuredClone` 1200 / 13931, `LZ4_compress_fast_extState_fastReset` 6592, `encoding_rs pack_stride` 3047 / 5448
+- Xrays: `js::Proxy::get` 1914 / 28262, `ProxyGetPropertyByValue` 3891 / 18588, JSXray `getOwnPropertyDescriptor` 4772 / 7743, DOMXray 3796 / 8770
+- style: `recalc_style_at` 1014 / 34684, custom property map `eq` 1530 / 8203 (`value::eq` 4147 / 6618), `CascadeData::add_styles` 1592 / 4298
+- `StyleSheetList_Binding::DOMProxyHandler::get` 3135 / 6094; `nsWrapperCache::GetWrapper` 3321; `XPCWrappedNative::CallMethod` 440 / 10051
+- WebRender: `FrameBuilder::build` 508 / 16036, `SceneBuilder::build_all` 1854 / 6562, `DlStores::apply` 3296
+- kernel without symbols: ntoskrnl 0x411D24 13703, 0x3F7D6A 6930, `ExpInterlockedPopEntrySList` 5419, 0x2BBDAF 4466, 0x411EA6 4388
+
+## Status
+
+- [x] baseline build in `~/tmp/ffperf-src` (15 min); copy of its dist/bin in `~/tmp/ffperf/bin/base`
+- [x] ideas from Astra (`~/tmp/ffperf/astra.md`, good; each claim still has to be checked)
+- [x] ideas from Neon (`~/tmp/ffperf/neon.md`, 24 candidates; check each)
+- [x] Bugzilla research (results below; patches in `~/tmp/ffperf/bugzilla/d/<bug>-D<rev>.diff`)
+- [ ] own profiling of real pages
+
+## Candidates
+
+### Batch 1: things the user's build pays for because the milestone is `a1` (NIGHTLY_BUILD), which release Firefox doesn't have
+
+Read in the code on 2026-12-25, not measured yet:
+
+- `memory/build/Globals.h` `OPT_POISON_DEFAULT ALL`: every free() memsets the whole allocation (release: first 256 bytes, `SOME`).
+- `build/moz.configure/memory.configure` `replace_malloc_default`: every malloc/free goes through an indirect table.
+- `js/moz.configure` `enable_profiling` -> MOZ_PROFILING -> frame pointers in C++ and Rust, `-Oy-` on Windows; also needed by DMD (`toolkit/moz.configure` `dmd_default`).
+- TRAP: `xpcom/base/nsDebug.h` turns on `MOZ_THREAD_SAFETY_OWNERSHIP_CHECKS_SUPPORTED` (a thread check in every AddRef/Release) for NIGHTLY_BUILD && !MOZ_PROFILING, so turning off profiling alone could make things slower.
+- `moz.configure` `MOZ_DIAGNOSTIC_ASSERT_ENABLED`, `js/src/util/DiagnosticAssertions.h` `JS_CRASH_DIAGNOSTICS`, `js/src/gc/BufferAllocator.cpp` `PoisonAlloc` (whole buffer instead of 256 bytes).
+- `tools/profiler/public/ProfilerLabels.h` `SHOULD_CREATE_ALL_NONSENSITIVE_LABEL_FRAMES` and the background hang monitor (MOZ_ENABLE_BACKGROUND_HANG_MONITOR).
+- `PHC.cpp`: 16 MB PHC area; `--enable-phc` is on by default and useless without a crash reporter (the user's mozconfig disables it).
+- `CycleCollectedJSRuntime.cpp` `CHECK_SINGLE_ZONE_JS_HOLDERS`, `GECKO_TRACE_ENABLE`, execution tracing, Rust `gecko_nightly` feature (webrender display list check).
+- Not on: `JS_GC_ZEAL` (debug only), extra nursery poisoning (pref off).
+
+### From Astra (numbers as in astra.md), to verify and measure
+
+1 `PropertyDeclarationBlock::to_css` builds the full longhand set of `all` for each serialization; 2 invalid first font (userContent.css `local("-")`) defeats `gfxFontGroup::ComputeRanges`' fast path (own profile of Wikipedia: `GetFirstValidFont` = 0.9% of all CPU, about a tenth of reflow); 3 querySelectorAll with a list of `[attr]` selectors (Dark Reader, uBO); 4 `LeaveMutationHandling` AutoTArray moved into nsTArray; 5 `TransformWhiteSpaces` checks Unicode context at every space; 6 `InsertRuleFontFace` extracts descriptors before the reuse check; 7 insertRule into an uncommitted sheet makes everything FullyInvalid; 8 `style[i]` + getPropertyValue is quadratic; 9 mutation receivers get all callbacks; 10 `rule.cssRules` of a leaf rule allocates; 13 `PlaceTopBottomCenterFrames` always traverses; 14 MaxAscent + MaxDescent; 16 empty font cleanup runnable; 17 getPropertyPriority without important declarations; 20 canvas color hashing.
+
+### From Neon, not in Astra's list (to verify)
+
+1 clang-cl lacks `-fno-math-errno`, LTO backend gets `-mcpu=x86-64` on Windows, Rust opt-level 2; 2 CFG / stack cookies (security trade-off: ask); 6 `privacy.timezone_override` (the fork's own) disables JIT inlining of Date getters; 7 Spectre mitigations still on in the extension and parent processes (security: ask); 8 `ContentChild.cpp` purges jemalloc's dirty pages in foreground processes; 10 no shared CascadeDataCache for user-origin sheets (userContent.css, uBO); 11 `local()` faces bypass UserFontCache; 12 use counter `LOCK OR` per parsed declaration, Glean locks in `gfxFontCache::Lookup`; 13 webRequest / content script batch; 16 `mozglue/misc/SSE.h` doesn't presume AVX2 under clang-cl; 18 HasCharacter takes an RWLock per character for web fonts; 20 `gfxHarfBuzzShaper` language lookup per call; 22 rayon ScopeFifo for 1-node restyles.
+
+### Measured: live Amazon search page (logged out, uBO + Dark Reader, baseline build; `~/tmp/ffperf/prof/amazon-search.data`), share of the page's main thread
+
+- 9.9% `Servo_StyleSet_FlushStyleSheets`: `CascadeData::rebuild` from scratch, mostly once per frame from the refresh driver. Idea: leave gaps in `source_order` so that inserting a sheet in the middle or appending rules to a sheet can be done incrementally (matching sorts by source_order anyway).
+- 21.9% in mutation observer callbacks, 15% through Xray wrappers (Dark Reader / uBO content scripts).
+- 6.2% malloc/free, of which 4.1% is arena mutex lock + unlock (mozjemalloc has no thread cache).
+- 3.4% `PropertyDeclarationBlock::to_css` (Astra 1), 3.2% `Servo_SelectorList_QueryFirst` (Astra 3).
+
+### From Bugzilla (subagent read the causes in the checkout; numbers are from the bugs)
+
+1 bug 2108810: grid regression of 2026-12-18, extra measuring reflow (`nsGridContainerFrame::ComputeIntrinsicISize`), Buzzfeed first paint 190 -> 303 ms; `d/2108810-fix.diff` applies, or pref `layout.css.grid-intrinsic-sizing.measure-bsize`=false. 2 bug 2067590: `ContentChild::RecvNotifyProcessPriorityChanged` undoes `moz_set_max_dirty_page_modifier(4)` (= Neon 8), about 5% on Windows style tests; D322240 applies. 3 bug 2086182 (Windows): `PuppetWidget::HasPendingInputEvent` for every parser token; set `content.sink.pending_event_mode` to 0. 4 bug 2107007: `ScopeRootCache` inline in each matching context (18% on a :has() test). 5 bug 2108892: `drop_deferred_style_data` drops 20,000 styles in one idle task. 6 bug 2107203: ::before/::after cascades without `content`, D353949. 7 bug 2038966: `ModifyDeclaration` copies the block before knowing that anything changed. 8 bug 2101118: JSON.stringify reserve, D348657. 9 bug 2093751: `[Priority=mediumhigh]` on 4 PNecko messages. 10 bug 2013749: check for :has() before `prev_sibling_element()`. 11 bug 2095510: curly quotes go to ICU4X; D344605, D344606. 12 bug 2045455: early return in `process_sibling_invalidations`. 13 bug 2100794: D348201. 14 bug 2102950: URL classifier, 5-6% on navigation, backed out upstream. 16 transitions: bugs 2100255, 2079371. 17 bug 2105662: D352304 custom property enumeration. 18 bug 2094898: D344126. 20 bugs 2081928, 2081933. Dropped ones are listed in the subagent's report only.
+
+Build idea for the user: bug 2105717 added context-sensitive PGO (`--enable-cs-profile-generate`, `build/moz.configure/lto-pgo.configure`); upstream saw 11% on two Windows style tests. Needs a second instrumented build and training run.
+
+### Own
+
+- `ComputeCrc32c` 1% of all CPU while loading Wikipedia (IndexedDB values, snappy framing): software table where SSE4.2 has an instruction. `NS_IsMainThread` and `malloc_init` are calls, not inlined.
+
+### Plan
+
+All work is now in `~/tmp/ffperf-dev` (branch `perf`), one local commit per logical change (`git log c5ebe668a3f3..`): batch 1; to_css; ComputeRanges; querySelector lists; LeaveMutationHandling; TransformWhiteSpaces; GetPropertyIsImportant; crc32c SSE4.2; dirty pages (bug 2067590); ::before/::after without content (bug 2107203); curly quotes (bug 2095510); pending_event_mode (bug 2086182); GetName IC for Xrays (bug 2075624, D329223); Xray gets look up once; Xray IC for methods and missing properties. `bin/b1` = batch 1 only. Results in `~/tmp/ffperf/results/`.
+
+Measured on live chatgpt.com (baseline build): 64% of the page's main thread, about 4.9 s, is in Dark Reader's MutationObserver callbacks, mostly uncached Xray lookups and `cssText`. Dropped because they are <= 0.2% on real pages: FontFaceSet work, line breaking, mutation receiver filtering.
+
+
+Batch 2 (being written in `~/tmp/ffperf-src`, branch `perf`, uncommitted): Astra 1, 2, 3, 4, 5, 17, CRC32C, then the small Bugzilla fixes. Batch 3: Stylo rebuilds. (a) `rule_changed` on a sheet that isn't committed yet should only mark the collection dirty; (b) gaps in `source_order` (`SOURCE_ORDER_BITS` in applicable_declarations.rs limits it) so a sheet inserted in the middle doesn't rebuild the cascade data; fall back if the sheet has layers, keyframes or other order-dependent at-rules. First count what triggers rebuilds on real pages. Batch 4: maybe a thread cache for mozjemalloc.
+
+Profile queries: `bench/pq.py FILE.data --self N --incl N --grep RE --callers RE --callees RE --under RE`.
+
+## Rejected or already fine
+
+(none yet)
+
+## Commits made
+
+(none yet)
