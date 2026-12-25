@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>The parser keeps the place where a replaced element's content goes alive</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<script>
+function moveIntoNewParent(node) {
+  const parent = node.ownerDocument.createElement("section");
+  parent.append(node);
+  return new WeakRef(parent);
+}
+
+add_task(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [["dom.template-for.enabled", true]],
+  });
+  const iframe = document.createElement("iframe");
+  document.body.append(iframe);
+  const target = iframe.contentDocument.body;
+
+  const writer = target
+    .streamAppendHTMLUnsafe({
+      sanitizer: { replaceWithChildrenElements: ["b"] },
+    })
+    .getWriter();
+  await writer.write("<table>");
+  const table = target.querySelector("table");
+  const parent = moveIntoNewParent(table);
+  // The content of the <b> goes before the table.
+  await writer.write("<b>");
+  table.remove();
+  await new Promise(resolve => SpecialPowers.exactGC(resolve));
+  ok(parent.deref(), "the table's former parent is alive");
+
+  await writer.write("text");
+  await writer.close();
+  is(parent.deref()?.innerHTML, "text", "the content went there");
+});
+</script>
+</body>
+</html>

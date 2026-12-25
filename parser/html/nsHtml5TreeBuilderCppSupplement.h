@@ -277,6 +277,19 @@ class nsHtml5TreeBuilder::SanitizerState {
     return {kNameSpaceID_None, nullptr, aEntry.NameHTML()};
   }
 
+  // A Location that keeps its nodes alive. They can lie outside of what the
+  // parser created, where script can remove them between two chunks of a
+  // stream.
+  struct HeldLocation {
+    HeldLocation() = default;
+    MOZ_IMPLICIT HeldLocation(const Location& aLocation)
+        : mParent(aLocation.mParent), mBefore(aLocation.mBefore) {}
+    operator Location() const { return {mParent, mBefore}; }
+
+    RefPtr<nsIContent> mParent;
+    RefPtr<nsIContent> mBefore;
+  };
+
   struct Dropped {
     bool mReplaceWithChildren = false;
     // Whether the element has already reached the insertion point that decides
@@ -284,12 +297,13 @@ class nsHtml5TreeBuilder::SanitizerState {
     bool mLocationResolved = false;
     // Where the children of a "Replace with children" element go. mParent is
     // null until the element would have been inserted.
-    Location mLocation;
+    HeldLocation mLocation;
   };
 
-  // Raw pointers: every element the tree builder creates is kept alive for the
-  // whole parse by nsHtml5DocumentBuilder::HoldElement(), so an entry can
-  // neither dangle nor be matched by a later element at the same address.
+  // The keys are raw pointers: every element the tree builder creates is kept
+  // alive for the whole parse by nsHtml5DocumentBuilder::HoldElement(), so a
+  // key can neither dangle nor be matched by a later element at the same
+  // address.
   nsTHashMap<nsPtrHashKey<nsIContent>, Dropped> mDropped;
   // Elements the adoption agency algorithm has yet to find the insertion
   // target for. Only non-empty while that algorithm runs.

@@ -236,6 +236,8 @@ support-files = [
 
 ["test_processing_instruction_parsing.html"]
 
+["test_stream_sanitizer_replaced_location.html"]
+
 ["test_xml_parse_error.html"]
 support-files = [
   "file_xml_parse_error.js",
