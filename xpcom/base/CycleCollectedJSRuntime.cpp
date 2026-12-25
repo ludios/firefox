@@ -174,7 +174,7 @@ bool NoteWeakMapChildrenTracer::onEdge(T** aThingPtr, const char* aName) {
 
   T* thing = *aThingPtr;
   MOZ_ASSERT(thing);
-  if (JS::GCThingIsMarkedGrayInCC(js::gc::ToCell(thing)) &&
+  if (!JS::GCThingIsMarkedGrayInCC(js::gc::ToCell(thing)) &&
       !mCb.WantAllTraces()) {
     return true;
   }
