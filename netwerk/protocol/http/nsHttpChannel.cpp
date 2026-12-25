@@ -12831,6 +12831,10 @@ nsHttpChannel::EarlyHint(const nsACString& aLinkHeader,
   if (nsCOMPtr<nsIEarlyHintObserver> obs = mEarlyHintObserver) {
     if (nsContentUtils::ComputeIsSecureContext(this)) {
       LOG(("nsHttpChannel::EarlyHint propagated.\n"));
+      // The preloads need it for their Local Network Access checks.
+      if (!mProxyInfo || xpc::IsInAutomation()) {
+        UpdateCurrentIpAddressSpace();
+      }
       obs->EarlyHint(aLinkHeader, aReferrerPolicy, aCspHeader,
                      aConnectionAllowlistHeader);
     }

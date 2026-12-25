@@ -98,14 +98,14 @@ void EarlyHintsService::EarlyHint(
           mOngoingEarlyHints, linkHeader, aBaseURI, principal,
           cookieJarSettings, aReferrerPolicy, aCSPHeader,
           aConnectionAllowlistHeader, loadInfo->GetBrowsingContextID(),
-          aLoadingBrowsingContext, false);
+          loadInfo->GetIpAddressSpace(), aLoadingBrowsingContext, false);
     } else if (linkHeader.mRel.LowerCaseEqualsLiteral("modulepreload")) {
       mLinkType |= dom::LinkStyle::eMODULE_PRELOAD;
       EarlyHintPreloader::MaybeCreateAndInsertPreload(
           mOngoingEarlyHints, linkHeader, aBaseURI, principal,
           cookieJarSettings, aReferrerPolicy, aCSPHeader,
           aConnectionAllowlistHeader, loadInfo->GetBrowsingContextID(),
-          aLoadingBrowsingContext, true);
+          loadInfo->GetIpAddressSpace(), aLoadingBrowsingContext, true);
     } else if (linkHeader.mRel.LowerCaseEqualsLiteral(
                    "compression-dictionary")) {
       mLinkType |= dom::LinkStyle::eCOMPRESSION_DICTIONARY;
@@ -113,7 +113,7 @@ void EarlyHintsService::EarlyHint(
           mOngoingEarlyHints, linkHeader, aBaseURI, principal,
           cookieJarSettings, aReferrerPolicy, aCSPHeader,
           aConnectionAllowlistHeader, loadInfo->GetBrowsingContextID(),
-          aLoadingBrowsingContext, true);
+          loadInfo->GetIpAddressSpace(), aLoadingBrowsingContext, true);
     }
   }
 }

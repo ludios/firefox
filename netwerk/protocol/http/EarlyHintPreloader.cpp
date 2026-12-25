@@ -198,6 +198,7 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
     nsICookieJarSettings* aCookieJarSettings,
     const nsACString& aResponseReferrerPolicy, const nsACString& aCSPHeader,
     const nsACString& aConnectionAllowlistHeader, uint64_t aBrowsingContextID,
+    nsILoadInfo::IPAddressSpace aDocumentAddressSpace,
     dom::CanonicalBrowsingContext* aLoadingBrowsingContext,
     bool aIsModulepreload) {
   nsAttrValue as;
@@ -396,7 +397,7 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
 
   NS_ENSURE_SUCCESS_VOID(earlyHintPreloader->OpenChannel(
       uri, aPrincipal, securityFlags, contentPolicyType, referrerInfo,
-      aCookieJarSettings, aBrowsingContextID));
+      aCookieJarSettings, aBrowsingContextID, aDocumentAddressSpace));
 
   earlyHintPreloader->SetLinkHeader(aLinkHeader);
 
@@ -408,7 +409,8 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
 nsresult EarlyHintPreloader::OpenChannel(
     nsIURI* aURI, nsIPrincipal* aPrincipal, nsSecurityFlags aSecurityFlags,
     nsContentPolicyType aContentPolicyType, nsIReferrerInfo* aReferrerInfo,
-    nsICookieJarSettings* aCookieJarSettings, uint64_t aBrowsingContextID) {
+    nsICookieJarSettings* aCookieJarSettings, uint64_t aBrowsingContextID,
+    nsILoadInfo::IPAddressSpace aDocumentAddressSpace) {
   MOZ_ASSERT(aContentPolicyType == nsContentPolicyType::TYPE_IMAGE ||
              aContentPolicyType ==
                  nsContentPolicyType::TYPE_INTERNAL_FETCH_PRELOAD ||
@@ -427,6 +429,8 @@ nsresult EarlyHintPreloader::OpenChannel(
 
   mURI = aURI;
   mLoadInfo = mChannel->LoadInfo();
+  // The browsing context still shows the previous document.
+  mLoadInfo->SetParentIpAddressSpace(aDocumentAddressSpace);
 
   RefPtr<nsHttpChannel> httpChannelObject = do_QueryObject(mChannel);
   if (!httpChannelObject) {

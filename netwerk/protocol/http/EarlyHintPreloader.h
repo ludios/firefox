@@ -95,6 +95,7 @@ class EarlyHintPreloader final : public nsIStreamListener,
       nsICookieJarSettings* aCookieJarSettings,
       const nsACString& aReferrerPolicy, const nsACString& aCSPHeader,
       const nsACString& aConnectionAllowlistHeader, uint64_t aBrowsingContextID,
+      nsILoadInfo::IPAddressSpace aDocumentAddressSpace,
       dom::CanonicalBrowsingContext* aLoadingBrowsingContext,
       bool aIsModulepreload);
 
@@ -145,7 +146,8 @@ class EarlyHintPreloader final : public nsIStreamListener,
                        nsContentPolicyType aContentPolicyType,
                        nsIReferrerInfo* aReferrerInfo,
                        nsICookieJarSettings* aCookieJarSettings,
-                       uint64_t aBrowsingContextID);
+                       uint64_t aBrowsingContextID,
+                       nsILoadInfo::IPAddressSpace aDocumentAddressSpace);
   void PriorizeAsPreload();
   void SetLinkHeader(const LinkHeader& aLinkHeader);
 

@@ -303,3 +303,30 @@ add_task(async function test_document_from_a_service_worker() {
     );
   });
 });
+
+add_task(async function test_early_hint() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["network.early-hints.enabled", true],
+      ["network.early-hints.over-http-v1-1.enabled", true],
+    ],
+  });
+  const url = `${LNA_BASE_URL}lna_early_hint.sjs`;
+  const status = requestStatus(`${LOCAL_SERVER}/early-hint`);
+  const arrived = new Promise(resolve => {
+    gLnaServer.registerPathHandler("/early-hint", () => resolve("arrived"));
+  });
+  const tab = BrowserTestUtils.addTab(gBrowser, url);
+  is(
+    await Promise.race([status, arrived]),
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+    "The preload is blocked before the page has loaded"
+  );
+  const loaded = BrowserTestUtils.browserLoaded(tab.linkedBrowser, {
+    wantLoad: url,
+  });
+  await fetch(`${url}?finish`);
+  await loaded;
+  BrowserTestUtils.removeTab(tab);
+  await SpecialPowers.popPrefEnv();
+});
