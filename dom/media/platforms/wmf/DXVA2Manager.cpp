@@ -489,6 +489,7 @@ bool D3D11DXVA2Manager::SupportsConfig(const VideoInfo& aInfo,
     RefPtr<ID3D11VideoDevice> videoDevice;
     hr = mDevice->QueryInterface(
         static_cast<ID3D11VideoDevice**>(getter_AddRefs(videoDevice)));
+    NS_ENSURE_TRUE(SUCCEEDED(hr), false);
 
     GUID guids[] = {DXVA2_ModeH264_VLD_NoFGT,
                     DXVA2_Intel_ClearVideo_ModeH264_VLD_NoFGT};
@@ -579,6 +580,7 @@ bool D3D11DXVA2Manager::SupportsConfig(const VideoInfo& aInfo,
     RefPtr<ID3D11VideoDevice> videoDevice;
     hr = mDevice->QueryInterface(
         static_cast<ID3D11VideoDevice**>(getter_AddRefs(videoDevice)));
+    NS_ENSURE_TRUE(SUCCEEDED(hr), false);
     GUID guids[] = {DXVA2_ModeHEVC_VLD_MAIN, DXVA2_ModeHEVC_VLD_MAIN10};
     for (const GUID& guid : guids) {
       BOOL supported = false;
