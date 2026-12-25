@@ -4648,7 +4648,9 @@ impl CascadeData {
             {
                 let (cur_scope_inner_dependencies, scope_idx) = scope_restore_data;
                 let cur_scope = &self.scope_conditions[scope_idx.0 as usize];
-                if let Some(cond) = cur_scope.condition.as_ref() {
+                if rebuild_kind.should_rebuild_invalidation()
+                    && let Some(cond) = cur_scope.condition.as_ref()
+                {
                     let mut _unused = false;
                     let visitor = StylistSelectorVisitor {
                         passed_rightmost_selector: true,
