@@ -47,6 +47,7 @@ declare global {
     tabIndex: number;
     selectedIndex: number;
     readonly switchByScrolling: boolean;
+    get tabsMarkedSelected(): MozTab[];
     get selectedItem(): MozTab | null;
     set selectedItem(val: MozTab | null);
     get tabbox(): MozTabbox;

@@ -1026,6 +1026,38 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
     return this.#allTabs;
   }
 
+  /**
+   * Called by a tab when its "selected" attribute changes.
+   *
+   * @param {MozTabbrowserTab} tab
+   * @param {boolean} selected
+   */
+  markTabSelected(tab, selected) {
+    if (selected) {
+      this.#tabsMarkedSelected.add(tab);
+    } else {
+      this.#tabsMarkedSelected.delete(tab);
+    }
+  }
+
+  /**
+   * Overrides the base class' getter, which reads an attribute of every tab.
+   *
+   * @returns {MozTabbrowserTab[]}
+   */
+  get tabsMarkedSelected() {
+    let allTabs = this.allTabs;
+    let tabs = [...this.#tabsMarkedSelected]
+      .filter(tab => allTabs.includes(tab))
+      .sort((a, b) => allTabs.indexOf(a) - allTabs.indexOf(b));
+    // The markup marks the first tab, which might not be upgraded yet.
+    return tabs.length
+      ? tabs
+      : /** @type {MozTabbrowserTab[]} */ (super.tabsMarkedSelected);
+  }
+  /** @type {Set<MozTabbrowserTab>} */
+  #tabsMarkedSelected = new Set();
+
   get allGroups() {
     let children = Array.from(this.arrowScrollbox.children);
     return /** @type {MozTabbrowserTabGroup[]} */ (

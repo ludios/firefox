@@ -974,8 +974,8 @@
       if (!tab) {
         return;
       }
-      for (let otherTab of this.allTabs) {
-        if (otherTab != tab && otherTab.selected) {
+      for (let otherTab of this.tabsMarkedSelected) {
+        if (otherTab != tab) {
           otherTab._selected = false;
         }
       }
@@ -997,13 +997,15 @@
      * @returns {number}
      */
     get selectedIndex() {
-      const tabs = this.allTabs;
-      for (var i = 0; i < tabs.length; i++) {
-        if (tabs[i].selected) {
-          return i;
-        }
-      }
-      return -1;
+      return this.allTabs.indexOf(this.selectedItem);
+    }
+
+    /**
+     * @returns {MozTab[]}
+     *   The tabs with the "selected" attribute in order, normally just one.
+     */
+    get tabsMarkedSelected() {
+      return this.allTabs.filter(tab => tab.selected);
     }
 
     /**
@@ -1021,13 +1023,7 @@
      * @returns {MozTab|null}
      */
     get selectedItem() {
-      const tabs = this.allTabs;
-      for (var i = 0; i < tabs.length; i++) {
-        if (tabs[i].selected) {
-          return tabs[i];
-        }
-      }
-      return null;
+      return this.tabsMarkedSelected[0] ?? null;
     }
 
     /**

@@ -278,6 +278,10 @@ export class MozTabbrowserTab extends MozElements.MozTab {
     // the rest of the system knows that the tab is selected, but we don't want to update its
     // visual status to selected until after we receive confirmation that its content has painted.
     this.toggleAttribute("selected", val);
+    /** @type {MozTabbrowserTabs} */ (this.closest("tabs"))?.markTabSelected(
+      this,
+      val
+    );
 
     // If we're non-e10s we need to update the visual selection at the same
     // time, otherwise AsyncTabSwitcher will take care of this.
