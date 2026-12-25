@@ -7437,7 +7437,12 @@ nsIFrame* nsCSSFrameConstructor::CreateContinuingFrame(
   } else if (LayoutFrameType::Block == frameType) {
     MOZ_ASSERT(!aFrame->IsTableCaption(),
                "no support for fragmenting table captions yet");
-    newFrame = NS_NewBlockFrame(mPresShell, computedStyle);
+    if (aFrame->GetClassID() ==
+        nsQueryFrame::ClassID::nsMathMLmathBlockFrame_id) {
+      newFrame = NS_NewMathMLmathBlockFrame(mPresShell, computedStyle);
+    } else {
+      newFrame = NS_NewBlockFrame(mPresShell, computedStyle);
+    }
     newFrame->Init(content, aParentFrame, aFrame);
   } else if (LayoutFrameType::ColumnSetWrapper == frameType) {
     newFrame = NS_NewColumnSetWrapperFrame(mPresShell, computedStyle,

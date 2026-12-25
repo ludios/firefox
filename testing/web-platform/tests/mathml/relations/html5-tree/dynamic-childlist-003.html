@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Stretchy operator inserted into the second column of a block math element</title>
+<link rel="help" href="https://w3c.github.io/mathml-core/#dfn-algorithm-for-stretching-operators-along-the-block-axis">
+<link rel="match" href="dynamic-childlist-003-ref.html">
+<div style="columns: 2; column-fill: auto; width: 400px; height: 100px">
+  <math display="block"><mspace width="150px" height="80px"></mspace><mspace width="150px" height="80px" id="last"></mspace></math>
+</div>
+<script>
+  document.body.offsetTop;
+  const ns = "http://www.w3.org/1998/Math/MathML";
+  const row = document.createElementNS(ns, "mrow");
+  row.appendChild(document.createElementNS(ns, "mo")).textContent = "(";
+  row.appendChild(document.createElementNS(ns, "mspace")).setAttribute("height", "70px");
+  document.getElementById("last").after(row);
+</script>
