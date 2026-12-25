@@ -360,6 +360,10 @@ class UnicodeProperties final {
   // Return true if aChar belongs to a cursive script for which inter-character
   // justification should be disabled.
   static bool IsCursiveScript(char32_t aChar) {
+    if (aChar < 0x600) {
+      // The Arabic block is the first with a cursive script.
+      return false;
+    }
     Script sc = GetScriptCode(aChar);
     return sc == Script::ARABIC || sc == Script::SYRIAC || sc == Script::NKO ||
            sc == Script::MANDAIC || sc == Script::MONGOLIAN ||
