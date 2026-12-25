@@ -2040,6 +2040,7 @@ void nsBlockFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
           return BalanceTarget{textFrame->GetContent(),
                                textFrame->GetContentOffset(), line->BStart()};
         }
+        break;
       }
     }
     return BalanceTarget{};
