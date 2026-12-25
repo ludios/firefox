@@ -97,8 +97,9 @@ with only_when(building_with_gnu_compatible_cc):
     with only_when(~developer_options | enable_icf):
         add_flag("-ffunction-sections")
         add_flag("-fdata-sections")
-    add_flag("-fno-math-errno")
     add_flag("-fno-exceptions", compiler=cxx_compiler)
+
+add_flag("-fno-math-errno")
 
 add_flag("-D_HAS_EXCEPTIONS=0", when=target_is_windows)
 
