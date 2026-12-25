@@ -490,6 +490,7 @@ AttachDecision GetPropIRGenerator::tryAttachStub() {
     ObjOperandId objId = writer.guardToObject(valId);
 
     TRY_ATTACH(tryAttachTypedArrayElement(obj, objId));
+    TRY_ATTACH(tryAttachXrayTypedArrayElement(obj, objId));
 
     if (nameOrSymbol) {
       TRY_ATTACH(tryAttachObjectLength(obj, objId, id));
@@ -499,6 +500,7 @@ AttachDecision GetPropIRGenerator::tryAttachStub() {
       TRY_ATTACH(tryAttachCrossCompartmentWrapper(obj, objId, id));
       TRY_ATTACH(
           tryAttachXrayCrossCompartmentWrapper(obj, objId, id, receiverId));
+      TRY_ATTACH(tryAttachXrayTypedArrayLength(obj, objId, id));
       TRY_ATTACH(tryAttachFunction(obj, objId, id));
       TRY_ATTACH(tryAttachArgumentsObjectIterator(obj, objId, id));
       TRY_ATTACH(tryAttachArgumentsObjectCallee(obj, objId, id));
@@ -3343,6 +3345,126 @@ AttachDecision GetPropIRGenerator::tryAttachTypedArrayElement(
                                      handleOOB, forceDoubleForUint32, viewKind);
 
   trackAttached("GetProp.TypedElement");
+  return AttachDecision::Attach;
+}
+
+// Returns the typed array that |obj| is an xray of if scripts in |obj|'s
+// compartment can read its elements, otherwise nullptr. Xrays with expandos are
+// not supported.
+static TypedArrayObject* MaybeUnwrapTypedArrayXray(HandleObject obj) {
+  JS::XrayJitInfo* info = GetXrayJitInfo();
+  if (!info || !info->canReadTypedArrayElementsThroughXray(obj) ||
+      !info->compartmentHasExclusiveExpandos(obj) || GetXrayExpando(obj)) {
+    return nullptr;
+  }
+  JSObject* target = obj->as<ProxyObject>().target();
+  return target->is<TypedArrayObject>() ? &target->as<TypedArrayObject>()
+                                        : nullptr;
+}
+
+// Guards that |objId| is like |obj|, for which MaybeUnwrapTypedArrayXray
+// returned |tarr|, and returns the operand for its typed array.
+static ObjOperandId EmitGuardTypedArrayXray(CacheIRWriter& writer,
+                                            JSObject* obj, ObjOperandId objId,
+                                            TypedArrayObject* tarr) {
+  writer.guardIsProxy(objId);
+  writer.guardHasProxyHandler(objId, GetProxyHandler(obj));
+  writer.guardXrayNoExpando(objId);
+  ObjOperandId tarrId = writer.loadWrapperTarget(objId, /*fallible = */ false);
+  writer.guardAnyClass(tarrId, tarr->getClass());
+  return tarrId;
+}
+
+AttachDecision GetPropIRGenerator::tryAttachXrayTypedArrayElement(
+    HandleObject obj, ObjOperandId objId) {
+  if (isSuper()) {
+    return AttachDecision::NoAction;
+  }
+
+  // Xrays don't show the elements at 2^32 - 1 and above.
+  TypedArrayObject* tarr = MaybeUnwrapTypedArrayXray(obj);
+  if (!tarr || Scalar::isBigIntType(tarr->type()) || !idVal_.isInt32()) {
+    return AttachDecision::NoAction;
+  }
+  int32_t index = idVal_.toInt32();
+  if (index < 0 || size_t(index) >= tarr->length().valueOr(0)) {
+    return AttachDecision::NoAction;
+  }
+
+  ObjOperandId tarrId = EmitGuardTypedArrayXray(writer, obj, objId, tarr);
+  IntPtrOperandId indexId = guardToIntPtrIndex(idVal_, getElemKeyValueId(),
+                                               /* supportOOB = */ false);
+  writer.loadTypedArrayElementResult(
+      tarrId, indexId, tarr->type(), /* handleOOB = */ false,
+      ForceDoubleForUint32Array(tarr, index), ToArrayBufferViewKind(tarr));
+
+  trackAttached("GetProp.XrayTypedElement");
+  return AttachDecision::Attach;
+}
+
+AttachDecision GetPropIRGenerator::tryAttachXrayTypedArrayLength(
+    HandleObject obj, ObjOperandId objId, HandleId id) {
+  if (isSuper() || !id.isAtom(cx_->names().length) ||
+      !MaybeUnwrapTypedArrayXray(obj)) {
+    return AttachDecision::NoAction;
+  }
+
+  // Look for the getter on the prototypes' xrays.
+  Rooted<Maybe<PropertyDescriptor>> desc(cx_);
+  RootedObject holder(cx_, obj);
+  RootedObjectVector prototypes(cx_);
+  while (true) {
+    if (!GetOwnPropertyDescriptor(cx_, holder, id, &desc)) {
+      cx_->clearPendingException();
+      return AttachDecision::NoAction;
+    }
+    if (desc.isSome()) {
+      break;
+    }
+    if (!GetPrototype(cx_, holder, &holder)) {
+      cx_->clearPendingException();
+      return AttachDecision::NoAction;
+    }
+    if (!holder || !holder->is<ProxyObject>() ||
+        GetProxyHandler(holder) != GetProxyHandler(obj) ||
+        GetXrayExpando(holder)) {
+      return AttachDecision::NoAction;
+    }
+    if (!prototypes.append(holder)) {
+      cx_->recoverFromOutOfMemory();
+      return AttachDecision::NoAction;
+    }
+  }
+
+  if (holder == obj || !desc->isAccessorDescriptor() || !desc->getter() ||
+      !desc->getter()->is<JSFunction>() ||
+      !TypedArrayObject::isOriginalLengthGetter(
+          desc->getter()->as<JSFunction>().maybeNative())) {
+    return AttachDecision::NoAction;
+  }
+
+  // The lookup can GC.
+  TypedArrayObject* tarr = MaybeUnwrapTypedArrayXray(obj);
+  if (!tarr || tarr->length().valueOr(0) > INT32_MAX) {
+    return AttachDecision::NoAction;
+  }
+
+  maybeEmitIdGuard(id);
+  ObjOperandId tarrId = EmitGuardTypedArrayXray(writer, obj, objId, tarr);
+
+  // Objects in other realms have other xray prototypes.
+  writer.guardRealm(tarrId, prototypes[0], tarr->nonCCWRealm());
+  for (JSObject* proto : prototypes) {
+    writer.guardXrayNoExpando(writer.loadObject(proto));
+  }
+
+  if (tarr->is<ResizableTypedArrayObject>()) {
+    writer.resizableTypedArrayLengthInt32Result(tarrId);
+  } else {
+    writer.loadArrayBufferViewLengthInt32Result(tarrId);
+  }
+
+  trackAttached("GetProp.XrayTypedArrayLength");
   return AttachDecision::Attach;
 }
 

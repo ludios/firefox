@@ -215,6 +215,10 @@ class MOZ_RAII GetPropIRGenerator : public IRGenerator {
                                                       ObjOperandId objId,
                                                       HandleId id,
                                                       ValOperandId receiverId);
+  AttachDecision tryAttachXrayTypedArrayElement(HandleObject obj,
+                                                ObjOperandId objId);
+  AttachDecision tryAttachXrayTypedArrayLength(HandleObject obj,
+                                               ObjOperandId objId, HandleId id);
   AttachDecision tryAttachFunction(HandleObject obj, ObjOperandId objId,
                                    HandleId id);
   AttachDecision tryAttachArgumentsObjectIterator(HandleObject obj,

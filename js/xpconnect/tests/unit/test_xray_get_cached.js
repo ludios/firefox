@@ -84,6 +84,31 @@ function readWith({
 }
 
 const MISSING = "x.foo";
+const BYTES = "var bytes = window.eval('bytes = new Uint8Array([1, 2, 3])')";
+const RESIZABLE_BYTES = `
+  var bytes = window.eval(
+    "var buffer = new ArrayBuffer(4, { maxByteLength: 8 });" +
+    "bytes = new Uint8Array(buffer)"
+  )
+`;
+const DETACH =
+  "window.eval('structuredClone(0, { transfer: [bytes.buffer] })')";
+
+function message(expr) {
+  return `(() => {
+    try {
+      return ${expr};
+    } catch (e) {
+      return e.message;
+    }
+  })()`;
+}
+
+function replaceBytesByDeadObject(sandbox) {
+  const other = Cu.Sandbox([sandbox.window]);
+  sandbox.bytes = Cu.evalInSandbox("[1, 2, 3]", other);
+  Cu.nukeSandbox(other);
+}
 
 const CASES = [
   { name: "missing property", expr: MISSING, expected: "undefined" },
@@ -347,6 +372,134 @@ const CASES = [
     change: (s, window) => {
       window.document.body.innerHTML = "<iframe name=foo></iframe>";
     },
+  },
+  {
+    name: "element of a typed array",
+    expr: "bytes[1]",
+    setup: BYTES,
+    script: "window.eval('bytes[1] = 7')",
+    expected: "7",
+  },
+  {
+    name: "element of another kind of typed array",
+    expr: "bytes[1]",
+    setup: BYTES,
+    script: "bytes = window.eval('Float64Array.of(0, 0.5)')",
+    expected: "0.5",
+  },
+  {
+    name: "element out of bounds",
+    expr: "bytes[1]",
+    setup: BYTES,
+    script: "bytes = new window.Uint8Array(1)",
+    expected: "undefined",
+  },
+  {
+    name: "element of a detached typed array",
+    expr: "bytes[1]",
+    setup: BYTES,
+    script: DETACH,
+    expected: "undefined",
+  },
+  {
+    name: "element of a typed array that shrunk",
+    expr: "bytes[2]",
+    setup: RESIZABLE_BYTES,
+    script: "window.eval('bytes.buffer.resize(1)')",
+    expected: "undefined",
+  },
+  {
+    name: "element of a dead object",
+    expr: message("bytes[1]"),
+    setup: BYTES,
+    change: replaceBytesByDeadObject,
+    expected: "can't access dead object",
+  },
+  {
+    name: "length of a dead object",
+    expr: message("bytes.length"),
+    setup: BYTES,
+    change: replaceBytesByDeadObject,
+    expected: "can't access dead object",
+  },
+  {
+    name: "length of a typed array",
+    expr: "bytes.length",
+    setup: BYTES,
+    script: "bytes = new window.Uint8Array(1)",
+    expected: "1",
+  },
+  {
+    name: "length of a typed array that grew",
+    expr: "bytes.length",
+    setup: RESIZABLE_BYTES,
+    script: "window.eval('bytes.buffer.resize(8)')",
+    expected: "8",
+  },
+  {
+    name: "length of a typed array that got out of bounds",
+    expr: "bytes.length",
+    setup: RESIZABLE_BYTES.replace("(buffer)", "(buffer, 0, 4)"),
+    script: "window.eval('bytes.buffer.resize(1)')",
+    expected: "0",
+  },
+  {
+    name: "length of a detached typed array",
+    expr: "bytes.length",
+    setup: BYTES,
+    script: DETACH,
+    expected: "0",
+  },
+  {
+    name: "length shadowed on the typed array's xray",
+    expr: "bytes.length",
+    setup: BYTES,
+    script: "Object.defineProperty(bytes, 'length', { value: 7 })",
+    expected: "7",
+  },
+  {
+    name: "length shadowed on the prototype's xray",
+    expr: "bytes.length",
+    setup: BYTES,
+    script: `
+      Object.defineProperty(window.Uint8Array.prototype, "length", { value: 7 })
+    `,
+    expected: "7",
+  },
+  {
+    name: "length of a typed array with another prototype",
+    expr: "bytes.length",
+    setup: BYTES,
+    script: "Object.setPrototypeOf(bytes, { length: 7 })",
+    expected: "7",
+  },
+  {
+    name: "length shadowed by the page",
+    expr: "bytes.length",
+    setup: BYTES,
+    script: `
+      window.eval(\`
+        Object.defineProperty(bytes, "length", { value: 7 });
+        Object.defineProperty(Uint8Array.prototype, "length", { value: 7 });
+      \`)
+    `,
+    expected: "3",
+  },
+  {
+    name: "length of another window's typed array",
+    expr: "bytes.length",
+    setup: BYTES,
+    change: s => {
+      s.other = createContentWindow("http://example.com/");
+      Cu.evalInSandbox(
+        `
+        bytes = new other.Uint8Array(2);
+        Object.defineProperty(other.Uint8Array.prototype, "length", { value: 7 });
+        `,
+        s
+      );
+    },
+    expected: "7",
   },
 ];
 

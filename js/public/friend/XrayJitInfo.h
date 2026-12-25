@@ -56,6 +56,11 @@ struct XrayJitInfo {
   // pref, permission etc. hides from windows.
   bool (*isUnconditionalInterfaceName)(JS::PropertyKey id);
 
+  // Test whether |obj| is a cross compartment xray with no security checks,
+  // which would show the elements of a typed array to its compartment's
+  // scripts.
+  bool (*canReadTypedArrayElementsThroughXray)(JSObject* obj);
+
   // Proxy reserved slot used by xrays in sandboxes to store their holder
   // object.
   size_t xrayHolderSlot;

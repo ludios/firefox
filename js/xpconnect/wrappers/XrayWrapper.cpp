@@ -2528,12 +2528,19 @@ static bool IsObjectPrototypeXray(JSObject* obj) {
              JSProto_Object;
 }
 
+static bool CanReadTypedArrayElementsThroughXray(JSObject* obj) {
+  return js::IsProxy(obj) &&
+         js::GetProxyHandler(obj) == &PermissiveXrayJS::singleton &&
+         CompartmentPrivate::Get(obj)->isWebExtensionContentScript;
+}
+
 JS::XrayJitInfo gXrayJitInfo = {
     IsCrossCompartmentXrayCallback,
     CompartmentHasExclusiveExpandos,
     IsObjectPrototypeXray,
     XrayCanGainProperty,
     mozilla::dom::WebIDLGlobalNameHash::IsExposedUnconditionally,
+    CanReadTypedArrayElementsThroughXray,
     JSSLOT_XRAY_HOLDER,
     XrayTraits::HOLDER_SLOT_EXPANDO,
     JSSLOT_EXPANDO_PROTOTYPE};

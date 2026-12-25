@@ -1786,6 +1786,11 @@ static bool TypedArray_lengthGetter(JSContext* cx, unsigned argc, Value* vp) {
   return CallNonGenericMethod<IsTypedArrayObject, LengthGetterImpl>(cx, args);
 }
 
+/* static */
+bool TypedArrayObject::isOriginalLengthGetter(JSNative native) {
+  return native == TypedArray_lengthGetter;
+}
+
 static bool ByteOffsetGetterImpl(JSContext* cx, const CallArgs& args) {
   auto* tarr = &args.thisv().toObject().as<TypedArrayObject>();
   args.rval().setNumber(tarr->byteOffset().valueOr(0));
