@@ -4087,10 +4087,11 @@ int NS_main(int argc, NS_tchar** argv) {
       return 1;
     }
 
+    // On macOS the callback is the installation directory itself.
     size_t len = NS_tstrlen(gInstallDirPath);
-    NS_tchar callbackInstallDir[MAXPATHLEN] = {NS_T('\0')};
-    NS_tstrncpy(callbackInstallDir, argv[kCallbackIndex], len);
-    if (NS_tstrcmp(gInstallDirPath, callbackInstallDir) != 0) {
+    const NS_tchar* callback = argv[kCallbackIndex];
+    if (NS_tstrncmp(callback, gInstallDirPath, len) != 0 ||
+        (callback[len] != NS_SLASH && callback[len] != NS_T('\0'))) {
       WriteStatusFile(INVALID_CALLBACK_DIR_ERROR);
       fprintf(stderr,
               "The callback file must be located in the "

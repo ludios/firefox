@@ -19,6 +19,8 @@ run-if = [
 ]
 reason = "Unix only test"
 
+["invalidArgCallbackFileNextToInstallDirFailure.js"]
+
 ["invalidArgCallbackFileNotInInstallDirFailure.js"]
 
 ["invalidArgCallbackFilePathTooLongFailure.js"]
