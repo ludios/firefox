@@ -23,7 +23,9 @@
 static_assert(alignof(Pickle::memberAlignmentType) >= alignof(uint32_t),
               "Insufficient alignment");
 
-static const uint32_t kHeaderSegmentCapacity = 64;
+// The capacity of the segment that starts with the header. Enough for the whole
+// of most messages.
+static const uint32_t kHeaderSegmentCapacity = 1024;
 
 static const uint32_t kDefaultSegmentCapacity = 4096;
 
