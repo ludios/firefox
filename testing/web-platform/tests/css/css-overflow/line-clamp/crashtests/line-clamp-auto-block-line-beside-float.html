@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>line-clamp: auto where the last line that fits is an empty block beside a float</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#line-clamp">
+<div style="width: 136px; max-height: 50px; line-clamp: auto; font: 16px/18px monospace">
+  <b style="float: right; height: 100px">f</b>aaa<div style="font-size: 40px"></div><div style="overflow: hidden; height: 20px"></div><div style="height: 200px">ccc</div>
+</div>

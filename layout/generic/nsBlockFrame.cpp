@@ -2841,7 +2841,7 @@ void nsBlockFrame::ApplyLineClamp(
                                containerSize);
     nsFlowAreaRect r = aState.GetFloatAvailableSpaceForBSize(
         wm, lineRect.BStart(wm), lineRect.BSize(wm), nullptr);
-    if (r.HasFloats()) {
+    if (r.HasFloats() && targetLine->IsInline()) {
       const nscoord frameIStart =
           LogicalRect(wm, nsRect(offset, targetFrame->GetSize()), containerSize)
               .IStart(wm);
