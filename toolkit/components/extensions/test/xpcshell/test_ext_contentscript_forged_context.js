@@ -3,8 +3,18 @@
 // A compromised content process can send any message that the Conduits actor
 // accepts, for any extension.
 
-const server = createHttpServer({ hosts: ["example.com"] });
+const { ExtensionPermissions } = ChromeUtils.importESModule(
+  "resource://gre/modules/ExtensionPermissions.sys.mjs"
+);
+
+const server = createHttpServer({
+  hosts: ["example.com", "example.net", "example.org"],
+});
 server.registerDirectory("/data/", do_get_file("data"));
+server.registerPathHandler("/sandboxed", (request, response) => {
+  response.setHeader("Content-Security-Policy", "sandbox");
+  response.setHeader("Content-Type", "text/html");
+});
 
 const EXT_ID = "forged@test";
 
@@ -69,6 +79,10 @@ function loadExtension(manifest, background) {
   });
 }
 
+function loadPage(url, options) {
+  return ExtensionTestUtils.loadContentPage(url, options);
+}
+
 add_task(async function test_apis_of_content_scripts() {
   let extension = loadExtension(
     {
@@ -86,9 +100,7 @@ add_task(async function test_apis_of_content_scripts() {
   await extension.startup();
   await extension.awaitMessage("ready");
 
-  let page = await ExtensionTestUtils.loadContentPage(
-    "http://example.com/data/file_sample.html"
-  );
+  let page = await loadPage("http://example.com/data/file_sample.html");
 
   let { apiManager } = ExtensionParent;
   let contextLoaded = new Promise(resolve => {
@@ -154,4 +166,101 @@ add_task(async function test_apis_of_content_scripts() {
 
   await page.close();
   await extension.unload();
+});
+
+add_task(async function test_context_in_unrelated_window() {
+  let extension = loadExtension({
+    permissions: ["storage", "http://example.net/*"],
+    content_scripts: [{ matches: ["http://example.com/path"], js: ["cs.js"] }],
+  });
+  await extension.startup();
+
+  for (let [host, allowed] of [
+    ["example.com", true],
+    ["example.net", true],
+    ["example.org", false],
+  ]) {
+    let page = await loadPage(`http://${host}/data/file_sample.html`);
+    let { messages } = await promiseConsoleOutput(async () => {
+      let error = await forgeContext(page);
+      if (allowed) {
+        equal(error, null, `Created a context in ${host}`);
+      } else {
+        Assert.stringContains(
+          error,
+          "Unknown sender or wrong actor for recvCreateProxyContext",
+          `Didn't create a context in ${host}`
+        );
+      }
+    });
+    equal(
+      messages.some(m =>
+        m.message?.includes(`Bad window for content_child of ${EXT_ID}`)
+      ),
+      !allowed,
+      `The parent process logged a refused conduit in ${host}`
+    );
+    await page.close();
+  }
+
+  await extension.unload();
+});
+
+add_task(async function test_mayRunInWindow() {
+  const SAMPLE = "/data/file_sample.html";
+  let pages = {
+    static: await loadPage(`http://example.com${SAMPLE}`),
+    optional: await loadPage(`http://example.net${SAMPLE}`),
+    unrelated: await loadPage(`http://example.org${SAMPLE}`),
+    sandboxed: await loadPage("http://example.com/sandboxed"),
+    unrelatedSandboxed: await loadPage("http://example.org/sandboxed"),
+    data: await loadPage("data:text/html,"),
+    private: await loadPage(`http://example.com${SAMPLE}`, {
+      privateBrowsing: true,
+    }),
+  };
+
+  function checkPages(extension, expected, description) {
+    let actual = Object.keys(pages).filter(name =>
+      extension.extension.mayRunInWindow(
+        pages[name].browsingContext.currentWindowGlobal
+      )
+    );
+    Assert.deepEqual(actual, expected, description);
+  }
+
+  let extension = loadExtension({
+    content_scripts: [{ matches: ["http://example.com/path"], js: ["cs.js"] }],
+    optional_permissions: ["http://example.net/*"],
+  });
+  await extension.startup();
+  let matching = ["static", "sandboxed"];
+  checkPages(extension, matching, "Pages that match a content script");
+
+  let permissions = { origins: ["http://example.net/*"], permissions: [] };
+  await ExtensionPermissions.add(EXT_ID, permissions, extension.extension);
+  matching = ["static", "optional", "sandboxed"];
+  checkPages(extension, matching, "Pages with a new host permission");
+
+  await ExtensionPermissions.remove(EXT_ID, permissions, extension.extension);
+  checkPages(extension, matching, "Scripts still run without the permission");
+
+  extension.extension.activatedWindows.add(
+    pages.unrelated.browsingContext.currentWindowGlobal
+  );
+  matching = ["static", "optional", "unrelated", "sandboxed"];
+  checkPages(extension, matching, "The user activated the extension in a page");
+  await extension.unload();
+
+  extension = ExtensionTestUtils.loadExtension({
+    manifest: { permissions: ["<all_urls>"] },
+  });
+  await extension.startup();
+  matching = Object.keys(pages).filter(name => name != "private");
+  checkPages(extension, matching, "Everything but private windows");
+  await extension.unload();
+
+  for (let page of Object.values(pages)) {
+    await page.close();
+  }
 });

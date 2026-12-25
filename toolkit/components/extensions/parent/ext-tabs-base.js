@@ -794,6 +794,15 @@ class TabBase {
     /** @type {Map<nsIDOMProcessParent, innerWindowId[]>} */
     let byProcess = new DefaultMap(() => []);
 
+    const activated =
+      options.hasActiveTabPermission || message === "ActivateScripts";
+    const addWindow = win => {
+      byProcess.get(win.domProcess).push(win.innerWindowId);
+      if (activated) {
+        this.extension.activatedWindows.add(win);
+      }
+    };
+
     if (documentIds) {
       const topBrowsingContext = this.browsingContext;
       for (const documentId of new Set(documentIds)) {
@@ -803,8 +812,7 @@ class TabBase {
           throw new ExtensionError(`Invalid documentId: ${documentId}`);
         }
         // getBrowsingContextForDocumentId ensures that bc is current global.
-        const win = bc.currentWindowGlobal;
-        byProcess.get(win.domProcess).push(win.innerWindowId);
+        addWindow(bc.currentWindowGlobal);
       }
     } else {
       // We use this set to know which frame IDs are potentially invalid (as in
@@ -818,7 +826,7 @@ class TabBase {
         let frameId = bc.parent ? bc.id : 0;
 
         if (win?.domProcess && (!frameIds || frameIdsSet.has(frameId))) {
-          byProcess.get(win.domProcess).push(win.innerWindowId);
+          addWindow(win);
           frameIdsSet.delete(frameId);
         }
 

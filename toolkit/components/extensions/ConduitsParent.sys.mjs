@@ -213,6 +213,19 @@ const Hub = {
   },
 
   /**
+   * Check that a content script of an extension can be in the given window.
+   *
+   * @see Extension#mayRunInWindow
+   * @param {string} extensionId
+   * @param {WindowGlobalParent} windowGlobal
+   * @returns {boolean}
+   */
+  mayRunInWindow(extensionId, windowGlobal) {
+    const policy = WebExtensionPolicy.getByID(extensionId);
+    return !!policy?.extension?.mayRunInWindow(windowGlobal);
+  },
+
+  /**
    * Fill in common address fields knowable from the parent process.
    *
    * @param {ConduitAddress} address
@@ -245,6 +258,17 @@ const Hub = {
   recvConduitOpened(address, actor) {
     if (this.remotes.has(address.id)) {
       Cu.reportError(`Duplicate conduit id ${address.id}`);
+      return;
+    }
+
+    // Extension pages are checked by verifyEnv.
+    if (
+      !ADDON_ENV.has(address.envType) &&
+      !this.mayRunInWindow(address.extensionId, actor.manager)
+    ) {
+      Cu.reportError(
+        `Bad window for ${address.envType} of ${address.extensionId}`
+      );
       return;
     }
 

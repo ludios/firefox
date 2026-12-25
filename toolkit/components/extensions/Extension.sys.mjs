@@ -3559,6 +3559,16 @@ export class Extension extends ExtensionData {
 
     this.registeredContentScripts = new Map();
 
+    /**
+     * Windows that content scripts were injected into without a permanent host
+     * permission, because the user activated the extension there.
+     *
+     * @type {WeakSet<WindowGlobalParent>}
+     */
+    this.activatedWindows = new WeakSet();
+    this.revokedOrigins = [];
+    this._otherScriptableOrigins = null;
+
     this.emitter = new EventEmitter();
 
     /* eslint-disable mozilla/balanced-listeners */
@@ -3600,6 +3610,8 @@ export class Extension extends ExtensionData {
 
       updateAllowedOrigins(this.policy, permissions.origins, /* isAdd */ false);
       this.allowedOrigins = this.policy.allowedOrigins;
+      this.revokedOrigins.push(...permissions.origins);
+      this._otherScriptableOrigins = null;
 
       if (this.policy.active) {
         this.setSharedData("", this.serialize());
@@ -3616,6 +3628,49 @@ export class Extension extends ExtensionData {
       this.updatePermissions();
     });
     /* eslint-enable mozilla/balanced-listeners */
+  }
+
+  /**
+   * Origins that may have running content scripts without a host permission.
+   */
+  get otherScriptableOrigins() {
+    this._otherScriptableOrigins ??= new MatchPatternSet(
+      this.contentScripts.flatMap(s => s.matches).concat(this.revokedOrigins),
+      { restrictSchemes: false, ignorePath: true }
+    );
+    return this._otherScriptableOrigins;
+  }
+
+  /**
+   * Whether a window can have content scripts of this extension, or embed one
+   * of its pages. This relies only on what the parent process knows about the
+   * window, so it can be used to check the claims of a content process.
+   *
+   * Scripts that already run must stay accepted, so this ignores everything
+   * that can change under them, such as a revoked host permission, the path of
+   * the page, or the quarantined domains.
+   *
+   * @param {WindowGlobalParent} windowGlobal
+   * @returns {boolean}
+   */
+  mayRunInWindow(windowGlobal) {
+    let { documentPrincipal: principal } = windowGlobal;
+    if (
+      !this.allowedOrigins ||
+      (principal.privateBrowsingId && !this.privateBrowsingAllowed)
+    ) {
+      return false;
+    }
+    if (this.activatedWindows.has(windowGlobal)) {
+      return true;
+    }
+
+    let uri = principal.isNullPrincipal
+      ? (principal.precursorPrincipal ?? windowGlobal.documentChannel)?.URI
+      : principal.URI;
+    return [this.allowedOrigins, this.otherScriptableOrigins].some(
+      origins => origins.matchesAllWebUrls || (uri && origins.matches(uri))
+    );
   }
 
   set state(startupState) {
