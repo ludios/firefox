@@ -7,6 +7,7 @@
 
 #include "GRefPtr.h"
 #include "nsDragService.h"
+#include "nsIURI.h"
 
 class nsICookieJarSettings;
 
@@ -103,7 +104,14 @@ class nsDragSessionSource : public nsDragSession {
 
   nsCOMArray<nsIFile> mTemporaryFiles;
   guint mTempFileTimerID;
-  nsTArray<nsCString> mTempFileUrls;
+
+  // A promised file that was already downloaded for this drag.
+  struct PromisedFile {
+    nsCOMPtr<nsIURI> mSource;
+    nsString mName;
+    nsCString mTempFileURL;
+  };
+  nsTArray<PromisedFile> mPromisedFiles;
 };
 
 #endif  // nsDragSessionSource_h_

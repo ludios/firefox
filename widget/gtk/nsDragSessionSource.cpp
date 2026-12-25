@@ -180,6 +180,26 @@ static GtkWindow* GetGtkWindow(dom::Document* aDocument) {
   return GTK_WINDOW(toplevel);
 }
 
+// Reduces a suggested file name to a bare file name, never a path.
+//
+// Keep only the last path component, then sanitize it the way the Windows drag
+// source does. Sanitizing also empties the "." and ".." that
+// g_path_get_basename() can return.
+static void SanitizeFileName(nsAString& aFileName) {
+  GUniquePtr<gchar> baseName(
+      g_path_get_basename(NS_ConvertUTF16toUTF8(aFileName).get()));
+  nsAutoString name;
+  CopyUTF8toUTF16(MakeStringSpan(baseName.get()), name);
+  aFileName.Truncate();
+  nsCOMPtr<nsIMIMEService> mimeService = do_GetService("@mozilla.org/mime;1");
+  if (!mimeService) {
+    LOGDRAGSERVICESTATIC("failed to get MIME service");
+    return;
+  }
+  mimeService->ValidateFileNameForSaving(
+      name, EmptyCString(), nsIMIMEService::VALIDATE_SANITIZE_ONLY, aFileName);
+}
+
 static nsresult GetDownloadDetails(nsITransferable* aTransferable,
                                    nsIURI** aSourceURI, nsAString& aFilename) {
   *aSourceURI = nullptr;
@@ -225,6 +245,7 @@ static nsresult GetDownloadDetails(nsITransferable* aTransferable,
     NS_UnescapeURL(urlFileName);
     CopyUTF8toUTF16(urlFileName, srcFileName);
   }
+  SanitizeFileName(srcFileName);
   if (srcFileName.IsEmpty()) {
     return NS_ERROR_FAILURE;
   }
@@ -438,7 +459,7 @@ nsresult nsDragSessionSource::EndDragSessionImpl(bool aDoneDrag,
     AddRef();
     mTempFileTimerID =
         g_timeout_add(NS_DND_TMP_CLEANUP_TIMEOUT, TaskRemoveTempFiles, this);
-    mTempFileUrls.Clear();
+    mPromisedFiles.Clear();
   }
 
   // We're done with the drag context.
@@ -757,14 +778,12 @@ nsresult nsDragSessionSource::CreateTempFile(nsITransferable* aItem,
     return rv;
   }
 
-  nsAutoCString fileName;
-  CopyUTF16toUTF8(wideFileName, fileName);
-  auto fileLen = fileName.Length();
-  for (const auto& url : mTempFileUrls) {
-    auto URLLen = url.Length();
-    if (URLLen > fileLen &&
-        fileName.Equals(nsDependentCString(url, URLLen - fileLen))) {
-      aURI = url;
+  for (const auto& file : mPromisedFiles) {
+    bool sameSource = false;
+    if (file.mName == wideFileName &&
+        NS_SUCCEEDED(file.mSource->Equals(sourceURI, &sameSource)) &&
+        sameSource) {
+      aURI = file.mTempFileURL;
       LOGDRAGSERVICE("  recycle file %s", PromiseFlatCString(aURI).get());
       return NS_OK;
     }
@@ -800,7 +819,11 @@ nsresult nsDragSessionSource::CreateTempFile(nsITransferable* aItem,
   mTemporaryFiles.AppendObject(tempFile);
   MozClearHandleID(mTempFileTimerID, g_source_remove);
 
-  tmpDir->Append(wideFileName);
+  rv = tmpDir->Append(wideFileName);
+  if (NS_FAILED(rv)) {
+    LOGDRAGSERVICE("  Failed to append the file name to the tmp dir");
+    return rv;
+  }
 
   nsCOMPtr<nsIOutputStream> outputStream;
   rv = NS_NewLocalFileOutputStream(getter_AddRefs(outputStream), tmpDir);
@@ -852,7 +875,8 @@ nsresult nsDragSessionSource::CreateTempFile(nsITransferable* aItem,
     return rv;
   }
 
-  mTempFileUrls.AppendElement()->Assign(aURI);
+  mPromisedFiles.AppendElement(
+      PromisedFile{sourceURI, wideFileName, nsCString(aURI)});
   LOGDRAGSERVICE("  storing tmp file as %s", PromiseFlatCString(aURI).get());
   return NS_OK;
 }
@@ -1244,22 +1268,8 @@ void nsDragSessionSource::SourceBeginDrag(GdkDragContext* aContext) {
       //
       // The XDS spec says XdndDirectSave0 holds "the file name (without a
       // path)", and the drop target puts the file in the folder it was
-      // dropped on. Keep only the last path component, then sanitize it the
-      // way the Windows drag source does. Sanitizing also empties the "."
-      // and ".." that g_path_get_basename() can return; the property is left
-      // unset then.
-      GUniquePtr<gchar> baseName(
-          g_path_get_basename(NS_ConvertUTF16toUTF8(fileNameStr).get()));
-      CopyUTF8toUTF16(MakeStringSpan(baseName.get()), fileNameStr);
-      nsCOMPtr<nsIMIMEService> mimeService =
-          do_GetService("@mozilla.org/mime;1");
-      if (!mimeService) {
-        LOGDRAGSERVICE("  failed to get MIME service");
-        return;
-      }
-      mimeService->ValidateFileNameForSaving(
-          fileNameStr, EmptyCString(), nsIMIMEService::VALIDATE_SANITIZE_ONLY,
-          fileNameStr);
+      // dropped on. The property is left unset if nothing of the name is left.
+      SanitizeFileName(fileNameStr);
       if (fileNameStr.IsEmpty()) {
         LOGDRAGSERVICE("  file name is empty after sanitizing");
         return;
