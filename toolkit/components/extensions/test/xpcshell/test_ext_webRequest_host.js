@@ -96,6 +96,27 @@ add_task(async function test_host_header_guarded() {
   setEnterpriseGuards({});
 });
 
+add_task(async function test_host_header_quarantined() {
+  Services.prefs.setStringPref(
+    "extensions.quarantinedDomains.list",
+    "example.org"
+  );
+
+  let extension = getExtension();
+  await extension.startup();
+
+  let { messages, result } = await promiseConsoleOutput(() =>
+    ExtensionTestUtils.fetch(FETCH_ORIGIN, `${BASE_URL}/return_headers.sjs`)
+  );
+  equal(JSON.parse(result).host, "example.com", "Host header was not set");
+  AddonTestUtils.checkMessages(messages, {
+    expected: [{ message: /Unable to set host header to quarantined/ }],
+  });
+
+  await extension.unload();
+  Services.prefs.clearUserPref("extensions.quarantinedDomains.list");
+});
+
 add_task(async function test_host_header_restricted() {
   Services.prefs.setCharPref(
     "extensions.webextensions.restrictedDomains",

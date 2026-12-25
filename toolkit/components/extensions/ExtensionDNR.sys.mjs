@@ -789,6 +789,10 @@ class ModifyRequestHeaders extends ModifyHeadersBase {
       throw new Error(`Unable to set host header to restricted url.`);
     }
 
+    if (policy.quarantinedFromURI(uri)) {
+      throw new Error(`Unable to set host header to quarantined url.`);
+    }
+
     if (policy.checkGuarded(uri)) {
       throw new Error(`Unable to set host header to guarded url.`);
     }

@@ -347,6 +347,7 @@ add_task(async function requestHeaders_set_host_header() {
         makeModifyHostRule(2, "no_host_permissions", "no"),
         makeModifyHostRule(3, "restricted_domain", "restricted"),
         makeModifyHostRule(4, "guarded_domain", "guarded"),
+        makeModifyHostRule(5, "quarantined_domain", "quarantined"),
       ],
     });
 
@@ -374,12 +375,22 @@ add_task(async function requestHeaders_set_host_header() {
       "Host header value ignored if new host is guarded"
     );
 
+    browser.test.assertEq(
+      "dummy",
+      await (await fetch("http://dummy/host?quarantined_domain")).text(),
+      "Host header value ignored if new host is quarantined"
+    );
+
     browser.test.notifyPass();
   }
   const { setEnterpriseGuards } = ChromeUtils.importESModule(
     "resource://gre/modules/ExtensionPermissions.sys.mjs"
   );
   setEnterpriseGuards({ "*": { runtime_blocked_hosts: ["*://guarded/*"] } });
+  Services.prefs.setStringPref(
+    "extensions.quarantinedDomains.list",
+    "quarantined"
+  );
   const { messages } = await promiseConsoleOutput(async () => {
     await runAsDNRExtension({
       manifest: {
@@ -389,12 +400,14 @@ add_task(async function requestHeaders_set_host_header() {
           "*://yes/*",
           "*://restricted/*",
           "*://guarded/*",
+          "*://quarantined/*",
         ],
       },
       background,
     });
   });
   setEnterpriseGuards({});
+  Services.prefs.clearUserPref("extensions.quarantinedDomains.list");
 
   AddonTestUtils.checkMessages(messages, {
     expected: [
@@ -409,6 +422,10 @@ add_task(async function requestHeaders_set_host_header() {
       {
         message:
           /Failed to apply modifyHeaders action to header "Host" \(DNR rule id 4 from ruleset "_session"\): Error: Unable to set host header to guarded url\./,
+      },
+      {
+        message:
+          /Failed to apply modifyHeaders action to header "Host" \(DNR rule id 5 from ruleset "_session"\): Error: Unable to set host header to quarantined url\./,
       },
     ],
   });
