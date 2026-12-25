@@ -70,8 +70,15 @@ static constexpr uint8_t kNonBreakableLatin1[] = {
 
 template <typename T>
 static constexpr bool IsNonBreakableChar(T aChar) {
-  if (aChar < 0x20 || aChar > 0xff) {
+  if (aChar < 0x20) {
     return false;
+  }
+  if constexpr (sizeof(T) > 1) {
+    if (aChar > 0xff) {
+      // Curly quotation marks are QU, like U+0022 and U+0027.
+      return aChar == 0x2018 || aChar == 0x2019 || aChar == 0x201C ||
+             aChar == 0x201D;
+    }
   }
   return !!kNonBreakableLatin1[aChar - 0x20];
 }
