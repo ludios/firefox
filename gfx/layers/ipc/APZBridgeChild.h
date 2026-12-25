@@ -5,6 +5,7 @@
 #ifndef mozilla_layers_APZBridgeChild_h
 #define mozilla_layers_APZBridgeChild_h
 
+#include "mozilla/TimeStamp.h"
 #include "mozilla/layers/APZBridge.h"
 #include "mozilla/layers/GeckoContentControllerTypes.h"
 #include "mozilla/layers/PAPZBridgeChild.h"
@@ -139,6 +140,10 @@ class APZBridgeChild : public PAPZBridgeChild, public APZBridge {
   using InputBlockCallbackMap =
       std::unordered_map<uint64_t, InputBlockCallback>;
   InputBlockCallbackMap mInputBlockCallbacks;
+
+  // The time of the latest wheel event if APZ might still have a wheel
+  // transaction, otherwise null.
+  TimeStamp mWheelTransactionTime;
 };
 
 }  // namespace layers

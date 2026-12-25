@@ -6,6 +6,7 @@
 
 #include "InputData.h"  // for InputData, etc
 #include "mozilla/Assertions.h"
+#include "mozilla/StaticPrefs_mousewheel.h"
 #include "mozilla/dom/BrowserParent.h"  // for BrowserParent
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/ipc/Endpoint.h"
@@ -177,6 +178,7 @@ APZEventResult APZBridgeChild::ReceiveInputEvent(
     case SCROLLWHEEL_INPUT: {
       ScrollWheelInput& event = aEvent.AsScrollWheelInput();
       ScrollWheelInput processedEvent;
+      mWheelTransactionTime = event.mTimeStamp;
 
       if (!SendReceiveScrollWheelInputEvent(event, !!aCallback, &res,
                                             &processedEvent)) {
@@ -370,8 +372,15 @@ void APZBridgeChild::UpdateWheelTransaction(
     const Maybe<ScrollableLayerGuid>& aTargetGuid) {
   APZThreadUtils::AssertOnControllerThread();
 
-  if (!mIsOpen) {
+  if (!mIsOpen || !mWheelTransactionTime) {
     return;
+  }
+
+  // The first message after the timeout ends the transaction, if there is one.
+  // Until the next wheel event, others would change nothing.
+  if ((TimeStamp::Now() - mWheelTransactionTime).ToMilliseconds() >=
+      StaticPrefs::mousewheel_transaction_timeout()) {
+    mWheelTransactionTime = TimeStamp();
   }
 
   SendUpdateWheelTransaction(aRefPoint, aEventMessage, aTargetGuid);
