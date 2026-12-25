@@ -304,10 +304,16 @@ function remoteSettingsFunction() {
         const { metadata, timestamp, changes } = changeset;
 
         const signerName = SIGNERS_BY_BUCKET[bucket] || DEFAULT_SIGNER;
-        const client = RemoteSettings(collection, {
-          bucketName: bucket,
-          signerName,
-        });
+        // The metadata isn't verified, so a new client must not be registered: it
+        // is what consumers of that collection name would get from then on.
+        let client = _clients.get(collection);
+        if (client?.bucketName != bucket) {
+          client = new lazy.RemoteSettingsClient(collection, {
+            ...defaultOptions,
+            bucketName: bucket,
+            signerName,
+          });
+        }
         const records = client._mergeChanges([], changes);
         if (client.verifySignature) {
           lazy.console.debug(

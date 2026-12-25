@@ -207,3 +207,54 @@ add_task(async function test_signature_is_verified_over_the_stored_records() {
   Assert.deepEqual(await c.db.list(), [signed]);
 });
 add_task(clear_state);
+
+add_task(async function test_bundle_does_not_register_clients() {
+  await pullBundle([
+    {
+      metadata: { bucket: "main", id: "not-registered", signatures: [] },
+      timestamp: 42,
+      changes: [],
+    },
+  ]);
+
+  const c = RemoteSettings("not-registered", {
+    bucketName: "security-state",
+    signerName: "onecrl.content-signature.mozilla.org",
+  });
+
+  Assert.equal(c.identifier, "security-state/not-registered");
+  Assert.equal(c.signerName, "onecrl.content-signature.mozilla.org");
+});
+add_task(clear_state);
+
+add_task(async function test_bundle_is_imported_for_other_bucket_than_client() {
+  const registered = RemoteSettings("same-name");
+  const other = new RemoteSettingsClient("same-name", {
+    bucketName: "security-state",
+  });
+  const verified = [];
+  const { validateCollectionSignature } = RemoteSettingsClient.prototype;
+  RemoteSettingsClient.prototype.validateCollectionSignature =
+    async function () {
+      verified.push([this.identifier, this.signerName]);
+    };
+
+  const pulled = await pullBundle([
+    {
+      metadata: signedMetadata("security-state", "same-name"),
+      timestamp: 42,
+      changes: [{ id: "a", last_modified: 1 }],
+    },
+  ]);
+  RemoteSettingsClient.prototype.validateCollectionSignature =
+    validateCollectionSignature;
+
+  Assert.deepEqual(pulled, ["security-state/same-name"]);
+  Assert.deepEqual(verified, [
+    ["security-state/same-name", "onecrl.content-signature.mozilla.org"],
+  ]);
+  Assert.equal(await registered.db.getLastModified(), null);
+  Assert.equal(await other.db.getLastModified(), 42);
+  Assert.equal(RemoteSettings("same-name"), registered);
+});
+add_task(clear_state);
