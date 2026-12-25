@@ -14,7 +14,11 @@ From the user's about:memory (2026-12-25): 14.4 GB resident over ~70 processes, 
 
 The user wants this file committed (2026-12-25) and said the websites listed so far are safe to include. The GitHub repo is public, so ask before adding other websites or personal details.
 
+**The user's limit on load (2026-12-25 03:38): don't build or start anything big while the load average is above 60 or more than 90 GB of RAM is in use.** Eight subagents building at once had filled the swap, and the user had to kill the compilers. `~/tmp/ffperf/gate` waits for both limits; `env.bash` and `bench/lib.mjs` go through it, `env.bash` lets only one `mach build` and one `mach` test run of all agents run at a time, and everything shares the memory limit of the systemd user slice `ffperf.slice`. After a restart of the session, look for leftover processes with `ffperf` in their command lines and stop them.
+
 ## Setup (all outside Syncthing)
+
+- Whole-browser benchmarks run on `aclank` (idle, CPUs 0-7,16-23 have 96 MB of L3 there too): `~/tmp/ffperf/send-bin NAME` copies a build, `ssh aclank 'cd tmp/ffperf/bench && flock ../bench.lock node ab.mjs pages 5 base=../bin/base/firefox new=../bin/NAME/firefox'`.
 
 - `~/tmp/ffperf-src`: `git clone --shared` of this repo, branch `perf`, objdir `obj-perf`. Edit and build there; commit onto `prime` here with the patch recipe from AGENTS.md.
 - `~/tmp/ffperf-dev`: second clone, **the one with all the work**, one local commit per logical change; build it with `MOZCONFIG=/home/at/tmp/ffperf/mozconfig-dev` set. Logs: `~/tmp/ffperf/build-dev2.log`. `ffperf-src` is now only the baseline's objdir.
