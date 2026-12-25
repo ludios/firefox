@@ -233,15 +233,12 @@ void BufferSurface::ReleaseTextures() {
     return;
   }
 
+  MOZ_DIAGNOSTIC_ASSERT(mGL, "Missing GL context!");
   if (!mGL) {
-#ifdef NIGHTLY_BUILD
-    MOZ_DIAGNOSTIC_ASSERT(mGL, "Missing GL context!");
-#else
     NS_WARNING(
         "BufferSurface::ReleaseTextures(): Missing GL context! We're "
         "leaking textures!");
     return;
-#endif
   }
 
   if (mGL->MakeCurrent()) {
