@@ -10,6 +10,7 @@
 #include "CacheLog.h"
 #include "gtest/MozGtestFriend.h"
 #include "mozilla/EndianUtils.h"
+#include "mozilla/FunctionRef.h"
 #include "mozilla/IntegerPrintfMacros.h"
 #include "mozilla/SHA1.h"
 #include "mozilla/StaticMutex.h"
@@ -135,6 +136,25 @@ class CacheIndexRecordWrapper final {
  private:
   ~CacheIndexRecordWrapper() = default;
   UniquePtr<CacheIndexRecord> mRec;
+};
+
+// The records of the index in the order in which they should be evicted.
+struct EvictionSnapshot {
+  struct Candidate {
+    RefPtr<CacheIndexRecordWrapper> mRecord;
+    // The frecency that the record had when the snapshot was taken.
+    uint32_t mFrecency;
+  };
+  // Where the next search starts, and how many entries it has skipped so far
+  // because they couldn't be evicted.
+  struct Position {
+    size_t mNext = 0;
+    uint32_t mSkipped = 0;
+  };
+  nsTArray<Candidate> mCandidates;
+  Position mPosition;
+  // For the searches that only look for media.
+  Position mMediaPosition;
 };
 
 class CacheIndexEntry : public PLDHashEntryHdr {
@@ -275,7 +295,7 @@ class CacheIndexEntry : public PLDHashEntryHdr {
 
   void SetContentType(uint8_t aType) { mRec->Get()->mContentType = aType; }
   uint8_t GetContentType() const { return GetContentType(mRec->Get()); }
-  static uint8_t GetContentType(CacheIndexRecord* aRec) {
+  static uint8_t GetContentType(const CacheIndexRecord* aRec) {
     if (aRec->mContentType >= nsICacheEntry::CONTENT_TYPE_LAST) {
       LOG(
           ("CacheIndexEntry::GetContentType() - Found invalid content type "
@@ -303,7 +323,7 @@ class CacheIndexEntry : public PLDHashEntryHdr {
   static uint32_t GetFileSize(const CacheIndexRecord& aRec) {
     return aRec.mFlags & kFileSizeMask;
   }
-  static uint32_t IsPinned(CacheIndexRecord* aRec) {
+  static uint32_t IsPinned(const CacheIndexRecord* aRec) {
     return aRec->mFlags & kPinnedMask;
   }
   bool IsFileEmpty() const { return GetFileSize() == 0; }
@@ -738,6 +758,7 @@ class CacheIndex final : public CacheFileIOListener, public nsIRunnable {
   FRIEND_TEST(FrecencyStorageTest, ReplaceRecordTest);
   FRIEND_TEST(FrecencyStorageTest, ClearTest);
   FRIEND_TEST(FrecencyStorageTest, GetSortedSnapshotForEvictionTest);
+  FRIEND_TEST(FrecencyStorageTest, GetNextForEvictionTest);
   FRIEND_TEST(FrecencyStorageTest, PerformanceTest);
 
   static nsresult Init(nsIFile* aCacheDirectory);
@@ -799,9 +820,6 @@ class CacheIndex final : public CacheFileIOListener, public nsIRunnable {
 
   enum EntryStatus { EXISTS = 0, DOES_NOT_EXIST = 1, DO_NOT_KNOW = 2 };
 
-  // Used to store a snapshot of the frecency storage
-  using EvictionSortedSnapshot = nsTArray<RefPtr<CacheIndexRecordWrapper>>;
-
   // Returns status of the entry in index for the given key. It can be called
   // on any thread.
   // If the optional aCB callback is given, the it will be called with a
@@ -817,12 +835,12 @@ class CacheIndex final : public CacheFileIOListener, public nsIRunnable {
   // cache size is over limit and also returns the number of entries we had to
   // reject -- pinned, in use, or of the wrong content type -- before finding
   // one we could evict.
-  static nsresult GetEntryForEviction(EvictionSortedSnapshot& aSnapshot,
+  static nsresult GetEntryForEviction(EvictionSnapshot& aSnapshot,
                                       bool aIgnoreEmptyEntries,
                                       SHA1Sum::Hash* aHash, uint32_t* aCnt);
 
   // Returns a sorted snapshot of the frecency storage.
-  static EvictionSortedSnapshot GetSortedSnapshotForEviction();
+  static UniquePtr<EvictionSnapshot> GetSortedSnapshotForEviction();
 
   // Returns cache size in kB.
   static nsresult GetCacheSize(uint32_t* _retval);
@@ -1246,6 +1264,7 @@ class CacheIndex final : public CacheFileIOListener, public nsIRunnable {
     FRIEND_TEST(FrecencyStorageTest, ReplaceRecordTest);
     FRIEND_TEST(FrecencyStorageTest, ClearTest);
     FRIEND_TEST(FrecencyStorageTest, GetSortedSnapshotForEvictionTest);
+    FRIEND_TEST(FrecencyStorageTest, GetNextForEvictionTest);
     FRIEND_TEST(FrecencyStorageTest, PerformanceTest);
 
    public:
@@ -1264,9 +1283,16 @@ class CacheIndex final : public CacheFileIOListener, public nsIRunnable {
 
     bool RecordExistedUnlocked(CacheIndexRecordWrapper* aRecord);
 
-    // EvictionSortedSnapshot is used to transform FrecencyStorage into a sorted
+    // EvictionSnapshot is used to transform FrecencyStorage into a sorted
     // array which is then used for eviction.
-    EvictionSortedSnapshot GetSortedSnapshotForEviction();
+    UniquePtr<EvictionSnapshot> GetSortedSnapshotForEviction();
+
+    // Returns the next record of the snapshot for which aCanEvict returns true,
+    // and removes it from the snapshot. Skips records that were removed from
+    // the storage or whose frecency has changed since. Returns null at the end.
+    CacheIndexRecord* GetNextForEviction(
+        EvictionSnapshot& aSnapshot, EvictionSnapshot::Position& aPosition,
+        FunctionRef<bool(const CacheIndexRecord*)> aCanEvict);
 
     size_t Length() const { return mRecs.Count(); }
 

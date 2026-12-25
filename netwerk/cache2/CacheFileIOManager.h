@@ -245,6 +245,7 @@ class ReadEvent;
 class WriteEvent;
 class MetadataWriteScheduleEvent;
 class CacheFileContextEvictor;
+struct EvictionSnapshot;
 
 #define CACHEFILEIOLISTENER_IID               \
   {/* dcaf2ddc-17cf-4242-bca1-8c86936375a5 */ \
@@ -519,6 +520,8 @@ class CacheFileIOManager final : public nsITimerCallback, public nsINamed {
   nsCOMPtr<nsITimer> mMetadataWritesTimer;
   bool mMetadataWritesShutdown{false};
   bool mOverLimitEvicting{false};
+  // Left behind by an overlimit eviction that was interrupted.
+  UniquePtr<EvictionSnapshot> mEvictionSnapshot;
   // When overlimit eviction is too slow and cache size reaches 105% of the
   // limit, this flag is set and no other content is cached to prevent
   // uncontrolled cache growing.

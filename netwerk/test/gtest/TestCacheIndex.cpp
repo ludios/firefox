@@ -98,10 +98,57 @@ TEST_F(FrecencyStorageTest, GetSortedSnapshotForEvictionTest) {
   storage.AppendRecord(r3, lock);
 
   auto snapshot = storage.GetSortedSnapshotForEviction();
-  ASSERT_EQ(snapshot.Length(), 3u);
-  EXPECT_EQ(snapshot[0]->Get()->mFrecency, 10u);
-  EXPECT_EQ(snapshot[1]->Get()->mFrecency, 20u);
-  EXPECT_EQ(snapshot[2]->Get()->mFrecency, 30u);
+  ASSERT_EQ(snapshot->mCandidates.Length(), 3u);
+  EXPECT_EQ(snapshot->mCandidates[0].mFrecency, 10u);
+  EXPECT_EQ(snapshot->mCandidates[1].mFrecency, 20u);
+  EXPECT_EQ(snapshot->mCandidates[2].mFrecency, 30u);
+}
+
+// Test to ensure that searches in a snapshot go on where the last one ended,
+// also if the storage has changed in between.
+TEST_F(FrecencyStorageTest, GetNextForEvictionTest) {
+  auto used = MakeRecord(5);
+  auto inUse = MakeRecord(10);
+  auto removed = MakeRecord(20);
+  auto first = MakeRecord(30);
+  auto media = MakeRecord(40);
+  auto second = MakeRecord(50);
+  auto zero = MakeRecord(0);
+
+  CacheIndex::FrecencyStorage storage;
+  mozilla::StaticMutexAutoLock lock(CacheIndex::sLock);
+  for (const auto& rec : {zero, second, media, first, removed, inUse, used}) {
+    storage.AppendRecord(rec, lock);
+  }
+
+  auto snapshot = storage.GetSortedSnapshotForEviction();
+  used->Get()->mFrecency = 60;
+  storage.RemoveRecord(removed, lock);
+  auto added = MakeRecord(1);
+  storage.AppendRecord(added, lock);
+
+  auto next = [&] {
+    return storage.GetNextForEviction(
+        *snapshot, snapshot->mPosition,
+        [&](const CacheIndexRecord* aRec) { return aRec != inUse->Get(); });
+  };
+  auto nextMedia = [&] {
+    return storage.GetNextForEviction(
+        *snapshot, snapshot->mMediaPosition,
+        [&](const CacheIndexRecord* aRec) { return aRec == media->Get(); });
+  };
+
+  EXPECT_EQ(next(), first->Get());
+  // Only what couldn't be evicted counts.
+  EXPECT_EQ(snapshot->mPosition.mSkipped, 1u);
+  EXPECT_EQ(nextMedia(), media->Get());
+  // Doesn't return the media again, nor skip what the search for media did.
+  EXPECT_EQ(next(), second->Get());
+  // Frecency 0 comes last.
+  EXPECT_EQ(next(), zero->Get());
+  EXPECT_EQ(next(), nullptr);
+  EXPECT_EQ(nextMedia(), nullptr);
+  EXPECT_EQ(snapshot->mPosition.mSkipped, 1u);
 }
 
 // Performance test to ensure that AppendRecord and RemoveRecord do not degrade

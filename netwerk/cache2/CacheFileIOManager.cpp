@@ -3224,12 +3224,14 @@ nsresult CacheFileIOManager::OverLimitEvictionInternal() {
   // early anywhere in this method and the variable will contain a correct
   // value. Otherwise we would need to set it to false on every failing place.
   mOverLimitEvicting = false;
+  UniquePtr<EvictionSnapshot> snapshot = std::move(mEvictionSnapshot);
+  // Whether nothing was evicted since the snapshot was taken.
+  bool isSnapshotFresh = false;
 
   if (mShuttingDown) {
     return NS_ERROR_NOT_INITIALIZED;
   }
 
-  auto frecencySnapshot = CacheIndex::GetSortedSnapshotForEviction();
   while (true) {
     int64_t freeSpace;
     rv = mCacheDirectory->GetDiskSpaceAvailable(&freeSpace);
@@ -3294,17 +3296,29 @@ nsresult CacheFileIOManager::OverLimitEvictionInternal() {
           ("CacheFileIOManager::OverLimitEvictionInternal() - Breaking loop "
            "for higher level events."));
       mOverLimitEvicting = true;
+      mEvictionSnapshot = std::move(snapshot);
       return NS_OK;
+    }
+
+    if (!snapshot) {
+      snapshot = CacheIndex::GetSortedSnapshotForEviction();
+      isSnapshotFresh = true;
     }
 
     SHA1Sum::Hash hash;
     uint32_t cnt = 0;
     static uint32_t consecutiveFailures = 0;
-    rv = CacheIndex::GetEntryForEviction(frecencySnapshot, false, &hash, &cnt);
+    rv = CacheIndex::GetEntryForEviction(*snapshot, false, &hash, &cnt);
+    if (NS_FAILED(rv) && !isSnapshotFresh) {
+      // Entries that were in use may have been released in the meantime.
+      snapshot = nullptr;
+      continue;
+    }
     NS_ENSURE_SUCCESS(rv, rv);
 
     rv = DoomFileByKeyInternal(&hash);
     if (NS_SUCCEEDED(rv)) {
+      isSnapshotFresh = false;
       consecutiveFailures = 0;
     } else if (rv == NS_ERROR_NOT_AVAILABLE) {
       LOG(
@@ -4387,7 +4401,7 @@ nsresult CacheFileIOManager::OpenNSPRHandle(CacheFileHandle* aHandle,
       SHA1Sum::Hash hash;
       uint32_t cnt;
       auto snapshot = CacheIndex::GetSortedSnapshotForEviction();
-      rv = CacheIndex::GetEntryForEviction(snapshot, true, &hash, &cnt);
+      rv = CacheIndex::GetEntryForEviction(*snapshot, true, &hash, &cnt);
       if (NS_SUCCEEDED(rv)) {
         rv = DoomFileByKeyInternal(&hash);
       }
@@ -4782,6 +4796,8 @@ size_t CacheFileIOManager::SizeOfExcludingThisInternal(
   }
 
   // mHandlesByLastUsed just refers handles reported by mHandles.
+
+  // mEvictionSnapshot is only there while an eviction is interrupted.
 
   // mCacheDirectory is an nsIFile which we don't have reporting for.
 

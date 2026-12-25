@@ -39,34 +39,15 @@ namespace mozilla::net {
 namespace {
 
 class FrecencyComparator {
+  using Candidate = EvictionSnapshot::Candidate;
+
  public:
-  bool Equals(const RefPtr<CacheIndexRecordWrapper>& a,
-              const RefPtr<CacheIndexRecordWrapper>& b) const {
-    if (!a || !b) {
-      return false;
-    }
-
-    return a->Get()->mFrecency == b->Get()->mFrecency;
+  bool Equals(const Candidate& a, const Candidate& b) const {
+    return a.mFrecency == b.mFrecency;
   }
-  bool LessThan(const RefPtr<CacheIndexRecordWrapper>& a,
-                const RefPtr<CacheIndexRecordWrapper>& b) const {
-    // Removed (=null) entries must be at the end of the array.
-    if (!a) {
-      return false;
-    }
-    if (!b) {
-      return true;
-    }
-
-    // Place entries with frecency 0 at the end of the non-removed entries.
-    if (a->Get()->mFrecency == 0) {
-      return false;
-    }
-    if (b->Get()->mFrecency == 0) {
-      return true;
-    }
-
-    return a->Get()->mFrecency < b->Get()->mFrecency;
+  bool LessThan(const Candidate& a, const Candidate& b) const {
+    // Place entries with frecency 0 at the end.
+    return a.mFrecency - 1 < b.mFrecency - 1;
   }
 };
 
@@ -1288,8 +1269,8 @@ nsresult CacheIndex::HasEntry(
 
 // static
 // GetEntryForEviction is used by OverLimitEvictionInternal where we create and
-// keep our EvictionSortedSnapshot while looping.
-nsresult CacheIndex::GetEntryForEviction(EvictionSortedSnapshot& aSnapshot,
+// keep our EvictionSnapshot while looping.
+nsresult CacheIndex::GetEntryForEviction(EvictionSnapshot& aSnapshot,
                                          bool aIgnoreEmptyEntries,
                                          SHA1Sum::Hash* aHash, uint32_t* aCnt) {
   LOG(("CacheIndex::GetEntryForEviction()"));
@@ -1325,80 +1306,59 @@ nsresult CacheIndex::GetEntryForEviction(EvictionSortedSnapshot& aSnapshot,
     evictMedia = true;
   }
 
-  SHA1Sum::Hash hash;
-  CacheIndexRecord* foundRecord = nullptr;
-  uint32_t skipped = 0;
-  size_t recordPosition = 0;
+  EvictionSnapshot::Position& position =
+      evictMedia ? aSnapshot.mMediaPosition : aSnapshot.mPosition;
 
   // find the first evictable entry with the lowest frecency
-  for (size_t i = 0; i < aSnapshot.Length(); ++i) {
-    if (!aSnapshot[i]) {
-      continue;  // Skip the null records
-    }
-    CacheIndexRecord* rec = aSnapshot[i]->Get();
-    if (!rec) {
-      continue;  // Skip the null records
-    }
+  CacheIndexRecord* foundRecord = index->mFrecencyStorage.GetNextForEviction(
+      aSnapshot, position, [&](const CacheIndexRecord* rec) {
+        uint32_t type = CacheIndexEntry::GetContentType(rec);
 
-    memcpy(&hash, rec->mHash, sizeof(SHA1Sum::Hash));
+        if (evictMedia && type != nsICacheEntry::CONTENT_TYPE_MEDIA) {
+          return false;
+        }
 
-    ++skipped;
+        if (type == nsICacheEntry::CONTENT_TYPE_DICTIONARY) {
+          // Let them be removed by becoming empty and removing themselves
+          return false;
+        }
 
-    uint32_t type = CacheIndexEntry::GetContentType(rec);
+        // Skip entries with active (non-doomed) file handles. These are
+        // currently being read from or written to. Evicting them would doom
+        // the in-progress I/O — in particular, a newly-created entry being
+        // written always has the lowest frecency and would otherwise be
+        // selected as the first eviction candidate, preventing it from ever
+        // being stored. See bug 2031577.
+        //
+        // The previous IsForcedValidEntry check itself required a handle to
+        // return true, so this handle check already subsumes it.
+        {
+          RefPtr<CacheFileHandle> handle;
+          if (CacheFileIOManager::gInstance &&
+              NS_SUCCEEDED(CacheFileIOManager::gInstance->mHandles.GetHandle(
+                  &rec->mHash, getter_AddRefs(handle)))) {
+            return false;
+          }
+        }
 
-    if (evictMedia && type != nsICacheEntry::CONTENT_TYPE_MEDIA) {
-      continue;
-    }
+        if (CacheIndexEntry::IsPinned(rec)) {
+          return false;
+        }
 
-    if (type == nsICacheEntry::CONTENT_TYPE_DICTIONARY) {
-      // Let them be removed by becoming empty and removing themselves
-      continue;
-    }
-
-    // Skip entries with active (non-doomed) file handles. These are
-    // currently being read from or written to. Evicting them would doom
-    // the in-progress I/O — in particular, a newly-created entry being
-    // written always has the lowest frecency and would otherwise be
-    // selected as the first eviction candidate, preventing it from ever
-    // being stored. See bug 2031577.
-    //
-    // The previous IsForcedValidEntry check itself required a handle to
-    // return true, so this handle check already subsumes it.
-    {
-      RefPtr<CacheFileHandle> handle;
-      if (CacheFileIOManager::gInstance &&
-          NS_SUCCEEDED(CacheFileIOManager::gInstance->mHandles.GetHandle(
-              &hash, getter_AddRefs(handle)))) {
-        continue;
-      }
-    }
-
-    if (CacheIndexEntry::IsPinned(rec)) {
-      continue;
-    }
-
-    if (aIgnoreEmptyEntries && !CacheIndexEntry::GetFileSize(*rec)) {
-      continue;
-    }
-
-    --skipped;
-    foundRecord = rec;
-    recordPosition = i;
-    break;
-  }
+        return !aIgnoreEmptyEntries || CacheIndexEntry::GetFileSize(*rec);
+      });
 
   if (!foundRecord) return NS_ERROR_NOT_AVAILABLE;
 
-  *aCnt = skipped;
+  *aCnt = position.mSkipped;
 
   LOG(
       ("CacheIndex::GetEntryForEviction() - returning entry "
        "[hash=%08x%08x%08x%08x%08x, cnt=%u, frecency=%u, contentType=%u]",
-       LOGSHA1(&hash), *aCnt, foundRecord->mFrecency,
+       LOGSHA1(&foundRecord->mHash), *aCnt, foundRecord->mFrecency,
        CacheIndexEntry::GetContentType(foundRecord)));
 
-  memcpy(aHash, &hash, sizeof(SHA1Sum::Hash));
-  aSnapshot[recordPosition] = nullptr;  // Remove the record from the snapshot
+  memcpy(aHash, &foundRecord->mHash, sizeof(SHA1Sum::Hash));
 
   return NS_OK;
 }
@@ -3470,24 +3430,52 @@ void CacheIndex::FrecencyStorage::ReplaceRecord(
 }
 
 // static
-CacheIndex::EvictionSortedSnapshot CacheIndex::GetSortedSnapshotForEviction() {
+UniquePtr<EvictionSnapshot> CacheIndex::GetSortedSnapshotForEviction() {
   StaticMutexAutoLock lock(sLock);
   RefPtr<CacheIndex> index = gInstance;
   return index->mFrecencyStorage.GetSortedSnapshotForEviction();
 }
 
-CacheIndex::EvictionSortedSnapshot
+UniquePtr<EvictionSnapshot>
 CacheIndex::FrecencyStorage::GetSortedSnapshotForEviction() {
-  CacheIndex::EvictionSortedSnapshot snapshot;
-  if (!snapshot.SetCapacity(mRecs.Count(), fallible)) {
+  auto snapshot = std::make_unique<EvictionSnapshot>();
+  if (!snapshot->mCandidates.SetCapacity(mRecs.Count(), fallible)) {
     // Evict nothing this time, a later write will try again.
     return snapshot;
   }
   for (const auto& item : mRecs) {
-    snapshot.AppendElement(item.GetKey());
+    CacheIndexRecordWrapper* record = item.GetKey();
+    snapshot->mCandidates.AppendElement(
+        EvictionSnapshot::Candidate{record, record->Get()->mFrecency});
   }
-  snapshot.Sort(FrecencyComparator());
+  snapshot->mCandidates.Sort(FrecencyComparator());
   return snapshot;
+}
+
+CacheIndexRecord* CacheIndex::FrecencyStorage::GetNextForEviction(
+    EvictionSnapshot& aSnapshot, EvictionSnapshot::Position& aPosition,
+    FunctionRef<bool(const CacheIndexRecord*)> aCanEvict) {
+  while (aPosition.mNext < aSnapshot.mCandidates.Length()) {
+    EvictionSnapshot::Candidate& candidate =
+        aSnapshot.mCandidates[aPosition.mNext++];
+    if (!candidate.mRecord) {
+      continue;
+    }
+    CacheIndexRecord* rec = candidate.mRecord->Get();
+    if (!RecordExistedUnlocked(candidate.mRecord) ||
+        rec->mFrecency != candidate.mFrecency) {
+      candidate.mRecord = nullptr;
+      continue;
+    }
+    if (!aCanEvict(rec)) {
+      ++aPosition.mSkipped;
+      continue;
+    }
+    // The storage still holds a reference.
+    candidate.mRecord = nullptr;
+    return rec;
+  }
+  return nullptr;
 }
 
 bool CacheIndex::FrecencyStorage::RecordExistedUnlocked(
