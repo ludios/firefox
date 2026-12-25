@@ -17,6 +17,7 @@ import { jsesc } from "resource://gre/modules/third_party/jsesc/jsesc.mjs";
 
 const IDB_RECORDS_STORE = "records";
 const IDB_TIMESTAMPS_STORE = "timestamps";
+const IDB_COLLECTIONS_STORE = "collections";
 
 const Agent = {
   /**
@@ -138,11 +139,13 @@ async function importDumpIDB(bucket, collection, records, timestamp) {
     // Store the collection timestamp.
     const { promise } = IDBHelpers.executeIDB(
       db,
-      [IDB_RECORDS_STORE, IDB_TIMESTAMPS_STORE],
+      [IDB_RECORDS_STORE, IDB_TIMESTAMPS_STORE, IDB_COLLECTIONS_STORE],
       "readwrite",
-      ([recordsStore, timestampStore], rejectTransaction) => {
+      ([recordsStore, timestampStore, collectionsStore], rejectTransaction) => {
         // Wipe before loading
         recordsStore.delete(IDBKeyRange.bound([cid], [cid, []], false, true));
+        // The signature in the metadata isn't the one of the dump.
+        collectionsStore.delete(cid);
         IDBHelpers.bulkOperationHelper(
           recordsStore,
           {

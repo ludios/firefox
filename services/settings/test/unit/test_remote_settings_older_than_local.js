@@ -294,3 +294,34 @@ add_task(async function test_corrupted_local_data_is_cleared() {
   Assert.equal(await client.db.getLastModified(), null);
 });
 add_task(clear_state);
+
+add_task(
+  async function test_older_changeset_is_ignored_if_dump_replaced_synced_data() {
+    await client.db.importChanges(
+      { signatures: [{ signature: "abc", x5u: "data:text/plain;base64,pem" }] },
+      111,
+      [{ id: "synced", last_modified: 111 }]
+    );
+    // Eg. an application update that ships a newer dump.
+    await RemoteSettingsWorker._execute("_test_only_import", [
+      client.bucketName,
+      client.collectionName,
+      [{ id: "dumped", last_modified: 333 }],
+      333,
+    ]);
+    Assert.equal(
+      await client.db.getMetadata(),
+      null,
+      "The signature of the replaced data is gone"
+    );
+
+    await client.maybeSync(222);
+
+    Assert.equal(await client.db.getLastModified(), 333);
+    Assert.deepEqual(
+      (await client.db.list()).map(({ id }) => id),
+      ["dumped"]
+    );
+  }
+);
+add_task(clear_state);
