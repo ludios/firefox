@@ -1333,7 +1333,7 @@ void mozilla::TraceScriptHolder(nsISupports* aHolder, JSTracer* aTracer) {
   participant->Trace(aHolder, JsGcTracer(), aTracer);
 }
 
-#if defined(NIGHTLY_BUILD) || defined(MOZ_DEV_EDITION) || defined(DEBUG)
+#if defined(MOZ_DEV_EDITION) || defined(DEBUG)
 #  define CHECK_SINGLE_ZONE_JS_HOLDERS
 #endif
 
@@ -1449,7 +1449,7 @@ static inline void CheckHolderIsSingleZone(
 static inline bool ShouldCheckSingleZoneHolders() {
 #if defined(DEBUG)
   return true;
-#elif defined(NIGHTLY_BUILD) || defined(MOZ_DEV_EDITION)
+#elif defined(MOZ_DEV_EDITION)
   // Don't check every time to avoid performance impact.
   return rand() % 256 == 0;
 #else

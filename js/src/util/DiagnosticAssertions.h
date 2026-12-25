@@ -10,8 +10,8 @@
 
 #include "jstypes.h"
 
-/* Crash diagnostics by default in debug and on nightly channel. */
-#if defined(DEBUG) || defined(NIGHTLY_BUILD)
+/* Crash diagnostics by default in debug. */
+#if defined(DEBUG)
 #  define JS_CRASH_DIAGNOSTICS 1
 #endif
 
