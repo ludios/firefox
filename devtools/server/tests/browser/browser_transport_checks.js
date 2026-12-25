@@ -321,10 +321,77 @@ add_task(async function test_destroy_of_target_created_by_descriptor() {
   await commands.destroy();
 });
 
-async function openTestTab(options) {
+add_task(async function test_targets_of_other_tabs() {
+  const { commands, topTarget, iframeTarget, iframeContext } =
+    await openTestTab({ listenForWorkers: true });
+  const { targetCommand } = commands;
+  const getTargets = () => targetCommand.getAllTargets(targetCommand.ALL_TYPES);
+
+  const otherTab = await addTab(
+    "https://example.net/document-builder.sjs?html=Other%20tab"
+  );
+  const context = otherTab.linkedBrowser.browsingContext;
+  const { domProcess, innerWindowId } = context.currentWindowGlobal;
+  const forwardingPrefix = getForwardingPrefix(topTarget).replace(
+    /process\d+/,
+    `process${domProcess.childID}`
+  );
+  const sendTarget = attributes =>
+    sendProcessActorMessage(context, "targetAvailable", {
+      watcherActorID: commands.watcherFront.actorID,
+      forwardingPrefix,
+      targetActorForm: {
+        actor: forwardingPrefix + "/fakeActorID",
+        traits: {},
+        ...attributes,
+      },
+    });
+
+  info("Send a target of a type which isn't watched");
+  await sendTarget({ targetType: "process" });
+
+  info("Send targets which are related to the document of the other tab");
+  for (const attributes of [
+    {
+      targetType: "frame",
+      innerWindowId,
+      browsingContextID: context.id,
+      isTopLevelTarget: true,
+    },
+    { targetType: "frame", innerWindowId, browsingContextID: context.id },
+    { targetType: "worker", relatedDocumentInnerWindowId: innerWindowId },
+  ]) {
+    const onException = waitForParentProcessException(
+      "isn't part of the debugged context"
+    );
+    await sendTarget(attributes);
+    await onException;
+  }
+
+  // Wait for a roundtrip, to have received all previous events.
+  await commands.watcherFront.getParentBrowsingContextID(context.id);
+  Assert.deepEqual(
+    getTargets(),
+    [topTarget, iframeTarget],
+    "The toolbox didn't get any target from the other tab"
+  );
+  is(targetCommand.targetFront, topTarget, "The top level target is the same");
+
+  info("Spawn a real worker in the debugged tab");
+  await SpecialPowers.spawn(iframeContext, [], () => {
+    content.testWorker = new content.Worker("data:text/javascript,");
+  });
+  await waitFor(() => getTargets().length == 3);
+  is(getTargets()[2].targetType, "worker", "Got the target of the worker");
+
+  await commands.destroy();
+});
+
+async function openTestTab({ listenForWorkers = false, ...options } = {}) {
   const tab = await addTab(TEST_URI);
   const commands = await CommandsFactory.forTab(tab, options);
   const { targetCommand } = commands;
+  targetCommand.listenForWorkers = listenForWorkers;
   await targetCommand.startListening();
 
   const topTarget = targetCommand.targetFront;

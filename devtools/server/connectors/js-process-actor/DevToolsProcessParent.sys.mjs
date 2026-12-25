@@ -14,6 +14,14 @@ const { ParentProcessWatcherRegistry } = ChromeUtils.importESModule(
 );
 
 const lazy = {};
+ChromeUtils.defineESModuleGetters(
+  lazy,
+  {
+    isWindowGlobalPartOfContext:
+      "resource://devtools/server/actors/watcher/browsing-context-helpers.sys.mjs",
+  },
+  { global: "contextual" }
+);
 loader.lazyRequireGetter(
   lazy,
   "JsWindowActorTransport",
@@ -138,7 +146,16 @@ export class DevToolsProcessParent extends JSProcessActorParent {
         `Unexpected forwarding prefix: ${forwardingPrefix} (expected: ${expectedPrefix})`
       );
     }
-    this.#assertTargetActorForm(targetActorForm);
+    // The client may have stopped watching this type of targets in the meantime.
+    if (
+      !ParentProcessWatcherRegistry.isWatchingTargets(
+        watcher,
+        targetActorForm.targetType
+      )
+    ) {
+      return;
+    }
+    this.#assertTargetActorForm(targetActorForm, watcher.sessionContext);
 
     for (const name in targetActorForm) {
       if (name === "actor" || name.endsWith("Actor")) {
@@ -262,11 +279,17 @@ export class DevToolsProcessParent extends JSProcessActorParent {
    * To ensure:
    *  - it relates to the JSActor's content process and does not impersonate
    * another one,
-   *  - it relates to the WindowGlobal it refers to.
+   *  - it relates to the WindowGlobal it refers to,
+   *  - it is part of what the watcher debugs.
    */
-  #assertTargetActorForm(targetActorForm) {
-    const { innerWindowId, browsingContextID, isTopLevelTarget, targetType } =
-      targetActorForm;
+  #assertTargetActorForm(targetActorForm, sessionContext) {
+    const {
+      innerWindowId,
+      browsingContextID,
+      isTopLevelTarget,
+      relatedDocumentInnerWindowId,
+      targetType,
+    } = targetActorForm;
 
     if (!targetType) {
       throw new Error("Target actor is missing a targetType");
@@ -278,20 +301,23 @@ export class DevToolsProcessParent extends JSProcessActorParent {
           `Missing innerWindowId attribute for a frame or content_script target`
         );
       }
-      const windowGlobal = WindowGlobalParent.getByInnerWindowId(innerWindowId);
-      if (!windowGlobal) {
-        throw new Error(
-          `Unable to find WindowGlobal in the parent process for ${innerWindowId}`
-        );
-      }
-      if (windowGlobal.domProcess != this.manager) {
-        throw new Error(
-          `The target's window global  ${innerWindowId}' ${windowGlobal.domProcess.osPid} doesn't relate to this process ${this.manager.osPid}`
-        );
-      }
+      const windowGlobal = this.#getDebuggedWindowGlobal(
+        innerWindowId,
+        sessionContext
+      );
       if (isTopLevelTarget && windowGlobal.browsingContext.parent) {
         throw new Error(
           `The target's window global ${innerWindowId}' has a parent BrowsingContext whereas it is reported to be top level target`
+        );
+      }
+      // WebExtensions have many documents without a parent, in various browser elements.
+      if (
+        isTopLevelTarget &&
+        sessionContext.type != "webextension" &&
+        windowGlobal.browsingContext.browserId != sessionContext.browserId
+      ) {
+        throw new Error(
+          `The target's window global ${innerWindowId} isn't in the debugged browser element whereas it is reported to be top level target`
         );
       }
       // content script targets aren't providing the browsingContextID attribute
@@ -312,11 +338,50 @@ export class DevToolsProcessParent extends JSProcessActorParent {
         `Only frame target can specify a innerWindowId or browsingContextID attribute`
       );
     }
+    // When debugging a tab, dedicated workers have to be spawned by one of its documents.
+    if (targetType == "worker" && sessionContext.type == "browser-element") {
+      this.#getDebuggedWindowGlobal(
+        relatedDocumentInnerWindowId,
+        sessionContext
+      );
+    }
     if (isTopLevelTarget && targetType != "frame") {
       throw new Error(
         `Unexpected top level target with targetType different than frame ("${targetType}")`
       );
     }
+  }
+
+  /**
+   * Retrieve a WindowGlobal by its ID, and throw if it doesn't run in the JSActor's
+   * content process, or if it isn't part of the debugged context.
+   */
+  #getDebuggedWindowGlobal(innerWindowId, sessionContext) {
+    const windowGlobal = WindowGlobalParent.getByInnerWindowId(innerWindowId);
+    if (!windowGlobal) {
+      throw new Error(
+        `Unable to find WindowGlobal in the parent process for ${innerWindowId}`
+      );
+    }
+    // The parent process also exposes the workers of content processes,
+    // see dom.worker.remoteDebugger.enabled.
+    if (windowGlobal.domProcess != this.manager && this.manager.childID != 0) {
+      throw new Error(
+        `The target's window global  ${innerWindowId}' ${windowGlobal.domProcess.osPid} doesn't relate to this process ${this.manager.osPid}`
+      );
+    }
+    // The content process does the same check, with one or none of these two options.
+    if (
+      !lazy.isWindowGlobalPartOfContext(windowGlobal, sessionContext, {
+        acceptUncommitedInitialDocument: true,
+        forceAcceptTopLevelTarget: true,
+      })
+    ) {
+      throw new Error(
+        `The target's window global ${innerWindowId} isn't part of the debugged context`
+      );
+    }
+    return windowGlobal;
   }
 
   #onConnectionClosed = (status, prefix) => {
