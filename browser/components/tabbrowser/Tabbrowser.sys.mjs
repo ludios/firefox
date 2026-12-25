@@ -476,6 +476,16 @@ export class Tabbrowser {
   /** @type {WeakMap<MozBrowser, nsIURI>} */
   static #lazyBrowserURIs = new WeakMap();
 
+  /**
+   * The tabs of the browsers that are lazy.
+   *
+   * @type {WeakMap<MozBrowser, MozTabbrowserTab>}
+   */
+  static #lazyBrowserTabs = new WeakMap();
+
+  /** @type {MozBrowser|null} */
+  #lazyBrowserPrototype = null;
+
   /** @type {WeakMap<MozTabbrowserTab, MozTabbrowserTab>} */
   static #successors = new WeakMap();
 
@@ -537,9 +547,9 @@ export class Tabbrowser {
   #tabForBrowser = new WeakMap();
 
   /**
-   * `#createLazyBrowser` will define properties on the unbound lazy browser
-   * which correspond to properties defined in MozBrowser which will be bound to
-   * the browser when it is inserted into the document.  If any of these
+   * `#createLazyBrowser` gives the unbound lazy browser a prototype whose
+   * properties correspond to properties defined in MozBrowser which will be bound
+   * to the browser when it is inserted into the document.  If any of these
    * properties are accessed by consumers, `insertBrowser()` is called and
    * the browser is inserted to ensure that things don't break.  This list
    * provides the names of properties that may be called while the browser
@@ -580,7 +590,6 @@ export class Tabbrowser {
     "audioPlaybackStopped",
     "resumeMedia",
     "blockedPopups",
-    "lastURI",
     "purgeSessionHistory",
     "stopScroll",
     "startScroll",
@@ -3855,9 +3864,9 @@ export class Tabbrowser {
   }
 
   /**
-   * Makes the tab's browser lazy by defining stand-ins on it for the properties
-   * in `#browserBindingProperties`. The stand-ins answer what they can from the
-   * tab and the session store's data for it, e.g. `currentURI` and
+   * Makes the tab's browser lazy by giving it a prototype with stand-ins for the
+   * properties in `#browserBindingProperties`. The stand-ins answer what they can
+   * from the tab and the session store's data for it, e.g. `currentURI` and
    * `contentTitle`. Any other property, and a reload, inserts the browser first,
    * which removes the stand-ins. On Nightly, an insertion through a property
    * logs a message to the browser console.
@@ -3866,29 +3875,49 @@ export class Tabbrowser {
    */
   #createLazyBrowser(aTab) {
     let browser = aTab.linkedBrowser;
+    for (let name of Tabbrowser.#browserBindingProperties) {
+      delete browser[name];
+    }
+    this.#lazyBrowserPrototype ??= this.#makeLazyBrowserPrototype(
+      Object.getPrototypeOf(browser)
+    );
+    Tabbrowser.#lazyBrowserTabs.set(browser, aTab);
+    Object.setPrototypeOf(browser, this.#lazyBrowserPrototype);
+  }
 
-    let names = Tabbrowser.#browserBindingProperties;
+  /**
+   * Makes the prototype that this window's lazy browsers have in place of
+   * `MozBrowser.prototype`. Sharing one, rather than defining the stand-ins on
+   * each browser, saves some 70 closures per lazy tab, and lets the JITs
+   * optimize the property accesses.
+   *
+   * @param {object} basePrototype
+   *   The prototype to inherit everything else from.
+   * @returns {object}
+   */
+  #makeLazyBrowserPrototype(basePrototype) {
+    let tabbrowser = this;
+    let prototype = Object.create(basePrototype);
 
-    for (let i = 0; i < names.length; i++) {
-      let name = names[i];
+    for (let name of Tabbrowser.#browserBindingProperties) {
       let getter;
       let setter;
       switch (name) {
         case "audioMuted":
-          getter = () => aTab.hasAttribute("muted");
+          getter = tab => tab.hasAttribute("muted");
           break;
         case "contentTitle":
-          getter = () => lazy.SessionStore.getLazyTabValue(aTab, "title");
+          getter = tab => lazy.SessionStore.getLazyTabValue(tab, "title");
           break;
         case "currentURI":
-          getter = () => {
+          getter = (tab, browser) => {
             // Avoid recreating the same nsIURI object over and over again...
             let uri = Tabbrowser.#lazyBrowserURIs.get(browser);
             if (uri) {
               return uri;
             }
             let url =
-              lazy.SessionStore.getLazyTabValue(aTab, "url") || "about:blank";
+              lazy.SessionStore.getLazyTabValue(tab, "url") || "about:blank";
             uri = Services.io.newURI(url);
             Tabbrowser.#lazyBrowserURIs.set(browser, uri);
             return uri;
@@ -3906,67 +3935,79 @@ export class Tabbrowser {
           getter = () => false;
           break;
         case "getTabBrowser":
-          getter = () => () => this;
+          getter = () => () => tabbrowser;
           break;
         case "isRemoteBrowser":
-          getter = () => browser.hasAttribute("remote");
+          getter = (tab, browser) => browser.hasAttribute("remote");
           break;
         case "permitUnload":
           getter = () => () => ({ permitUnload: true });
           break;
         case "reload":
         case "reloadWithFlags":
-          getter = () => params => {
+          getter = (tab, browser) => params => {
             // Wait for load handler to be instantiated before
             // initializing the reload.
-            aTab.addEventListener(
+            tab.addEventListener(
               "SSTabRestoring",
               () => {
                 browser[name](params);
               },
               { once: true }
             );
-            this.#insertBrowser(aTab);
+            tabbrowser.#insertBrowser(tab);
           };
           break;
         case "remoteType":
-          getter = () => {
+          getter = tab => {
             let url =
-              lazy.SessionStore.getLazyTabValue(aTab, "url") || "about:blank";
+              lazy.SessionStore.getLazyTabValue(tab, "url") || "about:blank";
             return ChromeUtils.predictRemoteTypeForURI(url, {
-              window: this.documentGlobal,
-              userContextId: aTab.userContextId,
+              window: tabbrowser.documentGlobal,
+              userContextId: tab.userContextId,
             });
           };
           break;
         case "urlbarOverrideValue":
-          getter = () => lazy.SessionStore.getLazyTabValue(aTab, name);
+          getter = tab => lazy.SessionStore.getLazyTabValue(tab, name);
           break;
         default:
-          getter = () => {
+          getter = (tab, browser) => {
             if (AppConstants.NIGHTLY_BUILD) {
               let message = `[bug 1345098] Lazy browser prematurely inserted via '${name}' property access:\n`;
               Services.console.logStringMessage(message + new Error().stack);
             }
-            this.#insertBrowser(aTab);
+            tabbrowser.#insertBrowser(tab);
             return browser[name];
           };
-          setter = value => {
+          setter = (tab, browser, value) => {
             if (AppConstants.NIGHTLY_BUILD) {
               let message = `[bug 1345098] Lazy browser prematurely inserted via '${name}' property access:\n`;
               Services.console.logStringMessage(message + new Error().stack);
             }
-            this.#insertBrowser(aTab);
-            return (browser[name] = value);
+            tabbrowser.#insertBrowser(tab);
+            browser[name] = value;
           };
       }
-      Object.defineProperty(browser, name, {
-        get: getter,
-        set: setter,
+      Object.defineProperty(prototype, name, {
+        /** @this {MozBrowser} */
+        get() {
+          return getter(Tabbrowser.#lazyBrowserTabs.get(this), this);
+        },
+        set:
+          setter &&
+          /**
+           * @this {MozBrowser}
+           * @param {any} value
+           */
+          function (value) {
+            setter(Tabbrowser.#lazyBrowserTabs.get(this), this, value);
+          },
         configurable: true,
         enumerable: true,
       });
     }
+    return prototype;
   }
 
   /**
@@ -4000,11 +4041,12 @@ export class Tabbrowser {
 
     let browser = aTab.linkedBrowser;
 
-    // If browser is a lazy browser, delete the substitute properties.
-    if (Tabbrowser.#browserBindingProperties[0] in browser) {
-      for (let name of Tabbrowser.#browserBindingProperties) {
-        delete browser[name];
-      }
+    // If browser is a lazy browser, take the substitute properties away.
+    if (Tabbrowser.#lazyBrowserTabs.delete(browser)) {
+      Object.setPrototypeOf(
+        browser,
+        Object.getPrototypeOf(Object.getPrototypeOf(browser))
+      );
     }
 
     let { uriIsAboutBlank, usingPreloadedContent } =

@@ -53,10 +53,11 @@ matter: `gBrowser.selectedTabs` can contain lazy ones, which is why
 
 ## The substituted properties
 
-`#createLazyBrowser` defines the names in `#browserBindingProperties` as own
-accessors on the `<browser>` element, shadowing the element's real
-implementations until insertion deletes them again. The following answer
-without touching the browser:
+`#createLazyBrowser` gives the `<browser>` element a prototype, shared by all of
+the window's lazy browsers, whose accessors for the names in
+`#browserBindingProperties` shadow the element's real implementations. Insertion
+puts `MozBrowser.prototype` back. The following answer without touching the
+browser:
 
 | Property | Answers with |
 | --- | --- |
@@ -91,7 +92,7 @@ browser console. The ones that read as harmless are the trap:
 - `resumeMedia`, `audioPlaybackStarted` and `audioPlaybackStopped`, next to a
   safe `audioMuted`.
 
-A property outside the 42 gets neither treatment: it reads through to the unbound
+A property outside the 41 gets neither treatment: it reads through to the unbound
 element and answers null or undefined, with nothing logged. So `tab.linkedPanel`
 is the only reliable way to tell whether the browser is real.
 

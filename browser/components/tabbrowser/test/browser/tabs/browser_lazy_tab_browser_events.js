@@ -154,3 +154,41 @@ add_task(async function test_hidden_muted_lazy_tabs_and_swapping() {
 
   BrowserTestUtils.removeTab(lazyTab);
 });
+
+add_task(async function test_property_access_inserts_only_that_browser() {
+  const params = { createLazyBrowser: true };
+  const URL_1 = "https://example.com/1";
+  const URL_2 = "https://example.com/2";
+
+  const tab1 = BrowserTestUtils.addTab(gBrowser, URL_1, params);
+  const tab2 = BrowserTestUtils.addTab(gBrowser, URL_2, params);
+  const browser = tab1.linkedBrowser;
+
+  is(browser.currentURI.spec, URL_1, "tab1's currentURI");
+  is(tab2.linkedBrowser.currentURI.spec, URL_2, "tab2's currentURI");
+  is(tab1.linkedPanel, null, "tab1 is lazy");
+
+  ok(browser.webProgress, "tab1 has a webProgress");
+  ok(tab1.linkedPanel, "Getting webProgress inserted tab1's browser");
+  is(tab2.linkedPanel, null, "tab2 is still lazy");
+  is(
+    Object.getPrototypeOf(browser),
+    Object.getPrototypeOf(gBrowser.selectedBrowser),
+    "tab1's browser is no longer special"
+  );
+
+  const restored = BrowserTestUtils.waitForEvent(tab1, "SSTabRestored");
+  const originalTab = gBrowser.selectedTab;
+  await BrowserTestUtils.switchTab(gBrowser, tab1);
+  await restored;
+  is(browser.documentURI.spec, URL_1, "tab1 has loaded");
+
+  await BrowserTestUtils.switchTab(gBrowser, originalTab);
+  await gBrowser.prepareDiscardBrowser(tab1);
+  ok(gBrowser.discardBrowser(tab1, true), "Discarded tab1");
+  is(tab1.linkedBrowser.currentURI.spec, URL_1, "tab1's currentURI");
+  is(tab1.linkedPanel, null, "tab1 is lazy again");
+
+  BrowserTestUtils.removeTab(tab1);
+  BrowserTestUtils.removeTab(tab2);
+});
