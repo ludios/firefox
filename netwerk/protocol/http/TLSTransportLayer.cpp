@@ -339,10 +339,13 @@ bool TLSTransportLayer::DispatchRelease() {
     return false;
   }
 
-  gSocketTransportService->Dispatch(
-      NewNonOwningRunnableMethod("net::TLSTransportLayer::Release", this,
-                                 &TLSTransportLayer::Release),
-      NS_DISPATCH_NORMAL);
+  // Without the socket thread, at shutdown, leak the layer instead.
+  if (gSocketTransportService) {
+    (void)gSocketTransportService->Dispatch(
+        NewNonOwningRunnableMethod("net::TLSTransportLayer::Release", this,
+                                   &TLSTransportLayer::Release),
+        NS_DISPATCH_NORMAL);
+  }
 
   return true;
 }
