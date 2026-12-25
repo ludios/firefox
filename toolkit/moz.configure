@@ -4751,12 +4751,12 @@ with only_when(artifact_builds):
 set_config(
     "GECKO_TRACE_ENABLE",
     True,
-    when=moz_debug | milestone.is_nightly | moz_dev_edition,
+    when=moz_debug | moz_dev_edition,
 )
 set_define(
     "GECKO_TRACE_ENABLE",
     True,
-    when=moz_debug | milestone.is_nightly | moz_dev_edition,
+    when=moz_debug | moz_dev_edition,
 )
 
 
