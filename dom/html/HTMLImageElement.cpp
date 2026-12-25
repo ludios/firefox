@@ -817,6 +817,16 @@ void HTMLImageElement::LoadSelectedImage(bool aAlwaysLoad,
   }
 
   mLastSelectedSource = std::move(selectedSource);
+
+  // data: URIs can be large. If the image was loaded before, the request uses
+  // the URI from that time, so drop our own copy of it.
+  if (mSrcURI == mLastSelectedSource) {
+    nsCOMPtr<nsIURI> uri = GetCurrentURI();
+    if (uri && uri->SchemeIs("data") && SelectedSourceMatchesLast(uri)) {
+      mSrcURI = mLastSelectedSource = std::move(uri);
+    }
+  }
+
   mCurrentDensity = currentDensity;
 
   if (NS_FAILED(rv)) {
@@ -1230,9 +1240,10 @@ void HTMLImageElement::AddSizeOfExcludingThis(nsWindowSizes& aSizes,
 
   // It is okay to include the size of mSrcURI here even though it might have
   // strong references from elsewhere because the URI was created for this
-  // object, in nsImageLoadingContent::StringToURI(). Only objects that created
-  // their own URI will call nsIURIWithSizeOf::SizeOfIncludingThis().
-  if (mSrcURI) {
+  // object, in nsImageLoadingContent::StringToURI(), or for the first load of
+  // the same data: image. Only objects that created their own URI, or share it
+  // like this, will call nsIURIWithSizeOf::SizeOfIncludingThis().
+  if (mSrcURI && !aSizes.mState.HaveSeenPtr(mSrcURI)) {
     *aNodeSize += SizeOfIncludingThisIfURIWithSizeOf(
         mSrcURI, aSizes.mState.mMallocSizeOf);
   }

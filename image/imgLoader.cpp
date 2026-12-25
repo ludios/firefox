@@ -1192,8 +1192,19 @@ nsresult imgLoader::CreateNewProxyForRequest(
    */
   proxyRequest->SetLoadFlags(aLoadFlags);
 
+  // data: URIs can be large, so share the request's one if possible.
+  nsCOMPtr<nsIURI> uri = aURI;
+  if (aRequest->IsData()) {
+    nsCOMPtr<nsIURI> requestURI;
+    aRequest->GetURI(getter_AddRefs(requestURI));
+    bool equal;
+    if (NS_SUCCEEDED(requestURI->Equals(uri, &equal)) && equal) {
+      uri = std::move(requestURI);
+    }
+  }
+
   // init adds itself to imgRequest's list of observers
-  nsresult rv = proxyRequest->Init(aRequest, aLoadGroup, aURI, aObserver);
+  nsresult rv = proxyRequest->Init(aRequest, aLoadGroup, uri, aObserver);
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
