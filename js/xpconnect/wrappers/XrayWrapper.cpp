@@ -416,10 +416,26 @@ bool JSXrayTraits::getOwnPropertyFromTargetIfSafe(
 static bool TryResolvePropertyFromSpecs(
     JSContext* cx, HandleId id, HandleObject holder, const JSFunctionSpec* fs,
     const JSPropertySpec* ps, MutableHandle<Maybe<PropertyDescriptor>> desc) {
+  if (id.isInt()) {
+    return true;
+  }
+
+  // PropertySpecNameEqualsId is slow compared to looking at the first
+  // character, which is different for most names.
+  const char16_t firstChar =
+      id.isAtom() && JS::GetStringLength(id.toString())
+          ? JS::GetLinearStringCharAt(JS_ASSERT_STRING_IS_LINEAR(id.toString()),
+                                      0)
+          : 0;
+  auto matches = [&](JSPropertySpec::Name name) {
+    return (name.isSymbol() || name.string()[0] == firstChar) &&
+           PropertySpecNameEqualsId(name, id);
+  };
+
   // Scan through the functions.
   const JSFunctionSpec* fsMatch = nullptr;
   for (; fs && fs->name; ++fs) {
-    if (PropertySpecNameEqualsId(fs->name, id)) {
+    if (matches(fs->name)) {
       fsMatch = fs;
       break;
     }
@@ -444,7 +460,7 @@ static bool TryResolvePropertyFromSpecs(
   // Scan through the properties.
   const JSPropertySpec* psMatch = nullptr;
   for (; ps && ps->name; ++ps) {
-    if (PropertySpecNameEqualsId(ps->name, id)) {
+    if (matches(ps->name)) {
       psMatch = ps;
       break;
     }
