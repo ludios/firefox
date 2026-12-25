@@ -58,6 +58,7 @@ add_task(async function test_tab_quickwrite_works() {
   let lastSync = await engine.getLastSync();
   Assert.less(lastSync, FAR_FUTURE);
   Assert.equal(collection.count(), 1, "tab record was written");
+  Assert.greater(engine.lastQuickWriteBytes, 0);
 
   await promiseStopServer(server);
 });

@@ -65,6 +65,11 @@ XPCOMUtils.defineLazyPreferenceGetter(
   0
 );
 
+// Quick writes always upload all the tabs, which takes several MB if there are
+// thousands of them. The delay before the next quick write grows with the size
+// of the last one, to keep their average upload rate below this.
+const QUICK_WRITE_MAX_BYTES_PER_MS = 16;
+
 // A "bridged engine" to our tabs component.
 export function TabEngine(service) {
   BridgedEngine.call(this, "Tabs", service);
@@ -73,6 +78,7 @@ export function TabEngine(service) {
 TabEngine.prototype = {
   _trackerObj: TabTracker,
   syncPriority: 3,
+  lastQuickWriteBytes: 0,
 
   async prepareTheBridge() {
     let clientsEngine = this.service.clientsEngine;
@@ -339,6 +345,7 @@ TabEngine.prototype = {
       );
       let coll = new Collection(this.engineURL, this._recordObj, this.service);
       let resp = await coll.postSingleRawRecord(record);
+      this.lastQuickWriteBytes = record.ciphertext.length;
       if (!resp.success || Object.keys(resp.obj.failed).length) {
         this._log.warn(`quick-write POST failed: ${resp.status}`);
         throw resp;
@@ -742,6 +749,9 @@ TabTracker.prototype = {
         );
         return;
       }
+      delayInMs += Math.round(
+        this.engine.lastQuickWriteBytes / QUICK_WRITE_MAX_BYTES_PER_MS
+      );
       this._log.debug(
         "Detected a tab change: scheduling a quick-write in " + delayInMs + "ms"
       );

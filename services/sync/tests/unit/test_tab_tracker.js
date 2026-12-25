@@ -344,6 +344,17 @@ add_task(async function run_sync_on_tab_change_test() {
   // We should be scheduling <= preference value
   Assert.equal(tracker.tabsQuickWriteTimer.delay, delayPref);
 
+  _("The delay grows with the size of the last quick write");
+  clearQuickWriteTimer(tracker);
+  tracker.engine.lastQuickWriteBytes = 1600000;
+  tracker.onTab({
+    type: evttype,
+    originalTarget: evttype,
+    target: { entries: [], currentURI: "about:config" },
+  });
+  Assert.equal(tracker.tabsQuickWriteTimer.delay, delayPref + 100000);
+  tracker.engine.lastQuickWriteBytes = 0;
+
   _("We should not have a sync scheduled if pref is at 0");
 
   Svc.PrefBranch.setIntPref("syncedTabs.syncDelayAfterTabChange", 0);
