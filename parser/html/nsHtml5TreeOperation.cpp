@@ -545,7 +545,10 @@ nsresult nsHtml5TreeOperation::AppendChildrenToNewParent(
     aNode->RemoveChildNode(child, true, nullptr, nullptr,
                            MutationEffectOnScript::KeepTrustWorthiness);
 
-    if (MOZ_UNLIKELY(aParent->IsInclusiveDescendantOf(child))) {
+    // Not CanInsert(), which lets an element without children through: aParent
+    // itself can be one of the children.
+    if (MOZ_UNLIKELY(nsContentUtils::ContentIsHostIncludingDescendantOf(
+            aParent, child))) {
       continue;
     }
 
@@ -1563,8 +1566,7 @@ nsresult nsHtml5TreeOperation::Perform(nsHtml5TreeOpExecutor* aBuilder,
 
       nsIContent* host = *aOperation.mHost;
 
-      if (MOZ_UNLIKELY(node->HasChildren()) &&
-          host->IsInclusiveDescendantOf(node)) {
+      if (MOZ_UNLIKELY(!CanInsert(node, host))) {
         // "If it is not possible to insert element at the adjusted insertion
         // location, abort these steps."
         // But see https://github.com/whatwg/html/issues/12494

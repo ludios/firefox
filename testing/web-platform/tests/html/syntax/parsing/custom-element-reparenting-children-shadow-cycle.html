@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Adoption agency: the clone of a customized built-in element moves into the shadow root of a node that it gets as a child</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#adoption-agency-algorithm">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/adoption-agency-reparenting.js"></script>
+<body>
+<script>
+// At the </a>, the algorithm clones the <a>, moves all children of #fb into the
+// clone, and moves the clone into #fb. The clone's constructor puts it into a
+// shadow root of #host, which is one of these children.
+promise_test(async t => {
+  const iframe = await parseInIframe(t, `<script>customElements.define('x-a', class extends HTMLAnchorElement { constructor() { super(); const host = document.getElementById('host'); if (!host) return; window.clone = this; window.host = host; host.attachShadow({mode: 'open'}).append(this) } }, {extends: 'a'})<\/script><body><a is="x-a"><div id=fb><span id=host></span>text</a></div>`);
+  const w = iframe.contentWindow;
+  assert_false(w.clone.contains(w.host), "#host is not in the clone");
+  assert_equals(tree(iframe.contentDocument.body), `<a><div#fb>[<a>["text"]]`,
+    "the clone got the other child of #fb");
+}, "Adoption agency clone moves into the shadow root of a child of the furthest block");
+</script>
