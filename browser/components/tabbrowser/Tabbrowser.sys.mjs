@@ -5453,8 +5453,12 @@ export class Tabbrowser {
       []
     );
     if (sortByLastSeenActive) {
+      // Reads a property of every tab in the group.
+      let lastSeen = new Map(
+        groups.map(group => [group, group.lastSeenActive])
+      );
       groups.sort(
-        (group1, group2) => group2.lastSeenActive - group1.lastSeenActive
+        (group1, group2) => lastSeen.get(group2) - lastSeen.get(group1)
       );
     }
     return groups;
