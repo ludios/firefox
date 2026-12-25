@@ -1008,6 +1008,7 @@ void XPCJSRuntime::WeakPointerZonesCallback(JSTracer* trc, void* data) {
 
   self->mWrappedJSMap->UpdateWeakPointersAfterGC(trc);
   self->mUAWidgetScopeMap.traceWeak(trc);
+  XrayLookupsChanged();
 
   BrowsingContext::SweepWindowProxies(trc);
 }

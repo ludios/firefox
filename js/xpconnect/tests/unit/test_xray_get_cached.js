@@ -3,10 +3,15 @@
 
 "use strict";
 
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
+
 // Tests that the GetProp.XrayCCW* CacheIR stubs, which cache getters, methods
 // and missing properties of DOM xrays, notice every change that the interpreter
 // notices. The interpreter also reads the property once before the change, since
-// that caches methods and attributes on the xray's holder.
+// that caches methods and attributes on the xray's holder. Reading the property
+// of objects of many classes instead tests the cache of the xrays' handler.
 
 const WARMUP = 10000;
 // With more reads, a stub that never matches is thrown away.
@@ -20,6 +25,7 @@ function readWith({
   script = "",
   change,
   reads,
+  mixed = false,
 }) {
   const browser = Services.appShell.createWindowlessBrowser(false);
   const principal =
@@ -44,9 +50,16 @@ function readWith({
       window,
     };
     function read(x) { return ${expr}; }
+    var others = [];
+    if (${mixed}) {
+      others = ["a", "p", "ul", "li", "img", "input", "br", "table", "tr"].map(
+        name => document.createElement(name)
+      );
+    }
     function warm(x) {
       for (let i = 0; i < ${reads}; i++) {
         read(x);
+        others.forEach(read);
       }
     }
   `,
@@ -54,6 +67,11 @@ function readWith({
   );
   Cu.evalInSandbox(setup, sandbox);
   sandbox.warm(sandbox.targets[target]);
+  if (mixed) {
+    // Only tenured functions are cached.
+    Cu.getJSTestingFunctions().minorgc();
+    sandbox.warm(sandbox.targets[target]);
+  }
   Cu.evalInSandbox(script, sandbox);
   const other = change?.(sandbox, window);
   // Unlike String(), "" + doesn't resolve a property of the sandbox's global.
@@ -339,11 +357,69 @@ for (const { name, before, expected, reads = WARMUP, ...options } of CASES) {
     const cold = readWith({ ...options, reads: 1 });
     before?.();
     const warm = readWith({ ...options, reads });
+    before?.();
+    const mixed = readWith({ ...options, reads: 100, mixed: true });
     Services.prefs.clearUserPref("dom.pointer-lock.enabled");
     Services.prefs.clearUserPref("dom.headingoffset.enabled");
     if (expected !== undefined) {
       Assert.equal(cold, expected, `${name}: the interpreter's result`);
     }
     Assert.equal(warm, cold, `${name}: the cached result`);
+    Assert.equal(mixed, cold, `${name}: the result with many classes`);
   });
 }
+
+add_task(function test_realms_in_the_system_compartment() {
+  const { body } = createContentWindow("http://example.com/").document;
+  const sandbox = Cu.Sandbox(
+    Services.scriptSecurityManager.getSystemPrincipal()
+  );
+  const typeInSandbox = Cu.evalInSandbox("x => typeof x.toSource", sandbox);
+  const { Reflect } = Cu.getGlobalForObject(TestUtils);
+  Assert.equal(typeInSandbox(body), "undefined", "sandboxes have no toSource");
+  Assert.equal(
+    typeof Reflect.get(body, "toSource"),
+    "function",
+    "system modules have toSource"
+  );
+});
+
+add_task(async function test_destroyed_window() {
+  const window = createContentWindow("http://example.com/");
+  const sandbox = Cu.Sandbox(["http://example.com/"], {
+    sandboxPrototype: window,
+    sameZoneAs: window,
+    wantXrays: true,
+    isWebExtensionContentScript: true,
+  });
+  window.wrappedJSObject.eval(`
+    frame = document.createElement("iframe");
+    document.body.append(frame);
+    div = frame.contentDocument.createElement("div");
+  `);
+  const getDiv = () => Cu.unwaiveXrays(window.wrappedJSObject.div);
+  const read = Cu.evalInSandbox(
+    "x => `${x.foo} ${x.constructor.name}`",
+    sandbox
+  );
+  Cu.evalInSandbox(
+    "x => { Object.getPrototypeOf(x).foo = 1; }",
+    sandbox
+  )(getDiv());
+  Assert.equal(read(getDiv()), "1 HTMLDivElement", "with the frame");
+  // Only tenured objects are cached.
+  Cu.forceGC();
+  read(getDiv());
+
+  // This nukes the sandbox's wrappers for objects of the frame. The div gets a
+  // new xray, whose prototype's xray has no expandos.
+  const { innerWindowId } = window.frames[0].windowGlobalChild;
+  const nuked = TestUtils.topicObserved(
+    "inner-window-nuked",
+    subject =>
+      subject.QueryInterface(Ci.nsISupportsPRUint64).data == innerWindowId
+  );
+  window.wrappedJSObject.eval("frame.remove()");
+  await nuked;
+  Assert.equal(read(getDiv()), "undefined HTMLDivElement", "without the frame");
+});

@@ -13,6 +13,7 @@
 #define js_friend_XrayJitInfo_h
 
 #include <stddef.h>  // size_t
+#include <stdint.h>  // uint64_t
 
 #include "jstypes.h"  // JS_PUBLIC_API
 
@@ -64,6 +65,10 @@ struct XrayJitInfo {
 
   // Reserved slot used by xray expandos to store a custom prototype.
   size_t expandoProtoSlot;
+
+  // Incremented when lookups through xrays can have other results than before,
+  // for example when a wrapper is nuked. Only used on the main thread.
+  uint64_t lookupGeneration = 1;
 };
 
 extern JS_PUBLIC_API void SetXrayJitInfo(XrayJitInfo* info);

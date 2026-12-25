@@ -6,7 +6,9 @@
 #include "NamespaceImports.h"
 
 #include "gc/GC.h"
+#include "jit/CacheIRGenerator.h"     // js::jit::GetXrayJitInfo
 #include "js/friend/ErrorMessages.h"  // js::GetErrorMessage, JSMSG_*
+#include "js/friend/XrayJitInfo.h"    // JS::XrayJitInfo
 #include "js/Proxy.h"
 #include "proxy/DeadObjectProxy.h"
 #include "vm/Compartment.h"
@@ -429,6 +431,12 @@ void js::NukeRemovedCrossCompartmentWrapper(JSContext* cx, JSObject* wrapper) {
   // difficult.
 
   wrapper->as<ProxyObject>().nuke();
+
+  // XPConnect's cache of lookups can have found |wrapper| or its expandos.
+  JS::XrayJitInfo* info = jit::GetXrayJitInfo();
+  if (info && cx->runtime()->isMainRuntime()) {
+    info->lookupGeneration++;
+  }
 
   MOZ_ASSERT(IsDeadProxyObject(wrapper));
 }

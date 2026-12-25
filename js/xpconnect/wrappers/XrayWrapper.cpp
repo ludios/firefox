@@ -11,6 +11,7 @@
 #include "mozilla/dom/WindowProxyHolder.h"
 #include "mozilla/dom/XrayExpandoClass.h"
 #include "mozilla/FloatingPoint.h"
+#include "mozilla/HashFunctions.h"
 
 #include "AccessCheck.h"
 #include "jsapi.h"
@@ -1282,6 +1283,35 @@ const JSClassOps XrayExpandoObjectClassOps = {
     .finalize = ExpandoObjectFinalize,
 };
 
+// A cache of property lookups on the xrays of DOM objects which end at a
+// prototype's xray or find nothing. GetDOMXrayProperty uses it only where the
+// result depends on nothing but the parts of the key: the object's class and
+// realm, the property, and the realm that looks at it, since `toSource` only
+// exists in some.
+struct DOMXrayLookup {
+  uint64_t mGeneration;
+  const JSClass* mClass;
+  JS::Realm* mTargetRealm;
+  JS::Realm* mRealm;
+  uintptr_t mIdBits;
+  // A getter, the property's value, or undefined if there is no property. Not
+  // traced, so each GC that frees or moves tenured things has to call
+  // XrayLookupsChanged() before scripts run again.
+  uint64_t mValueBits;
+  bool mIsGetter;
+};
+static DOMXrayLookup sDOMXrayLookups[512];
+
+void XrayLookupsChanged() { ++gXrayJitInfo.lookupGeneration; }
+
+// Tells the cache that an expando property of an xray to |target| is about to
+// change. Expandos of instances are checked on every use of the cache.
+static void WillChangeXray(JSObject* target) {
+  if (!GetDOMClass(target)) {
+    XrayLookupsChanged();
+  }
+}
+
 bool XrayTraits::expandoObjectMatchesConsumer(JSContext* cx,
                                               HandleObject expandoObject,
                                               nsIPrincipal* consumerOrigin) {
@@ -2006,6 +2036,8 @@ bool XrayWrapper<Base, Traits>::defineProperty(JSContext* cx,
     return false;
   }
 
+  WillChangeXray(target);
+
   // We're placing an expando. The expando objects live in the target
   // compartment, so we need to enter it.
   JSAutoRealm ar(cx, target);
@@ -2062,6 +2094,7 @@ bool XrayWrapper<Base, Traits>::delete_(JSContext* cx, HandleObject wrapper,
       return false;
     }
     if (hasProp) {
+      WillChangeXray(target);
       return JS_DeletePropertyById(cx, expando, wrappedId, result);
     }
   }
@@ -2095,10 +2128,90 @@ static bool XrayCanGainProperty(JSContext* cx, HandleObject wrapper,
   return xray != holder;
 }
 
+// Does what BaseProxyHandler::get does, with a cache. Sets |*done| to false if
+// the cache doesn't apply to |wrapper|.
+static bool GetDOMXrayProperty(JSContext* cx, HandleObject wrapper,
+                               HandleValue receiver, HandleId id,
+                               MutableHandleValue vp, bool* done) {
+  MOZ_ASSERT(NS_IsMainThread());
+  *done = false;
+
+  const bool hasExclusiveExpandos = CompartmentHasExclusiveExpandos(wrapper);
+  if (hasExclusiveExpandos && GetCachedXrayExpando(wrapper)) {
+    return true;
+  }
+  RootedObject target(cx, DOMXrayTraits::getTargetObject(wrapper));
+  if (!GetDOMClass(target) || JS_IsGlobalObject(target) ||
+      RealmPrivate::Get(target)->hasXrayPrototypeOverride ||
+      (!hasExclusiveExpandos &&
+       DOMXrayTraits::singleton.getExpandoChain(target))) {
+    return true;
+  }
+
+  *done = true;
+  const JSClass* clasp = JS::GetClass(target);
+  JS::Realm* targetRealm = js::GetNonCCWObjectRealm(target);
+  JS::Realm* realm = JS::GetCurrentRealmOrNull(cx);
+  MOZ_ASSERT(js::IsObjectInContextCompartment(wrapper, cx));
+  const uint64_t generation = gXrayJitInfo.lookupGeneration;
+  DOMXrayLookup& lookup =
+      sDOMXrayLookups[HashGeneric(clasp, targetRealm, realm, id.asRawBits()) %
+                      std::size(sDOMXrayLookups)];
+
+  RootedValue value(cx);
+  bool isGetter;
+  if (lookup.mGeneration == generation && lookup.mClass == clasp &&
+      lookup.mTargetRealm == targetRealm && lookup.mRealm == realm &&
+      lookup.mIdBits == id.asRawBits()) {
+    value = Value::fromRawBits(lookup.mValueBits);
+    JS::ExposeValueToActiveJS(value);
+    isGetter = lookup.mIsGetter;
+  } else {
+    Rooted<Maybe<PropertyDescriptor>> desc(cx);
+    RootedObject holder(cx);
+    if (!JS_GetPropertyDescriptorById(cx, wrapper, id, &desc, &holder)) {
+      return false;
+    }
+    isGetter = desc.isSome() && desc->isAccessorDescriptor() && desc->getter();
+    if (isGetter) {
+      value.setObject(*desc->getter());
+    } else if (desc.isSome() && desc->isDataDescriptor()) {
+      value = desc->value();
+    }
+
+    bool canCache =
+        holder != wrapper && !XrayCanGainProperty(cx, wrapper, id, holder);
+    if (canCache && generation == gXrayJitInfo.lookupGeneration &&
+        (value.isObject() ? JS::ObjectIsTenured(&value.toObject())
+                          : !value.isGCThing())) {
+      lookup = {generation,        clasp,   targetRealm, realm, id.asRawBits(),
+                value.asRawBits(), isGetter};
+    }
+  }
+
+  if (isGetter) {
+    return JS::Call(cx, receiver, value, HandleValueArray::empty(), vp);
+  }
+  vp.set(value);
+  return true;
+}
+
 template <typename Base, typename Traits>
 bool XrayWrapper<Base, Traits>::get(JSContext* cx, HandleObject wrapper,
                                     HandleValue receiver, HandleId id,
                                     MutableHandleValue vp) const {
+  if constexpr (std::is_same_v<Traits, DOMXrayTraits>) {
+    if (this == &singleton && !id.isInt()) {
+      bool done;
+      if (!GetDOMXrayProperty(cx, wrapper, receiver, id, vp, &done)) {
+        return false;
+      }
+      if (done) {
+        return true;
+      }
+    }
+  }
+
   // Skip our Base if it isn't already ProxyHandler.
   return js::BaseProxyHandler::get(cx, wrapper, receiver, id, vp);
 }

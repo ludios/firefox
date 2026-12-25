@@ -448,6 +448,10 @@ class XrayWrapper : public Base {
                        unsigned flags, JS::MutableHandleIdVector props) const;
 };
 
+// Has to be called when what an xray without expandos shows can have changed,
+// and in each GC that frees or moves tenured things.
+void XrayLookupsChanged();
+
 #define PermissiveXrayDOM \
   xpc::XrayWrapper<js::CrossCompartmentWrapper, xpc::DOMXrayTraits>
 #define PermissiveXrayJS \

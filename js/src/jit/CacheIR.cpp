@@ -1644,6 +1644,12 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
     return AttachDecision::NoAction;
   }
 
+  // Too many classes of objects for a stub per class. The xray's handler has a
+  // cache of its own, so a generic proxy stub is better than no stub.
+  if (mode_ == ICState::Mode::Megamorphic && !isSuper()) {
+    return AttachDecision::NoAction;
+  }
+
   RootedObject target(cx_, UncheckedUnwrap(obj));
 
   // Interface objects have different static properties, but the same class.
