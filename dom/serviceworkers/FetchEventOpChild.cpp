@@ -519,6 +519,15 @@ nsresult FetchEventOpChild::StartSynthesizedResponse(
   auto castLoadInfo = static_cast<mozilla::net::LoadInfo*>(loadInfo.get());
   castLoadInfo->SynthesizeServiceWorkerTainting(response->GetTainting());
 
+  // A page with "COEP: credentialless" may only get an opaque response without
+  // CORP header if the service worker requested it without credentials.
+  if (nsCOMPtr<nsIHttpChannelInternal> httpChannel =
+          do_QueryInterface(underlyingChannel)) {
+    httpChannel->SetCorsIncludeCredentials(
+        response->Type() == ResponseType::Opaque &&
+        response->GetCredentialsMode() == RequestCredentials::Include);
+  }
+
   // A document made from this response has no address of its own, but is as
   // public as the page that registered the service worker.
   if (mArgs.common().isNonSubresourceRequest()) {

@@ -313,6 +313,7 @@ nsresult InterceptedHttpChannel::RedirectForResponseURL(
 
   rv = SetupReplacementChannel(aResponseURI, newChannel, true, flags);
   NS_ENSURE_SUCCESS(rv, rv);
+  newChannel->StoreCorsIncludeCredentials(LoadCorsIncludeCredentials());
 
   mRedirectChannel = newChannel;
 

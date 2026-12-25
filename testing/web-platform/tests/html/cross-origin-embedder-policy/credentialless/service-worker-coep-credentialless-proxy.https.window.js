@@ -51,7 +51,7 @@ promise_test(async test => {
 
     await clients.claim();
 
-    send("${this_token_1}", serviceWorker.state);
+    send("${this_token_1}", registration.active.state);
   `)
   assert_equals(await receive(this_token_1), "activated");
 
