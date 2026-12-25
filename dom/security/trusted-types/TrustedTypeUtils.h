@@ -69,6 +69,15 @@ void ReportSinkTypeMismatchViolations(nsIContentSecurityPolicy* aCSP,
 
 bool CanSkipTrustedTypesEnforcement(const nsINode& aNode);
 
+// For HTML sinks that return a stream, so that there is no string yet. The
+// default policy can't make such a call compliant: its createHTML is only for
+// strings, and its createParserOptions isn't supported.
+//
+// If trusted types are required, reports a violation and, unless the policy is
+// report-only, makes aError fail.
+void CheckHTMLStreamSink(const nsAString& aSink, const nsINode& aNode,
+                         nsIPrincipal* aPrincipalOrNull, ErrorResult& aError);
+
 // https://w3c.github.io/trusted-types/dist/spec/#get-trusted-type-compliant-string-algorithm
 //
 // May only run script if aInput is not a trusted type and if the trusted types

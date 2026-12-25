@@ -391,7 +391,8 @@ class ShadowRoot final : public DocumentFragment, public DocumentOrShadowRoot {
                          nsIPrincipal* aSubjectPrincipal, ErrorResult& aError);
 
   already_AddRefed<WritableStream> StreamAppendHTMLUnsafe(
-      const SetHTMLUnsafeOptions& aOptions, ErrorResult& aError);
+      const SetHTMLUnsafeOptions& aOptions, nsIPrincipal* aSubjectPrincipal,
+      ErrorResult& aError);
 
   // @param aInnerHTML will always be of type `NullIsEmptyString`.
   void GetInnerHTML(OwningTrustedHTMLOrNullIsEmptyString& aInnerHTML);

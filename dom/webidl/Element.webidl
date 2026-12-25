@@ -460,7 +460,7 @@ partial interface Element {
   [CEReactions, NeedsSubjectPrincipal=NonSystem, Throws, Pref="dom.template-for.enabled"]
   undefined prependHTMLUnsafe((TrustedHTML or DOMString) html, optional SetHTMLUnsafeOptions options = {});
   // https://html.spec.whatwg.org/#dom-element-streamappendhtmlunsafe
-  [NewObject, Throws, Pref="dom.template-for.enabled"]
+  [NewObject, NeedsSubjectPrincipal=NonSystem, Throws, Pref="dom.template-for.enabled"]
   WritableStream streamAppendHTMLUnsafe(optional SetHTMLUnsafeOptions options = {});
 };
 

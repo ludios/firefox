@@ -6952,7 +6952,13 @@ void Element::PrependHTMLUnsafe(const TrustedHTMLOrString& aHTML,
 
 /* https://html.spec.whatwg.org/#dom-element-streamappendhtmlunsafe */
 already_AddRefed<WritableStream> Element::StreamAppendHTMLUnsafe(
-    const SetHTMLUnsafeOptions& aOptions, ErrorResult& aError) {
+    const SetHTMLUnsafeOptions& aOptions, nsIPrincipal* aSubjectPrincipal,
+    ErrorResult& aError) {
+  TrustedTypeUtils::CheckHTMLStreamSink(u"Element streamAppendHTMLUnsafe"_ns,
+                                        *this, aSubjectPrincipal, aError);
+  if (aError.Failed()) {
+    return nullptr;
+  }
   RefPtr<FragmentOrElement> target = TargetForHTMLInsertion(this);
   if (target->IsHTMLElement(nsGkAtoms::html)) {
     aError.ThrowHierarchyRequestError(

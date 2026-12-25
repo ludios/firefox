@@ -2099,7 +2099,8 @@ class Element : public FragmentOrElement {
                          nsIPrincipal* aSubjectPrincipal, ErrorResult& aError);
 
   already_AddRefed<WritableStream> StreamAppendHTMLUnsafe(
-      const SetHTMLUnsafeOptions& aOptions, ErrorResult& aError);
+      const SetHTMLUnsafeOptions& aOptions, nsIPrincipal* aSubjectPrincipal,
+      ErrorResult& aError);
 
   void GetHTML(const GetHTMLOptions& aOptions, nsAString& aResult);
 

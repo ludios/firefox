@@ -542,6 +542,29 @@ bool CanSkipTrustedTypesEnforcement(const nsINode& aNode) {
       &dummyState, IgnoreErrors());
 }
 
+void CheckHTMLStreamSink(const nsAString& aSink, const nsINode& aNode,
+                         nsIPrincipal* aPrincipalOrNull, ErrorResult& aError) {
+  nsIGlobalObject* globalObject = nullptr;
+  nsPIDOMWindowInner* piDOMWindowInner = nullptr;
+  RequireTrustedTypesForDirectiveState requireTrustedTypesForDirectiveState;
+  if (!PrepareExecutionOfTrustedTypesDefaultPolicy(
+          aNode, aPrincipalOrNull, globalObject, piDOMWindowInner,
+          &requireTrustedTypesForDirectiveState, aError)) {
+    return;
+  }
+
+  auto location = JSCallingLocation::Get();
+  RefPtr<nsIContentSecurityPolicy> csp =
+      PolicyContainer::GetCSP(piDOMWindowInner->GetPolicyContainer());
+  ReportSinkTypeMismatchViolations(
+      csp, nullptr /* aCSPEventListener */, location.FileName(), location.mLine,
+      location.mColumn, aSink, kTrustedTypesOnlySinkGroup, EmptyString());
+  if (requireTrustedTypesForDirectiveState !=
+      RequireTrustedTypesForDirectiveState::REPORT_ONLY) {
+    aError.ThrowTypeError("Sink type mismatch violation blocked by CSP"_ns);
+  }
+}
+
 template <typename ExpectedType, typename TrustedTypeOrString,
           typename NodeOrGlobalObject>
 MOZ_CAN_RUN_SCRIPT inline const nsAString* GetTrustedTypesCompliantString(

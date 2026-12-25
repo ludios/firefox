@@ -1026,8 +1026,14 @@ void ShadowRoot::PrependHTMLUnsafe(const TrustedHTMLOrString& aHTML,
 
 /* https://html.spec.whatwg.org/#dom-shadowroot-streamappendhtmlunsafe */
 already_AddRefed<WritableStream> ShadowRoot::StreamAppendHTMLUnsafe(
-    const SetHTMLUnsafeOptions& aOptions, ErrorResult& aError) {
+    const SetHTMLUnsafeOptions& aOptions, nsIPrincipal* aSubjectPrincipal,
+    ErrorResult& aError) {
   RefPtr<Element> host = GetHost();
+  TrustedTypeUtils::CheckHTMLStreamSink(u"ShadowRoot streamAppendHTMLUnsafe"_ns,
+                                        *host, aSubjectPrincipal, aError);
+  if (aError.Failed()) {
+    return nullptr;
+  }
   return nsContentUtils::StreamAppendHTMLUnsafe(this, host, aOptions, aError);
 }
 
