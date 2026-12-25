@@ -379,6 +379,10 @@ TabEngine.prototype = {
 Object.setPrototypeOf(TabEngine.prototype, BridgedEngine.prototype);
 
 export const TabProvider = {
+  // The favicons found for tabs that weren't used since, as looking up those of
+  // thousands of tabs is slow.
+  _knownIcons: new WeakMap(),
+
   // Get ordered non-private windows - can be overridden in tests
   // Windows are ordered from most recently used to least recently used
   getOrderedNonPrivateWindows() {
@@ -482,11 +486,22 @@ export const TabProvider = {
       runningByteLength +=
         encoder.encode(thisTab.title + thisTab.lastUsed + url).byteLength + 100;
 
+      let known = this._knownIcons.get(tab);
+      if (known?.url == url && known.lastUsed == thisTab.lastUsed) {
+        thisTab.icon = known.icon;
+        continue;
+      }
+
       // Use the favicon service for the icon url - we can wait for the promises at the end.
       let iconPromise = lazy.PlacesUtils.favicons
         .getFaviconForPage(lazy.PlacesUtils.toURI(url))
         .then(favicon => {
           thisTab.icon = favicon.uri.spec;
+          this._knownIcons.set(tab, {
+            url,
+            lastUsed: thisTab.lastUsed,
+            icon: thisTab.icon,
+          });
         })
         .catch(() => {
           log.trace(
