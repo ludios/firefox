@@ -893,6 +893,35 @@ TEST_F(MFCDMStorageTest, StoreWithoutTheGrantFailsTheNodeIdForAnLpacCDM) {
   ForgetThisSite(u"m.example"_ns);
 }
 
+TEST_F(MFCDMStorageTest, TheTargetOfAStoreThatIsALinkGetsNoGrant) {
+  if (!ipc::IsUtilitySandboxEnabled(ipc::SandboxingKind::MF_MEDIA_ENGINE_CDM)) {
+    GTEST_SKIP() << "The CDM process sandbox is disabled";
+  }
+  Preferences::SetBool(kLpacPref, true);
+  nsCString nodeId =
+      GetNodeId(u"https://w.example"_ns, u"https://w.example"_ns);
+
+  // Replace the store by a junction.
+  nsCOMPtr<nsIFile> store = StorageDir(nodeId);
+  nsCOMPtr<nsIFile> storageDir;
+  ASSERT_NS_SUCCEEDED(store->GetParent(getter_AddRefs(storageDir)));
+  nsCOMPtr<nsIFile> keep = LinkToOutsideFile(storageDir);
+  ASSERT_NS_SUCCEEDED(store->Remove(true));
+  nsCOMPtr<nsIFile> link = CloneWithLeaf(storageDir, "link"_ns);
+  ASSERT_NS_SUCCEEDED(link->MoveTo(nullptr, NS_ConvertUTF8toUTF16(nodeId)));
+
+  nsCOMPtr<nsIFile> target;
+  ASSERT_NS_SUCCEEDED(keep->GetParent(getter_AddRefs(target)));
+  nsCString again;
+  EXPECT_NS_FAILED(
+      TryGetNodeId(u"https://w.example"_ns, u"https://w.example"_ns, again));
+  EXPECT_FALSE(HasMFCDMGrant(target));
+
+  Preferences::ClearUser(kLpacPref);
+  ForgetThisSite(u"w.example"_ns);
+  ExpectJunctionTargetKept(keep);
+}
+
 TEST_F(MFCDMStorageTest, NoGrantIsNeededForACDMOutsideAnLpac) {
   Preferences::SetBool(kLpacPref, false);
   nsCString nodeId =

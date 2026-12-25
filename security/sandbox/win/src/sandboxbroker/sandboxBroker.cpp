@@ -869,11 +869,13 @@ static void HexEncode(const Span<const uint8_t>& aBytes, nsACString& aEncoded) {
   }
 }
 
+enum class IfLink { Follow, Fail };
+
 // Grants aAccess on aDir and everything created under it to processes that
 // hold the named capability. Returns false if that could not be done.
 static bool EnsureCapabilityAccessOnDir(const wchar_t* aCapability,
                                         ACCESS_MASK aAccess,
-                                        const nsString& aDir) {
+                                        const nsString& aDir, IfLink aIfLink) {
   if (!sBrokerService) {
     return false;
   }
@@ -886,10 +888,14 @@ static bool EnsureCapabilityAccessOnDir(const wchar_t* aCapability,
     return false;
   }
 
-  HANDLE hDir = ::CreateFileW(
-      aDir.get(), WRITE_DAC | READ_CONTROL,
-      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-      OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+  DWORD flags = FILE_FLAG_BACKUP_SEMANTICS;
+  if (aIfLink == IfLink::Fail) {
+    flags |= FILE_FLAG_OPEN_REPARSE_POINT;
+  }
+  HANDLE hDir =
+      ::CreateFileW(aDir.get(), WRITE_DAC | READ_CONTROL,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                    nullptr, OPEN_EXISTING, flags, nullptr);
   if (hDir == INVALID_HANDLE_VALUE) {
     LOG_W("Unable to get directory handle for %s",
           NS_ConvertUTF16toUTF8(aDir).get());
@@ -897,6 +903,18 @@ static bool EnsureCapabilityAccessOnDir(const wchar_t* aCapability,
   }
 
   UniquePtr<HANDLE, CloseHandleDeleter> autoHandleCloser(hDir);
+  if (aIfLink == IfLink::Fail) {
+    FILE_ATTRIBUTE_TAG_INFO info;
+    if (!::GetFileInformationByHandleEx(hDir, FileAttributeTagInfo, &info,
+                                        sizeof(info)) ||
+        ((info.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) &&
+         IsReparseTagNameSurrogate(info.ReparseTag))) {
+      LOG_E("%s is a link or can't be checked",
+            NS_ConvertUTF16toUTF8(aDir).get());
+      return false;
+    }
+  }
+
   PACL pBinDirAcl = nullptr;
   PSECURITY_DESCRIPTOR pSD = nullptr;
   DWORD result =
@@ -969,14 +987,15 @@ void SandboxBroker::EnsureLpacPermsissionsOnDir(const nsString& aDir) {
     return;
   }
   (void)EnsureCapabilityAccessOnDir(kLpacFirefoxInstallFiles,
-                                    GENERIC_READ | GENERIC_EXECUTE, aDir);
+                                    GENERIC_READ | GENERIC_EXECUTE, aDir,
+                                    IfLink::Follow);
 }
 
 /* static */
 bool SandboxBroker::EnsureMFCDMDataPermissionsOnDir(const nsString& aDir) {
   return EnsureCapabilityAccessOnDir(
       kLpacMediaFoundationCdmData,
-      FILE_GENERIC_READ | FILE_GENERIC_WRITE | DELETE, aDir);
+      FILE_GENERIC_READ | FILE_GENERIC_WRITE | DELETE, aDir, IfLink::Fail);
 }
 
 // The part of the AppContainer package names that is unique to this
