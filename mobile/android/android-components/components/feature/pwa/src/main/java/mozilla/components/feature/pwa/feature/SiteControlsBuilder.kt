@@ -12,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.drawable.Icon
+import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.core.content.getSystemService
 import mozilla.components.browser.state.state.CustomTabSessionState
@@ -53,7 +54,14 @@ interface SiteControlsBuilder {
             when (intent.action) {
                 ACTION_COPY -> {
                     context.getSystemService<ClipboardManager>()?.let { clipboardManager ->
-                        clipboardManager.setPrimaryClip(ClipData.newPlainText(tab.content.url, tab.content.url))
+                        val clip = ClipData.newPlainText(tab.content.url, tab.content.url)
+                        if (tab.content.private) {
+                            clip.description.extras =
+                                PersistableBundle().apply {
+                                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                                }
+                        }
+                        clipboardManager.setPrimaryClip(clip)
                         Toast.makeText(
                                 context,
                                 context.getString(R.string.mozac_feature_pwa_copy_success),

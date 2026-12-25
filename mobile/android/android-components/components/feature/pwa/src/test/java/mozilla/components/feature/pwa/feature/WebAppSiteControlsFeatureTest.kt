@@ -4,6 +4,9 @@
 
 package mozilla.components.feature.pwa.feature
 
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
@@ -20,6 +23,7 @@ import mozilla.components.support.test.any
 import mozilla.components.support.test.mock
 import mozilla.components.support.test.robolectric.testContext
 import mozilla.components.support.test.whenever
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.doNothing
@@ -85,6 +89,34 @@ class WebAppSiteControlsFeatureTest {
         feature.onReceive(testContext, Intent("mozilla.components.feature.pwa.REFRESH"))
 
         verify(reloadUrlUseCase).invoke("session-id")
+    }
+
+    @Test
+    fun `copy action marks the clip as sensitive only in a private tab`() {
+        val clipboardManager = testContext.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val url = "https://www.mozilla.org"
+
+        listOf(true, false).forEach { isPrivate ->
+            val store =
+                BrowserStore(
+                    BrowserState(customTabs = listOf(createCustomTab(url, id = "session-id", private = isPrivate)))
+                )
+            val feature =
+                WebAppSiteControlsFeature(
+                    testContext,
+                    store,
+                    "session-id",
+                    controlsBuilder = SiteControlsBuilder.Default(),
+                    notificationsDelegate = mock(),
+                )
+
+            feature.onReceive(testContext, Intent("mozilla.components.feature.pwa.COPY"))
+
+            val clip = clipboardManager.primaryClip!!
+            val isSensitive = clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+            assertEquals(url, clip.getItemAt(0).text)
+            assertEquals(isPrivate, isSensitive)
+        }
     }
 
     @Test

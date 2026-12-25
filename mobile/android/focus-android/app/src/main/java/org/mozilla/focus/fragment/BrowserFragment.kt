@@ -12,6 +12,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -1135,7 +1136,14 @@ class BrowserFragment : BaseFragment(), UserInteractionHandler, AccessibilityMan
         return if (tab.isCustomTab()) {
             val clipBoard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val uri = tab.content.url.toUri()
-            clipBoard.setPrimaryClip(ClipData.newRawUri("Uri", uri))
+            val clip = ClipData.newRawUri("Uri", uri)
+            if (tab.content.private) {
+                clip.description.extras =
+                    PersistableBundle().apply {
+                        putBoolean("android.content.extra.IS_SENSITIVE", true)
+                    }
+            }
+            clipBoard.setPrimaryClip(clip)
             Toast.makeText(context, getString(R.string.custom_tab_copy_url_action), Toast.LENGTH_SHORT).show()
             true
         } else {
