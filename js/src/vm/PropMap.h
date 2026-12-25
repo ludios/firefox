@@ -438,7 +438,7 @@ class PropMap : public gc::TenuredCellWithFlags {
     IsDictionaryFlag = 1 << 5,
 
     // Set if this map can have a table. Never set for compact maps. Always set
-    // for dictionary maps.
+    // for dictionary maps. See also LinkedPropMap::shouldHaveTable.
     CanHaveTableFlag = 1 << 6,
 
     // If set, this SharedPropMap has a SharedChildrenSet. Else it either has no
@@ -826,6 +826,13 @@ class LinkedPropMap final : public PropMap {
 
   bool hasTable() const { return data_.table != nullptr; }
 
+  // A linear search through at most two maps is faster than creating a table.
+  // Shared maps this small can't have a table. Dictionary maps this small only
+  // have one if they had more properties before.
+  bool shouldHaveTable() const {
+    return hasTable() || (hasPrevious() && previous()->hasPrevious());
+  }
+
   PropMapTable* maybeTable(JS::AutoCheckCannotGC& nogc) const {
     return data_.table;
   }
@@ -1039,12 +1046,13 @@ class DictionaryPropMap final : public PropMap {
                           uint32_t* mapLength, HandleId id, PropertyFlags flags,
                           uint32_t slot, ObjectFlags* objectFlags);
 
-  // Remove the property referenced by the table pointer. Returns the new
-  // map/mapLength. The caller is responsible for generating a new dictionary
-  // shape.
+  // Remove the property at propMap/propIndex. If the map has a table, ptr must
+  // be the property's entry in it. Returns the new map/mapLength. The caller is
+  // responsible for generating a new dictionary shape.
   static void removeProperty(JSContext* cx,
                              MutableHandle<DictionaryPropMap*> map,
-                             uint32_t* mapLength, PropMapTable* table,
+                             uint32_t* mapLength, DictionaryPropMap* propMap,
+                             uint32_t propIndex, PropMapTable* table,
                              PropMapTable::Ptr& ptr);
 
   // Turn all sparse elements into dense elements. The caller is responsible

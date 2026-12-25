@@ -123,7 +123,7 @@ MOZ_ALWAYS_INLINE PropMap* PropMap::lookupPure(uint32_t mapLength,
 // static
 MOZ_ALWAYS_INLINE PropMap* PropMap::lookup(JSContext* cx, uint32_t mapLength,
                                            PropertyKey key, uint32_t* index) {
-  if (canHaveTable()) {
+  if (canHaveTable() && asLinked()->shouldHaveTable()) {
     JS::AutoCheckCannotGC nogc;
     if (PropMapTable* table = asLinked()->ensureTable(cx, nogc);
         MOZ_LIKELY(table)) {
@@ -169,7 +169,7 @@ inline bool PropMap::lookupForRemove(JSContext* cx, PropMap* map,
                                      PropMap** propMap, uint32_t* propIndex,
                                      PropMapTable** table,
                                      PropMapTable::Ptr* ptr) {
-  if (map->isDictionary()) {
+  if (map->isDictionary() && map->asLinked()->shouldHaveTable()) {
     *table = map->asLinked()->ensureTable(cx, keep);
     if (!*table) {
       return false;
