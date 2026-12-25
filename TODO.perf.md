@@ -16,22 +16,26 @@ The user wants this file committed (2026-12-25) and said the websites listed so 
 
 **The user's limit on load (2026-12-25 03:38): don't build or start anything big while the load average is above 60 or more than 90 GB of RAM is in use.** The user had to kill our compilers by hand twice, at loads above 500. Everything heavy goes through these:
 
-- `~/tmp/ffperf/gate` waits for both limits and lets one job pass every 10 seconds; `env.bash` and `bench/lib.mjs` use it. `env.bash` allows one `mach build` and two other `mach` runs at a time, first come, first served. It adds `-j12`, because `mach build` takes the number of jobs only from `-j` or the mozconfig and else starts one per CPU.
+- `~/tmp/ffperf/gate` waits for both limits and lets one job pass every 10 seconds; `env.bash` and `bench/lib.mjs` use it. `env.bash` allows one `mach build` and two other `mach` runs (six on aclank) at a time, first come, first served. It adds `-j12`, because `mach build` takes the number of jobs only from `-j` or the mozconfig and else starts one per CPU.
 - All jobs run in the systemd user slice `ffperf.slice` with `MemoryMax=36G`. Don't set `MemoryHigh`: it slows the compilers down in the kernel instead of stopping one, and each blocked one counts for the load average. The limits are set with `--runtime`, so set them again after a reboot.
 - `~/tmp/ffperf/watchdog` (user unit `ffperf-watchdog`, log `watchdog.log`) kills everything in the slice above a load of 300, as the user asked on 2026-12-25; a subagent watches it.
 - After a restart of the session, look for leftover processes with `ffperf` in their command lines and stop them.
 
 ## Setup (all outside Syncthing)
 
-- Whole-browser benchmarks run on `aclank` (idle, CPUs 0-7,16-23 have 96 MB of L3 there too): `~/tmp/ffperf/send-bin NAME` copies a build, `ssh aclank 'cd tmp/ffperf/bench && flock ../bench.lock node ab.mjs pages 5 base=../bin/base/firefox new=../bin/NAME/firefox'`.
+- **`aclank` also builds and tests** (since 05:50; much less load on the user's machine): `~/tmp/ffperf/rbuild NAME [BASE]` copies a working copy's source there and builds it (`FRESH=1` starts again from BASE's objdir; it gives changed files the current time, because with their own times objects of BASE that were younger than a change stayed, and b6 crashed), `~/tmp/ffperf/rtests NAME STREAM...` runs streams of `results/t/tests.sh` there (logs there in `~/tmp/ffperf/results/t/NAME-STREAM.log`). Its fonts differ, so reftests run on xclank. `toolkit/content/tests/chrome/test_autocomplete_with_composition_on_input.html` is flaky there, and `browser_appmenu.js` crashes in the PNG encoder at fractional scales, both without our changes too. Each stream has its own X server (`xt`) and a throwaway overlay of the copy. `wk main` (the build of batches 1 and 2) exists there too, to compare failures. `results/t/cmp.sh` and `xcmp.sh NAME COPY TEST...` compare single tests between builds.
+- ESLint, Prettier and tsc: `~/tmp/ffperf/eslint/node_modules`, linked into `~/tmp/ffperf-land` (`node_modules/.bin/eslint FILES`).
+- Whole-browser benchmarks run on `aclank` (CPUs 0-7,16-23, `bench.lock`; they have 96 MB of L3 there too; the other half is noisy because of builds and tests): `~/tmp/ffperf/send-bin NAME` copies a build, `ssh aclank 'cd tmp/ffperf/bench && flock ../bench.lock node ab.mjs pages 5 base=../bin/base/firefox new=../bin/NAME/firefox'`.
 
-- `~/tmp/ffperf-src`: `git clone --shared` of this repo, branch `perf`, objdir `obj-perf`. Edit and build there; commit onto `prime` here with the patch recipe from AGENTS.md.
-- `~/tmp/ffperf-dev`: second clone, **the one with all the work**, one local commit per logical change; build it with `MOZCONFIG=/home/at/tmp/ffperf/mozconfig-dev` set. Logs: `~/tmp/ffperf/build-dev2.log`. `ffperf-src` is now only the baseline's objdir.
-- Subagents (the user said on 2026-12-25 that more Opus 5.6 subagents are fine where they get things done faster and no less accurately): brief in `~/tmp/ffperf/AGENT-BRIEF.md`; each has a reflinked copy of `ffperf-dev` in `~/tmp/ffperf-wk/NAME`, and `~/tmp/ffperf/wk NAME CMD` mounts it at `~/tmp/ffperf-dev` so that the objdir works. They commit there; review their commits, cherry-pick into `ffperf-dev`, then move them to `prime`. Started 2026-12-25 02:33: `stylo` (cascade data rebuilds, custom properties, querySelectorAll), `gccc` (GC marking, cycle collector), `xray` (Xrays, proxies, bindings), `parent` (session store, clones, SQLite, Sync), `alloc` (mozjemalloc, locks, Windows flags), `gfx` (WebRender, text), `layout` (reflow, unlanded upstream patches), `ext` (WebExtension APIs and browser chrome with thousands of tabs).
+- `~/tmp/ffperf-src`: the baseline (`prime` before this work) with its objdir `obj-perf`. Don't edit it.
+- `~/tmp/ffperf-dev`: the build of batches 1 and 2. All other working copies are reflinked copies of it (`cp -a --reflink=always`, 20 seconds) in `~/tmp/ffperf-wk/NAME`, and `~/tmp/ffperf/wk NAME CMD` mounts one at `~/tmp/ffperf-dev`, so that its objdir works.
+- Build: `~/tmp/ffperf/wk NAME taskset -c 8-15,24-31 bash ~/tmp/ffperf/env.bash ./mach build > LOG 2>&1`. Tests: the same with `NONET=1` in front (own network, so that test servers don't fight over ports) and `./mach mochitest --headless ...`; `~/tmp/ffperf/results/t/b3-tests.sh` is an example.
+- `~/tmp/ffperf-land`, branch `land`: `prime` plus the finished commits with their final messages. `~/tmp/ffperf/land.sh` commits `prime..land` here one by one, with the patch recipe from AGENTS.md.
+- Subagents (the user said on 2026-12-25 that more Opus 5.6 subagents are fine where they get things done faster and no less accurately): brief in `~/tmp/ffperf/AGENT-BRIEF.md`; each has its own working copy and commits there; review their commits, collect them in a batch, build, test and measure that, then land. Started 2026-12-25 02:33: `stylo` (cascade data rebuilds, custom properties, querySelectorAll), `gccc` (GC marking, cycle collector), `xray` (Xrays, proxies, bindings), `parent` (session store, clones, SQLite, Sync), `alloc` (mozjemalloc, locks, Windows flags), `gfx` (WebRender, text), `layout` (reflow, unlanded upstream patches), `ext` (WebExtension APIs and browser chrome with thousands of tabs).
 - Benchmarks hold `flock ~/tmp/ffperf/bench.lock` and run on CPUs 0-7,16-23; builds and tests run on 8-15,24-31.
 - Profiling: `node bench/prof.mjs OUT.data BIN load PAGE` (see its first line), then `bench/incl.sh OUT.data "Isolated Web Co" N REGEX`. Only the baseline has frame pointers.
-- `~/tmp/ffperf/env.bash CMD`: runs CMD with nixpkgs' Firefox toolchain (clang 23.1.6, rustc 1.99.1) and `~/tmp/ffperf/mozconfig` (opt, no LTO/PGO, `-g1`, `--enable-profiling`, tests on, haswell).
-- Build: `cd ~/tmp/ffperf-src && bash ../ffperf/env.bash ./mach build > ../ffperf/build.log 2>&1`
+- `~/tmp/ffperf/env.bash CMD`: runs CMD with nixpkgs' Firefox toolchain (clang 23.1.6, rustc 1.99.1), through the gate. The mozconfigs are opt, no LTO/PGO, `-g1`, tests on, haswell; only the baseline's has `--enable-profiling`.
+- `~/tmp/ffperf/win/check -s NAME FILE...` compiles C++ files of a working copy for Windows with clang-cl (needs the 2 GB of Microsoft's headers that are in `win/vs`; the user knows and may want them deleted).
 - xclank is itself a 9950X3D. Pin benchmarks to one CCD: CPUs 0-7,16-23 or 8-15,24-31 (check which has the 96 MB with `/sys/devices/system/cpu/cpu0/cache/index3/size`).
 - Benchmark harness: `~/tmp/ffperf/bench/ab.mjs` (usage in its first line; `suites.mjs` has the suites, `lib.mjs` the BiDi driver and the profile with uBO, Dark Reader and userContent.css). Saved pages: `~/tmp/ffperf/pages/`.
 - Outside ideas: prompt `~/tmp/ffperf/ideas.prompt`, answers `astra.md` and `neon.json` (`jq -r .response`) there.
@@ -67,45 +71,45 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 - WebRender: `FrameBuilder::build` 508 / 16036, `SceneBuilder::build_all` 1854 / 6562, `DlStores::apply` 3296
 - kernel without symbols: ntoskrnl 0x411D24 13703, 0x3F7D6A 6930, `ExpInterlockedPopEntrySList` 5419, 0x2BBDAF 4466, 0x411EA6 4388
 
-## Status (2026-12-25 04:45)
+## Status (2026-12-25 06:45)
 
-Done: baseline build, ideas from Astra and Neon, Bugzilla research, profiles of real pages, batches 1 and 2 (built, tested, measured). Subagent `gfx` is finished; `xray`, `alloc`, `parent` and `layout` work and report commits, which I review and collect; `stylo`, `gccc` and `ext` are paused since the restart at 04:58, to keep the load down.
+**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits, reviewed) and b10716f20cb6..2ad1241ef682 (batches 3 and 4, 29 commits, review started 06:38).
 
-- **Landing**: `~/tmp/ffperf-land` (branch `land`) has the finished commits with their final messages on top of `prime`; `~/tmp/ffperf/land.sh` commits them here one by one. They wait for the comparison of the font reftests with the baseline. Then `review-commits c5ebe668a3f3..<last>` for everything.
-- Not on `land` yet: the Xray commits (`git log --grep -i xray` in `ffperf-dev`; squash the fixups, bug 2075624, D329223), waiting for jit-test and jstests.
-- **Batch 3**: `~/tmp/ffperf-wk/b3` (branch `b3`): `ffperf-dev` plus the four tab switch commits (`layout`) and the six commits of `alloc` (huge reallocations in place, no native message after each event, fewer message hooks, occlusion tracker, no memory telemetry). Four of those contain Windows code that was never compiled; `alloc` tries a cross-compile check (`~/tmp/ffperf/win/check`).
-- **The extension** that wrote one huge IndexedDB value about once a second is fixed and committed in its own checkout.
-- In progress: `parent` session store (only stringify what changed), `ext` tab strip caches and extension APIs, `gccc` garbage and cycle collector, `stylo` rebuilds, `layout` IndexedDB clone, JSON.stringify, flex and grid, `alloc` per-thread malloc cache.
+- Batch 1: no Nightly diagnostics, profiling options or hang monitor (the user decided on 2026-12-25: like Release, without PHC); allocator settings of Release; SSE4.2 CRC-32C; dirty page modifier; pending input checks on Windows; Sync's favicon lookups, payload trimming and upload rate.
+- Batch 2: WebRender display list stores, ::before/::after, curly quotes, first font, cssText, selector lists, getPropertyPriority, mutation observers, TransformWhiteSpaces.
+- Batches 3 and 4: tab switches and moves with thousands of tabs, `tabs.query`, lazy browsers with a shared prototype, huge reallocations in place, no native message after each event, fewer message hooks, occlusion tracker, no memory telemetry, refresh driver (bug 2107148), flex (bugs 2081928, 2081933), JSON.stringify (bug 2101118), no math errno on Windows.
 
-The user decided on 2026-12-25 that this Nightly should have the diagnostics of Release, without PHC.
+**Batch 6** (`~/tmp/ffperf-wk/b6`, built and tested on aclank; it contains what was batch 5). Finished commits are on branch `land` of `~/tmp/ffperf-land`: IndexedDB serializing once, grid row pass (bug 2108810), scrolling metrics, `stylo`'s first three (rule changes in new sheets, custom property comparisons, Bloom filter in the element), conduits. Not finished: session store (`parent` works on the review findings; 240-280 -> 12 ms of main thread per save), incremental cascade data (`stylo`: the first version was wrong for @scope with source order 0), `gccc`'s three (review findings).
 
-### Measured so far
+**Batch 7**: Xrays (`~/tmp/ffperf-wk/xray`, tag `xray-final`, debug tests with GC zeal running), structured clones (`ext`, branch `clone` of `~/tmp/ffperf-wk/ext-js`), indexed gets on DOM proxies (`stylo`), and two commits of `alloc` (`~/tmp/ffperf-wk/alloc`, 5dc9db21461b and 98acc9c13066: GetTickCount64 for page reuses, arena mutexes biased towards their thread; in review).
 
-Loading with uBlock Origin and Dark Reader, CPU time on aclank, 7 rounds: Wikipedia -19%, a GitHub file -36%, GitHub's home page -21%, ChatGPT -11%, HN -5% (batch 1 alone: -9%, -19%, -3%); Claude, old Reddit and The Verge no clear change. StyleBench -4.3%. Xrays: global name 440 -> 3-6 ns, method call 223 -> 26 ns. CRC-32C 0.6 -> 12.7 GB/s. Tab switch with 7000 tabs 23.2 -> 2.4 ms.
+**In progress**: `alloc` Glean's dispatcher without uploads and the disk cache's eviction, `start` startup and memory with 7,000 tabs, `gccc` forgetSkippable, `ext` clicking, opening and closing tabs.
+
+The extension that wrote one huge IndexedDB value about once a second is fixed in its own checkout.
+
+Tests that fail or should be skipped on purpose since batch 1: `browser_test_feature_jstracing*` (no execution tracer), telemetry's `test_UserInteraction_annotations.js` (no hang monitor), PHC and DMD tests. With and without this work: `browser_memory_distribution_telemetry.js`, word-break-break-all-004.html, nine bidi reftests (fonts), and on headless machines without audio `browser_TabUnloader.js`, `browser_ext_tabs_audio.js`, `test_findbar.xhtml` (hangs), `browser_ext_windows_size.js`.
+
+### Measured so far (batches 1 and 2 against the baseline, on aclank, no PGO)
+
+**Speedometer 3: -15.2% +-0.9%** (82.0 -> 69.5 ms), no subtest slower. StyleBench -4.3%. Loading with uBlock Origin and Dark Reader, CPU time: Wikipedia -19%, a GitHub file -36%, GitHub's home page -21%, ChatGPT -11%, HN -5% (batch 1 alone: -9%, -19%, -3%); Claude, old Reddit and The Verge no clear change. CRC-32C 0.6 -> 12.7 GB/s.
+
+Batch 3 against batch 2: Speedometer 3 -0.3% (noise); loading Wikipedia -19% +-10, ChatGPT -14% +-10, others no clear change.
+
+Tab switch with 7000 tabs 23.2 -> 2.4 ms; moving 50 tabs with an extension 170 -> 38 ms.
+
+Not landed yet: Xrays: global name 440 -> 3-6 ns, method call 223 -> 26 ns; filling a new `<style>` with 20 `insertRule()` on GitHub 5.4 -> 0.35 ms, removing a sheet 4.6 -> 0.5 ms.
 
 ## Candidates
 
-### Batch 1: things the user's build pays for because the milestone is `a1` (NIGHTLY_BUILD), which release Firefox doesn't have
-
-Read in the code on 2026-12-25, not measured yet:
-
-- `memory/build/Globals.h` `OPT_POISON_DEFAULT ALL`: every free() memsets the whole allocation (release: first 256 bytes, `SOME`).
-- `build/moz.configure/memory.configure` `replace_malloc_default`: every malloc/free goes through an indirect table.
-- `js/moz.configure` `enable_profiling` -> MOZ_PROFILING -> frame pointers in C++ and Rust, `-Oy-` on Windows; also needed by DMD (`toolkit/moz.configure` `dmd_default`).
-- TRAP: `xpcom/base/nsDebug.h` turns on `MOZ_THREAD_SAFETY_OWNERSHIP_CHECKS_SUPPORTED` (a thread check in every AddRef/Release) for NIGHTLY_BUILD && !MOZ_PROFILING, so turning off profiling alone could make things slower.
-- `moz.configure` `MOZ_DIAGNOSTIC_ASSERT_ENABLED`, `js/src/util/DiagnosticAssertions.h` `JS_CRASH_DIAGNOSTICS`, `js/src/gc/BufferAllocator.cpp` `PoisonAlloc` (whole buffer instead of 256 bytes).
-- `tools/profiler/public/ProfilerLabels.h` `SHOULD_CREATE_ALL_NONSENSITIVE_LABEL_FRAMES` and the background hang monitor (MOZ_ENABLE_BACKGROUND_HANG_MONITOR).
-- `PHC.cpp`: 16 MB PHC area; `--enable-phc` is on by default and useless without a crash reporter (the user's mozconfig disables it).
-- `CycleCollectedJSRuntime.cpp` `CHECK_SINGLE_ZONE_JS_HOLDERS`, `GECKO_TRACE_ENABLE`, execution tracing, Rust `gecko_nightly` feature (webrender display list check).
-- Not on: `JS_GC_ZEAL` (debug only), extra nursery poisoning (pref off).
+Numbers with a check mark have landed or are in a batch.
 
 ### From Astra (numbers as in astra.md), to verify and measure
 
-1 `PropertyDeclarationBlock::to_css` builds the full longhand set of `all` for each serialization; 2 invalid first font (userContent.css `local("-")`) defeats `gfxFontGroup::ComputeRanges`' fast path (own profile of Wikipedia: `GetFirstValidFont` = 0.9% of all CPU, about a tenth of reflow); 3 querySelectorAll with a list of `[attr]` selectors (Dark Reader, uBO); 4 `LeaveMutationHandling` AutoTArray moved into nsTArray; 5 `TransformWhiteSpaces` checks Unicode context at every space; 6 `InsertRuleFontFace` extracts descriptors before the reuse check; 7 insertRule into an uncommitted sheet makes everything FullyInvalid; 8 `style[i]` + getPropertyValue is quadratic; 9 mutation receivers get all callbacks; 10 `rule.cssRules` of a leaf rule allocates; 13 `PlaceTopBottomCenterFrames` always traverses; 14 MaxAscent + MaxDescent; 16 empty font cleanup runnable; 17 getPropertyPriority without important declarations; 20 canvas color hashing.
+1-5 ✓; 6 `InsertRuleFontFace` extracts descriptors before the reuse check; 7 insertRule into an uncommitted sheet makes everything FullyInvalid; 8 `style[i]` + getPropertyValue is quadratic; 9 mutation receivers get all callbacks; 10 `rule.cssRules` of a leaf rule allocates; 13 `PlaceTopBottomCenterFrames` always traverses; 14 MaxAscent + MaxDescent; 16 empty font cleanup runnable; 17 ✓; 20 canvas color hashing.
 
 ### From Neon, not in Astra's list (to verify)
 
-1 clang-cl lacks `-fno-math-errno`, LTO backend gets `-mcpu=x86-64` on Windows, Rust opt-level 2; 2 CFG / stack cookies (security trade-off: ask); 6 `privacy.timezone_override` (the fork's own) disables JIT inlining of Date getters; 7 Spectre mitigations still on in the extension and parent processes (security: ask); 8 `ContentChild.cpp` purges jemalloc's dirty pages in foreground processes; 10 no shared CascadeDataCache for user-origin sheets (userContent.css, uBO); 11 `local()` faces bypass UserFontCache; 12 use counter `LOCK OR` per parsed declaration, Glean locks in `gfxFontCache::Lookup`; 13 webRequest / content script batch; 16 `mozglue/misc/SSE.h` doesn't presume AVX2 under clang-cl; 18 HasCharacter takes an RWLock per character for web fonts; 20 `gfxHarfBuzzShaper` language lookup per call; 22 rayon ScopeFifo for 1-node restyles.
+1 clang-cl lacks `-fno-math-errno`, LTO backend gets `-mcpu=x86-64` on Windows, Rust opt-level 2; 2 CFG / stack cookies (security trade-off: ask); 6 `privacy.timezone_override` (the fork's own) disables JIT inlining of Date getters; 7 Spectre mitigations still on in the extension and parent processes (security: ask); 8 ✓; 10 no shared CascadeDataCache for user-origin sheets (userContent.css, uBO); 11 `local()` faces bypass UserFontCache; 12 use counter `LOCK OR` per parsed declaration, Glean locks in `gfxFontCache::Lookup`; 13 webRequest / content script batch; 16 `mozglue/misc/SSE.h` doesn't presume AVX2 under clang-cl; 18 HasCharacter takes an RWLock per character for web fonts; 20 `gfxHarfBuzzShaper` language lookup per call; 22 rayon ScopeFifo for 1-node restyles.
 
 ### Measured: live Amazon search page (logged out, uBO + Dark Reader, baseline build; `~/tmp/ffperf/prof/amazon-search.data`), share of the page's main thread
 
@@ -116,24 +120,24 @@ Read in the code on 2026-12-25, not measured yet:
 
 ### From Bugzilla (subagent read the causes in the checkout; numbers are from the bugs)
 
-1 bug 2108810: grid regression of 2026-12-18, extra measuring reflow (`nsGridContainerFrame::ComputeIntrinsicISize`), Buzzfeed first paint 190 -> 303 ms; `d/2108810-fix.diff` applies, or pref `layout.css.grid-intrinsic-sizing.measure-bsize`=false. 2 bug 2067590: `ContentChild::RecvNotifyProcessPriorityChanged` undoes `moz_set_max_dirty_page_modifier(4)` (= Neon 8), about 5% on Windows style tests; D322240 applies. 3 bug 2086182 (Windows): `PuppetWidget::HasPendingInputEvent` for every parser token; set `content.sink.pending_event_mode` to 0. 4 bug 2107007: `ScopeRootCache` inline in each matching context (18% on a :has() test). 5 bug 2108892: `drop_deferred_style_data` drops 20,000 styles in one idle task. 6 bug 2107203: ::before/::after cascades without `content`, D353949. 7 bug 2038966: `ModifyDeclaration` copies the block before knowing that anything changed. 8 bug 2101118: JSON.stringify reserve, D348657. 9 bug 2093751: `[Priority=mediumhigh]` on 4 PNecko messages. 10 bug 2013749: check for :has() before `prev_sibling_element()`. 11 bug 2095510: curly quotes go to ICU4X; D344605, D344606. 12 bug 2045455: early return in `process_sibling_invalidations`. 13 bug 2100794: D348201. 14 bug 2102950: URL classifier, 5-6% on navigation, backed out upstream. 16 transitions: bugs 2100255, 2079371. 17 bug 2105662: D352304 custom property enumeration. 18 bug 2094898: D344126. 20 bugs 2081928, 2081933. Dropped ones are listed in the subagent's report only.
+1 bug 2108810: grid regression of 2026-12-18, extra measuring reflow (`nsGridContainerFrame::ComputeIntrinsicISize`), Buzzfeed first paint 190 -> 303 ms; `layout` works on it. 2, 3, 6, 8, 11, 20 ✓. 4 bug 2107007: `ScopeRootCache` inline in each matching context (18% on a :has() test). 5 bug 2108892: `drop_deferred_style_data` drops 20,000 styles in one idle task. 7 bug 2038966: `ModifyDeclaration` copies the block before knowing that anything changed. 9 bug 2093751: `[Priority=mediumhigh]` on 4 PNecko messages. 10 bug 2013749: check for :has() before `prev_sibling_element()`. 12 bug 2045455: early return in `process_sibling_invalidations`. 13 bug 2100794: D348201. 14 bug 2102950: URL classifier, 5-6% on navigation, backed out upstream. 16 transitions: bugs 2100255, 2079371. 17 bug 2105662: D352304 custom property enumeration. 18 bug 2094898: D344126. Dropped ones are listed in the subagent's report only.
 
 Build idea for the user: bug 2105717 added context-sensitive PGO (`--enable-cs-profile-generate`, `build/moz.configure/lto-pgo.configure`); upstream saw 11% on two Windows style tests. Needs a second instrumented build and training run.
 
 ### Own
 
-- `ComputeCrc32c` 1% of all CPU while loading Wikipedia (IndexedDB values, snappy framing): software table where SSE4.2 has an instruction. `NS_IsMainThread` and `malloc_init` are calls, not inlined.
+`NS_IsMainThread` and `malloc_init` are calls, not inlined.
 
-Measured on live chatgpt.com (baseline build): 64% of the page's main thread, about 4.9 s, is in Dark Reader's MutationObserver callbacks, mostly uncached Xray lookups and `cssText`. Dropped because they are <= 0.2% on real pages: FontFaceSet work, line breaking, mutation receiver filtering.
-
+Measured on live chatgpt.com (baseline build): 64% of the page's main thread, about 4.9 s, is in Dark Reader's MutationObserver callbacks, mostly uncached Xray lookups and `cssText`.
 
 Profile queries: `bench/pq.py FILE.data --self N --incl N --grep RE --callers RE --callees RE --under RE`.
 
 ## Rejected or already fine
 
-- FontFaceSet work, line breaking, mutation receiver filtering: at most 0.2% on real pages.
+- FontFaceSet work, line breaking (except for curly quotes), mutation receiver filtering: at most 0.2% on real pages.
+- From the reviews of the landed commits: Sync may show an outdated favicon for a background tab until it is used again; WebRender captures of older builds can't be replayed; comments and docs that say "Nightly" for the diagnostics are left alone, to avoid conflicts with upstream.
 - WebRender: a clip tree with fewer hash tables (correct, but 300 changed lines for less than 0.1% of CPU; `~/tmp/ffperf/shelved/`). The GPU process' busy wait in `WaitForFrameGPUQuery` (2.9 s in the capture) needs a fence on Windows; skipped. Display lists are rebuilt completely while scrolling by upstream's design.
-- A biased mutex for the main thread's arena: no gain in the second round of the microbenchmark.
+- A thread cache in mozjemalloc: hardly faster than the biased mutex (batch 7), needs an atomic operation per free to stay as strong against double frees, holds memory. Mozilla works on one (bug 1980064).
 
 ## Notes
 
