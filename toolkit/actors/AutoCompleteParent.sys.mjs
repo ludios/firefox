@@ -26,12 +26,30 @@ function isAllowedImageURL(url) {
   );
 }
 
-function sanitizeResultImages(result) {
+// The style of an entry that stands for a row which the parent process keeps.
+const PARENT_ROW_STYLE = "parentRow";
+
+// Messages that use the user's saved data, so the child process can't choose
+// their row by itself.
+const SAVED_DATA_MESSAGE_PREFIXES = ["FormAutofill:", "SmartFormFill:"];
+
+function usesSavedData(result) {
+  try {
+    const { fillMessageName } = JSON.parse(result.comment);
+    return SAVED_DATA_MESSAGE_PREFIXES.some(p => fillMessageName.startsWith(p));
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeResult(result) {
+  const { value, label, style } = result;
   let sanitized = {
-    ...result,
+    value,
+    label,
+    style,
     image: isAllowedImageURL(result.image) ? result.image : "",
   };
-  delete sanitized.comment;
 
   let comment = null;
   try {
@@ -316,6 +334,30 @@ export class AutoCompleteParent extends JSWindowActorParent {
   #closingForEmptyResults = false;
 
   /**
+   * The rows that providers built in the parent process for the last two
+   * searches, by the id that the child process got instead.
+   *
+   * @type {Map<string, object>}
+   */
+  #parentRows = new Map();
+
+  #searchCount = 0;
+
+  /**
+   * Whether the user pressed a key that moves the selection since the popup
+   * opened.
+   */
+  #userMovedSelection = false;
+
+  /**
+   * The comments of the rows that the user could mean with the last click on a
+   * row, or with the last Enter or Tab after moving the selection.
+   *
+   * @type {string[]}
+   */
+  #userChoice = [];
+
+  /**
    * The entry whose provider was last asked for a preview, so that the
    * provider can be told to drop it once the preview moves elsewhere.
    *
@@ -354,6 +396,11 @@ export class AutoCompleteParent extends JSWindowActorParent {
   }
 
   handleEvent(evt) {
+    if (evt.type == "keydown") {
+      this.#onKeyDown(evt);
+      return;
+    }
+
     // The dropdown is anchored in screen coordinates, so it closes when the
     // window moves or resizes. Resize events of content windows bubble up to
     // the chrome window and are ignored.
@@ -377,24 +424,11 @@ export class AutoCompleteParent extends JSWindowActorParent {
       }
 
       case "popuphidden": {
-        let selectedIndex = this.openedPopup.selectedIndex;
-        let selectedRowComment =
-          selectedIndex != -1
-            ? AutoCompleteResultView.getCommentAt(selectedIndex)
-            : "";
-        let selectedRowStyle =
-          selectedIndex != -1
-            ? AutoCompleteResultView.getStyleAt(selectedIndex)
-            : "";
-
         // Normally preview is cleared after selecting/hovering on a different
         // entry. However, we also need to clear the preview when a pop is closed.
         this.clearAutoCompletePreview();
 
-        this.sendAsyncMessage("AutoComplete:PopupClosed", {
-          selectedRowComment,
-          selectedRowStyle,
-        });
+        this.sendAsyncMessage("AutoComplete:PopupClosed", {});
         AutoCompleteResultView.clearResults();
         // adjustHeight clears the height from the popup so that
         // we don't have a big shrink effect if we closed with a
@@ -422,6 +456,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
 
         const win = this.openedPopup.documentGlobal;
         win?.removeEventListener("resize", this);
+        win?.removeEventListener("keydown", this, true);
         win?.windowRoot.removeEventListener("MozUpdateWindowPos", this);
         this.openedPopup = null;
         currentActor = null;
@@ -463,6 +498,8 @@ export class AutoCompleteParent extends JSWindowActorParent {
     // Non-empty result styles
     let resultStyles = new Set(results.map(r => r.style).filter(r => !!r));
     currentActor = this;
+    this.#userMovedSelection = false;
+    this.#userChoice = [];
     this.openedPopup = browser.autoCompletePopup;
     // the layout varies according to different result type
     this.openedPopup.setAttribute("resultstyles", [...resultStyles].join(" "));
@@ -499,6 +536,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
     );
     const win = this.openedPopup.documentGlobal;
     win.addEventListener("resize", this);
+    win.addEventListener("keydown", this, true);
     win.windowRoot.addEventListener("MozUpdateWindowPos", this);
     this.openedPopup.invalidate();
     this.openedPopup.selectedIndex = selectedIndex;
@@ -719,7 +757,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
       // message to the child and then child send the "SelectEntry" message back
       // to the parent to indicate that an autocomplete entry is selected.
       case "AutoComplete:SelectEntry": {
-        if (this.openedPopup) {
+        if (this.openedPopup && this.#isUserChoice()) {
           this.selectAutoCompleteEntry();
         }
         break;
@@ -742,7 +780,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
           formOrigin,
           selectedIndex,
         } = message.data;
-        let results = message.data.results.map(sanitizeResultImages);
+        let results = this.#resolveResults(message.data.results);
         if (AppConstants.MOZ_GECKOVIEW) {
           lazy.GeckoViewAutocomplete.delegateSelection({
             browsingContext: this.browsingContext,
@@ -769,7 +807,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
       }
 
       case "AutoComplete:Invalidate": {
-        this.invalidate(message.data.results.map(sanitizeResultImages));
+        this.invalidate(this.#resolveResults(message.data.results));
         break;
       }
 
@@ -850,11 +888,97 @@ export class AutoCompleteParent extends JSWindowActorParent {
    */
   handleEnter(aIsPopupSelection) {
     if (this.openedPopup) {
+      const result =
+        AutoCompleteResultView.results[this.openedPopup.selectedIndex];
+      this.#userChoice = result ? [result.comment] : [];
       this.sendAsyncMessage("AutoComplete:HandleEnter", {
         selectedIndex: this.openedPopup.selectedIndex,
         isPopupSelection: aIsPopupSelection,
       });
     }
+  }
+
+  /**
+   * Keys go through the parent process on their way to the child, so a
+   * selection that the child reports without them isn't the user's.
+   *
+   * @param {KeyboardEvent} event
+   */
+  #onKeyDown(event) {
+    if (event.isReplyEventFromRemoteContent) {
+      return;
+    }
+
+    switch (event.key) {
+      case "ArrowUp":
+      case "ArrowDown":
+      case "ArrowLeft":
+      case "ArrowRight":
+      case "PageUp":
+      case "PageDown":
+        this.#userMovedSelection = true;
+        break;
+      case "Enter":
+      case "Tab":
+        if (this.#didUserSelectRow()) {
+          this.#userChoice = AutoCompleteResultView.results.map(
+            result => result.comment
+          );
+        }
+        break;
+    }
+  }
+
+  #didUserSelectRow() {
+    return (
+      this.#userMovedSelection ||
+      this.openedPopup.richlistbox.hasAttribute("pointerselected")
+    );
+  }
+
+  #isUserChoice() {
+    const choice = this.#userChoice;
+    this.#userChoice = [];
+
+    const result =
+      AutoCompleteResultView.results[this.openedPopup.selectedIndex];
+    return !usesSavedData(result) || choice.includes(result.comment);
+  }
+
+  /**
+   * Keeps the rows of a search here and names them for the child process.
+   *
+   * @param {object} entries
+   * @param {object[]} entries.rows
+   * @param {number} entries.rowCount How many rows the child is told of.
+   * @returns {string[]}
+   */
+  #keepRows({ rows, rowCount }) {
+    const search = ++this.#searchCount;
+    for (const id of this.#parentRows.keys()) {
+      if (parseInt(id) < search - 1) {
+        this.#parentRows.delete(id);
+      }
+    }
+    rows.forEach((row, i) =>
+      this.#parentRows.set(`${search}-${i}`, { ...row, builtInParent: true })
+    );
+    return Array.from({ length: rowCount }, (_, i) => `${search}-${i}`);
+  }
+
+  /**
+   * Turns the entries that the child process wants to show into the rows of the
+   * popup.
+   *
+   * @param {object[]} results
+   * @returns {object[]}
+   */
+  #resolveResults(results) {
+    return results.flatMap(result =>
+      result.style == PARENT_ROW_STYLE
+        ? (this.#parentRows.get(result.comment) ?? [])
+        : sanitizeResult(result)
+    );
   }
 
   // This defines the supported autocomplete providers and the prioity to show the autocomplete
@@ -896,6 +1020,9 @@ export class AutoCompleteParent extends JSWindowActorParent {
       );
 
       // We have not yet supported showing autocomplete entries from multiple providers,
+      if (entries?.rows) {
+        return [{ actorName, rowIds: this.#keepRows(entries) }];
+      }
       if (entries) {
         return [{ actorName, ...entries }];
       }
@@ -907,7 +1034,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
 
   // Hard-coded the mapping by using the message prefix to find the actor
   // to process a given message.
-  #getActorByMessagePrefix(message) {
+  #getActorByMessagePrefix(message, result) {
     const prefixToActor = [
       { prefix: "PasswordManager", actor: "LoginManager" },
       { prefix: "FormAutofill", actor: "FormAutofill" },
@@ -916,6 +1043,9 @@ export class AutoCompleteParent extends JSWindowActorParent {
     ];
 
     const name = prefixToActor.find(x => message.startsWith(x.prefix))?.actor;
+    if (name == "FormAutofill" && !result.builtInParent) {
+      return null;
+    }
     return this.browsingContext.currentWindowGlobal.getActor(name);
   }
 
@@ -934,12 +1064,12 @@ export class AutoCompleteParent extends JSWindowActorParent {
           continue;
         }
 
-        actors.add(this.#getActorByMessagePrefix(fillMessageName));
+        actors.add(this.#getActorByMessagePrefix(fillMessageName, result));
       } catch {}
     }
 
     for (const actor of actors) {
-      actor.onAutoCompletePopupOpened?.(elementId);
+      actor?.onAutoCompletePopupOpened?.(elementId);
     }
   }
 
@@ -955,12 +1085,12 @@ export class AutoCompleteParent extends JSWindowActorParent {
           continue;
         }
 
-        actors.add(this.#getActorByMessagePrefix(fillMessageName));
+        actors.add(this.#getActorByMessagePrefix(fillMessageName, result));
       } catch {}
     }
 
     for (const actor of actors) {
-      actor.onAutoCompletePopupUpdated?.();
+      actor?.onAutoCompletePopupUpdated?.();
     }
   }
 
@@ -982,7 +1112,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
   previewAutoCompleteEntry() {
     const selectedIndex = this.openedPopup?.selectedIndex;
     const result = AutoCompleteResultView.results[selectedIndex];
-    if (!result) {
+    if (!result || !this.#didUserSelectRow()) {
       return;
     }
 
@@ -990,7 +1120,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
       result.comment || "{}"
     );
     const actor = fillMessageName
-      ? this.#getActorByMessagePrefix(fillMessageName)
+      ? this.#getActorByMessagePrefix(fillMessageName, result)
       : null;
 
     // A provider only drops its preview when another of its own entries is
@@ -1081,7 +1211,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
       this.#pendingRemoval = pending;
     }
 
-    const actor = this.#getActorByMessagePrefix(fillMessageName);
+    const actor = this.#getActorByMessagePrefix(fillMessageName, result);
     const selected = actor?.onAutoCompleteEntrySelected?.(
       fillMessageName,
       fillMessageData,

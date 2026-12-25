@@ -1,4 +1,7 @@
 [DEFAULT]
+prefs = [
+  "test.events.async.enabled=true", # The parent process has to see the keys
+]
 support-files = [
   "../head.js",
   "../../fixtures/**",

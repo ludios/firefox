@@ -60,7 +60,12 @@ export class ProfileAutoCompleteResult {
     focusedFieldDetail,
     allFieldNames,
     matchingProfiles,
-    { resultCode = null, isSecure = true, isInputAutofilled = false }
+    {
+      resultCode = null,
+      isSecure = true,
+      isInputAutofilled = false,
+      toDisplayRecord = record => record,
+    }
   ) {
     // nsISupports
     this.QueryInterface = ChromeUtils.generateQI(["nsIAutoCompleteResult"]);
@@ -83,6 +88,8 @@ export class ProfileAutoCompleteResult {
     this._isSecure = isSecure;
     // The value to indicate whether the focused input has been autofilled or not.
     this._isInputAutofilled = isInputAutofilled;
+    // Gives the copy of a record that the labels are made from.
+    this._toDisplayRecord = toDisplayRecord;
     // All fillable field names in the form including the field name of the currently-focused input.
     this._allFieldNames = [
       ...this._matchingProfiles.reduce((fieldSet, curProfile) => {
@@ -445,7 +452,8 @@ export class AddressResult extends ProfileAutoCompleteResult {
 
     const labels = [];
     const seenFillValues = new Set();
-    for (const profile of profiles) {
+    for (const record of profiles) {
+      const profile = this._toDisplayRecord(record);
       let primary = profile[focusedFieldName];
       // Skip results without a primary label.
       if (!primary) {
@@ -488,7 +496,7 @@ export class AddressResult extends ProfileAutoCompleteResult {
         // eslint-disable-next-line mozilla/no-browser-refs-in-toolkit
         image: "chrome://browser/skin/fxa/avatar-empty.svg",
         type: "address",
-        profile,
+        profile: record,
         ...(lazy.removeRecordsEnabled && {
           secondaryAction: deleteSecondaryAction(
             ariaLabel,
@@ -606,7 +614,8 @@ export class CreditCardResult extends ProfileAutoCompleteResult {
             lazy.CreditCardRecord.hasSecurityCode(profile))
         );
       })
-      .map(profile => {
+      .map(record => {
+        const profile = this._toDisplayRecord(record);
         let primary = profile[focusedFieldName];
 
         if (focusedFieldName == "cc-number") {
@@ -669,7 +678,7 @@ export class CreditCardResult extends ProfileAutoCompleteResult {
           ariaLabel,
           image,
           type: "payment",
-          profile,
+          profile: record,
           ...(lazy.removeRecordsEnabled && {
             secondaryAction: deleteSecondaryAction(
               ariaLabel,

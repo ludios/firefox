@@ -29,6 +29,7 @@ prefs = [
   # snapshot mochitest restores prefs to after every test, and the restore would
   # hand the rest of this manifest back to the JSON store.
   "extensions.formautofill.addresses.storage.rust.active=true",
+  "test.events.async.enabled=true", # The parent process has to see the keys
 ]
 support-files = [
   "head_address.js",

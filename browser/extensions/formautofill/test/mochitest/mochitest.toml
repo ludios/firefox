@@ -4,7 +4,8 @@ prefs = [
   "extensions.formautofill.creditCards.enabled=true",
   "extensions.formautofill.addresses.supported=on",
   "extensions.formautofill.addresses.enabled=true",
-  "extensions.formautofill.skipProgrammaticCheckForTests=true"
+  "extensions.formautofill.skipProgrammaticCheckForTests=true",
+  "test.events.async.enabled=true", # The parent process has to see the keys
 ]
 run-if = [
   "os != 'android'", # browser/ is not built for Android (bug 1730213)

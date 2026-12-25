@@ -13,9 +13,6 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "moz-src:///toolkit/components/formautofill/shared/AutofillFormFactory.sys.mjs",
   AutofillTelemetry:
     "moz-src:///toolkit/components/formautofill/shared/AutofillTelemetry.sys.mjs",
-  adaptExternalAutocompleteItem: "resource://gre/modules/FillHelpers.sys.mjs",
-  ProfileAutoCompleteResult:
-    "resource://autofill/ProfileAutoCompleteResult.sys.mjs",
   InsecurePasswordUtils: "resource://gre/modules/InsecurePasswordUtils.sys.mjs",
   FieldDetail:
     "moz-src:///toolkit/components/formautofill/shared/FieldScanner.sys.mjs",
@@ -51,6 +48,58 @@ class FormFillFocusListener {
   }
 
   QueryInterface = ChromeUtils.generateQI(["nsIFormFillFocusListener"]);
+}
+
+/**
+ * Autocomplete results whose rows only the parent process knows.
+ */
+class ParentRowsResult {
+  QueryInterface = ChromeUtils.generateQI(["nsIAutoCompleteResult"]);
+
+  defaultIndex = 0;
+  errorDescription = "";
+
+  constructor(searchString, rowIds) {
+    this.searchString = searchString;
+    this.rowIds = rowIds;
+    this.searchResult = rowIds.length
+      ? Ci.nsIAutoCompleteResult.RESULT_SUCCESS
+      : Ci.nsIAutoCompleteResult.RESULT_NOMATCH;
+  }
+
+  get matchCount() {
+    return this.rowIds.length;
+  }
+
+  getValueAt() {
+    return "";
+  }
+
+  getLabelAt() {
+    return "";
+  }
+
+  getCommentAt(index) {
+    return this.rowIds[index];
+  }
+
+  getStyleAt() {
+    return "parentRow";
+  }
+
+  getImageAt() {
+    return "";
+  }
+
+  getFinalCompleteValueAt() {
+    return "";
+  }
+
+  isRemovableAt() {
+    return false;
+  }
+
+  removeValueAt() {}
 }
 
 let gFormFillFocusListener;
@@ -1174,9 +1223,8 @@ export class FormAutofillChild extends JSWindowActorChild {
    * @returns {object} the search options for the input
    */
   getAutoCompleteSearchOption(input) {
-    const fieldDetail = this._fieldDetailsManager
-      .getFormHandler(input)
-      ?.getFieldDetailByElement(input);
+    const handler = this._fieldDetailsManager.getFormHandler(input);
+    const fieldDetail = handler?.getFieldDetailByElement(input);
 
     const scenarioName = lazy.FormScenarios.detect({ input }).signUpForm
       ? "SignUpFormScenario"
@@ -1186,6 +1234,10 @@ export class FormAutofillChild extends JSWindowActorChild {
       elementId: fieldDetail?.elementId,
       inputType: input.type,
       scenarioName,
+      isSecure:
+        !!handler && lazy.InsecurePasswordUtils.isFormSecure(handler.form),
+      isInputAutofilled:
+        input.autofillState == lazy.FormAutofillUtils.FIELD_STATES.AUTO_FILLED,
     };
   }
 
@@ -1282,45 +1334,12 @@ export class FormAutofillChild extends JSWindowActorChild {
    * Convert the search result to autocomplete results
    *
    * @param {string} searchString - The string to search for
-   * @param {HTMLElement} input - The input or textarea element to search for autocomplete entries
-   * @param {Array<object>} records - autocomplete records
+   * @param {HTMLElement} _input - The input or textarea element to search for autocomplete entries
+   * @param {object} records - The ids of the rows that the parent has for the popup
    * @returns {AutocompleteResult}
    */
-  searchResultToAutoCompleteResult(searchString, input, records) {
-    if (!records) {
-      return null;
-    }
-
-    const handler = this._fieldDetailsManager.getFormHandler(input);
-    const fieldDetail = handler?.getFieldDetailByElement(input);
-    if (!fieldDetail) {
-      return null;
-    }
-
-    const adaptedRecords = handler.getAdaptedProfiles(records.records);
-    const isSecure = lazy.InsecurePasswordUtils.isFormSecure(handler.form);
-    const isInputAutofilled =
-      input.autofillState == lazy.FormAutofillUtils.FIELD_STATES.AUTO_FILLED;
-
-    const typeId = lazy.AutofillDataTypes.typeIdForFieldName(
-      fieldDetail.fieldName
-    );
-    const acResult = lazy.ProfileAutoCompleteResult.createResult(
-      typeId,
-      searchString,
-      fieldDetail,
-      records.allFieldNames,
-      adaptedRecords,
-      { isSecure, isInputAutofilled }
-    );
-
-    const externalEntries = records.externalEntries;
-
-    acResult.externalEntries.push(
-      ...externalEntries.map(lazy.adaptExternalAutocompleteItem)
-    );
-
-    return acResult;
+  searchResultToAutoCompleteResult(searchString, _input, records) {
+    return records ? new ParentRowsResult(searchString, records.rowIds) : null;
   }
 
   #getHandlerByElementId(elementId) {

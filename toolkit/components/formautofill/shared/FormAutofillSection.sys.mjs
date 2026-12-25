@@ -130,6 +130,17 @@ export class FormAutofillSection {
   }
 
   /**
+   * The record as the autocomplete popup shows it for this section. What is
+   * filled is decided in the child process, which has the elements.
+   *
+   * @param {object} record
+   * @returns {object}
+   */
+  toDisplayRecord(record) {
+    return record;
+  }
+
+  /**
    * Override this method if the profile is needed to be customized for filling
    * values.
    *
@@ -592,6 +603,43 @@ export class FormAutofillAddressSection extends FormAutofillSection {
       ).length >= lazy.FormAutofillUtils.AUTOFILL_FIELDS_THRESHOLD
     );
   }
+
+  toDisplayRecord(record) {
+    const { FormAutofillUtils } = lazy;
+    const display = { ...record };
+    const getField = name => this.fieldDetails.find(f => f.fieldName == name);
+
+    if (record["street-address"]) {
+      display["-moz-street-address-one-line"] =
+        FormAutofillUtils.toOneLineAddress(record["street-address"]);
+
+      // A line also holds the lines after it that have no field of their own.
+      let lines = [];
+      for (const name of ["address-line3", "address-line2", "address-line1"]) {
+        lines.unshift(record[name]);
+        if (getField(name)) {
+          display[name] = FormAutofillUtils.toOneLineAddress(lines);
+          lines = [];
+        }
+      }
+    }
+
+    const region = getField("address-level1");
+    if (region && region.localName != "select") {
+      display["address-level1"] =
+        FormAutofillUtils.getFullSubregionName(
+          record["address-level1"],
+          record.country
+        ) || record["address-level1"];
+    }
+
+    const tel = getField("tel");
+    if (tel && tel.reason != "autocomplete" && record["tel-national"]) {
+      display.tel = record["tel-national"];
+    }
+
+    return display;
+  }
 }
 
 export class FormAutofillCreditCardSection extends FormAutofillSection {
@@ -670,6 +718,17 @@ export class FormAutofillCreditCardSection extends FormAutofillSection {
       record["cc-number"] &&
       lazy.FormAutofillUtils.isCCNumber(record["cc-number"])
     );
+  }
+
+  toDisplayRecord(record) {
+    if (
+      !record["cc-exp"] ||
+      !this.fieldDetails.some(f => f.fieldName == "cc-exp")
+    ) {
+      return record;
+    }
+    const month = String(record["cc-exp-month"]).padStart(2, "0");
+    return { ...record, "cc-exp": `${month}/${record["cc-exp-year"]}` };
   }
 
   /**

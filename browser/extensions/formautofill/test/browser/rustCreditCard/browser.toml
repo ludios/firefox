@@ -15,6 +15,7 @@ prefs = [
   "extensions.formautofill.creditCards.enabled=true",
   "extensions.formautofill.skipProgrammaticCheckForTests=true",
   "extensions.formautofill.creditCards.storage.rust.enabled=true",
+  "test.events.async.enabled=true", # The parent process has to see the keys
 ]
 support-files = [
   # The shims listed below are not covered by the include, and mochitest loads

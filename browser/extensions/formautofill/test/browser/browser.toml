@@ -3,6 +3,7 @@ head = "head.js"
 
 prefs = [
   "extensions.formautofill.skipProgrammaticCheckForTests=true",
+  "test.events.async.enabled=true", # The parent process has to see the keys
 ]
 
 support-files = [

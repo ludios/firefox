@@ -1,7 +1,8 @@
 [DEFAULT]
 prefs = [
   "extensions.formautofill.creditCards.enabled=true",
-  "extensions.formautofill.skipProgrammaticCheckForTests=true"
+  "extensions.formautofill.skipProgrammaticCheckForTests=true",
+  "test.events.async.enabled=true", # The parent process has to see the keys
 ]
 support-files = [
   "../head.js",
@@ -117,6 +118,8 @@ skip-if = [
 ["browser_editCreditCardDialog_cvv.js"]
 
 ["browser_editCreditCardDialog_label.js"]
+
+["browser_forged_autocomplete_entry.js"]
 
 ["browser_insecure_form.js"]
 skip-if = [

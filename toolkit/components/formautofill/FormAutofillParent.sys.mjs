@@ -36,6 +36,7 @@ import { AutofillDataTypes } from "moz-src:///toolkit/components/formautofill/sh
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
+  adaptExternalAutocompleteItem: "resource://gre/modules/FillHelpers.sys.mjs",
   AddressComponent:
     "moz-src:///toolkit/components/formautofill/shared/AddressComponent.sys.mjs",
   CreditCardRecord:
@@ -54,6 +55,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
   MIGRATION_SAFE_POINT_TOPIC: "resource://autofill/FormAutofillStorage.sys.mjs",
   PassportRecord:
     "moz-src:///toolkit/components/formautofill/shared/PassportRecord.sys.mjs",
+  ProfileAutoCompleteResult:
+    "resource://autofill/ProfileAutoCompleteResult.sys.mjs",
   FirefoxRelay: "resource://gre/modules/FirefoxRelay.sys.mjs",
   LoginHelper: "resource://gre/modules/LoginHelper.sys.mjs",
 });
@@ -932,7 +935,6 @@ export class FormAutofillParent extends JSWindowActorParent {
       }
     }
 
-    const lcSearchString = searchString.toLowerCase();
     return records.filter(record => {
       const fieldValue = record[fieldName];
       if (!fieldValue) {
@@ -951,11 +953,23 @@ export class FormAutofillParent extends JSWindowActorParent {
         return false;
       }
 
-      return (
-        !lcSearchString ||
-        String(fieldValue).toLowerCase().startsWith(lcSearchString)
+      return FormAutofillParent.#matchesTypedText(
+        record,
+        fieldName,
+        searchString
       );
     });
+  }
+
+  static #matchesTypedText(record, fieldName, typedText) {
+    // We don't filter "cc-number" or "cc-csc".
+    return (
+      fieldName == "cc-number" ||
+      fieldName == "cc-csc" ||
+      String(record[fieldName])
+        .toLowerCase()
+        .startsWith(typedText.toLowerCase())
+    );
   }
 
   /*
@@ -1208,13 +1222,18 @@ export class FormAutofillParent extends JSWindowActorParent {
    *                 The records are looked up by the field name the section holds for this element.
    * @param {string} options.scenarioName
    *                 The scenario name used in the autocomplete operation to fetch external entries.
-   * @returns {Promise<object>} A promise that resolves to an object containing two properties: `records` and `externalEntries`.
-   *         `records` is an array of autofill records from the form's internal data, sorted by `timeLastUsed`.
-   *         `externalEntries` is an array of external autocomplete items fetched based on the scenario.
-   *         `allFieldNames` is an array containing all the matched field name found in this section.
+   * @param {boolean} options.isSecure
+   *                 Whether the form is secure.
+   * @param {boolean} options.isInputAutofilled
+   *                 Whether the element still holds the value it was autofilled with.
+   * @returns {Promise<object>} A promise that resolves to an object containing two properties: `rows` and `rowCount`.
+   *         `rows` is an array of popup rows, which hold the records and thus stay in the parent process.
+   *         `rowCount` is the number of rows to tell the child process of. It doesn't depend on the
+   *         search string, otherwise the child process could find out what the records contain.
    */
   async searchAutoCompleteEntries(searchString, options) {
-    const { elementId, inputType, scenarioName } = options;
+    const { elementId, inputType, scenarioName, isSecure, isInputAutofilled } =
+      options;
 
     const section = this.getSectionByElementId(elementId);
     if (!section.isValidSection() || !section.isEnabled()) {
@@ -1241,10 +1260,8 @@ export class FormAutofillParent extends JSWindowActorParent {
       }) ?? [];
 
     // Retrieve information for the autocomplete entry
-    const recordsPromise = this.getRecords({
-      searchString,
-      fieldName: fieldDetail.fieldName,
-    });
+    const { fieldName } = fieldDetail;
+    const recordsPromise = this.getRecords({ searchString: "", fieldName });
 
     const [records, relayEntries, smartFormFillEntries] = await Promise.all([
       recordsPromise,
@@ -1254,9 +1271,49 @@ export class FormAutofillParent extends JSWindowActorParent {
     const externalEntries = [...relayEntries, ...smartFormFillEntries];
 
     // Sort addresses by timeLastUsed for showing the lastest used address at top.
-    records.sort((a, b) => b.timeLastUsed - a.timeLastUsed);
+    const matchingRecords = records
+      .filter(r =>
+        FormAutofillParent.#matchesTypedText(r, fieldName, searchString)
+      )
+      .sort((a, b) => b.timeLastUsed - a.timeLastUsed);
 
-    return { records, externalEntries, allFieldNames: section.allFieldNames };
+    const result = lazy.ProfileAutoCompleteResult.createResult(
+      AutofillDataTypes.typeIdForFieldName(fieldName),
+      searchString,
+      fieldDetail,
+      section.allFieldNames,
+      matchingRecords,
+      {
+        isSecure,
+        isInputAutofilled,
+        toDisplayRecord: record => section.toDisplayRecord(record),
+      }
+    );
+    result.externalEntries.push(
+      ...externalEntries.map(lazy.adaptExternalAutocompleteItem)
+    );
+
+    const rows = [];
+    if (result.searchResult == Ci.nsIAutoCompleteResult.RESULT_SUCCESS) {
+      for (let i = 0; i < result.matchCount; i++) {
+        // As in nsAutoCompleteController, the popup gets the label as the value.
+        const label = result.getLabelAt(i);
+        rows.push({
+          value: label,
+          label,
+          comment: result.getCommentAt(i),
+          style: result.getStyleAt(i),
+          image: result.getImageAt(i),
+        });
+      }
+    }
+
+    // Next to the records there can be a row that clears the form and a footer.
+    const rowCount =
+      records.length || isInputAutofilled
+        ? records.length + externalEntries.length + 2
+        : 0;
+    return { rows, rowCount };
   }
 
   // The dropdown is torn down when the reauthentication or confirmation prompt

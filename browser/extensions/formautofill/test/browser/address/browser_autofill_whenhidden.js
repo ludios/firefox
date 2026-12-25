@@ -187,14 +187,17 @@ add_task(async function check_autofill_in_hidden_formfields() {
               info("Adjust the value of an <input> using setUserInput");
               field.setUserInput("Robson");
               break;
-            case 3:
+            case 3: {
               info(
                 "Adjust the value by focusing the <input> and pressing a key"
               );
               field.setSelectionRange(5, 5);
               field.focus();
+              let inputPromise = ContentTaskUtils.waitForEvent(field, "input");
               EventUtils.synthesizeKey("a", {}, content);
+              await inputPromise;
               break;
+            }
           }
 
           return field.autofillState;
