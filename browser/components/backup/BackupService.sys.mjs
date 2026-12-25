@@ -5050,7 +5050,7 @@ export class BackupService extends EventTarget {
    */
   async onIdle() {
     lazy.logConsole.debug("Saw idle callback");
-    if (!this.#takenMeasurements) {
+    if (AppConstants.MOZ_TELEMETRY_REPORTING && !this.#takenMeasurements) {
       // Measurement failures should not block other onIdle backup activity.
       this.takeMeasurements().catch(e =>
         lazy.logConsole.error("Failed to take Telemetry measurements", e)
