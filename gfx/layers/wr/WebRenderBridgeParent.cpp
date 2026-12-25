@@ -1408,6 +1408,19 @@ WebRenderBridgeParent::GetRootWebRenderBridgeParent() const {
   return cbp->GetWebRenderBridgeParent();
 }
 
+// Whether the parent process's own record of the frame tree confirms that
+// aEmbedder embeds aReferent. This is false for an unregistered referent too:
+// it may just be stale, but LayersIds are allocated predictably, so it may also
+// name one that isn't allocated yet.
+static bool IsEmbeddedBy(LayersId aReferent, LayersId aEmbedder) {
+  LayersId embedder;
+  bool found = CompositorBridgeParent::CallWithLayerTreeState(
+      aReferent, [&](CompositorBridgeParent::LayerTreeState& aState) {
+        embedder = aState.mEmbedderLayersId;
+      });
+  return found && embedder == aEmbedder;
+}
+
 void WebRenderBridgeParent::UpdateAPZFocusState(const FocusTarget& aFocus) {
   CompositorBridgeParent* cbp = GetRootCompositorBridgeParent();
   if (!cbp) {
@@ -1415,7 +1428,13 @@ void WebRenderBridgeParent::UpdateAPZFocusState(const FocusTarget& aFocus) {
   }
   LayersId rootLayersId = cbp->RootLayerTreeId();
   if (RefPtr<APZUpdater> apz = cbp->GetAPZUpdater()) {
-    apz->UpdateFocusState(rootLayersId, GetLayersId(), aFocus);
+    FocusTarget focus = aFocus;
+    // As in SanitizeScrollData, a root bridge has nothing to check.
+    if (!IsRootWebRenderBridgeParent() && focus.mData.is<LayersId>() &&
+        !IsEmbeddedBy(focus.mData.as<LayersId>(), GetLayersId())) {
+      focus.mData = AsVariant(FocusTarget::NoFocusTarget());
+    }
+    apz->UpdateFocusState(rootLayersId, GetLayersId(), focus);
   }
 }
 
@@ -1524,23 +1543,13 @@ bool WebRenderBridgeParent::SetDisplayList(
 }
 
 // Clear every referent id that the parent process's own record of the frame
-// tree doesn't confirm as embedded by aOwnLayersId. An unregistered referent
-// is cleared too: it may just be stale, but LayersIds are allocated
-// predictably, so it may also name one that isn't allocated yet.
+// tree doesn't confirm as embedded by aOwnLayersId.
 static void ClearUnconfirmedReferentIds(WebRenderScrollData& aScrollData,
                                         LayersId aOwnLayersId) {
   for (size_t i = 0; i < aScrollData.GetLayerCount(); i++) {
     WebRenderLayerScrollData* layer = aScrollData.GetLayerData(i);
     Maybe<LayersId> referent = layer->GetReferentId();
-    if (!referent) {
-      continue;
-    }
-    LayersId embedder;
-    bool found = CompositorBridgeParent::CallWithLayerTreeState(
-        *referent, [&](CompositorBridgeParent::LayerTreeState& aState) {
-          embedder = aState.mEmbedderLayersId;
-        });
-    if (!found || embedder != aOwnLayersId) {
+    if (referent && !IsEmbeddedBy(*referent, aOwnLayersId)) {
       layer->ClearReferentId();
     }
   }
