@@ -47,6 +47,7 @@
 #include "js/ScalarType.h"          // js::Scalar::Type
 #include "js/Utility.h"             // JS::AutoEnterOOMUnsafeRegion
 #include "js/Wrapper.h"
+#include "proxy/DeadObjectProxy.h"
 #include "proxy/DOMProxy.h"  // js::GetDOMProxyHandlerFamily
 #include "proxy/ScriptedProxyHandler.h"
 #include "util/DifferentialTesting.h"
@@ -1573,21 +1574,43 @@ AttachDecision GetPropIRGenerator::tryAttachCrossCompartmentWrapper(
 static JSObject* NewWrapperWithObjectShape(JSContext* cx,
                                            Handle<NativeObject*> obj);
 
-static bool GetXrayExpandoShapeWrapper(JSContext* cx, HandleObject xray,
-                                       MutableHandleObject wrapper) {
+static NativeObject* GetXrayExpando(JSObject* xray) {
   Value v = GetProxyReservedSlot(xray, GetXrayJitInfo()->xrayHolderSlot);
   if (v.isObject()) {
     NativeObject* holder = &v.toObject().as<NativeObject>();
     v = holder->getFixedSlot(GetXrayJitInfo()->holderExpandoSlot);
-    if (v.isObject()) {
-      Rooted<NativeObject*> expando(
-          cx, &UncheckedUnwrap(&v.toObject())->as<NativeObject>());
-      wrapper.set(NewWrapperWithObjectShape(cx, expando));
-      return wrapper != nullptr;
+    // The expando's wrapper can be nuked before the xray.
+    if (v.isObject() && !IsDeadProxyObject(&v.toObject())) {
+      return &UncheckedUnwrap(&v.toObject())->as<NativeObject>();
     }
   }
+  return nullptr;
+}
+
+// The guard on an expando's shape doesn't notice that a property of the expando
+// gets another value, so stubs must not cache such a value.
+static bool IsXrayExpandoProperty(JSObject* xray, jsid id) {
+  NativeObject* expando = GetXrayExpando(xray);
+  return expando && expando->containsPure(id);
+}
+
+// Another xray's expando can have the same shape, but no custom prototype.
+static bool HasCustomXrayPrototype(JSObject* xray) {
+  NativeObject* expando = GetXrayExpando(xray);
+  return expando &&
+         !expando->getFixedSlot(GetXrayJitInfo()->expandoProtoSlot)
+              .isUndefined();
+}
+
+static bool GetXrayExpandoShapeWrapper(JSContext* cx, HandleObject xray,
+                                       MutableHandleObject wrapper) {
   wrapper.set(nullptr);
-  return true;
+  Rooted<NativeObject*> expando(cx, GetXrayExpando(xray));
+  if (!expando) {
+    return true;
+  }
+  wrapper.set(NewWrapperWithObjectShape(cx, expando));
+  return wrapper != nullptr;
 }
 
 static bool IsWrapperForRealm(JSObject* obj, JS::Realm* realm) {
@@ -1623,6 +1646,11 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
 
   RootedObject target(cx_, UncheckedUnwrap(obj));
 
+  // Interface objects have different static properties, but the same class.
+  if (target->is<JSFunction>()) {
+    return AttachDecision::NoAction;
+  }
+
   RootedObject expandoShapeWrapper(cx_);
   if (!GetXrayExpandoShapeWrapper(cx_, obj, &expandoShapeWrapper)) {
     cx_->recoverFromOutOfMemory();
@@ -1635,6 +1663,9 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
   RootedObjectVector prototypes(cx_);
   RootedObjectVector prototypeExpandoShapeWrappers(cx_);
   while (true) {
+    if (HasCustomXrayPrototype(holder)) {
+      return AttachDecision::NoAction;
+    }
     if (!GetOwnPropertyDescriptor(cx_, holder, id, &desc)) {
       cx_->clearPendingException();
       return AttachDecision::NoAction;
@@ -1659,7 +1690,7 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
       return AttachDecision::NoAction;
     }
   }
-  if (!desc->isAccessorDescriptor()) {
+  if (!desc->isAccessorDescriptor() || IsXrayExpandoProperty(holder, id)) {
     return AttachDecision::NoAction;
   }
 

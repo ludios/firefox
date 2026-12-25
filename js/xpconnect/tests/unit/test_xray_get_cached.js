@@ -9,6 +9,8 @@
 // that caches methods and attributes on the xray's holder.
 
 const WARMUP = 10000;
+// With more reads, a stub that never matches is thrown away.
+const FEW = 15;
 
 function readWith({
   expr,
@@ -63,7 +65,54 @@ function readWith({
   return result;
 }
 
+const MISSING = "x.foo";
+
 const CASES = [
+  {
+    name: "getter replaced again in an expando on the prototype's xray",
+    expr: MISSING,
+    setup: `
+      function defineFoo(name) {
+        const { get } = Object.getOwnPropertyDescriptor(
+          window.Element.prototype,
+          name
+        );
+        Object.defineProperty(window.Element.prototype, "foo", {
+          get,
+          configurable: true,
+        });
+      }
+      defineFoo("className");
+      defineFoo("localName");
+    `,
+    script: "defineFoo('id')",
+    expected: "d",
+  },
+  {
+    name: "getter of another element's new prototype",
+    expr: `(() => {
+      try {
+        return x.href;
+      } catch (e) {
+        return "threw";
+      }
+    })()`,
+    setup: `
+      var other = document.createElement("div");
+      other.bar = targets.div.bar = 1;
+      Object.setPrototypeOf(targets.div, window.HTMLAnchorElement.prototype);
+    `,
+    reads: FEW,
+    change: s => s.other,
+    expected: "undefined",
+  },
+  {
+    name: "static attribute on another interface object",
+    expr: "typeof x.supportedEntryTypes",
+    setup: "warm(window.PerformanceObserver)",
+    change: s => Cu.evalInSandbox("window.Element", s),
+    expected: "undefined",
+  },
   {
     name: "attribute of a window that isn't a secure context",
     target: "window",
@@ -85,13 +134,13 @@ const CASES = [
   },
 ];
 
-for (const { name, before, expected, ...options } of CASES) {
+for (const { name, before, expected, reads = WARMUP, ...options } of CASES) {
   add_task(function test_case() {
     info(name);
     before?.();
     const cold = readWith({ ...options, reads: 1 });
     before?.();
-    const warm = readWith({ ...options, reads: WARMUP });
+    const warm = readWith({ ...options, reads });
     Services.prefs.clearUserPref("dom.pointer-lock.enabled");
     Services.prefs.clearUserPref("dom.headingoffset.enabled");
     if (expected !== undefined) {
