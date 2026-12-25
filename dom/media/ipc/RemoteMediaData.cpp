@@ -357,6 +357,9 @@ already_AddRefed<AudioData> ArrayOfRemoteAudioData::ElementAt(
       !ReadParam(aReader, &array->mBuffers)) {
     return false;
   }
+  if (array->mSamples.Length() != array->mBuffers.Count()) {
+    return false;
+  }
   *aVar = std::move(array);
   return true;
 }
