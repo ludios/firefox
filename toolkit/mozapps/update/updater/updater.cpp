@@ -210,18 +210,18 @@ class AutoFile {
 
   FILE* get() { return mFile; }
 
+  // Returns false if buffered data could not be written.
+  bool close() {
+    int rv = mFile ? fclose(mFile) : 0;
+    mFile = nullptr;
+    if (rv != 0) {
+      LOG(("File close did not execute successfully, err: %d", errno));
+    }
+    return rv == 0;
+  }
+
  private:
   FILE* mFile;
-
-  void close() {
-    if (mFile != nullptr) {
-      int rv = fclose(mFile);
-      if (rv != 0) {
-        LOG(("File close did not execute successfully"));
-      }
-      mFile = nullptr;
-    }
-  }
 };
 
 //-----------------------------------------------------------------------------
@@ -953,6 +953,10 @@ static int ensure_copy(const NS_tchar* path, const NS_tchar* dest) {
   if (fchmod(fileno(outfile.get()), ss.st_mode & 07777) != 0) {
     LOG(("ensure_copy: failed to set the file mode: " LOG_S ", err: %d", dest,
          errno));
+    return WRITE_ERROR_FILE_COPY;
+  }
+  if (!outfile.close()) {
+    LOG(("ensure_copy: failed to close the file: " LOG_S, dest));
     return WRITE_ERROR_FILE_COPY;
   }
   return OK;
@@ -2435,9 +2439,8 @@ int PatchFile::ApplyPatchTo(PatchDest aDest) {
   // SAFETY: We have manually checked that the size and crc32 of mBuf match with
   // the patch in PatchFile::LoadSourceFile.
   rv = mPatchFileDecoder->Apply(mBuf.get(), mBufSize, ofile);
-  if (rv == OK && fflush(ofile) != 0) {
-    LOG(("failed to flush the file: " LOG_S ", err: %d", mFileRelPath.get(),
-         errno));
+  if (!ofile.close() && rv == OK) {
+    LOG(("failed to write the file: " LOG_S, mFileRelPath.get()));
     rv = WRITE_ERROR_PATCH_FILE;
   }
 
@@ -2918,7 +2921,8 @@ static bool WriteToFile(const NS_tchar* aFilename, const char* aStatus) {
     return false;
   }
 
-  if (fwrite(aStatus, strlen(aStatus), 1, statusFile) != 1) {
+  if (fwrite(aStatus, strlen(aStatus), 1, statusFile) != 1 ||
+      !statusFile.close()) {
     LOG(("WriteToFile failed to write to status file: %d", errno));
     return false;
   }
