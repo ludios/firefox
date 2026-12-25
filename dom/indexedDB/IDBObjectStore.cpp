@@ -4,6 +4,7 @@
 
 #include "IDBObjectStore.h"
 
+#include <algorithm>
 #include <numeric>
 #include <utility>
 
@@ -123,6 +124,7 @@ namespace {
 struct MOZ_STACK_CLASS GetAddInfoClosure final {
   IDBObjectStore::StructuredCloneWriteInfo& mCloneWriteInfo;
   JS::Handle<JS::Value> mValue;
+  JS::CloneDataPolicy mPolicy;
 
   GetAddInfoClosure(IDBObjectStore::StructuredCloneWriteInfo& aCloneWriteInfo,
                     JS::Handle<JS::Value> aValue)
@@ -376,9 +378,9 @@ nsresult GetAddInfoCallback(JSContext* aCx, void* aClosure) {
 
   if (!JS_WriteStructuredClone(
           aCx, data->mValue, &data->mCloneWriteInfo.mCloneData,
-          JS::StructuredCloneScope::DifferentProcessForIndexedDB,
-          JS::CloneDataPolicy(), &kStructuredCloneCallbacks,
-          &data->mCloneWriteInfo, JS::UndefinedHandleValue)) {
+          JS::StructuredCloneScope::DifferentProcessForIndexedDB, data->mPolicy,
+          &kStructuredCloneCallbacks, &data->mCloneWriteInfo,
+          JS::UndefinedHandleValue)) {
     return NS_ERROR_DOM_DATA_CLONE_ERR;
   }
 
@@ -792,6 +794,40 @@ void IDBObjectStore::AssertIsOnOwningThread() const {
 
 #endif  // DEBUG
 
+bool IDBObjectStore::TryWriteWithoutCloning(
+    JSContext* aCx, ValueWrapper& aValueWrapper,
+    StructuredCloneWriteInfo& aCloneWriteInfo) const {
+  const bool generatesInlineKey = AutoIncrement() && HasValidKeyPath();
+  const auto& indexes = mSpec->indexes();
+  if (generatesInlineKey || (!HasValidKeyPath() && indexes.IsEmpty())) {
+    return false;
+  }
+
+  const auto evaluatesTheSame = [&](const KeyPath& aKeyPath) {
+    return aKeyPath.EvaluatesTheSameWithoutCloning(aCx, aValueWrapper.Value());
+  };
+  if (!evaluatesTheSame(GetKeyPath()) ||
+      !std::all_of(indexes.cbegin(), indexes.cend(),
+                   [&](const IndexMetadata& aIndex) {
+                     return evaluatesTheSame(aIndex.keyPath());
+                   })) {
+    return false;
+  }
+
+  js::AutoAssertNoContentJS noContentJS(aCx);
+
+  GetAddInfoClosure data(aCloneWriteInfo, aValueWrapper.Value());
+  data.mPolicy.failInsteadOfRunningScript();
+  if (NS_FAILED(GetAddInfoCallback(aCx, &data))) {
+    JS_ClearPendingException(aCx);
+    aCloneWriteInfo.mFiles.Clear();
+    return false;
+  }
+
+  aValueWrapper.SkipClone();
+  return true;
+}
+
 void IDBObjectStore::GetAddInfo(JSContext* aCx, ValueWrapper& aValueWrapper,
                                 JS::Handle<JS::Value> aKeyVal,
                                 StructuredCloneWriteInfo& aCloneWriteInfo,
@@ -816,7 +852,12 @@ void IDBObjectStore::GetAddInfo(JSContext* aCx, ValueWrapper& aValueWrapper,
           InvalidMapsTo<NS_ERROR_DOM_INDEXEDDB_DATA_ERR>);
       return;
     }
-  } else if (!isAutoIncrement) {
+  }
+
+  const bool isWritten =
+      TryWriteWithoutCloning(aCx, aValueWrapper, aCloneWriteInfo);
+
+  if (HasValidKeyPath() && !isAutoIncrement) {
     if (!aValueWrapper.Clone(aCx, mTransaction.unsafeGetRawPtr())) {
       aRv.Throw(NS_ERROR_DOM_DATA_CLONE_ERR);
       return;
@@ -875,6 +916,10 @@ void IDBObjectStore::GetAddInfo(JSContext* aCx, ValueWrapper& aValueWrapper,
         return;
       }
     }
+  }
+
+  if (isWritten) {
+    return;
   }
 
   // The transaction must be temporarily inactive during the structured

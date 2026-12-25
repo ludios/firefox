@@ -9,6 +9,7 @@
 #include "Key.h"
 #include "ReportInternalError.h"
 #include "js/Array.h"  // JS::NewArrayObject
+#include "js/Object.h"              // JS::IsPlainObject
 #include "js/PropertyAndElement.h"  // JS_DefineElement, JS_DefineUCProperty, JS_DeleteUCProperty
 #include "js/PropertyDescriptor.h"  // JS::PropertyDescriptor, JS_GetOwnUCPropertyDescriptor
 #include "mozilla/dom/BindingDeclarations.h"
@@ -403,6 +404,48 @@ nsresult KeyPath::ExtractKeyAsJSVal(JSContext* aCx, const JS::Value& aValue,
 
   aOutVal->setObject(*arrayObj);
   return NS_OK;
+}
+
+bool KeyPath::EvaluatesTheSameWithoutCloning(
+    JSContext* aCx, JS::Handle<JS::Value> aValue) const {
+  JS::Rooted<JS::Value> value(aCx);
+  JS::Rooted<JSObject*> obj(aCx);
+  JS::Rooted<mozilla::Maybe<JS::PropertyDescriptor>> desc(aCx);
+
+  for (const auto& keyPathString : mStrings) {
+    value = aValue;
+
+    for (const auto& token : KeyPathTokenizer(keyPathString, '.').ToRange()) {
+      if (!value.isObject()) {
+        break;
+      }
+
+      obj = &value.toObject();
+      if (!JS::IsPlainObject(obj)) {
+        return false;
+      }
+
+      if (!JS_GetOwnUCPropertyDescriptor(aCx, obj, token.BeginReading(),
+                                         token.Length(), &desc)) {
+        JS_ClearPendingException(aCx);
+        return false;
+      }
+
+      // A clone has no non-enumerable properties, and getters become data
+      // properties.
+      if (desc.isSome() && !(desc->isDataDescriptor() && desc->enumerable())) {
+        return false;
+      }
+
+      value = desc.isSome() ? desc->value() : JS::UndefinedValue();
+    }
+
+    if (value.isObject()) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 nsresult KeyPath::ExtractOrCreateKey(JSContext* aCx, const JS::Value& aValue,

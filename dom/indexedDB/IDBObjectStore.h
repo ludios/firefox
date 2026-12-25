@@ -94,6 +94,9 @@ class IDBObjectStore final : public nsISupports, public nsWrapperCache {
     const JS::Rooted<JS::Value>& Value() const { return mValue; }
 
     bool Clone(JSContext* aCx, IDBTransaction* aTransaction = nullptr);
+
+    // Makes Clone do nothing, for when the keys are the same without a clone.
+    void SkipClone() { mCloned = true; }
   };
 
   [[nodiscard]] static RefPtr<IDBObjectStore> Create(
@@ -263,6 +266,11 @@ class IDBObjectStore final : public nsISupports, public nsWrapperCache {
                  ObjectStoreSpec* aSpec);
 
   ~IDBObjectStore();
+
+  // Serializes a value from which keys must be extracted, but only if this
+  // doesn't run script and the keys are the same as those of a clone.
+  bool TryWriteWithoutCloning(JSContext* aCx, ValueWrapper& aValueWrapper,
+                              StructuredCloneWriteInfo& aCloneWriteInfo) const;
 
   void GetAddInfo(JSContext* aCx, ValueWrapper& aValueWrapper,
                   JS::Handle<JS::Value> aKeyVal,

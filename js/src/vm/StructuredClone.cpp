@@ -1668,6 +1668,12 @@ bool JSStructuredCloneWriter::traverseObject(HandleObject obj, ESClass cls) {
   }
 
   if (!optimized) {
+    if (cloneDataPolicy.shouldFailInsteadOfRunningScript() &&
+        (!obj->is<NativeObject>() || obj->getClass()->getNewEnumerate() ||
+         obj->getClass()->getEnumerate())) {
+      return reportDataCloneError(JS_SCERR_UNSUPPORTED_TYPE);
+    }
+
     // Get enumerable property ids and put them in reverse order so that they
     // will come off the stack in forward order.
     RootedIdVector properties(context());
@@ -1904,6 +1910,10 @@ bool JSStructuredCloneWriter::traverseSavedFrame(HandleObject obj) {
 // Note: This contains custom extensions for handling non-standard properties.
 bool JSStructuredCloneWriter::traverseError(HandleObject obj) {
   JSContext* cx = context();
+
+  if (cloneDataPolicy.shouldFailInsteadOfRunningScript()) {
+    return reportDataCloneError(JS_SCERR_UNSUPPORTED_TYPE);
+  }
 
   // 1. Let name be ? Get(value, "name").
   RootedValue name(cx);
@@ -2491,6 +2501,10 @@ bool JSStructuredCloneWriter::write(HandleValue v) {
             }
           }
           continue;
+        }
+
+        if (cloneDataPolicy.shouldFailInsteadOfRunningScript()) {
+          return reportDataCloneError(JS_SCERR_UNSUPPORTED_TYPE);
         }
 
         if (!HasOwnProperty(context(), obj, id, &found)) {

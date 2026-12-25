@@ -425,3 +425,47 @@ BEGIN_TEST(testStructuredClone_peekUint32Pair) {
   return true;
 }
 END_TEST(testStructuredClone_peekUint32Pair)
+
+BEGIN_TEST(testStructuredClone_failInsteadOfRunningScript) {
+  JS::RootedValue v(cx);
+
+  EVAL(
+      "({a: [1, 'x', {b: new Date(0)}], c: new Map([[{}, new Set([1n])]]),"
+      "  d: new Uint8Array(4), e: new class { f = 1; }, g: /x/, h: Object(1),"
+      "  i: {9999999: 1, 2: {}, j: 1}})",
+      &v);
+  CHECK(write(v));
+
+  EXEC("var ran = false;");
+  for (const char* code : {
+           "({a: 1, get b() { ran = true; }})",
+           "[1, {a: {get b() { ran = true; }}}]",
+           "Object.defineProperty([1], 0, {get() { ran = true; }})",
+           "({get 9999999() { ran = true; }})",
+           "new Map([[1, {get a() { ran = true; }}]])",
+           "new Set([{get a() { ran = true; }}])",
+           "({a: new Proxy({}, {ownKeys() { ran = true; return []; }})})",
+           "Object.assign(new Error(), {message: {toString() { ran = true; "
+           "}}})",
+           "Object.defineProperty(new Error(), 'name',"
+           "                      {get() { ran = true; }})",
+       }) {
+    EVAL(code, &v);
+    CHECK(!write(v));
+    JS_ClearPendingException(cx);
+    EVAL("ran", &v);
+    CHECK(v.isFalse());
+  }
+
+  return true;
+}
+
+bool write(JS::HandleValue v) {
+  const auto scope = JS::StructuredCloneScope::DifferentProcess;
+  JS::CloneDataPolicy policy;
+  policy.failInsteadOfRunningScript();
+  JSStructuredCloneData data(scope);
+  return JS_WriteStructuredClone(cx, v, &data, scope, policy, nullptr, nullptr,
+                                 JS::UndefinedHandleValue);
+}
+END_TEST(testStructuredClone_failInsteadOfRunningScript)

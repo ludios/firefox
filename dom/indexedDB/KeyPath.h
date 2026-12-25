@@ -85,6 +85,12 @@ class KeyPath {
   nsresult ExtractKeyAsJSVal(JSContext* aCx, const JS::Value& aValue,
                              JS::Value* aOutVal) const;
 
+  // Whether evaluating this key path on aValue doesn't run script and has the
+  // same result as evaluating it on a structured clone of aValue. False if that
+  // isn't known, for instance because the key isn't a primitive.
+  bool EvaluatesTheSameWithoutCloning(JSContext* aCx,
+                                      JS::Handle<JS::Value> aValue) const;
+
   using ExtractOrCreateKeyCallback = nsresult (*)(JSContext*, void*);
 
   nsresult ExtractOrCreateKey(JSContext* aCx, const JS::Value& aValue,
