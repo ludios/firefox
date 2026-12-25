@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Siblings with the same classes in another order match other selectors</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#class-html">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  .a { color: red }
+  .b:first-child { color: rgb(1, 0, 0) }
+  p + .a { color: rgb(2, 0, 0) }
+</style>
+<div><p class="b a"></p><p class="a b"></p></div>
+<div><p class="a b"></p><p class="b a"></p></div>
+<script>
+test(() => {
+  for (const p of document.querySelectorAll("p")) {
+    assert_equals(getComputedStyle(p).color, `rgb(${p.previousSibling ? 2 : 1}, 0, 0)`, p.outerHTML);
+  }
+});
+</script>

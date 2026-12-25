@@ -163,7 +163,7 @@ impl PartialEq for RevalidationResult {
 }
 
 /// We use this as an inline capacity for the class_list member below, but also as a reasonable cap
-/// to avoid sorting too large class lists.
+/// to avoid sorting too large part lists.
 const REASONABLE_CLASS_LIST_SIZE: usize = 5;
 
 /// Some data we want to avoid recomputing all the time while trying to share style.
@@ -227,7 +227,9 @@ impl ValidationData {
         self.part_list.get_or_insert_with(|| {
             let mut list = ThinVec::new();
             element.each_part(|p| list.push(p.clone()));
-            // See below for the reasoning.
+            // Assuming there are a reasonable number of parts, sort them so that we don't
+            // mistakenly reject sharing candidates when one element has "foo bar" and the other has
+            // "bar foo".
             if list.len() <= REASONABLE_CLASS_LIST_SIZE {
                 list.sort_unstable_by_key(|a| a.get_hash());
             }
@@ -242,13 +244,9 @@ impl ValidationData {
     {
         self.class_list.get_or_insert_with(|| {
             let mut list = SmallVec::<[_; REASONABLE_CLASS_LIST_SIZE]>::new();
+            // Don't sort them. The order decides which bit is for which selector in
+            // RevalidationResult::selectors_matched.
             element.each_class(|c| list.push(c.clone()));
-            // Assuming there are a reasonable number of classes, sort them to so that we don't
-            // mistakenly reject sharing candidates when one element has "foo bar" and the other has
-            // "bar foo".
-            if list.len() <= REASONABLE_CLASS_LIST_SIZE {
-                list.sort_unstable_by_key(|a| a.get_hash());
-            }
             list
         })
     }
