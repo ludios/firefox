@@ -200,6 +200,159 @@ add_task(async function () {
   await commands.destroy();
 });
 
+add_task(async function test_messages_about_other_processes() {
+  const { commands, topTarget, iframeTarget, topContext, iframeContext } =
+    await openTestTab();
+  const { watcherFront } = commands;
+  const watcherActorID = watcherFront.actorID;
+  const forwardingPrefix = getForwardingPrefix(iframeTarget);
+
+  const destroyedTargets = [];
+  watcherFront.on("target-destroyed", front => destroyedTargets.push(front));
+  const { ParentProcessWatcherRegistry } = ChromeUtils.importESModule(
+    "resource://devtools/server/actors/watcher/ParentProcessWatcherRegistry.sys.mjs",
+    { global: "shared" }
+  );
+  const bfcacheEvents = [];
+  ParentProcessWatcherRegistry.getWatcher(watcherActorID).on(
+    "bf-cache-navigation-pageshow",
+    event => bfcacheEvents.push(event)
+  );
+
+  info("Send messages about the iframe from the process of the top document");
+  await sendProcessActorMessage(topContext, "targetDestroyed", {
+    actors: [
+      { watcherActorID, targetActorForm: { actor: iframeTarget.actorID } },
+    ],
+    options: {},
+  });
+  await sendProcessActorMessage(topContext, "bf-cache-navigation-pageshow", {
+    browsingContextId: iframeContext.id,
+  });
+  await sendProcessActorMessage(topContext, "bf-cache-navigation-pageshow", {
+    browsingContextId: 0,
+  });
+
+  info("Send targets with the actors of the top document from the iframe");
+  for (const attributes of [
+    { actor: topTarget.actorID },
+    { threadActor: topTarget.targetForm.threadActor },
+    { inspectorActor: "root" },
+  ]) {
+    const onException = waitForParentProcessException(
+      "Unexpected actor ID on target"
+    );
+    await sendProcessActorMessage(iframeContext, "targetAvailable", {
+      watcherActorID,
+      forwardingPrefix,
+      targetActorForm: {
+        actor: forwardingPrefix + "/fakeActorID",
+        targetType: "frame",
+        innerWindowId: iframeTarget.innerWindowId,
+        browsingContextID: iframeContext.id,
+        ...attributes,
+      },
+    });
+    await onException;
+  }
+
+  info("Send a message about each document from its own process");
+  await sendProcessActorMessage(topContext, "bf-cache-navigation-pageshow", {
+    browsingContextId: topContext.id,
+  });
+  const onDestroyed = watcherFront.once("target-destroyed");
+  await sendProcessActorMessage(iframeContext, "targetDestroyed", {
+    actors: [
+      { watcherActorID, targetActorForm: { actor: iframeTarget.actorID } },
+    ],
+    options: {},
+  });
+  await onDestroyed;
+  await waitFor(() => bfcacheEvents.length);
+
+  Assert.deepEqual(
+    destroyedTargets,
+    [iframeTarget],
+    "The iframe target was only destroyed by its own process"
+  );
+  Assert.deepEqual(
+    bfcacheEvents.map(({ windowGlobal }) => windowGlobal.browsingContext),
+    [topContext],
+    "The bfcache event was only emitted for the process of its document"
+  );
+
+  await commands.destroy();
+});
+
+// WebExtensions get their top level target from TabDescriptor.getTarget
+// instead of the watcher.
+add_task(async function test_destroy_of_target_created_by_descriptor() {
+  const { commands, topTarget, topContext, iframeContext } = await openTestTab({
+    isWebExtension: true,
+  });
+  const { watcherFront } = commands;
+
+  const destroyedTargets = [];
+  watcherFront.on("target-destroyed", front => destroyedTargets.push(front));
+  const message = {
+    actors: [
+      {
+        watcherActorID: watcherFront.actorID,
+        targetActorForm: { actor: topTarget.actorID },
+      },
+    ],
+    options: {},
+  };
+
+  info("Destroy the top level target from the process of the iframe");
+  const onException = waitForParentProcessException("Unsupported message");
+  await sendProcessActorMessage(iframeContext, "targetDestroyed", message);
+  await sendProcessActorMessage(iframeContext, "unknown", {});
+  await onException;
+  // Wait for a roundtrip, to have received all previous events.
+  await watcherFront.getParentBrowsingContextID(iframeContext.id);
+  Assert.deepEqual(destroyedTargets, [], "The target wasn't destroyed");
+
+  info("Destroy the top level target from its own process");
+  const onDestroyed = watcherFront.once("target-destroyed");
+  await sendProcessActorMessage(topContext, "targetDestroyed", message);
+  is(await onDestroyed, topTarget, "The target was destroyed");
+
+  await commands.destroy();
+});
+
+async function openTestTab(options) {
+  const tab = await addTab(TEST_URI);
+  const commands = await CommandsFactory.forTab(tab, options);
+  const { targetCommand } = commands;
+  await targetCommand.startListening();
+
+  const topTarget = targetCommand.targetFront;
+  const [iframeTarget] = targetCommand
+    .getAllTargets([targetCommand.TYPES.FRAME])
+    .filter(target => target != topTarget);
+  const topContext = tab.linkedBrowser.browsingContext;
+  const [iframeContext] = topContext.children;
+  return { commands, topTarget, iframeTarget, topContext, iframeContext };
+}
+
+// Prefix for all actors of the process in which the target runs.
+function getForwardingPrefix({ actorID }) {
+  return actorID.slice(0, actorID.lastIndexOf("/"));
+}
+
+function sendProcessActorMessage(browsingContext, name, data) {
+  return SpecialPowers.spawn(
+    browsingContext,
+    [`DevToolsProcessChild:${name}`, data],
+    (messageName, messageData) => {
+      ChromeUtils.domProcessChild
+        .getActor("DevToolsProcess")
+        .sendAsyncMessage(messageName, messageData);
+    }
+  );
+}
+
 async function waitForParentProcessException(errorText) {
   const { promise, resolve } = Promise.withResolvers();
   const consoleListener = {

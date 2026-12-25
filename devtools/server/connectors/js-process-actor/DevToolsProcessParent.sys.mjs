@@ -208,27 +208,52 @@ export class DevToolsProcessParent extends JSProcessActorParent {
       }
 
       const watcherInfo = this.#watchers.get(watcher.watcherConnectionPrefix);
-      if (watcherInfo) {
-        const idx = watcherInfo.targetActorForms.findIndex(
+      const idx =
+        watcherInfo?.targetActorForms.findIndex(
           form => form.actor == targetActorForm.actor
-        );
-        if (idx != -1) {
-          const [form] = watcherInfo.targetActorForms.splice(idx, 1);
-          // Only notify about the target destruction if this target was already notified as "available",
-          // also ignore the form passed on destroy to only pass the form we had on "available".
-          watcher.notifyTargetDestroyed(form, options);
-        } else {
-          throw new Error(
-            `No target actor was registered with this actor ID: ${targetActorForm.actor}`
-          );
+        ) ?? -1;
+      if (idx == -1) {
+        // The target may already be destroyed, as the content process often notifies twice.
+        // Or this is the top level target created by TabDescriptor's getTarget,
+        // which isn't registered here.
+        const tabDescriptor = watcher.getParent();
+        if (
+          tabDescriptor.targetActorForm?.actor == targetActorForm.actor &&
+          tabDescriptor.targetChildID == this.manager.childID
+        ) {
+          watcher.notifyTargetDestroyed(tabDescriptor.targetActorForm, options);
         }
-        // Once the last active target is removed, disconnect the DevTools transport
-        // and cleanup everything bound to this DOM Process. We will re-instantiate
-        // a new connection/transport on the next reported target actor.
-        if (!watcherInfo.targetActorForms.length) {
-          this.#unregisterWatcher(watcherInfo.watcher, options);
-        }
+        continue;
       }
+
+      const [form] = watcherInfo.targetActorForms.splice(idx, 1);
+      // Only notify about the target destruction if this target was already notified as "available",
+      // also ignore the form passed on destroy to only pass the form we had on "available".
+      watcher.notifyTargetDestroyed(form, options);
+
+      // Once the last active target is removed, disconnect the DevTools transport
+      // and cleanup everything bound to this DOM Process. We will re-instantiate
+      // a new connection/transport on the next reported target actor.
+      if (!watcherInfo.targetActorForms.length) {
+        this.#unregisterWatcher(watcherInfo.watcher, options);
+      }
+    }
+  }
+
+  /**
+   * Called when the content process notified us about a document entering or leaving the bfcache.
+   */
+  #onBFCacheNavigation(eventName, { browsingContextId }) {
+    const windowGlobal =
+      BrowsingContext.get(browsingContextId)?.currentWindowGlobal;
+    // The document may have been destroyed or replaced in the meantime.
+    if (windowGlobal?.domProcess != this.manager) {
+      return;
+    }
+    for (const watcherActor of ParentProcessWatcherRegistry.getWatchersForBrowserId(
+      windowGlobal.browsingContext.browserId
+    )) {
+      watcherActor.emit(eventName, { windowGlobal });
     }
   }
 
@@ -476,42 +501,16 @@ export class DevToolsProcessParent extends JSProcessActorParent {
         return this.emit("packet-received", message);
       case "DevToolsProcessChild:targetDestroyed":
         return this.#onTargetDestroyed(message.data);
-      case "DevToolsProcessChild:bf-cache-navigation-pageshow": {
-        const browsingContext = BrowsingContext.get(
-          message.data.browsingContextId
+      case "DevToolsProcessChild:bf-cache-navigation-pageshow":
+        return this.#onBFCacheNavigation(
+          "bf-cache-navigation-pageshow",
+          message.data
         );
-        if (browsingContext.currentWindowGlobal.domProcess != this.manager) {
-          throw new Error(
-            `The browsing context ID '${message.data.browsingContextId}' doesn't relate to this process ${this.manager.osPid}`
-          );
-        }
-        for (const watcherActor of ParentProcessWatcherRegistry.getWatchersForBrowserId(
-          browsingContext.browserId
-        )) {
-          watcherActor.emit("bf-cache-navigation-pageshow", {
-            windowGlobal: browsingContext.currentWindowGlobal,
-          });
-        }
-        return null;
-      }
-      case "DevToolsProcessChild:bf-cache-navigation-pagehide": {
-        const browsingContext = BrowsingContext.get(
-          message.data.browsingContextId
+      case "DevToolsProcessChild:bf-cache-navigation-pagehide":
+        return this.#onBFCacheNavigation(
+          "bf-cache-navigation-pagehide",
+          message.data
         );
-        if (browsingContext.currentWindowGlobal.domProcess != this.manager) {
-          throw new Error(
-            `The browsing context ID '${message.data.browsingContextId}' doesn't relate to this process ${this.manager.osPid}`
-          );
-        }
-        for (const watcherActor of ParentProcessWatcherRegistry.getWatchersForBrowserId(
-          browsingContext.browserId
-        )) {
-          watcherActor.emit("bf-cache-navigation-pagehide", {
-            windowGlobal: browsingContext.currentWindowGlobal,
-          });
-        }
-        return null;
-      }
       default:
         throw new Error(
           "Unsupported message in DevToolsProcessParent: " + message.name

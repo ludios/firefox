@@ -189,6 +189,9 @@ class TabDescriptorActor extends Actor {
           onDestroy
         );
         this.targetActorForm = connectForm;
+        // ID of the process in which this target runs, 0 being the parent process.
+        this.targetChildID =
+          this._browser.frameLoader?.remoteTab?.contentProcessId ?? 0;
         resolve(connectForm);
       } catch (e) {
         reject({
