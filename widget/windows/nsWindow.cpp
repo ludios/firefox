@@ -6582,6 +6582,14 @@ void nsWindow::OnWindowPosChanged(WINDOWPOS* wp) {
 
   MaybeLogPosChanged(mWnd, wp);
 
+  // The tracker ignores popups, and gets no events when our other windows move.
+  constexpr UINT kNotMovedOrResized = SWP_NOMOVE | SWP_NOSIZE;
+  if ((wp->flags & kNotMovedOrResized) != kNotMovedOrResized && !IsPopup()) {
+    if (auto* tracker = WinWindowOcclusionTracker::Get()) {
+      tracker->TriggerCalculation();
+    }
+  }
+
   // Handle window size mode changes
   if (wp->flags & SWP_FRAMECHANGED) {
     // Bug 566135 - Windows theme code calls show window on SW_SHOWMINIMIZED
@@ -6610,14 +6618,6 @@ void nsWindow::OnWindowPosChanged(WINDOWPOS* wp) {
   if (!(wp->flags & SWP_NOACTIVATE) && NeedsToTrackWindowOcclusionState()) {
     WinWindowOcclusionTracker::Get()->OnWindowVisibilityChanged(
         this, mFrameState->GetSizeMode() != nsSizeMode_Minimized);
-  }
-
-  // The tracker ignores popups, and gets no events about our other windows.
-  constexpr UINT kNotMovedOrResized = SWP_NOMOVE | SWP_NOSIZE;
-  if ((wp->flags & kNotMovedOrResized) != kNotMovedOrResized && !IsPopup()) {
-    if (auto* tracker = WinWindowOcclusionTracker::Get()) {
-      tracker->TriggerCalculation();
-    }
   }
 
   // Handle window position changes

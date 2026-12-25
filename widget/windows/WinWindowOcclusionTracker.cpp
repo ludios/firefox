@@ -948,6 +948,10 @@ void WinWindowOcclusionTracker::WindowOcclusionCalculator::
   MOZ_ASSERT(IsInWinWindowOcclusionThread());
   CALC_LOG(LogLevel::Info, "HandleTriggerCalculation()");
 
+  if (mRootWindowHwndsOcclusionState.empty()) {
+    return;
+  }
+
   MaybeRegisterEventHooks();
   ScheduleOcclusionCalculationIfNeeded();
 }
