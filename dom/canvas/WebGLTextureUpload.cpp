@@ -970,6 +970,9 @@ void WebGLTexture::TexStorage(TexTarget target, uint32_t levels,
   mImmutable = true;
   mImmutableLevelCount = AutoAssertCast(levels);
   ClampLevelBaseAndMax();
+  if (mContext->gl->WorkAroundDriverBugs()) {
+    RefreshDriverMaxMipmapLevel();
+  }
 }
 
 ////////////////////////////////////////
@@ -1393,6 +1396,9 @@ void WebGLTexture::CompressedTexImage(bool sub, GLenum imageTarget,
     const webgl::ImageInfo newImageInfo{usage, size.x, size.y, size.z,
                                         uninitializedSlices};
     *imageInfo = newImageInfo;
+    if (mContext->gl->WorkAroundDriverBugs()) {
+      RefreshDriverMaxMipmapLevel();
+    }
     InvalidateCaches();
   }
 }
@@ -1977,6 +1983,9 @@ void WebGLTexture::CopyTexImage(GLenum imageTarget, uint32_t level,
     const webgl::ImageInfo newImageInfo{dstUsage, size.x, size.y, size.z,
                                         uninitializedSlices};
     *imageInfo = newImageInfo;
+    if (mContext->gl->WorkAroundDriverBugs()) {
+      RefreshDriverMaxMipmapLevel();
+    }
     InvalidateCaches();
   }
 }

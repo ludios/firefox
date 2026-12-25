@@ -758,6 +758,7 @@ GLint WebGLTexture::MaxMipmapLevelForDriver(uint32_t maxLevel) const {
 }
 
 void WebGLTexture::RefreshDriverMaxMipmapLevel() const {
+  if (!mContext->gl->HasTexParamMipmapLevel()) return;
   const gl::ScopedBindTexture scopeBindTexture(mContext->gl, mGLName,
                                                mTarget.get());
   mContext->gl->fTexParameteri(mTarget.get(), LOCAL_GL_TEXTURE_MAX_LEVEL,
@@ -850,7 +851,8 @@ void WebGLTexture::GenerateMipmap() {
                          ClampMipmapLevelForDriver(mBaseMipmapLevel));
       mBaseMipmapLevelState = MIPMAP_LEVEL_CLEAN;
     }
-    if (mMaxMipmapLevelState == MIPMAP_LEVEL_DIRTY || !mImmutable) {
+    if (mMaxMipmapLevelState == MIPMAP_LEVEL_DIRTY ||
+        (!mImmutable && gl->HasTexParamMipmapLevel())) {
       gl->fTexParameteri(mTarget.get(), LOCAL_GL_TEXTURE_MAX_LEVEL,
                          ClampMipmapLevelForDriver(mMaxMipmapLevel));
       mMaxMipmapLevelState = MIPMAP_LEVEL_CLEAN;

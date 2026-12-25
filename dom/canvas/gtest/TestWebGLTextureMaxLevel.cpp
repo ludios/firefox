@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <vector>
+
 #include "GLContext.h"
 #include "WebGLContext.h"
 #include "WebGLTexture.h"
@@ -44,6 +46,22 @@ class WebGLTextureMaxLevel : public ::testing::Test {
     EXPECT_EQ(mWebGL->GetError(), GLenum(LOCAL_GL_NO_ERROR));
   }
 
+  // WebGLTexture::TexParameter refuses other base levels with these renderers.
+  GLint BaseLevel() const {
+    const auto renderer = mWebGL->GL()->Renderer();
+    return renderer == gl::GLRenderer::GalliumLlvmpipe ||
+                   renderer == gl::GLRenderer::GalliumSoftpipe
+               ? 0
+               : 2;
+  }
+
+  void ExpectDriverMaxLevel(GLint expected) {
+    EXPECT_EQ(mWebGL->GetError(), GLenum(LOCAL_GL_NO_ERROR));
+    EXPECT_EQ(
+        GetDriverTexParameteri(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MAX_LEVEL),
+        expected);
+  }
+
   RefPtr<WebGLContext> mWebGL;
   RefPtr<WebGLTexture> mTex;
 };
@@ -54,7 +72,7 @@ TEST_F(WebGLTextureMaxLevel, MutableStorage2D) {
   constexpr uint32_t kWidth = 560;
   constexpr uint32_t kHeight = 160;
 
-  constexpr GLint kBaseLevel = 2;
+  const GLint kBaseLevel = BaseLevel();
   constexpr GLint kMaxLevel = 9;
   constexpr uint32_t kMaxDefinedLevel = 5;
 
@@ -95,7 +113,7 @@ TEST_F(WebGLTextureMaxLevel, MutableStorage2DGenerateMipmap) {
   constexpr GLenum kTexTarget = LOCAL_GL_TEXTURE_2D;
 
   constexpr uint32_t kSize = 16;
-  constexpr GLint kBaseLevel = 2;
+  const GLint kBaseLevel = BaseLevel();
 
   mWebGL->BindTexture(kTexTarget, mTex);
 
@@ -117,6 +135,53 @@ TEST_F(WebGLTextureMaxLevel, MutableStorage2DGenerateMipmap) {
   EXPECT_EQ(mTex->Es3_level_max(), uint32_t(1000));
   EXPECT_EQ(GetDriverTexParameteri(kTexTarget, LOCAL_GL_TEXTURE_MAX_LEVEL),
             GLint(kBaseLevel + std::bit_width(kSize) - 1));
+}
+
+TEST_F(WebGLTextureMaxLevel, MutableStorage2DCompressedTexImage) {
+  constexpr auto kExtension = WebGLExtensionID::WEBGL_compressed_texture_s3tc;
+  if (!mWebGL->IsExtensionSupported(kExtension)) {
+    GTEST_SKIP() << "No S3TC support.";
+  }
+  mWebGL->RequestExtension(kExtension);
+
+  mWebGL->BindTexture(LOCAL_GL_TEXTURE_2D, mTex);
+  mWebGL->TexParameter_base(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MAX_LEVEL,
+                            FloatOrInt{1});
+  ExpectDriverMaxLevel(0);
+
+  for (const uint32_t level : {0u, 1u}) {
+    const uint32_t size = 8 >> level;
+    const std::vector<uint8_t> bytes(size * size);
+    mWebGL->CompressedTexImage(
+        false, LOCAL_GL_TEXTURE_2D, level,
+        LOCAL_GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, {0, 0, 0}, {size, size, 1},
+        Range<const uint8_t>(bytes.data(), bytes.size()), 0, Nothing());
+    ExpectDriverMaxLevel(GLint(level));
+  }
+}
+
+TEST_F(WebGLTextureMaxLevel, MutableStorage2DCopyTexImage) {
+  mWebGL->BindTexture(LOCAL_GL_TEXTURE_2D, mTex);
+  mWebGL->TexParameter_base(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MAX_LEVEL,
+                            FloatOrInt{1});
+  ExpectDriverMaxLevel(0);
+
+  for (const uint32_t level : {0u, 1u}) {
+    const uint32_t size = 8 >> level;
+    mWebGL->CopyTexImage(LOCAL_GL_TEXTURE_2D, level, LOCAL_GL_RGBA, {0, 0, 0},
+                         {0, 0}, {size, size});
+    ExpectDriverMaxLevel(GLint(level));
+  }
+}
+
+TEST_F(WebGLTextureMaxLevel, ImmutableStorage2D) {
+  mWebGL->BindTexture(LOCAL_GL_TEXTURE_2D, mTex);
+  mWebGL->TexParameter_base(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MAX_LEVEL,
+                            FloatOrInt{2});
+  ExpectDriverMaxLevel(0);
+
+  mWebGL->TexStorage(LOCAL_GL_TEXTURE_2D, 4, LOCAL_GL_RGBA8, {8, 8, 1});
+  ExpectDriverMaxLevel(2);
 }
 
 }  // namespace mozilla
