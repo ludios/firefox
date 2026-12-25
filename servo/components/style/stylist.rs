@@ -49,12 +49,15 @@ use crate::rule_tree::{
 };
 use crate::selector_map::{
     BucketMatches, PrecomputedHashMap, PrecomputedHashSet, SelectorMap, SelectorMapEntry,
+    retain_in_buckets,
 };
 use crate::selector_parser::{NonTSPseudoClass, PerPseudoElementMap, PseudoElement, SelectorImpl};
 use crate::shared_lock::{Locked, SharedRwLockReadGuard, StylesheetGuards};
 use crate::sharing::{RevalidationResult, ScopeRevalidationResult};
-use crate::stylesheet_set::{DataValidity, DocumentStylesheetSet, SheetRebuildKind};
-use crate::stylesheet_set::{DocumentStylesheetFlusher, SheetCollectionFlusher};
+use crate::stylesheet_set::{DataValidity, DocumentStylesheetSet, SheetId, SheetRebuildKind};
+use crate::stylesheet_set::{
+    DocumentStylesheetFlusher, SheetCollectionFlusher, StylesheetSetEntry,
+};
 use crate::stylesheets::UrlExtraData;
 use crate::stylesheets::container_rule::{ContainerAttributeDependencyKind, ContainerCondition};
 use crate::stylesheets::import_rule::ImportLayer;
@@ -99,6 +102,7 @@ use smallvec::SmallVec;
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
 use std::mem;
+use std::ops::Range;
 use std::sync::{LazyLock, Mutex};
 use style_traits::ParsingMode;
 
@@ -319,7 +323,7 @@ where
                     }
                     // The line below ensures the "committed" bit is updated
                     // properly.
-                    collection.each(|_, _, _| true);
+                    collection.commit();
                     return Ok(Some(e.get().clone()));
                 }
 
@@ -410,24 +414,25 @@ impl CascadeDataCacheEntry for UserAgentCascadeData {
         });
 
         let mut prev_sheet = None;
-        for (index, sheet) in collection.sheets().enumerate() {
+        for (index, entry) in collection.entries().iter().enumerate() {
             let new_data = &mut *new_data;
             new_data.cascade_data.add_stylesheet(
                 device,
                 quirks_mode,
-                sheet,
+                &entry.sheet,
+                entry.id,
                 index,
                 guard,
                 SheetRebuildKind::Full,
                 Some(&mut new_data.precomputed_pseudo_element_decls),
-                None,
                 &mut prev_sheet,
             )?;
         }
 
         // The line below ensures the "committed" bit is updated properly.
-        collection.each(|_, _, _| true);
+        collection.commit();
 
+        new_data.cascade_data.add_order_dependent_rules(0, guard)?;
         new_data.cascade_data.did_finish_rebuild();
         difference.update(&old.cascade_data, &new_data.cascade_data);
 
@@ -580,7 +585,7 @@ impl DocumentCascadeData {
         }
 
         // Now do the user sheets.
-        self.user.rebuild(
+        self.user.update(
             device,
             quirks_mode,
             flusher.flush_origin(Origin::User),
@@ -589,7 +594,7 @@ impl DocumentCascadeData {
         )?;
 
         // And now the author sheets.
-        self.author.rebuild(
+        self.author.update(
             device,
             quirks_mode,
             flusher.flush_origin(Origin::Author),
@@ -2549,10 +2554,11 @@ struct RevalidationSelectorAndHashes {
     selector: Selector<SelectorImpl>,
     selector_offset: usize,
     hashes: AncestorHashes,
+    source_order: u32,
 }
 
 impl RevalidationSelectorAndHashes {
-    fn new(selector: Selector<SelectorImpl>, hashes: AncestorHashes) -> Self {
+    fn new(selector: Selector<SelectorImpl>, hashes: AncestorHashes, source_order: u32) -> Self {
         let selector_offset = {
             // We basically want to check whether the first combinator is a
             // pseudo-element combinator.  If it is, we want to use the offset
@@ -2578,6 +2584,7 @@ impl RevalidationSelectorAndHashes {
             selector,
             selector_offset,
             hashes,
+            source_order,
         }
     }
 }
@@ -2848,6 +2855,14 @@ impl ElementAndPseudoRules {
         self.pseudos_map.clear();
     }
 
+    /// Only keeps the rules whose source order matches.
+    fn retain(&mut self, keep: &impl Fn(u32) -> bool) {
+        self.element_map.retain(|rule| keep(rule.source_order));
+        for pseudo in self.pseudos_map.iter_mut() {
+            pseudo.retain(keep);
+        }
+    }
+
     fn shrink_if_needed(&mut self) {
         self.element_map.shrink_if_needed();
         for pseudo in self.pseudos_map.iter_mut() {
@@ -2857,6 +2872,14 @@ impl ElementAndPseudoRules {
 }
 
 impl PartElementAndPseudoRules {
+    /// Only keeps the rules whose source order matches.
+    fn retain(&mut self, keep: &impl Fn(u32) -> bool) {
+        retain_in_buckets(&mut self.element_map, |rule: &Rule| keep(rule.source_order));
+        for pseudo in self.pseudos_map.iter_mut() {
+            pseudo.retain(keep);
+        }
+    }
+
     // TODO(emilio): Should we retain storage of these?
     fn clear(&mut self) {
         self.element_map.clear();
@@ -3412,11 +3435,107 @@ impl CascadeLayers {
         }
     }
 
+    /// Orders the layers by their first appearance in `sheets`, and forgets the names of others.
+    fn relink(&mut self, sheets: &[SheetData]) {
+        for layer in &mut self.layer_by_id {
+            layer.children.clear();
+        }
+        let mut seen = vec![false; self.layer_by_id.len()];
+        for &(parent, id) in sheets.iter().flat_map(|sheet| &sheet.layers) {
+            if !mem::replace(&mut seen[id.0 as usize], true) {
+                self.layer_by_id[parent.0 as usize].children.push(id);
+            }
+        }
+        self.layer_id_by_name.retain(|_, id| seen[id.0 as usize]);
+    }
+
     fn compute_layer_order(&mut self) {
         let (first, remaining) = self.layer_by_id.split_at_mut(1);
         let root = &mut first[0];
         let mut order = LayerOrder::first();
         Self::compute_layer_order_for_subtree(root, remaining, &mut order);
+    }
+}
+
+/// What we got from a given sheet, to be able to remove it later or to add other sheets before it.
+#[derive(Clone, Debug, MallocSizeOf)]
+struct SheetData {
+    id: SheetId,
+
+    /// The source orders of its rules. It's never empty, and there can be a gap before it.
+    source_order: Range<u32>,
+
+    /// The contents, if the sheet is enabled and its media queries match. This also keeps the items
+    /// in `effective_media_queries` alive.
+    #[ignore_malloc_size_of = "Arc, primary ref in the sheet"]
+    contents: Option<Arc<StylesheetContents>>,
+
+    /// Whether we skipped the rules because the previous effective sheet has the same ones.
+    is_duplicate: bool,
+
+    /// Whether it has rules that we can only remove by rebuilding everything.
+    is_irremovable: bool,
+
+    /// See `ContainingRuleState::saw_implicit_scope_root`.
+    saw_implicit_scope_root: bool,
+
+    num_selectors: usize,
+    num_declarations: usize,
+
+    /// The cascade layers in order of appearance, each one after its parent.
+    layers: Vec<(LayerId, LayerId)>,
+
+    /// The rules other than style rules that can override each other.
+    #[ignore_malloc_size_of = "CssRules have primary refs, we measure there"]
+    order_dependent_rules: Vec<(CssRule, LayerId)>,
+
+    /// The sheet and rules whose media queries match.
+    effective_media_queries: Vec<MediaListKey>,
+}
+
+impl SheetData {
+    fn new(id: SheetId, source_order: u32) -> Self {
+        Self {
+            id,
+            source_order: source_order..source_order + 1,
+            contents: None,
+            is_duplicate: false,
+            is_irremovable: false,
+            saw_implicit_scope_root: false,
+            num_selectors: 0,
+            num_declarations: 0,
+            layers: Vec::new(),
+            order_dependent_rules: Vec::new(),
+            effective_media_queries: Vec::new(),
+        }
+    }
+
+    fn is_effective(&self) -> bool {
+        self.contents.is_some()
+    }
+
+    /// Whether we need to look at the rules again. Reading `cssRules` can replace the contents of a
+    /// sheet with a copy, and an `@import` can be added or its sheet can change, without marking
+    /// the sheet as changed.
+    fn is_outdated<S>(&self, entry: &StylesheetSetEntry<S>, guard: &SharedRwLockReadGuard) -> bool
+    where
+        S: StylesheetInDocument + PartialEq + 'static,
+    {
+        entry.changed
+            || self.contents.as_ref().is_some_and(|old_contents| {
+                let contents = entry.sheet.contents(guard);
+                !std::ptr::eq(&**old_contents, contents)
+                    || contents
+                        .rules(guard)
+                        .iter()
+                        .find(|rule| !matches!(rule, CssRule::LayerStatement(..)))
+                        .is_some_and(|rule| matches!(rule, CssRule::Import(..)))
+            })
+    }
+
+    /// Whether the position of the sheet matters for anything but its style rules.
+    fn affects_order_dependent_data(&self) -> bool {
+        !self.layers.is_empty() || !self.order_dependent_rules.is_empty()
     }
 }
 
@@ -3557,9 +3676,15 @@ pub struct CascadeData {
     /// Extra data, like different kinds of rules, etc.
     extra_data: ExtraStyleData,
 
+    /// The sheets that the data comes from, in order.
+    sheets: Vec<SheetData>,
+
     /// A monotonically increasing counter to represent the order on which a
     /// style rule appears in a stylesheet, needed to sort them by source order.
     rules_source_order: u32,
+
+    /// How many times `try_update` ran since the last full rebuild.
+    num_updates: usize,
 
     /// The total number of selectors.
     num_selectors: usize,
@@ -3627,7 +3752,9 @@ impl CascadeData {
             scope_subject_map: Default::default(),
             extra_data: ExtraStyleData::default(),
             effective_media_query_results: EffectiveMediaQueryResults::new(),
+            sheets: Vec::new(),
             rules_source_order: 0,
+            num_updates: 0,
             num_selectors: 0,
             num_declarations: 0,
         }
@@ -3638,7 +3765,7 @@ impl CascadeData {
         &mut self,
         device: &Device,
         quirks_mode: QuirksMode,
-        collection: SheetCollectionFlusher<S>,
+        mut collection: SheetCollectionFlusher<S>,
         guard: &SharedRwLockReadGuard,
         difference: &mut CascadeDataDifference,
     ) -> Result<(), AllocErr>
@@ -3647,6 +3774,10 @@ impl CascadeData {
     {
         if !collection.dirty() {
             return Ok(());
+        }
+
+        if self.is_short_of_source_orders() {
+            collection.invalidate_fully();
         }
 
         let validity = collection.data_validity();
@@ -3664,37 +3795,268 @@ impl CascadeData {
 
         let mut result = Ok(());
 
+        let first_new_sheet = self.sheets.len();
+        let sheet_count = collection.entries().len();
         let mut prev_sheet = None;
-        collection.each(|index, stylesheet, rebuild_kind| {
+        collection.each(|index, id, stylesheet, rebuild_kind| {
+            self.skip_source_orders(u32::MAX, sheet_count - index);
             result = self.add_stylesheet(
                 device,
                 quirks_mode,
                 stylesheet,
+                id,
                 index,
                 guard,
                 rebuild_kind,
                 /* precomputed_pseudo_element_decls = */ None,
-                if validity == DataValidity::Valid {
-                    Some(difference)
-                } else {
-                    None
-                },
                 &mut prev_sheet,
             );
             result.is_ok()
         });
+        result = result.and(self.add_order_dependent_rules(first_new_sheet, guard));
 
         self.did_finish_rebuild();
 
-        // For DataValidity::Valid, we pass the difference down to `add_stylesheet` so that we
-        // populate it with new data. Otherwise we need to diff with the old data.
+        // For DataValidity::Valid, we only need to look at the new sheets. Otherwise we need to
+        // diff with the old data.
         if validity != DataValidity::Valid {
             difference.update_layers(&old_layers, &self.layers);
             difference
                 .update_position_try(&old_position_try_data, &self.extra_data.position_try_rules);
+        } else {
+            self.note_new_position_try_rules(first_new_sheet, guard, difference);
         }
 
         result
+    }
+
+    /// Like `rebuild`, but this also only processes the sheets that changed if they aren't at the
+    /// end, or if others were removed. All the data must come from this same collection.
+    fn update<S>(
+        &mut self,
+        device: &Device,
+        quirks_mode: QuirksMode,
+        mut collection: SheetCollectionFlusher<S>,
+        guard: &SharedRwLockReadGuard,
+        difference: &mut CascadeDataDifference,
+    ) -> Result<(), AllocErr>
+    where
+        S: StylesheetInDocument + PartialEq + 'static,
+    {
+        if !collection.dirty() || collection.data_validity() == DataValidity::Valid {
+            return self.rebuild(device, quirks_mode, collection, guard, difference);
+        }
+        if let Ok(true) = self.try_update(device, quirks_mode, &collection, guard, difference) {
+            collection.commit();
+            return Ok(());
+        }
+        // This also clears what `try_update` may have left behind.
+        collection.invalidate_fully();
+        self.rebuild(device, quirks_mode, collection, guard, difference)
+    }
+
+    /// Returns whether it succeeded. If not, all the data must be rebuilt.
+    fn try_update<S>(
+        &mut self,
+        device: &Device,
+        quirks_mode: QuirksMode,
+        collection: &SheetCollectionFlusher<S>,
+        guard: &SharedRwLockReadGuard,
+        difference: &mut CascadeDataDifference,
+    ) -> Result<bool, AllocErr>
+    where
+        S: StylesheetInDocument + PartialEq + 'static,
+    {
+        // Ids are 16 bits, and we don't reuse those of the layers and conditions that go away.
+        const MAX_IDS: usize = 1 << 14;
+        // Limits how much is left from removed rules, e.g. in `mapped_ids`.
+        const MAX_UPDATES: usize = 256;
+        if collection.has_unknown_changes()
+            || self.num_updates == MAX_UPDATES
+            || self.is_short_of_source_orders()
+            || !self.custom_media.is_empty()
+            || self.layers.layer_by_id.len() > MAX_IDS
+            || self.container_conditions.len() > MAX_IDS
+        {
+            return Ok(false);
+        }
+
+        self.num_updates += 1;
+
+        // Find out which sheets we can keep. They're in the same order as before.
+        let entries = collection.entries();
+        let mut old_sheets = mem::take(&mut self.sheets).into_iter();
+        let mut removed = Vec::new();
+        let mut kept = Vec::with_capacity(entries.len());
+        let mut kept_previous = false;
+        for entry in entries {
+            let mut data = None;
+            if entry.committed {
+                for old in old_sheets.by_ref() {
+                    if old.id == entry.id {
+                        data = Some(old);
+                        break;
+                    }
+                    kept_previous &= !old.is_effective();
+                    removed.push(old);
+                }
+            }
+            if let Some(old) = data.take_if(|old| {
+                old.is_outdated(entry, guard) || (old.is_duplicate && !kept_previous)
+            }) {
+                removed.push(old);
+            }
+            if data.as_ref().is_none_or(SheetData::is_effective) {
+                kept_previous = data.is_some();
+            }
+            kept.push(data);
+        }
+        removed.extend(old_sheets);
+
+        if removed.iter().any(|sheet| sheet.is_irremovable) {
+            return Ok(false);
+        }
+
+        let old_layers = self.layers.clone();
+        let mut order_changed = removed.iter().any(SheetData::affects_order_dependent_data);
+        self.remove_rules_of(&removed);
+
+        // How far the source orders can go for each sheet, and how many new sheets need to fit.
+        let mut limits = Vec::with_capacity(kept.len());
+        let mut limit = (u32::MAX, 0);
+        for data in kept.iter().rev() {
+            match data {
+                Some(data) => limit = (data.source_order.start, 0),
+                None => limit.1 += 1,
+            }
+            limits.push(limit);
+        }
+
+        let mut first_appended = 0;
+        let mut prev_sheet = None;
+        for (index, (entry, data)) in entries.iter().zip(kept).enumerate() {
+            let (max_source_order, new_sheet_count) = limits.pop().unwrap();
+            if let Some(data) = data {
+                if data.is_effective() {
+                    prev_sheet = (!data.saw_implicit_scope_root)
+                        .then(|| std::ptr::from_ref(entry.sheet.contents(guard)));
+                }
+                self.sheets.push(data);
+                first_appended = index + 1;
+                continue;
+            }
+
+            self.skip_source_orders(max_source_order, new_sheet_count);
+            self.add_stylesheet(
+                device,
+                quirks_mode,
+                &entry.sheet,
+                entry.id,
+                index,
+                guard,
+                SheetRebuildKind::Full,
+                /* precomputed_pseudo_element_decls = */ None,
+                &mut prev_sheet,
+            )?;
+            let data = self.sheets.last().unwrap();
+            if data.source_order.end > max_source_order || !self.custom_media.is_empty() {
+                // The new layers don't have an order yet, which would look like a change.
+                self.layers = old_layers;
+                return Ok(false);
+            }
+            order_changed |= max_source_order != u32::MAX && data.affects_order_dependent_data();
+        }
+
+        if removed
+            .iter()
+            .any(|sheet| !sheet.effective_media_queries.is_empty())
+        {
+            self.effective_media_query_results.clear();
+            for key in self.sheets.iter().flat_map(|s| &s.effective_media_queries) {
+                self.effective_media_query_results.insert(*key);
+            }
+        }
+
+        if order_changed {
+            let old_position_try_data = mem::take(&mut self.extra_data.position_try_rules);
+            self.clear_order_dependent_rules();
+            self.layers.relink(&self.sheets);
+            self.add_order_dependent_rules(0, guard)?;
+            self.did_finish_rebuild();
+            difference.update_layers(&old_layers, &self.layers);
+            difference
+                .update_position_try(&old_position_try_data, &self.extra_data.position_try_rules);
+        } else {
+            self.add_order_dependent_rules(first_appended, guard)?;
+            self.did_finish_rebuild();
+            self.note_new_position_try_rules(first_appended, guard, difference);
+        }
+
+        Ok(true)
+    }
+
+    /// Removes the rules of `sheets`, which are in order. Some of the invalidation data (e.g. the
+    /// names in `attribute_dependencies`) stays, which can only cause unnecessary work.
+    fn remove_rules_of(&mut self, sheets: &[SheetData]) {
+        let mut ranges = Vec::new();
+        for sheet in sheets {
+            self.num_selectors -= sheet.num_selectors;
+            self.num_declarations -= sheet.num_declarations;
+            if sheet.num_selectors != 0 {
+                ranges.push(sheet.source_order.clone());
+            }
+        }
+        if ranges.is_empty() {
+            return;
+        }
+
+        let keep = |source_order: u32| {
+            let index = ranges.partition_point(|range| range.end <= source_order);
+            !ranges
+                .get(index)
+                .is_some_and(|range| range.contains(&source_order))
+        };
+        self.normal_rules.retain(&keep);
+        if let Some(ref mut host_rules) = self.featureless_host_rules {
+            host_rules.retain(&keep);
+        }
+        if let Some(ref mut slotted_rules) = self.slotted_rules {
+            slotted_rules.retain(&keep);
+        }
+        if let Some(ref mut part_rules) = self.part_rules {
+            part_rules.retain(&keep);
+        }
+        self.invalidation_map.retain(&keep);
+        self.relative_selector_invalidation_map.retain(&keep);
+        self.additional_relative_selector_invalidation_map
+            .retain(&keep);
+        self.selectors_for_cache_revalidation
+            .retain(|selector| keep(selector.source_order));
+    }
+
+    /// Whether we should renumber all the rules before adding more.
+    fn is_short_of_source_orders(&self) -> bool {
+        self.sheets
+            .last()
+            .is_some_and(|sheet| sheet.source_order.end > u32::MAX - (1 << 22))
+    }
+
+    /// Sets the source order for the next sheet, leaving a gap to insert others there later.
+    /// `sheet_count` more sheets have to fit before `max`.
+    fn skip_source_orders(&mut self, max: u32, sheet_count: usize) {
+        // 0 is for the selectors that aren't in a rule, see note_scope_selector_for_invalidation.
+        let start = self.sheets.last().map_or(1, |sheet| sheet.source_order.end);
+        let available = (max - start) as usize;
+        let gap = if max == u32::MAX {
+            // Thousands of sheets may get appended later.
+            available / (2 * sheet_count + (1 << 12))
+        } else if self.sheets.is_empty() {
+            // Others may get prepended later, one by one.
+            available / 8 * 7
+        } else {
+            (available / (2 * (sheet_count + 1))).min(1 << 12)
+        };
+        self.rules_source_order = start + gap as u32;
     }
 
     /// Returns the custom media query map.
@@ -3944,6 +4306,40 @@ impl CascadeData {
         ScopeProximity::infinity()
     }
 
+    /// Adds the order-dependent rules of the sheets starting at `first_sheet`.
+    fn add_order_dependent_rules(
+        &mut self,
+        first_sheet: usize,
+        guard: &SharedRwLockReadGuard,
+    ) -> Result<(), AllocErr> {
+        for index in first_sheet..self.sheets.len() {
+            let rules = mem::take(&mut self.sheets[index].order_dependent_rules);
+            for (rule, layer_id) in &rules {
+                self.add_order_dependent_rule(rule, *layer_id, guard)?;
+            }
+            self.sheets[index].order_dependent_rules = rules;
+        }
+        Ok(())
+    }
+
+    fn note_new_position_try_rules(
+        &self,
+        first_sheet: usize,
+        guard: &SharedRwLockReadGuard,
+        difference: &mut CascadeDataDifference,
+    ) {
+        for (rule, _) in self.sheets[first_sheet..]
+            .iter()
+            .flat_map(|sheet| &sheet.order_dependent_rules)
+        {
+            if let CssRule::PositionTry(ref rule) = *rule {
+                difference
+                    .changed_position_try_names
+                    .insert(rule.read_with(guard).name.0.clone());
+            }
+        }
+    }
+
     fn did_finish_rebuild(&mut self) {
         self.shrink_maps_if_needed();
         self.compute_layer_order();
@@ -4115,6 +4511,7 @@ impl CascadeData {
             if rebuild_kind.should_rebuild_invalidation() {
                 let mut scope_dependencies = note_selector_for_invalidation(
                     &rule.selector,
+                    rule.source_order,
                     quirks_mode,
                     &mut self.invalidation_map,
                     &mut self.relative_selector_invalidation_map,
@@ -4145,6 +4542,7 @@ impl CascadeData {
                         RevalidationSelectorAndHashes::new(
                             rule.selector.clone(),
                             rule.hashes.clone(),
+                            rule.source_order,
                         ),
                         quirks_mode,
                     )?;
@@ -4219,6 +4617,84 @@ impl CascadeData {
         Ok(())
     }
 
+    fn current_sheet(&mut self) -> &mut SheetData {
+        self.sheets.last_mut().unwrap()
+    }
+
+    fn saw_effective(&mut self, item: &impl ToMediaListKey) {
+        let key = item.to_media_list_key();
+        self.effective_media_query_results.insert(key);
+        self.current_sheet().effective_media_queries.push(key);
+    }
+
+    fn add_order_dependent_rule(
+        &mut self,
+        rule: &CssRule,
+        layer_id: LayerId,
+        guard: &SharedRwLockReadGuard,
+    ) -> Result<(), AllocErr> {
+        match *rule {
+            CssRule::Keyframes(ref keyframes_rule) => {
+                debug!("Found valid keyframes rule: {:?}", *keyframes_rule);
+                let keyframes_rule = keyframes_rule.read_with(guard);
+                let name = keyframes_rule.name.as_atom();
+                let animation = KeyframesAnimation::from_keyframes(
+                    &keyframes_rule.keyframes,
+                    keyframes_rule.vendor_prefix.clone(),
+                    guard,
+                );
+                self.animations.try_insert_with(
+                    name,
+                    animation,
+                    layer_id,
+                    compare_keyframes_in_same_layer,
+                )?;
+            },
+            CssRule::Property(ref registration) => {
+                self.custom_property_registrations.try_insert(
+                    &registration.name.0,
+                    Arc::clone(registration),
+                    layer_id,
+                )?;
+            },
+            CssRule::FontFace(ref rule) => {
+                // NOTE(emilio): We don't care about container_condition_id
+                // because:
+                //
+                //     Global, name-defining at-rules such as @keyframes or
+                //     @font-face or @layer that are defined inside container
+                //     queries are not constrained by the container query
+                //     conditions.
+                //
+                // https://drafts.csswg.org/css-contain-3/#container-rule
+                // (Same elsewhere)
+                self.extra_data.add_font_face(rule, layer_id);
+            },
+            CssRule::FontFeatureValues(ref rule) => {
+                self.extra_data.add_font_feature_values(rule, layer_id);
+            },
+            CssRule::FontPaletteValues(ref rule) => {
+                self.extra_data.add_font_palette_values(rule, layer_id);
+            },
+            CssRule::CounterStyle(ref rule) => {
+                self.extra_data.add_counter_style(guard, rule, layer_id)?;
+            },
+            CssRule::PositionTry(ref rule) => {
+                let name = rule.read_with(guard).name.0.clone();
+                self.extra_data
+                    .add_position_try(name, rule.clone(), layer_id)?;
+            },
+            CssRule::Page(ref rule) => {
+                self.extra_data.add_page(guard, rule, layer_id)?;
+            },
+            CssRule::ViewTransition(ref rule) => {
+                self.extra_data.add_view_transition(rule, layer_id);
+            },
+            _ => unreachable!("Not an order-dependent rule"),
+        }
+        Ok(())
+    }
+
     fn add_rule_list<S>(
         &mut self,
         rules: std::slice::Iter<CssRule>,
@@ -4230,7 +4706,6 @@ impl CascadeData {
         rebuild_kind: SheetRebuildKind,
         containing_rule_state: &mut ContainingRuleState,
         mut precomputed_pseudo_element_decls: Option<&mut PrecomputedPseudoElementDeclarations>,
-        mut difference: Option<&mut CascadeDataDifference>,
     ) -> Result<(), AllocErr>
     where
         S: StylesheetInDocument + 'static,
@@ -4314,77 +4789,19 @@ impl CascadeData {
                         }
                     }
                 },
-                CssRule::Keyframes(ref keyframes_rule) => {
-                    debug!("Found valid keyframes rule: {:?}", *keyframes_rule);
-                    let keyframes_rule = keyframes_rule.read_with(guard);
-                    let name = keyframes_rule.name.as_atom();
-                    let animation = KeyframesAnimation::from_keyframes(
-                        &keyframes_rule.keyframes,
-                        keyframes_rule.vendor_prefix.clone(),
-                        guard,
-                    );
-                    self.animations.try_insert_with(
-                        name,
-                        animation,
-                        containing_rule_state.layer_id,
-                        compare_keyframes_in_same_layer,
-                    )?;
-                },
-                CssRule::Property(ref registration) => {
-                    self.custom_property_registrations.try_insert(
-                        &registration.name.0,
-                        Arc::clone(registration),
-                        containing_rule_state.layer_id,
-                    )?;
-                },
-                CssRule::FontFace(ref rule) => {
-                    // NOTE(emilio): We don't care about container_condition_id
-                    // because:
-                    //
-                    //     Global, name-defining at-rules such as @keyframes or
-                    //     @font-face or @layer that are defined inside container
-                    //     queries are not constrained by the container query
-                    //     conditions.
-                    //
-                    // https://drafts.csswg.org/css-contain-3/#container-rule
-                    // (Same elsewhere)
-                    self.extra_data
-                        .add_font_face(rule, containing_rule_state.layer_id);
-                },
-                CssRule::FontFeatureValues(ref rule) => {
-                    self.extra_data
-                        .add_font_feature_values(rule, containing_rule_state.layer_id);
-                },
-                CssRule::FontPaletteValues(ref rule) => {
-                    self.extra_data
-                        .add_font_palette_values(rule, containing_rule_state.layer_id);
-                },
-                CssRule::CounterStyle(ref rule) => {
-                    self.extra_data.add_counter_style(
-                        guard,
-                        rule,
-                        containing_rule_state.layer_id,
-                    )?;
-                },
-                CssRule::PositionTry(ref rule) => {
-                    let name = rule.read_with(guard).name.0.clone();
-                    if let Some(ref mut difference) = difference {
-                        difference.changed_position_try_names.insert(name.clone());
-                    }
-                    self.extra_data.add_position_try(
-                        name,
-                        rule.clone(),
-                        containing_rule_state.layer_id,
-                    )?;
-                },
-                CssRule::Page(ref rule) => {
-                    self.extra_data
-                        .add_page(guard, rule, containing_rule_state.layer_id)?;
-                    handled = false;
-                },
-                CssRule::ViewTransition(ref rule) => {
-                    self.extra_data
-                        .add_view_transition(rule, containing_rule_state.layer_id);
+                CssRule::Keyframes(..)
+                | CssRule::Property(..)
+                | CssRule::FontFace(..)
+                | CssRule::FontFeatureValues(..)
+                | CssRule::FontPaletteValues(..)
+                | CssRule::CounterStyle(..)
+                | CssRule::PositionTry(..)
+                | CssRule::Page(..)
+                | CssRule::ViewTransition(..) => {
+                    handled = !matches!(rule, CssRule::Page(..));
+                    self.current_sheet()
+                        .order_dependent_rules
+                        .push((rule.clone(), containing_rule_state.layer_id));
                 },
                 _ => {
                     handled = false;
@@ -4413,10 +4830,8 @@ impl CascadeData {
                 // TODO: Measure what's more common / expensive, if
                 // layer.clone() or the double hash lookup in the insert
                 // case.
-                if let Some(id) = data.layers.layer_id_by_name.get(layer) {
-                    return *id;
-                }
-                let id = LayerId(data.layers.layer_by_id.len() as u16);
+                let existing_id = data.layers.layer_id_by_name.get(layer).copied();
+                let id = existing_id.unwrap_or(LayerId(data.layers.layer_by_id.len() as u16));
 
                 let parent_layer_id = if layer.layer_names().len() > 1 {
                     let mut parent = layer.clone();
@@ -4430,6 +4845,15 @@ impl CascadeData {
                 } else {
                     LayerId::root()
                 };
+
+                let is_new = existing_id.is_none();
+                let sheet_layers = &mut data.current_sheet().layers;
+                if is_new || !sheet_layers.contains(&(parent_layer_id, id)) {
+                    sheet_layers.push((parent_layer_id, id));
+                }
+                if !is_new {
+                    return id;
+                }
 
                 data.layers.layer_by_id[parent_layer_id.0 as usize]
                     .children
@@ -4470,10 +4894,7 @@ impl CascadeData {
             match *rule {
                 CssRule::Import(ref lock) => {
                     let import_rule = lock.read_with(guard);
-                    if rebuild_kind.should_rebuild_invalidation() {
-                        self.effective_media_query_results
-                            .saw_effective(import_rule);
-                    }
+                    self.saw_effective(import_rule);
                     match import_rule.layer {
                         ImportLayer::Named(ref name) => {
                             maybe_register_layers(self, Some(name), containing_rule_state)
@@ -4485,10 +4906,7 @@ impl CascadeData {
                     }
                 },
                 CssRule::Media(ref media_rule) => {
-                    if rebuild_kind.should_rebuild_invalidation() {
-                        self.effective_media_query_results
-                            .saw_effective(&**media_rule);
-                    }
+                    self.saw_effective(&**media_rule);
                 },
                 CssRule::LayerBlock(ref rule) => {
                     maybe_register_layers(self, rule.name.as_ref(), containing_rule_state);
@@ -4530,6 +4948,7 @@ impl CascadeData {
                             has_unparsed |= condition.has_unparsed_attr_references();
                         }
                         if has_unparsed {
+                            self.current_sheet().is_irremovable = true;
                             self.container_unparsed_attr_conditions
                                 .push(rule.conditions.0.clone());
                         }
@@ -4548,6 +4967,7 @@ impl CascadeData {
                 CssRule::Scope(ref rule) if self.scope_conditions.len() <= u16::MAX.into() => {
                     containing_rule_state.nested_declarations_context =
                         NestedDeclarationsContext::Scope;
+                    self.current_sheet().is_irremovable = true;
                     let id = ScopeConditionId(self.scope_conditions.len() as u16);
                     let mut matches_shadow_host = false;
                     let implicit_scope_root = if let Some(start) = rule.bounds.start.as_ref() {
@@ -4556,8 +4976,8 @@ impl CascadeData {
                         StylistImplicitScopeRoot::default()
                     } else {
                         containing_rule_state.saw_implicit_scope_root = true;
-                        // (Re)Moving stylesheets trigger a complete flush, so saving the implicit
-                        // root here should be safe.
+                        // Removing or moving a sheet with `is_irremovable` triggers a complete
+                        // flush, so saving the implicit root here should be safe.
                         if let Some(root) = stylesheet.implicit_scope_root() {
                             matches_shadow_host = root.matches_shadow_host();
                             match root {
@@ -4639,7 +5059,6 @@ impl CascadeData {
                     rebuild_kind,
                     containing_rule_state,
                     precomputed_pseudo_element_decls.as_deref_mut(),
-                    difference.as_deref_mut(),
                 )?;
             }
 
@@ -4696,16 +5115,19 @@ impl CascadeData {
         device: &Device,
         quirks_mode: QuirksMode,
         stylesheet: &S,
+        id: SheetId,
         sheet_index: usize,
         guard: &SharedRwLockReadGuard,
         rebuild_kind: SheetRebuildKind,
         precomputed_pseudo_element_decls: Option<&mut PrecomputedPseudoElementDeclarations>,
-        difference: Option<&mut CascadeDataDifference>,
         prev_sheet: &mut Option<*const StylesheetContents>,
     ) -> Result<(), AllocErr>
     where
         S: StylesheetInDocument + 'static,
     {
+        self.sheets
+            .push(SheetData::new(id, self.rules_source_order));
+
         if !stylesheet.enabled() {
             return Ok(());
         }
@@ -4715,16 +5137,19 @@ impl CascadeData {
         }
 
         let contents = stylesheet.contents(guard);
-        if rebuild_kind.should_rebuild_invalidation() {
-            self.effective_media_query_results.saw_effective(contents);
-        }
+        self.saw_effective(contents);
+        // Safety: StyleSheetContents are reference-counted with Arc.
+        self.current_sheet().contents = Some(unsafe { Arc::from_raw_addrefed(contents) });
 
         // Identical sheets share their parsed contents, so one that repeats its
         // predecessor adds the same rules to the selector maps a second time.
         if prev_sheet.is_some_and(|p| std::ptr::eq(p, contents)) {
+            self.current_sheet().is_duplicate = true;
             return Ok(());
         }
 
+        let old_num_selectors = self.num_selectors;
+        let old_num_declarations = self.num_declarations;
         let mut state = ContainingRuleState::default();
         self.add_rule_list(
             contents.rules(guard).iter(),
@@ -4736,8 +5161,16 @@ impl CascadeData {
             rebuild_kind,
             &mut state,
             precomputed_pseudo_element_decls,
-            difference,
         )?;
+
+        let end = self.rules_source_order + 1;
+        let num_selectors = self.num_selectors - old_num_selectors;
+        let num_declarations = self.num_declarations - old_num_declarations;
+        let data = self.current_sheet();
+        data.source_order.end = end;
+        data.num_selectors = num_selectors;
+        data.num_declarations = num_declarations;
+        data.saw_implicit_scope_root = state.saw_implicit_scope_root;
 
         // Only a sheet whose rules don't depend on which sheet they came from can
         // stand in for a later copy; an implicitly scoped rule's root does.
@@ -4916,8 +5349,7 @@ impl CascadeData {
         if let Some(ref mut host_rules) = self.featureless_host_rules {
             host_rules.clear();
         }
-        self.animations.clear();
-        self.custom_property_registrations.clear();
+        self.clear_order_dependent_rules();
         self.layers.clear();
         self.custom_media.clear();
         self.container_conditions.clear();
@@ -4925,10 +5357,16 @@ impl CascadeData {
             .push(ContainerConditionReference::none());
         self.scope_conditions.clear();
         self.scope_conditions.push(ScopeConditionReference::none());
-        self.extra_data.clear();
+        self.sheets.clear();
         self.rules_source_order = 0;
         self.num_selectors = 0;
         self.num_declarations = 0;
+    }
+
+    fn clear_order_dependent_rules(&mut self) {
+        self.animations.clear();
+        self.custom_property_registrations.clear();
+        self.extra_data.clear();
     }
 
     fn clear_invalidation_data(&mut self) {
@@ -4950,6 +5388,7 @@ impl CascadeData {
         self.selectors_for_cache_revalidation.clear();
         self.effective_media_query_results.clear();
         self.scope_subject_map.clear();
+        self.num_updates = 0;
     }
 }
 
@@ -4966,6 +5405,9 @@ fn note_scope_selector_for_invalidation(
 ) -> Result<(), AllocErr> {
     let mut new_inner_dependencies = note_selector_for_invalidation(
         &s.clone(),
+        // Sheets with `@scope` rules can't be removed without rebuilding everything.
+        /* source_order = */
+        0,
         quirks_mode,
         invalidation_map,
         relative_selector_invalidation_map,
@@ -5076,6 +5518,7 @@ impl CascadeDataCacheEntry for CascadeData {
         sizes.mOther += self.animations.size_of(ops);
         sizes.mOther += self.effective_media_query_results.size_of(ops);
         sizes.mOther += self.extra_data.size_of(ops);
+        sizes.mOther += self.sheets.size_of(ops);
     }
 }
 
@@ -5099,9 +5542,7 @@ pub struct Rule {
     /// The ancestor hashes associated with the selector.
     pub hashes: AncestorHashes,
 
-    /// The source order this style rule appears in. Note that we only use
-    /// three bytes to store this value in ApplicableDeclarationsBlock, so
-    /// we could repurpose that storage here if we needed to.
+    /// The source order this style rule appears in.
     pub source_order: u32,
 
     /// The current layer id of this style rule.

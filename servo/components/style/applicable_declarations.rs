@@ -18,21 +18,6 @@ use smallvec::SmallVec;
 /// However, it may depend a lot on workload, and stack space is cheap.
 pub type ApplicableDeclarationList<'a> = SmallVec<[ApplicableDeclarationBlock<'a>; 16]>;
 
-/// Blink uses 18 bits to store source order, and does not check overflow [1].
-/// That's a limit that could be reached in realistic webpages, so we use
-/// 24 bits and enforce defined behavior in the overflow case.
-///
-/// Note that right now this restriction could be lifted if wanted (because we
-/// no longer stash the cascade level in the remaining bits), but we keep it in
-/// place in case we come up with a use-case for them, lacking reports of the
-/// current limit being too small.
-///
-/// [1] https://cs.chromium.org/chromium/src/third_party/WebKit/Source/core/css/
-///     RuleSet.h?l=128&rcl=90140ab80b84d0f889abc253410f44ed54ae04f3
-const SOURCE_ORDER_BITS: usize = 24;
-const SOURCE_ORDER_MAX: u32 = (1 << SOURCE_ORDER_BITS) - 1;
-const SOURCE_ORDER_MASK: u32 = SOURCE_ORDER_MAX;
-
 /// The cascade-level+layer order of this declaration.
 #[derive(Clone, Copy, Debug, Eq, Hash, MallocSizeOf, PartialEq)]
 pub struct CascadePriority {
@@ -306,7 +291,7 @@ impl<'a> ApplicableDeclarationBlock<'a> {
     ) -> Self {
         Self {
             source,
-            source_order: source_order & SOURCE_ORDER_MASK,
+            source_order,
             specificity,
             scope_proximity,
             cascade_priority: CascadePriority::new(level, layer_order, flags),

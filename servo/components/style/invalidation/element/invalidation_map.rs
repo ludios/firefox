@@ -9,6 +9,7 @@ use crate::context::QuirksMode;
 use crate::derives::*;
 use crate::selector_map::{
     MaybeCaseInsensitiveHashMap, PrecomputedHashMap, SelectorMap, SelectorMapEntry,
+    retain_in_buckets,
 };
 use crate::selector_parser::{NonTSPseudoClass, SelectorImpl};
 use crate::values::AtomIdent;
@@ -74,6 +75,10 @@ pub struct Dependency {
 
     /// What kind of selector invalidation this generates.
     kind: DependencyInvalidationKind,
+
+    /// The source order of the rule this comes from. It's only set in the dependencies which are
+    /// directly in an invalidation map, to be able to remove them.
+    source_order: u32,
 }
 
 impl SelectorMapEntry for Dependency {
@@ -200,6 +205,7 @@ impl Dependency {
             selector_offset,
             next,
             kind,
+            source_order: 0,
         }
     }
     /// Creates a dummy dependency to invalidate the whole selector.
@@ -216,6 +222,7 @@ impl Dependency {
             selector,
             next: None,
             kind: DependencyInvalidationKind::FullSelector,
+            source_order: 0,
         }
     }
 
@@ -437,6 +444,14 @@ impl AdditionalRelativeSelectorInvalidationMap {
         self.ts_state_to_selector.shrink_if_needed();
         self.type_to_selector.shrink_if_needed();
     }
+
+    /// Only keeps the dependencies of the rules whose source order matches.
+    pub fn retain(&mut self, keep: impl Fn(u32) -> bool) {
+        self.ts_state_to_selector
+            .retain(|d| keep(d.dep.source_order));
+        retain_in_buckets(&mut self.type_to_selector, |d| keep(d.source_order));
+        self.any_to_selector.retain(|d| keep(d.source_order));
+    }
 }
 
 impl Default for InvalidationMap {
@@ -498,11 +513,28 @@ impl InvalidationMap {
         self.other_attribute_affecting_selectors.shrink_if_needed();
         self.custom_state_affecting_selectors.shrink_if_needed();
     }
+
+    /// Only keeps the dependencies of the rules whose source order matches.
+    pub fn retain(&mut self, keep: impl Fn(u32) -> bool) {
+        let keep_dependency = |d: &Dependency| keep(d.source_order);
+        retain_in_buckets(&mut self.class_to_selector.0, keep_dependency);
+        retain_in_buckets(&mut self.id_to_selector.0, keep_dependency);
+        self.state_affecting_selectors
+            .retain(|d| keep_dependency(&d.dep));
+        self.document_state_selectors
+            .retain(|d| keep_dependency(&d.dependency));
+        retain_in_buckets(
+            &mut self.other_attribute_affecting_selectors,
+            keep_dependency,
+        );
+        retain_in_buckets(&mut self.custom_state_affecting_selectors, keep_dependency);
+    }
 }
 
 /// Adds a selector to the given `InvalidationMap`. Returns Err(..) to signify OOM.
 pub fn note_selector_for_invalidation(
     selector: &Selector<SelectorImpl>,
+    source_order: u32,
     quirks_mode: QuirksMode,
     map: &mut InvalidationMap,
     relative_selector_invalidation_map: &mut InvalidationMap,
@@ -527,6 +559,7 @@ pub fn note_selector_for_invalidation(
             additional_relative_selector_invalidation_map,
             document_state: &mut document_state,
             selector,
+            source_order,
             next_selectors: &mut next_stack,
             quirks_mode,
             compound_state: PerCompoundState::new(0),
@@ -546,7 +579,10 @@ pub fn note_selector_for_invalidation(
     if !document_state.is_empty() {
         let dep = DocumentStateDependency {
             state: document_state,
-            dependency: next_dependency,
+            dependency: Dependency {
+                source_order,
+                ..next_dependency
+            },
         };
         map.document_state_selectors.try_reserve(1)?;
         map.document_state_selectors.push(dep);
@@ -773,6 +809,9 @@ struct SelectorDependencyCollector<'a, 'b, 'c> {
     /// The current selector and offset we're iterating.
     selector: &'a Selector<SelectorImpl>,
 
+    /// The source order of the rule we're collecting for.
+    source_order: u32,
+
     /// The stack of next selectors that we have, and at which offset of the
     /// sequence.
     ///
@@ -844,6 +883,7 @@ fn next_dependency(
                     .then_some(scope_kind)
                     .flatten(),
             ),
+            source_order: 0,
         };
 
         Some(
@@ -893,6 +933,7 @@ impl<'a, 'b, 'c> Collector for SelectorDependencyCollector<'a, 'b, 'c> {
                     .then_some(self.scope_dependencies.scope_kind)
                     .flatten(),
             ),
+            source_order: self.source_order,
         }
     }
 
@@ -1116,6 +1157,7 @@ impl<'a, 'b, 'c> SelectorVisitor for SelectorDependencyCollector<'a, 'b, 'c> {
                 selector,
                 next_selectors: &mut *self.next_selectors,
                 quirks_mode: self.quirks_mode,
+                source_order: self.source_order,
                 compound_state: PerCompoundState::new(index),
                 relative_inner_collector: next_relative_dependency.as_ref().map(
                     |next_dependency| RelativeSelectorInnerCollectorState {
@@ -1162,6 +1204,7 @@ impl<'a, 'b, 'c> SelectorVisitor for SelectorDependencyCollector<'a, 'b, 'c> {
                 combinator_count: RelativeSelectorCombinatorCount::new(relative_selector),
                 next_selectors: &mut *self.next_selectors,
                 quirks_mode: self.quirks_mode,
+                source_order: self.source_order,
                 compound_state: PerCompoundState::new(0),
                 compound_state_attributes: RelativeSelectorCompoundStateAttributes::new(),
                 scope_dependencies: self.scope_dependencies,
@@ -1243,6 +1286,8 @@ struct RelativeSelectorDependencyCollector<'a, 'b> {
 
     /// The current inner relative selector and offset we're iterating.
     selector: &'a RelativeSelector<SelectorImpl>,
+    /// The source order of the rule we're collecting for.
+    source_order: u32,
     /// Running combinator for this inner relative selector.
     combinator_count: RelativeSelectorCombinatorCount,
 
@@ -1431,6 +1476,7 @@ impl<'a, 'b> Collector for RelativeSelectorDependencyCollector<'a, 'b> {
                 },
             ),
             next,
+            source_order: self.source_order,
         }
     }
 
@@ -1585,6 +1631,7 @@ impl<'a, 'b> SelectorVisitor for RelativeSelectorDependencyCollector<'a, 'b> {
                 selector,
                 next_selectors: &mut next_stack,
                 quirks_mode: self.quirks_mode,
+                source_order: self.source_order,
                 compound_state: PerCompoundState::new(index),
                 relative_inner_collector: Some(RelativeSelectorInnerCollectorState {
                     next_dependency: &next_dependency,

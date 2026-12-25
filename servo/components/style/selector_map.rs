@@ -161,6 +161,21 @@ pub struct SelectorMap<T: 'static> {
     pub count: usize,
 }
 
+/// Only keeps the matching entries, and the buckets that aren't empty then. Returns how many
+/// entries there are.
+pub fn retain_in_buckets<K: Eq + Hash, T>(
+    map: &mut PrecomputedHashMap<K, SmallVec<[T; 1]>>,
+    keep: impl Fn(&T) -> bool,
+) -> usize {
+    let mut count = 0;
+    map.retain(|_, bucket| {
+        bucket.retain(|entry| keep(entry));
+        count += bucket.len();
+        !bucket.is_empty()
+    });
+    count
+}
+
 impl<T: 'static> Default for SelectorMap<T> {
     #[inline]
     fn default() -> Self {
@@ -206,12 +221,33 @@ impl<T> SelectorMap<T> {
         self.count = 0;
     }
 
+    /// Only keeps the matching entries.
+    pub fn retain(&mut self, keep: impl Fn(&T) -> bool) {
+        let mut count = 0;
+        for bucket in [
+            &mut self.root,
+            &mut self.rare_pseudo_classes,
+            &mut self.other,
+        ] {
+            bucket.retain(|entry| keep(entry));
+            count += bucket.len();
+        }
+        count += retain_in_buckets(&mut self.id_hash.0, &keep);
+        count += retain_in_buckets(&mut self.class_hash.0, &keep);
+        count += retain_in_buckets(&mut self.local_name_hash, &keep);
+        count += retain_in_buckets(&mut self.attribute_hash, &keep);
+        count += retain_in_buckets(&mut self.namespace_hash, &keep);
+        // Entries can be in multiple buckets, so this can be too high, but it's never zero if there
+        // are any.
+        self.count = count;
+    }
+
     /// Returns whether there are any entries in the map.
     pub fn is_empty(&self) -> bool {
         self.count == 0
     }
 
-    /// Returns the number of entries.
+    /// Returns the number of entries. After `retain`, those in multiple buckets count for each.
     pub fn len(&self) -> usize {
         self.count
     }
@@ -961,7 +997,9 @@ fn find_bucket<'a>(
 
 /// Wrapper for PrecomputedHashMap that does ASCII-case-insensitive lookup in quirks mode.
 #[derive(Clone, Debug, MallocSizeOf)]
-pub struct MaybeCaseInsensitiveHashMap<K: PrecomputedHash + Hash + Eq, V>(PrecomputedHashMap<K, V>);
+pub struct MaybeCaseInsensitiveHashMap<K: PrecomputedHash + Hash + Eq, V>(
+    pub(crate) PrecomputedHashMap<K, V>,
+);
 
 impl<V> Default for MaybeCaseInsensitiveHashMap<Atom, V> {
     #[inline]

@@ -18,12 +18,8 @@ use crate::stylesheets::{NestedRuleIterationCondition, StylesheetContents, Suppo
 /// happen to have a stable address, so we can just use an opaque pointer to
 /// represent them.
 ///
-/// Also, note that right now when a rule or stylesheet is removed, we do a full
-/// style flush, so there's no need to worry about other item created with the
-/// same pointer address.
-///
-/// If this changes, though, we may need to remove the item from the cache if
-/// present before it goes away.
+/// Another item could be created with the same pointer address after this one goes away, so we need
+/// to remove the item from the cache when its rule or stylesheet is removed.
 #[derive(Clone, Copy, Debug, Eq, Hash, MallocSizeOf, PartialEq)]
 pub struct MediaListKey(usize);
 
@@ -84,14 +80,11 @@ impl EffectiveMediaQueryResults {
         self.set.contains(&item.to_media_list_key())
     }
 
-    /// Notices that an effective item has been seen, and caches it as matching.
-    pub fn saw_effective<T>(&mut self, item: &T)
-    where
-        T: ToMediaListKey,
-    {
+    /// Caches the item with the given key as matching.
+    pub fn insert(&mut self, key: MediaListKey) {
         // NOTE(emilio): We can't assert that we don't cache the same item twice
         // because of stylesheet reusing... shrug.
-        self.set.insert(item.to_media_list_key());
+        self.set.insert(key);
     }
 }
 

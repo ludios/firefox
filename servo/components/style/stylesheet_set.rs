@@ -13,28 +13,46 @@ use crate::stylesheets::{
 };
 use std::mem;
 
+/// Identifies a sheet in a given collection. A sheet that is removed and added again gets a new id.
+#[derive(Clone, Copy, Debug, Default, Eq, MallocSizeOf, PartialEq)]
+pub struct SheetId(u32);
+
 /// Entry for a StylesheetSet.
 #[derive(MallocSizeOf)]
-struct StylesheetSetEntry<S>
+pub(crate) struct StylesheetSetEntry<S>
 where
     S: StylesheetInDocument + PartialEq + 'static,
 {
     /// The sheet.
-    sheet: S,
+    pub(crate) sheet: S,
+
+    /// The id of the sheet.
+    pub(crate) id: SheetId,
 
     /// Whether this sheet has been part of at least one flush.
-    committed: bool,
+    pub(crate) committed: bool,
+
+    /// Whether the rules of this sheet have changed since the last flush.
+    pub(crate) changed: bool,
 }
 
 impl<S> StylesheetSetEntry<S>
 where
     S: StylesheetInDocument + PartialEq + 'static,
 {
-    fn new(sheet: S) -> Self {
+    fn new(sheet: S, id: SheetId) -> Self {
         Self {
             sheet,
+            id,
             committed: false,
+            changed: false,
         }
+    }
+
+    /// Marks the sheet as flushed, and returns whether it already was.
+    fn commit(&mut self) -> bool {
+        self.changed = false;
+        mem::replace(&mut self.committed, true)
     }
 }
 
@@ -105,6 +123,7 @@ where
     // https://github.com/rust-lang/rust/pull/82771 lands on stable.
     entries: &'a mut [StylesheetSetEntry<S>],
     validity: DataValidity,
+    has_unknown_changes: bool,
     dirty: bool,
 }
 
@@ -124,6 +143,30 @@ where
         self.validity
     }
 
+    /// Whether there may be changes that the entries don't know about.
+    #[inline]
+    pub(crate) fn has_unknown_changes(&self) -> bool {
+        self.has_unknown_changes
+    }
+
+    /// Requires all the data to be rebuilt.
+    pub(crate) fn invalidate_fully(&mut self) {
+        self.validity = DataValidity::FullyInvalid;
+    }
+
+    /// Returns all the sheets in the collection, and what we know about their state.
+    #[inline]
+    pub(crate) fn entries(&self) -> &[StylesheetSetEntry<S>] {
+        self.entries
+    }
+
+    /// Marks all the sheets as flushed.
+    pub(crate) fn commit(self) {
+        for entry in self.entries {
+            entry.commit();
+        }
+    }
+
     /// Returns an iterator over the remaining list of sheets to consume.
     pub fn sheets(&self) -> impl Iterator<Item = &S> {
         self.entries.iter().map(|entry| &entry.sheet)
@@ -141,9 +184,9 @@ where
     ///
     /// Since we don't have a good use-case for partial iteration, this does the
     /// trick for now.
-    pub fn each(self, mut callback: impl FnMut(usize, &S, SheetRebuildKind) -> bool) {
+    pub fn each(self, mut callback: impl FnMut(usize, SheetId, &S, SheetRebuildKind) -> bool) {
         for (index, potential_sheet) in self.entries.iter_mut().enumerate() {
-            let committed = mem::replace(&mut potential_sheet.committed, true);
+            let committed = potential_sheet.commit();
             let rebuild_kind = if !committed {
                 // If the sheet was uncommitted, we need to do a full rebuild
                 // anyway.
@@ -156,7 +199,12 @@ where
                 }
             };
 
-            if !callback(index, &potential_sheet.sheet, rebuild_kind) {
+            if !callback(
+                index,
+                potential_sheet.id,
+                &potential_sheet.sheet,
+                rebuild_kind,
+            ) {
                 return;
             }
         }
@@ -182,6 +230,12 @@ where
     /// rebuilt).
     data_validity: DataValidity,
 
+    /// Whether something may have changed that `entries` don't reflect.
+    has_unknown_changes: bool,
+
+    /// The id for the next sheet we get.
+    next_id: SheetId,
+
     /// Whether anything in the collection has changed. Note that this is
     /// different from `data_validity`, in the sense that after a sheet append,
     /// the data validity is still `Valid`, but we need to be marked as dirty.
@@ -196,6 +250,8 @@ where
         Self {
             entries: vec![],
             data_validity: DataValidity::Valid,
+            has_unknown_changes: false,
+            next_id: SheetId::default(),
             dirty: false,
         }
     }
@@ -233,11 +289,10 @@ where
             return false;
         }
         let sheet = self.entries.remove(index.unwrap());
-        // Removing sheets makes us tear down the whole cascade and invalidation
-        // data, but only if the sheet has been involved in at least one flush.
-        // Checking whether the sheet has been committed allows us to avoid
-        // rebuilding the world when sites quickly append and remove a
-        // stylesheet.
+        // Removing sheets makes us update or tear down the whole cascade and
+        // invalidation data, but only if the sheet has been involved in at
+        // least one flush. Checking whether the sheet has been committed allows
+        // us to avoid that when sites quickly append and remove a stylesheet.
         //
         // See bug 1434756.
         if sheet.committed {
@@ -259,10 +314,17 @@ where
         self.entries.iter().any(|e| e.sheet == *sheet)
     }
 
+    fn new_entry(&mut self, sheet: S) -> StylesheetSetEntry<S> {
+        let id = self.next_id;
+        self.next_id.0 += 1;
+        StylesheetSetEntry::new(sheet, id)
+    }
+
     /// Appends a given sheet into the collection.
     fn append(&mut self, sheet: S) {
         debug_assert!(!self.contains(&sheet));
-        self.entries.push(StylesheetSetEntry::new(sheet));
+        let entry = self.new_entry(sheet);
+        self.entries.push(entry);
         // Appending sheets doesn't alter the validity of the existing data, so
         // we don't need to change `data_validity` here.
         //
@@ -281,7 +343,24 @@ where
         // Inserting stylesheets somewhere but at the end changes the validity
         // of the cascade data, but not the invalidation data.
         self.set_data_validity_at_least(DataValidity::CascadeInvalid);
-        self.entries.insert(index, StylesheetSetEntry::new(sheet));
+        let entry = self.new_entry(sheet);
+        self.entries.insert(index, entry);
+    }
+
+    /// Notes that the rules of a sheet have changed.
+    fn sheet_changed(&mut self, sheet: &S, validity: DataValidity) {
+        match self.find_sheet_index(sheet) {
+            Some(index) => self.entries[index].changed = true,
+            // It's an `@import`ed sheet.
+            None => self.has_unknown_changes = true,
+        }
+        self.set_data_validity_at_least(validity);
+    }
+
+    /// Notes that anything may have changed.
+    fn invalidate_fully(&mut self) {
+        self.has_unknown_changes = true;
+        self.set_data_validity_at_least(DataValidity::FullyInvalid);
     }
 
     fn set_data_validity_at_least(&mut self, validity: DataValidity) {
@@ -326,11 +405,13 @@ where
     fn flush(&mut self) -> SheetCollectionFlusher<'_, S> {
         let dirty = mem::replace(&mut self.dirty, false);
         let validity = mem::replace(&mut self.data_validity, DataValidity::Valid);
+        let has_unknown_changes = mem::replace(&mut self.has_unknown_changes, false);
 
         SheetCollectionFlusher {
             entries: &mut self.entries,
             dirty,
             validity,
+            has_unknown_changes,
         }
     }
 }
@@ -476,7 +557,7 @@ macro_rules! sheet_set_methods {
             };
 
             let collection = self.collection_for(&sheet, guard);
-            collection.set_data_validity_at_least(validity);
+            collection.sheet_changed(sheet, validity);
         }
     };
 }
@@ -608,7 +689,7 @@ where
             // We don't know what happened, assume the worse.
             self.collections
                 .borrow_mut_for_origin(&origin)
-                .set_data_validity_at_least(DataValidity::FullyInvalid);
+                .invalidate_fully();
         }
     }
 }
@@ -695,8 +776,7 @@ where
     /// Mark the sheet set dirty, as appropriate.
     pub fn force_dirty(&mut self) {
         self.invalidations.invalidate_fully();
-        self.collection
-            .set_data_validity_at_least(DataValidity::FullyInvalid);
+        self.collection.invalidate_fully();
     }
 
     /// Flush the stylesheets for this author set.

@@ -1,0 +1,293 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="timeout" content="long">
+<title>Random changes of the sheets in a document</title>
+<link rel="help" href="https://drafts.csswg.org/cssom/#css-style-sheet-collections">
+<link rel="help" href="https://drafts.csswg.org/css-cascade-6/#scope-atrule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// Applies random changes to the sheets of one document, and compares its styles
+// with those of a document that gets the resulting sheets all at once.
+let seed = 1;
+function random(n) {
+  seed = Math.imul(seed, 1103515245) + 12345 | 0;
+  return (seed >>> 8) % n;
+}
+const pick = list => list[random(list.length)];
+
+const DOM = `
+  <div class="a c0" id="i0"><p class="b"></p><p class="b c" title="x"></p><i></i></div>
+  <div class="b c0"><div class="a"><p class="c" id="i1"></p><p></p></div><b class="a b"></b></div>
+  <section class="c c0"><div class="a b c"><i class="a"></i><i title="y"></i></div></section>`;
+// These only show the @position-try rules, because they don't fit without them.
+const POSITIONED = `
+  <article style="position: relative; width: 200px; height: 200px">${[0, 1, 2].map(i => `
+    <s style="position: absolute; left: 999px; width: 9px; height: 9px; animation: none !important;
+      position-try-fallbacks: --p${i}"></s>`).join("")}</article>`;
+const PROPERTIES = ["color", "zIndex", "order", "left", "top", "opacity"];
+
+function compound() {
+  return pick([
+    ".a", ".b", ".c", "p", "div", "i", "#i0", "#i1", "[title]", '[title="y"]', "*", ":root",
+    ":first-child", ":nth-child(2n)", ":nth-child(1 of .a)", ":not(.b)", ":is(.a, #i1)",
+    ".c:where(p, i)", ":has(> .b)", ".a:has(+ .b)", ":empty",
+  ]);
+}
+function selector() {
+  let s = compound();
+  for (let i = random(3); i > 0; i--) {
+    s += pick([" ", " > ", " + ", " ~ "]) + compound();
+  }
+  return random(8) ? s : `${s}, ${compound()}`;
+}
+function declaration() {
+  return pick([
+    () => `color: rgb(${random(250)}, 0, 0)`,
+    () => `z-index: ${random(1000)}`,
+    () => `order: ${random(1000)}${pick(["", " !important"])}`,
+    () => `left: var(--v${random(3)})`,
+    () => `--v${random(3)}: ${random(1000)}px`,
+    () => `animation: k${random(3)} 10s -${random(10)}s linear paused`,
+  ])();
+}
+function styleRule() {
+  const nested = random(6) ? "" : `; & ${compound()} { ${declaration()} } ${declaration()}`;
+  return `${selector()} { ${declaration()}; ${declaration()}${nested} }`;
+}
+const layer = () => pick(["l0", "l1", "l2", "l0.x", "l1.x", ""]);
+function rule() {
+  if (random(3)) {
+    return styleRule();
+  }
+  return pick([
+    () => `@media ${pick(["all", "print", "(min-width: 1px)"])} { ${styleRule()} ${styleRule()} }`,
+    () => `@layer ${layer()} { ${styleRule()} ${random(3) ? "" : rule()} }`,
+    () => `@layer ${pick(["l2, l1", "l0.x, l1", "l1, l0"])};`,
+    () => `@supports (color: red) { ${rule()} }`,
+    () => `@container (min-width: ${pick(["1px", "9999px"])}) { ${styleRule()} }`,
+    () => `@keyframes k${random(3)} { from { top: ${random(50)}px } to { top: 60px; opacity: ${random(10) / 10} } }`,
+    () => `@property --v${random(3)} { syntax: "<length>"; inherits: ${pick(["true", "false"])}; initial-value: ${random(1000)}px }`,
+    () => `@position-try --p${random(3)} { left: ${random(100)}px }`,
+    () => `@counter-style s${random(3)} { system: fixed; symbols: "${random(9)}" }`,
+    () => `@font-face { font-family: f${random(3)}; src: local("${random(9)}") }`,
+    () => (random(6) ? styleRule() : `@scope (${compound()}) { ${styleRule()} }`),
+  ])();
+}
+function sheetText() {
+  return Array.from({ length: random(8) }, rule).join("\n");
+}
+
+// The original text of the constructed sheets.
+const texts = new WeakMap();
+// The sheets with changes that aren't in their original text. We don't look at the rules of the
+// others, because that can make the browser treat them differently.
+const changed = new WeakSet();
+const textOf = sheet =>
+  changed.has(sheet)
+    ? [...sheet.cssRules].map(r => r.cssText).join("\n")
+    : (texts.get(sheet) ?? sheet.ownerNode.textContent);
+
+function construct(doc, text) {
+  const sheet = new doc.defaultView.CSSStyleSheet();
+  sheet.replaceSync(text);
+  texts.set(sheet, text);
+  return sheet;
+}
+
+function change(doc, styles) {
+  const style = pick(styles);
+  // The first one is the base sheet.
+  const adopted = doc.adoptedStyleSheets;
+  const position = 1 + random(adopted.length);
+  const sheet = random(3) ? style?.sheet : adopted[position];
+  const kind = random(12);
+  if (sheet && kind >= 4 && kind <= 7) {
+    changed.add(sheet);
+  }
+  switch (kind) {
+    case 0:
+    case 1: {
+      const added = doc.createElement("style");
+      // Identical sheets share their contents.
+      added.textContent = style && !random(3) ? style.textContent : sheetText();
+      doc.head.insertBefore(added, random(3) && style ? style : null);
+      break;
+    }
+    case 2:
+      style?.remove();
+      break;
+    case 3:
+      if (style) {
+        doc.head.insertBefore(style, pick([...styles, null]));
+      }
+      break;
+    case 4:
+      sheet?.insertRule(rule(), random(sheet.cssRules.length + 1));
+      break;
+    case 5:
+      if (sheet?.cssRules.length) {
+        sheet.deleteRule(random(sheet.cssRules.length));
+      }
+      break;
+    case 6:
+    case 7: {
+      const target = sheet?.cssRules.length && pick(sheet.cssRules);
+      if (target?.selectorText && random(3) == 0) {
+        target.selectorText = selector();
+      } else if (target?.style && target.selectorText) {
+        target.style.setProperty(...declaration().replace(" !important", "").split(": "));
+      } else if (target?.cssText?.startsWith("@position-try")) {
+        target.style.left = `${random(100)}px`;
+      } else if (target?.media) {
+        target.media.mediaText = pick(["all", "print"]);
+      } else if (target?.cssRules && target.insertRule) {
+        target.insertRule(styleRule());
+      }
+      break;
+    }
+    case 8:
+      if (sheet) {
+        sheet.disabled = !sheet.disabled;
+      }
+      break;
+    case 9:
+      if (adopted.length < 6) {
+        adopted.splice(position, 0, construct(doc, sheetText()));
+      }
+      break;
+    case 10:
+      adopted.splice(position, 1);
+      break;
+    case 11: {
+      const [moved] = adopted.splice(position, 1);
+      if (moved) {
+        adopted.splice(1 + random(adopted.length), 0, moved);
+      }
+      break;
+    }
+  }
+}
+
+function styles(win) {
+  const result = [];
+  for (const e of win.document.querySelectorAll(":root, body, body *")) {
+    if (e.localName == "s") {
+      result.push(`${e.offsetLeft}`);
+      continue;
+    }
+    const style = win.getComputedStyle(e);
+    const values = PROPERTIES.map(p => style[p]);
+    result.push([...values, ...[0, 1, 2].map(i => style.getPropertyValue(`--v${i}`))].join(" "));
+  }
+  return result;
+}
+
+// A change of the DOM that depends on what the sheets told the browser to look at.
+function mutation() {
+  const [index, kind, name] = [random(13), random(4), pick(["a", "b", "c"])];
+  return doc => {
+    const e = doc.querySelectorAll("body *")[index];
+    if (kind == 0) {
+      e.toggleAttribute("title");
+    } else if (kind == 1) {
+      e.parentNode.append(e);
+    } else {
+      e.classList.toggle(name);
+    }
+  };
+}
+
+const [changing, fresh] = [0, 1].map(() => document.createElement("iframe"));
+const frames = Promise.all([changing, fresh].map(f => new Promise(ok => {
+  f.onload = ok;
+  f.srcdoc = "<!doctype html>";
+  document.body.append(f);
+})));
+
+promise_test(async () => {
+  await frames;
+  const [doc, freshDoc] = [changing.contentDocument, fresh.contentDocument];
+  doc.body.innerHTML = DOM + POSITIONED;
+  // The base sheet makes the compared properties apply, and is never changed.
+  const base = "body * { position: relative; container-type: inline-size }";
+  for (const { contentWindow: win } of [changing, fresh]) {
+    win.document.adoptedStyleSheets = [new win.CSSStyleSheet()];
+    win.document.adoptedStyleSheets[0].replaceSync(base);
+  }
+
+  for (let step = 0; step < 400; step++) {
+    let sheets = [...doc.head.querySelectorAll("style")];
+    if (sheets.length > 12) {
+      sheets.splice(random(6), 7).forEach(s => s.remove());
+    }
+    for (let i = random(3); i >= 0; i--) {
+      change(doc, [...doc.head.querySelectorAll("style")]);
+    }
+    const actual = [styles(changing.contentWindow)];
+
+    // Without any elements, nothing of the previous step can survive.
+    freshDoc.head.replaceChildren();
+    freshDoc.body.replaceChildren();
+    fresh.contentWindow.getComputedStyle(freshDoc.body).color;
+    sheets = [...doc.head.querySelectorAll("style")];
+    for (const { sheet } of sheets) {
+      const style = freshDoc.createElement("style");
+      style.textContent = textOf(sheet);
+      freshDoc.head.append(style);
+      style.sheet.disabled = sheet.disabled;
+    }
+    // Replacing a whole sheet makes browsers less likely to reuse anything.
+    freshDoc.adoptedStyleSheets[0].replaceSync(base);
+    freshDoc.adoptedStyleSheets.length = 1;
+    for (const sheet of doc.adoptedStyleSheets.slice(1)) {
+      const copy = construct(freshDoc, textOf(sheet));
+      copy.disabled = sheet.disabled;
+      freshDoc.adoptedStyleSheets.push(copy);
+    }
+    freshDoc.body.innerHTML = doc.body.innerHTML;
+    const expected = [styles(fresh.contentWindow)];
+
+    const mutate = mutation();
+    mutate(doc);
+    actual.push(styles(changing.contentWindow));
+    mutate(freshDoc);
+    expected.push(styles(fresh.contentWindow));
+
+    for (const [i, when] of ["", " after a change of the DOM"].entries()) {
+      const wrong = actual[i].findIndex((s, j) => s != expected[i][j]);
+      assert_equals(actual[i][wrong], expected[i][wrong],
+        `Step ${step}, element ${wrong} with ${sheets.length} sheets${when}`);
+    }
+  }
+}, "Styles after random changes of the sheets");
+
+promise_test(async () => {
+  await frames;
+  const { contentWindow: win, contentDocument: doc } = changing;
+  doc.adoptedStyleSheets = [];
+  doc.body.innerHTML = "<div><p></p></div>";
+  doc.head.innerHTML = "<style>@scope (.x) { p { color: rgb(1, 0, 0) } }</style>";
+  const p = doc.querySelector("p");
+  const color = () => win.getComputedStyle(p).color;
+  const prepend = text => {
+    const style = doc.createElement("style");
+    style.textContent = text;
+    doc.head.prepend(style);
+    return style;
+  };
+  for (let i = 0; i < 120; i++) {
+    const added = [prepend(".y { color: red }"), prepend(".z { color: red }")];
+    for (const style of [null, ...added]) {
+      style?.remove();
+      for (const inScope of [true, false]) {
+        p.parentNode.classList.toggle("x", inScope);
+        assert_equals(color(), `rgb(${+inScope}, 0, 0)`, `With ${i} sheets in front`);
+      }
+    }
+    prepend(`p { color: rgb(0, 0, 0); order: ${i + 1} }`);
+    assert_equals(win.getComputedStyle(p).order, "1", "The last one of them wins");
+  }
+}, "Sheets inserted in front of one with @scope");
+</script>
