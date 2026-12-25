@@ -603,6 +603,8 @@ pub struct DlStore<K, T> {
     /// drops a pipeline's entire slot array at once, which is what handles
     /// teardown - a dead content process never sends removes of its own.
     namespaces: Vec<Option<Vec<Option<Entry<T>>>>>,
+    /// Number of live entries across every open namespace.
+    len: usize,
     /// How many times each namespace index has been opened. Kept in step with
     /// the allocator's count so a handle's generation can be checked against
     /// it; see `DlHandle::generation`. Debug only, like the field it checks.
@@ -627,6 +629,7 @@ impl<K, T: Clone> Clone for DlStore<K, T> {
     fn clone(&self) -> Self {
         DlStore {
             namespaces: self.namespaces.clone(),
+            len: self.len,
             #[cfg(debug_assertions)]
             generations: self.generations.clone(),
             _marker: PhantomData,
@@ -638,6 +641,7 @@ impl<K, T> Default for DlStore<K, T> {
     fn default() -> Self {
         DlStore {
             namespaces: Vec::new(),
+            len: 0,
             #[cfg(debug_assertions)]
             generations: Vec::new(),
             _marker: PhantomData,
@@ -656,11 +660,11 @@ impl<K, T: malloc_size_of::MallocSizeOf> malloc_size_of::MallocSizeOf for DlStor
 impl<K, T> DlStore<K, T> {
     /// Number of live entries across every open namespace.
     pub fn len(&self) -> usize {
-        self.namespaces
-            .iter()
-            .filter_map(|slots| slots.as_ref())
-            .map(|slots| slots.iter().filter(|slot| slot.is_some()).count())
-            .sum()
+        self.len
+    }
+
+    fn count_live(slots: &[Option<Entry<T>>]) -> usize {
+        slots.iter().filter(|slot| slot.is_some()).count()
     }
 
     /// Replay a resolved delta. The only way a store changes: it is applied in
@@ -705,7 +709,7 @@ impl<K, T> DlStore<K, T> {
             .get_mut(namespace.0 as usize)
             .filter(|slots| slots.is_some())
             .unwrap_or_else(|| panic!("namespace {} is not open", namespace.0));
-        *slots = None;
+        self.len -= slots.take().map_or(0, |slots| Self::count_live(&slots));
     }
 
     /// Bring the set of open namespaces into line with a builder map restored
@@ -723,6 +727,7 @@ impl<K, T> DlStore<K, T> {
                 *slots = None;
             }
         }
+        self.len = self.namespaces.iter().flatten().map(|slots| Self::count_live(slots)).sum();
 
         for (namespace, generation) in live {
             let index = namespace.0 as usize;
@@ -761,6 +766,7 @@ impl<K, T> DlStore<K, T> {
             std::any::type_name::<K>(),
         );
         slots[slot] = Some(Entry { uid, value });
+        self.len += 1;
     }
 
     pub fn remove(&mut self, namespace: DlNamespace, slot: u32) {
@@ -774,6 +780,7 @@ impl<K, T> DlStore<K, T> {
             namespace.0,
             slot,
         );
+        self.len -= 1;
     }
 
     pub fn get(&self, handle: DlHandle<K>) -> Option<&T> {
@@ -822,7 +829,7 @@ impl<K, T> DlStore<K, T> {
             None => format!("namespace past the {} allocated", self.namespaces.len()),
             Some(None) => "namespace not open".to_string(),
             Some(Some(slots)) => {
-                let live = slots.iter().filter(|slot| slot.is_some()).count();
+                let live = Self::count_live(slots);
                 let slot = if (handle.slot as usize) < slots.len() { "empty" } else { "out of range" };
                 format!("slot {} ({} slots, {} live)", slot, slots.len(), live)
             }
