@@ -50,6 +50,9 @@ class RemoteLazyInputStream final : public nsIAsyncInputStream,
   NS_IMETHOD TakeInternalStream(nsIInputStream** aStream) override;
   NS_IMETHOD GetInternalStreamID(nsID& aID) override;
 
+  // Whether this is only a part of the stream that GetInternalStreamID names.
+  bool IsSlice() const { return mStart > 0 || mLength < UINT64_MAX; }
+
  private:
   friend struct IPC::ParamTraits<mozilla::RemoteLazyInputStream*>;
 

@@ -89,6 +89,23 @@
 
     is(bufferCache.length, 2, "Correct length");
 
+    // A slice of everything, e.g. to change the type, is still the same file.
+    const slices = [
+      { blob: refResult.slice(0, refResult.size, "other/type"), fileId: 1 },
+      { blob: refResult.slice(1), fileId: 2 },
+    ];
+    for (let { blob, fileId } of slices) {
+      const objectStore = db.transaction([objectStoreInfo[0].name], READ_WRITE)
+                            .objectStore(objectStoreInfo[0].name);
+      objectStore.put(blob, 3);
+      request = objectStore.get(3);
+      request.onsuccess = grabEventAndContinueHandler;
+      event = yield undefined;
+
+      verifyBlob(event.target.result, blob, fileId);
+      yield undefined;
+    }
+
     finishTest();
   }
   </script>

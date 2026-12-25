@@ -1303,7 +1303,7 @@ void RemoteLazyInputStream::IPCWrite(IPC::MessageWriter* aWriter) {
   auto streamStorage = RemoteLazyInputStreamStorage::Get();
   nsID id = nsID::GenerateUUID();
   bool isSlice =
-      actor && (mStart > 0 || mLength < UINT64_MAX) && streamStorage.isOk() &&
+      actor && IsSlice() && streamStorage.isOk() &&
       streamStorage.inspect()->AddSlice(actor->StreamID(), mStart, mLength, id);
 
   // If we still have a connection to our remote actor, create a clone endpoint

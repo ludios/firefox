@@ -26,6 +26,7 @@ support-files = [
   "unit/test_autoIncrement.js",
   "unit/test_autoIncrement_indexes.js",
   "unit/test_blob_file_backed.js",
+  "unit/test_blob_slice.js",
   "unit/test_blocked_order.js",
   "unit/test_clear.js",
   "unit/test_complex_keyPaths.js",
@@ -148,6 +149,8 @@ skip-if = [
 ["test_blob_file_backed.html"]
 
 ["test_blob_simple.html"]
+
+["test_blob_slice.html"]
 
 ["test_blob_worker_crash.html"]
 

@@ -174,8 +174,13 @@ already_AddRefed<BlobImpl> StreamBlobImpl::CreateSlice(
 
   MOZ_ASSERT(clonedStream);
 
-  return StreamBlobImpl::Create(clonedStream.forget(), aContentType, aLength,
-                                mBlobImplType);
+  RefPtr<StreamBlobImpl> slice = StreamBlobImpl::Create(
+      clonedStream.forget(), aContentType, aLength, mBlobImplType);
+  if (aStart == 0 && aLength == mLength) {
+    // This still is all of the file, so IndexedDB needn't copy it.
+    slice->SetFileId(mFileId);
+  }
+  return slice.forget();
 }
 
 void StreamBlobImpl::MaybeRegisterMemoryReporter() {

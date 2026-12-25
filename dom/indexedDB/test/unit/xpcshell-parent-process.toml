@@ -42,6 +42,8 @@ prefs = ["security.storage.encryption.sqlite.enabled=false"]
 
 ["test_blob_file_backed.js"]
 
+["test_blob_slice.js"]
+
 ["test_bug1056939.js"]
 # Bug 1996558: migrates a plaintext profile fixture that obfsvfs cannot read; runs with SQLite encryption off.
 prefs = ["security.storage.encryption.sqlite.enabled=false"]

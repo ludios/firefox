@@ -2427,7 +2427,10 @@ class Database final : public PBackgroundIDBDatabaseParent,
   }
 
  private:
-  [[nodiscard]] SafeRefPtr<DatabaseFileInfo> GetBlob(const IPCBlob& aIPCBlob);
+  // Returns the file that has the data of the blob, if it's from this database.
+  // Sets aIsPart if the blob is only a part of the file.
+  [[nodiscard]] SafeRefPtr<DatabaseFileInfo> GetBlob(const IPCBlob& aIPCBlob,
+                                                     bool& aIsPart);
 
   void UnmapBlob(const nsID& aID);
 
@@ -2559,6 +2562,9 @@ class DatabaseFile final : public PBackgroundIDBDatabaseFileParent {
   //   written to disk.
   InitializedOnce<const RefPtr<BlobImpl>> mBlobImpl;
   const SafeRefPtr<DatabaseFileInfo> mFileInfo;
+  // The file that mBlobImpl is a part of, if any. This prevents its deletion
+  // before the part is copied.
+  const SafeRefPtr<DatabaseFileInfo> mSourceFileInfo;
 
  public:
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(mozilla::dom::indexedDB::DatabaseFile);
@@ -2606,8 +2612,11 @@ class DatabaseFile final : public PBackgroundIDBDatabaseFileParent {
 
   // Called when receiving from the child.
   DatabaseFile(RefPtr<BlobImpl> aBlobImpl,
-               SafeRefPtr<DatabaseFileInfo> aFileInfo)
-      : mBlobImpl(std::move(aBlobImpl)), mFileInfo(std::move(aFileInfo)) {
+               SafeRefPtr<DatabaseFileInfo> aFileInfo,
+               SafeRefPtr<DatabaseFileInfo> aSourceFileInfo)
+      : mBlobImpl(std::move(aBlobImpl)),
+        mFileInfo(std::move(aFileInfo)),
+        mSourceFileInfo(std::move(aSourceFileInfo)) {
     AssertIsOnBackgroundThread();
     MOZ_ASSERT(*mBlobImpl);
     MOZ_ASSERT(mFileInfo);
@@ -9815,7 +9824,8 @@ void Database::Stringify(nsACString& aResult) const {
       "ActorDestroyed:"_ns + IntToCString(static_cast<bool>(mActorDestroyed)));
 }
 
-SafeRefPtr<DatabaseFileInfo> Database::GetBlob(const IPCBlob& aIPCBlob) {
+SafeRefPtr<DatabaseFileInfo> Database::GetBlob(const IPCBlob& aIPCBlob,
+                                               bool& aIsPart) {
   AssertIsOnBackgroundThread();
 
   RefPtr<RemoteLazyInputStream> lazyStream;
@@ -9852,7 +9862,14 @@ SafeRefPtr<DatabaseFileInfo> Database::GetBlob(const IPCBlob& aIPCBlob) {
   }
 
   const auto fileInfo = mMappedBlobs.Lookup(id);
-  return fileInfo ? fileInfo->clonePtr() : nullptr;
+  if (!fileInfo) {
+    return nullptr;
+  }
+
+  // A slice of all of the data keeps the file ID, see
+  // StreamBlobImpl::CreateSlice.
+  aIsPart = lazyStream->IsSlice() && aIPCBlob.fileId() != (*fileInfo)->Id();
+  return fileInfo->clonePtr();
 }
 
 void Database::UnmapBlob(const nsID& aID) {
@@ -9978,13 +9995,14 @@ PBackgroundIDBDatabaseFileParent*
 Database::AllocPBackgroundIDBDatabaseFileParent(const IPCBlob& aIPCBlob) {
   AssertIsOnBackgroundThread();
 
-  SafeRefPtr<DatabaseFileInfo> fileInfo = GetBlob(aIPCBlob);
+  bool isPart = false;
+  SafeRefPtr<DatabaseFileInfo> source = GetBlob(aIPCBlob, isPart);
   RefPtr<DatabaseFile> actor;
 
-  if (fileInfo) {
-    actor = new DatabaseFile(std::move(fileInfo));
+  if (source && !isPart) {
+    actor = new DatabaseFile(std::move(source));
   } else {
-    // This is a blob we haven't seen before.
+    // This is a blob we haven't seen before, or a part of one.
 
     // The child can still send blobs after the origin was cleared, before it
     // has processed the database invalidation.
@@ -9994,13 +10012,13 @@ Database::AllocPBackgroundIDBDatabaseFileParent(const IPCBlob& aIPCBlob) {
       return nullptr;
     }
 
-    fileInfo = mFileManager->CreateFileInfo();
+    SafeRefPtr<DatabaseFileInfo> fileInfo = mFileManager->CreateFileInfo();
     if (NS_WARN_IF(!fileInfo)) {
       return nullptr;
     }
 
     actor = new DatabaseFile(IPCBlobUtils::Deserialize(aIPCBlob),
-                             std::move(fileInfo));
+                             std::move(fileInfo), std::move(source));
   }
 
   MOZ_ASSERT(actor);
