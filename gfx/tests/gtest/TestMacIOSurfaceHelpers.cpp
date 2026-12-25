@@ -120,6 +120,46 @@ TEST(MacIOSurfaceHelpers, P210Readback)
       ColorDepth::COLOR_10));
 }
 
+// Wider than the padding of a row, unlike the surfaces above.
+TEST(MacIOSurfaceHelpers, WideReadback)
+{
+  constexpr IntSize ySize(256, 16);
+  for (const auto colorDepth : {ColorDepth::COLOR_8, ColorDepth::COLOR_10}) {
+    ASSERT_NO_FATAL_FAILURE(TestBiPlanarMidGrayReadback(
+        ySize, IntSize(128, 8), ChromaSubsampling::HALF_WIDTH_AND_HEIGHT,
+        colorDepth));
+    ASSERT_NO_FATAL_FAILURE(TestBiPlanarMidGrayReadback(
+        ySize, IntSize(128, 16), ChromaSubsampling::HALF_WIDTH, colorDepth));
+  }
+}
+
+// Tests that readback fails if the CbCr plane is smaller than the format needs.
+TEST(MacIOSurfaceHelpers, RejectsSmallCbCrPlane)
+{
+  constexpr IntSize ySize(16, 16);
+  constexpr struct {
+    ChromaSubsampling mSubsampling;
+    IntSize mCbCrSize;
+  } kCases[] = {
+      {ChromaSubsampling::HALF_WIDTH_AND_HEIGHT, IntSize(8, 7)},
+      {ChromaSubsampling::HALF_WIDTH_AND_HEIGHT, IntSize(7, 8)},
+      {ChromaSubsampling::HALF_WIDTH, IntSize(8, 8)},
+      {ChromaSubsampling::HALF_WIDTH, IntSize(7, 16)},
+  };
+  for (const auto colorDepth : {ColorDepth::COLOR_8, ColorDepth::COLOR_10}) {
+    for (const auto& test : kCases) {
+      RefPtr<MacIOSurface> surface = MacIOSurface::CreateBiPlanarSurface(
+          ySize, test.mCbCrSize, test.mSubsampling, YUVColorSpace::BT709,
+          TransferFunction::BT709, ColorRange::FULL, colorDepth,
+          MacIOSurface::AllowAlpha::Yes);
+      ASSERT_TRUE(surface);
+      RefPtr<SourceSurface> sourceSurface =
+          CreateSourceSurfaceFromMacIOSurface(surface);
+      EXPECT_FALSE(sourceSurface);
+    }
+  }
+}
+
 TEST(MacIOSurfaceImage, RejectedSetDataAllowsValidRetry)
 {
   constexpr IntSize ySize(4, 4);

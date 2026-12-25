@@ -33,9 +33,12 @@ class MacIOSurfaceTextureHostOGL : public TextureHost {
 
   already_AddRefed<gfx::DataSourceSurface> GetAsSurface(
       gfx::DataSourceSurface* aSurface) override {
+    if (!mSurface) {
+      return nullptr;
+    }
     RefPtr<gfx::SourceSurface> surf =
-        CreateSourceSurfaceFromMacIOSurface(GetMacIOSurface(), aSurface);
-    return surf->GetDataSurface();
+        CreateSourceSurfaceFromMacIOSurface(mSurface, aSurface);
+    return surf ? surf->GetDataSurface() : nullptr;
   }
 
   gl::GLContext* gl() const;

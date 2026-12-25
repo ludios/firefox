@@ -75,7 +75,7 @@ void MacIOSurfaceTextureData::Unlock() { mSurface->Unlock(false); }
 
 already_AddRefed<DataSourceSurface> MacIOSurfaceTextureData::GetAsSurface() {
   RefPtr<SourceSurface> surf = CreateSourceSurfaceFromMacIOSurface(mSurface);
-  return surf->GetDataSurface();
+  return surf ? surf->GetDataSurface() : nullptr;
 }
 
 already_AddRefed<DrawTarget> MacIOSurfaceTextureData::BorrowDrawTarget() {

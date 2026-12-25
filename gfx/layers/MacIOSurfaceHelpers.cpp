@@ -43,15 +43,11 @@ static nsresult CopyFromLockedMacIOSurface(MacIOSurface* aSurface,
   const size_t height = static_cast<size_t>(aSize.height);
 
   // validate IOSurface, check sizes
-  if (ioFormatNV12 || ioFormatP010 || ioFormatNV16) {
-    const size_t yBytesPerPixel = (ioFormatNV12) ? 1 : 2;
+  if (ioFormatNV12 || ioFormatNV16 || ioFormatP010 || ioFormatP210) {
+    const size_t bytesPerSample = (ioFormatP010 || ioFormatP210) ? 2 : 1;
     const size_t reqCbCrWidth = (width + 1) >> 1;
-    const size_t reqCbCrHeight = 0;
-    if (ioFormatNV16) {
-      const_cast<size_t&>(reqCbCrHeight) = height;
-    } else {
-      const_cast<size_t&>(reqCbCrHeight) = (height + 1) >> 1;
-    }
+    const size_t reqCbCrHeight =
+        (ioFormatNV16 || ioFormatP210) ? height : (height + 1) >> 1;
 
     // plane count must be greater or equal to 2
     if (NS_WARN_IF(aSurface->GetPlaneCount() < 2)) {
@@ -69,13 +65,13 @@ static nsresult CopyFromLockedMacIOSurface(MacIOSurface* aSurface,
     }
 
     // validate bytes per row of plane 0 in relation to width
-    if (NS_WARN_IF(aSurface->GetBytesPerRow(0) < width * yBytesPerPixel)) {
+    if (NS_WARN_IF(aSurface->GetBytesPerRow(0) < width * bytesPerSample)) {
       return NS_ERROR_FAILURE;
     }
 
     // validate bytes per row of plane 1 in relation to total pixels per row
     if (NS_WARN_IF(aSurface->GetBytesPerRow(1) <
-                   aSurface->GetDevicePixelWidth(1) * 2 * yBytesPerPixel)) {
+                   aSurface->GetDevicePixelWidth(1) * 2 * bytesPerSample)) {
       return NS_ERROR_FAILURE;
     }
   } else {
