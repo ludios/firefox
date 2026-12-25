@@ -3063,15 +3063,11 @@ export class Tabbrowser {
    */
   static getTabSharingState(aTab) {
     // Normalize the state object for consumers (ie.extensions).
-    let browser = aTab.linkedBrowser;
-    let state = Object.assign(
-      {},
-      browser.sharingState && browser.sharingState.webRTC
-    );
+    let state = aTab.linkedBrowser.sharingState?.webRTC;
     return {
-      camera: !!state.camera,
-      microphone: !!state.microphone,
-      screen: state.screen && state.screen.replace("Paused", ""),
+      camera: !!state?.camera,
+      microphone: !!state?.microphone,
+      screen: state?.screen && state.screen.replace("Paused", ""),
     };
   }
 

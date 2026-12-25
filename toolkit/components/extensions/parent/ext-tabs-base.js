@@ -44,6 +44,25 @@ const GRAY_1PX_JPEG =
  *        extension.
  */
 
+// The specs of tabs' URIs, because nsIURI.spec makes a new string each time.
+const URI_SPECS = new DefaultWeakMap(uri => uri.spec);
+
+// Properties of a tab which tabs.query() compares as they are.
+const MATCHED_PROPS = [
+  "active",
+  "audible",
+  "autoDiscardable",
+  "discarded",
+  "hidden",
+  "highlighted",
+  "index",
+  "openerTabId",
+  "pinned",
+  "status",
+  "groupId",
+  "splitViewId",
+];
+
 /**
  * A platform-independent base class for extension-specific wrappers around
  * native tab objects.
@@ -245,7 +264,7 @@ class TabBase {
    *        @readonly
    */
   get _url() {
-    return this.browser.currentURI.spec;
+    return URI_SPECS.get(this._uri);
   }
 
   /**
@@ -636,48 +655,34 @@ class TabBase {
    *        True if the tab matches the query.
    */
   matches(queryInfo) {
-    const PROPS = [
-      "active",
-      "audible",
-      "autoDiscardable",
-      "discarded",
-      "hidden",
-      "highlighted",
-      "index",
-      "openerTabId",
-      "pinned",
-      "status",
-      "groupId",
-      "splitViewId",
-    ];
-
-    function checkProperty(prop, obj) {
-      return queryInfo[prop] != null && queryInfo[prop] !== obj[prop];
-    }
-
-    if (PROPS.some(prop => checkProperty(prop, this))) {
-      return false;
-    }
-
-    if (checkProperty("muted", this.mutedInfo)) {
-      return false;
-    }
-
-    let state = this.sharingState;
-    if (["camera", "microphone"].some(prop => checkProperty(prop, state))) {
-      return false;
-    }
-    // query for screen can be boolean (ie. any) or string (ie. specific).
-    if (queryInfo.screen !== null) {
-      let match =
-        typeof queryInfo.screen == "boolean"
-          ? queryInfo.screen === !!state.screen
-          : queryInfo.screen === state.screen;
-      if (!match) {
+    for (let prop of MATCHED_PROPS) {
+      if (queryInfo[prop] != null && queryInfo[prop] !== this[prop]) {
         return false;
       }
     }
-
+    let { muted, camera, microphone, screen } = queryInfo;
+    if (muted != null && muted !== this.mutedInfo.muted) {
+      return false;
+    }
+    if (camera != null || microphone != null || screen !== null) {
+      let state = this.sharingState;
+      if (
+        (camera != null && camera !== state.camera) ||
+        (microphone != null && microphone !== state.microphone)
+      ) {
+        return false;
+      }
+      // query for screen can be boolean (ie. any) or string (ie. specific).
+      if (screen !== null) {
+        let match =
+          typeof screen == "boolean"
+            ? screen === !!state.screen
+            : screen === state.screen;
+        if (!match) {
+          return false;
+        }
+      }
+    }
     if (queryInfo.cookieStoreId) {
       if (!queryInfo.cookieStoreId.includes(this.cookieStoreId)) {
         return false;

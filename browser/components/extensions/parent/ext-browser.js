@@ -789,7 +789,7 @@ Object.assign(global, { tabTracker, windowTracker });
 
 class Tab extends TabBase {
   get _favIconUrl() {
-    return this.window.gBrowser.getIcon(this.nativeTab);
+    return this.browser.mIconURL;
   }
 
   get attention() {
@@ -905,7 +905,8 @@ class Tab extends TabBase {
   }
 
   get isInReaderMode() {
-    return this.url && this.url.startsWith(READER_MODE_PREFIX);
+    let { url } = this;
+    return url && url.startsWith(READER_MODE_PREFIX);
   }
 
   get successorTabId() {
