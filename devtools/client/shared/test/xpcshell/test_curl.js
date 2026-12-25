@@ -274,6 +274,14 @@ add_task(async function () {
   );
 });
 
+// Test that PowerShell doesn't see a command in the text escaped for cmd.exe
+add_task(async function () {
+  equal(
+    CurlUtils.escapeStringWin("https://example.com/?$(calc)$$(calc)(a)"),
+    '^"https://example.com/?^$^(calc)^$^$^(calc)(a)^"'
+  );
+});
+
 // Test `CurlUtils.removeBinaryDataFromMultipartText` removes binary data
 add_task(async function () {
   const boundary = "----------14808";

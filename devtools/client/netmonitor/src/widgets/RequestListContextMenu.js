@@ -186,7 +186,7 @@ class RequestListContextMenu {
     if (OS === "WINNT") {
       copySubMenu.push({
         id: "request-list-context-copy-as-curl-win",
-        l10nID: "network-request-list-copy-as-curl-windows",
+        l10nID: "network-request-list-copy-as-curl-cmd",
         // Menu item will be visible even if data hasn't arrived, so we need to check
         // *Available property and then fetch data lazily once user triggers the action.
         visible: !!clickedRequest,

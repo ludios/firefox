@@ -343,14 +343,14 @@ function testEscapeStringWin() {
   const dollarSignCommand = "$(calc.exe)";
   is(
     CurlUtils.escapeStringWin(dollarSignCommand),
-    '^\"^$(calc.exe)^\"',
+    '^\"^$^(calc.exe)^\"',
     "Dollar sign should be escaped."
   );
 
   const tickSignCommand = "`$(calc.exe)";
   is(
     CurlUtils.escapeStringWin(tickSignCommand),
-    '^\"`^$(calc.exe)^\"',
+    '^\"`^$^(calc.exe)^\"',
     "Both the tick and dollar signs should be escaped."
   );
 

@@ -476,6 +476,10 @@ const CurlUtils = {
         // https://www.compart.com/en/unicode/category (this is captured with `\p{C}` and the `u` unicode flag)
         .replace(/[^-a-zA-Z0-9\s_:=+~\/.',?;()*`\p{C}]/gu, "^$&")
 
+        // PowerShell would run the command in $(command), even though it is quoted. The
+        // command isn't meant to be pasted there, but this ^ makes no difference to cmd.exe.
+        .replace(/\$\(/g, "$$^(")
+
         // The % character is special because MS Crt parser will try and look for
         // ENV variables and fill them in its place. We cannot escape them with %
         // and cannot escape them with ^ (because it's cmd.exe's escape not MS Crt

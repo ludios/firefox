@@ -73,8 +73,10 @@ network-request-list-copy-as-curl =
     .accesskey = C
 # Shown on Windows instead of network-request-list-copy-as-curl, together with
 # network-request-list-copy-as-curl-posix.
-network-request-list-copy-as-curl-windows =
-    .label = Copy as cURL (Windows)
+# “cmd” is the name of the only shell in which it is safe to run this command. In
+# PowerShell, the website could make it run other commands.
+network-request-list-copy-as-curl-cmd =
+    .label = Copy as cURL (cmd)
     .accesskey = C
 network-request-list-copy-as-curl-posix =
     .label = Copy as cURL (POSIX)
