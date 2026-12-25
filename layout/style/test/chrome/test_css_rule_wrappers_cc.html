@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The preserved wrappers of a live document's CSS rules stay out of the cycle collector's graph</title>
+<script src="chrome://mochikit/content/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="chrome://mochikit/content/tests/SimpleTest/test.css">
+<style id="style"></style>
+<script>
+"use strict";
+
+const RULES = 50000;
+const seen = new WeakMap();
+
+function preserveWrappers() {
+  const style = document.getElementById("style");
+  style.textContent = "a { color: red }\n".repeat(RULES);
+  for (const rule of style.sheet.cssRules) {
+    seen.set(rule, true);
+  }
+  is(style.sheet.cssRules.length, RULES, "number of rules");
+}
+
+// Resolves to the statistics of the next cycle collection.
+async function collect() {
+  Cu.forceGC();
+  // Ignore the statistics of a cycle collection that the GC had to finish.
+  await new Promise(SimpleTest.executeSoon);
+  return new Promise(resolve => {
+    const topic = "cycle-collection-statistics";
+    Services.obs.addObserver(function observe(subject, _, data) {
+      Services.obs.removeObserver(observe, topic);
+      resolve(JSON.parse(data));
+    }, topic);
+  });
+}
+
+add_task(async function test_wrappers_stay_out_of_graph() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["javascript.options.mem.notify", true]],
+  });
+  // Free what earlier tests and the startup have left behind. Each round can
+  // find more garbage that only the garbage of the previous one kept alive.
+  while ((await collect()).collected.GCed > 1000) {}
+
+  preserveWrappers();
+  const { GCed, RCed } = (await collect()).visited;
+  ok(GCed < RULES, `${GCed} GC things in the graph`);
+  ok(RCed < RULES, `${RCed} refcounted objects in the graph`);
+
+  // The wrappers must still be there.
+  const { sheet } = document.getElementById("style");
+  is(sheet.cssRules.length, RULES, "number of rules after the collections");
+  ok([...sheet.cssRules].every(rule => seen.has(rule)), "wrappers are alive");
+});
+
+add_task(async function test_wrappers_of_dead_document_are_freed() {
+  const frame = document.createElement("iframe");
+  frame.srcdoc = "<style>a { color: red }</style>";
+  const loaded = new Promise(resolve => (frame.onload = resolve));
+  document.body.append(frame);
+  await loaded;
+
+  const ref = (() => {
+    const [rule] = frame.contentDocument.styleSheets[0].cssRules;
+    rule.cycle = rule;
+    seen.set(rule, rule);
+    return Cu.getWeakReference(rule);
+  })();
+  await collect();
+  ok(ref.get(), "the wrapper is alive while the document is");
+
+  frame.remove();
+  await new Promise(resolve => SpecialPowers.exactGC(resolve));
+  ok(!ref.get(), "the wrapper is gone after the document");
+});
+</script>

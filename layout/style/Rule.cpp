@@ -6,6 +6,7 @@
 
 #include "Rule.h"
 
+#include "js/HeapAPI.h"
 #include "mozilla/HoldDropJSObjects.h"
 #include "mozilla/ServoBindings.h"
 #include "mozilla/css/GroupRule.h"
@@ -66,8 +67,21 @@ void Rule::UnlinkDeclarationWrapper(nsWrapperCache& aDecl) {
   }
 }
 
+static void MarkBlack(JS::GCCellPtr aThing, const char*, void*) {
+  js::gc::ExposeGCThingToActiveJS(aThing);
+}
+
 NS_IMPL_CYCLE_COLLECTION_CAN_SKIP_BEGIN(Rule)
-  return tmp->IsCCLeaf() || tmp->IsKnownLive();
+  if (tmp->IsCCLeaf()) {
+    return true;
+  }
+  if (!tmp->IsKnownLive()) {
+    return false;
+  }
+  // Scripts that use rules as keys of WeakMaps preserve the wrappers of all of
+  // them. Without this, they would all end up in the CC graph.
+  Trace(p, TraceCallbackFunc(MarkBlack), nullptr);
+  return true;
 NS_IMPL_CYCLE_COLLECTION_CAN_SKIP_END
 
 NS_IMPL_CYCLE_COLLECTION_CAN_SKIP_IN_CC_BEGIN(Rule)

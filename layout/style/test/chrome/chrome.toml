@@ -26,6 +26,8 @@ support-files = ["chrome-only-media-queries.js"]
 
 ["test_constructable_stylesheets_chrome_only_rules.html"]
 
+["test_css_rule_wrappers_cc.html"]
+
 ["test_display_mode.html"]
 support-files = ["display_mode.html"]
 tags = "fullscreen"
