@@ -5,23 +5,11 @@
 #include "gtest/gtest.h"
 #include "mozilla/intl/UnicodeProperties.h"
 
-// Verify the assertion in SQLFunctions.cpp / nextSearchCandidate that the
-// only non-ASCII characters that lower-case to ASCII ones are:
-//  * U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE
-//  * U+212A KELVIN SIGN
+// Verify the assumption of goToNextSearchCandidate() in SQLFunctions.cpp that
+// the lower-case form of an ASCII character differs at most in the bit 0x20.
 TEST(MatchAutocompleteCasing, CaseAssumption)
 {
-  for (uint32_t c = 128; c < 0x110000; c++) {
-    if (c != 304 && c != 8490) {
-      ASSERT_GE(mozilla::intl::UnicodeProperties::ToLower(c), 128U);
-    }
-  }
-}
-
-// Verify the assertion that all ASCII characters lower-case to ASCII.
-TEST(MatchAutocompleteCasing, CaseAssumption2)
-{
   for (uint32_t c = 0; c < 128; c++) {
-    ASSERT_LT(mozilla::intl::UnicodeProperties::ToLower(c), 128U);
+    ASSERT_EQ(mozilla::intl::UnicodeProperties::ToLower(c) | 0x20, c | 0x20);
   }
 }

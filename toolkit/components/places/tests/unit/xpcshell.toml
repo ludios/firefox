@@ -102,6 +102,8 @@ run-if = [
 
 ["test_autocomplete_match_fallbackTitle.js"]
 
+["test_autocomplete_match_search.js"]
+
 ["test_bookmark-tags-changed_frequency.js"]
 
 ["test_bookmark_list.js"]

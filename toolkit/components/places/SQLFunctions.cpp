@@ -2,7 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <bit>
+
 #include "mozilla/storage.h"
+#include "mozilla/EndianUtils.h"
 #include "mozilla/StaticPrefs_places.h"
 #include "nsString.h"
 #include "nsFaviconService.h"
@@ -43,8 +46,17 @@ using char_type = nsACString::char_type;
 
 /**
  * Scan forward through UTF-8 text until the next potential character that
- * could match a given codepoint when lower-cased (false positives are okay).
- * This avoids having to actually parse the UTF-8 text, which is slow.
+ * could match a given codepoint when lower-cased, with or without its
+ * diacritics (false positives are okay). This avoids having to actually parse
+ * the UTF-8 text, which is slow.
+ *
+ * These characters are all non-ASCII ones, because removing diacritics or
+ * lower-casing can turn some of them into ASCII ones, and the ASCII ones that
+ * differ from the codepoint at most in the bit 0x20, like the two cases of a
+ * letter.
+ *
+ * Because of how UTF-8 uses high-order bits, this will never land us in the
+ * middle of a codepoint.
  *
  * @param aStart
  *        An iterator pointing to the first character position considered.
@@ -55,40 +67,22 @@ using char_type = nsACString::char_type;
 static MOZ_ALWAYS_INLINE void goToNextSearchCandidate(
     const_char_iterator& aStart, const const_char_iterator& aEnd,
     uint32_t aSearchFor) {
-  // If the character we search for is ASCII, then we can scan until we find
-  // it or its ASCII uppercase character, modulo the special cases
-  // U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE and U+212A KELVIN SIGN
-  // (which are the only non-ASCII characters that lower-case to ASCII ones).
-  // Since false positives are okay, we approximate ASCII lower-casing by
-  // bit-ORing with 0x20, for increased performance.
-  //
-  // If the character we search for is *not* ASCII, we can ignore everything
-  // that is, since all ASCII characters lower-case to ASCII.
-  //
-  // Because of how UTF-8 uses high-order bits, this will never land us
-  // in the middle of a codepoint.
-  //
-  // The assumptions about Unicode made here are verified in the test_casing
-  // gtest.
-  if (aSearchFor < 128) {
-    // When searching for I or K, we pick out the first byte of the UTF-8
-    // encoding of the corresponding special case character, and look for it
-    // in the loop below.  For other characters we fall back to 0xff, which
-    // is not a valid UTF-8 byte.
-    unsigned char target = (unsigned char)(aSearchFor | 0x20);
-    unsigned char special = 0xff;
-    if (target == 'i' || target == 'k') {
-      special = (target == 'i' ? 0xc4 : 0xe2);
-    }
+  // If the character we search for is *not* ASCII, no ASCII character matches.
+  const uint8_t target = aSearchFor < 128 ? aSearchFor | 0x20 : 0xff;
 
-    while (aStart < aEnd && (unsigned char)(*aStart | 0x20) != target &&
-           (unsigned char)*aStart != special) {
-      aStart++;
+  constexpr uint64_t kOnes = 0x0101010101010101;
+  for (; aEnd - aStart >= 8; aStart += 8) {
+    const uint64_t bytes = mozilla::LittleEndian::readUint64(aStart);
+    // The lowest zero byte of diff sets its high bit in (diff - kOnes) & ~diff.
+    const uint64_t diff = (bytes | kOnes * 0x20) ^ (kOnes * target);
+    const uint64_t found = (bytes | ((diff - kOnes) & ~diff)) & (kOnes * 0x80);
+    if (found) {
+      aStart += std::countr_zero(found) / 8;
+      return;
     }
-  } else {
-    while (aStart < aEnd && (unsigned char)(*aStart) < 128) {
-      aStart++;
-    }
+  }
+  while (aStart < aEnd && !(*aStart & 0x80) && (*aStart | 0x20) != target) {
+    aStart++;
   }
 }
 
@@ -200,12 +194,17 @@ static bool findInString(const nsDependentCSubstring& aToken,
   }
 
   for (;;) {
-    if (matchDiacritics) {
-      // Scan forward to the next viable candidate (if any).
-      goToNextSearchCandidate(sourceCur, sourceEnd, tokenFirstChar);
-    }
+    // Scan forward to the next viable candidate (if any).
+    goToNextSearchCandidate(sourceCur, sourceEnd, tokenFirstChar);
     if (sourceCur == sourceEnd) {
       break;
+    }
+
+    if (aBehavior == eFindOnBoundary && sourceCur != sourceStart &&
+        !isOnBoundary(sourceCur)) {
+      // Only an ASCII letter can be within a word.
+      sourceCur++;
+      continue;
     }
 
     // Check whether the first character in the token matches the character
@@ -221,8 +220,6 @@ static bool findInString(const nsDependentCSubstring& aToken,
     }
 
     if (sourceFirstChar == tokenFirstChar &&
-        (aBehavior != eFindOnBoundary || sourceCur == sourceStart ||
-         isOnBoundary(sourceCur)) &&
         stringMatch(tokenNext, tokenEnd, sourceNext, sourceEnd,
                     matchDiacritics)) {
       return true;
