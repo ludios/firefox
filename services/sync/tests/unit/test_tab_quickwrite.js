@@ -53,12 +53,13 @@ add_task(async function test_tab_quickwrite_works() {
   _("Ensure a simple quickWrite works.");
   let { server, collection, engine } = await prepareServer();
   Assert.equal(collection.count(), 0, "starting with 0 tab records");
+  let start = ChromeUtils.now();
   Assert.ok(await engine.quickWrite());
   // Validate we didn't bork lastSync
   let lastSync = await engine.getLastSync();
   Assert.less(lastSync, FAR_FUTURE);
   Assert.equal(collection.count(), 1, "tab record was written");
-  Assert.greater(engine.lastQuickWriteBytes, 0);
+  Assert.greater(engine.nextQuickWriteTime, start);
 
   await promiseStopServer(server);
 });
