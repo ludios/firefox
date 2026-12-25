@@ -9,6 +9,7 @@ use crate::FxHashMap;
 use crate::animation::DocumentAnimationSet;
 use crate::bloom::StyleBloom;
 use crate::computed_value_flags::ComputedValueFlags;
+use crate::custom_properties_map::ComparisonCache;
 use crate::data::{EagerPseudoStyles, ElementData, ElementDataWrapper};
 use crate::derives::*;
 use crate::dom::{ElementContext, SendElement, TElement};
@@ -661,6 +662,8 @@ pub struct ThreadLocalStyleContext<E: TElement> {
     pub selector_caches: SelectorCaches,
     /// Caches for speeding up tree-counting function evaluations.
     pub tree_counting_caches: TreeCountingCaches,
+    /// Results of comparing old and new custom properties.
+    pub custom_properties_comparison_cache: ComparisonCache,
     /// Style data detached from the descendants of elements that became
     /// display: none. The traversal driver decides when it gets dropped.
     pub detached_element_data: Vec<Box<ElementDataWrapper>>,
@@ -687,6 +690,7 @@ impl<E: TElement> ThreadLocalStyleContext<E> {
             ),
             selector_caches: SelectorCaches::default(),
             tree_counting_caches: TreeCountingCaches::default(),
+            custom_properties_comparison_cache: ComparisonCache::default(),
             detached_element_data: Vec::new(),
         }
     }

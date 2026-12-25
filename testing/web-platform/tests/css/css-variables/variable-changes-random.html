@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Random changes of inherited custom properties</title>
+<link rel="help" href="https://drafts.csswg.org/css-variables/#defining-variables">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @property --alone { syntax: "<integer>"; inherits: false; initial-value: 0 }
+  #tree, #tree * { left: calc(var(--alone) * 1px) }
+  #tree, #tree * { z-index: var(--p0, 0); order: var(--p1, 0) }
+  #tree, #tree * { flex-grow: calc(var(--p2, 0) + var(--p90, 0)) }
+</style>
+<div id="tree"></div>
+<script>
+let seed = 1;
+function random(n) {
+  seed = Math.imul(seed, 1103515245) + 12345 | 0;
+  return (seed >>> 8) % n;
+}
+
+// Lots of properties, so that the elements share chains of maps.
+const COUNT = 100;
+const own = new Map();
+const elements = [];
+function add(parent, depth) {
+  const e = parent.appendChild(document.createElement("div"));
+  own.set(e, new Map());
+  elements.push(e);
+  for (let i = 0; depth < 6 && i < 3 - (depth > 2); i++) {
+    add(e, depth + 1);
+  }
+}
+add(tree, 0);
+
+function set(e, i, value) {
+  if (value === null) {
+    e.style.removeProperty(`--p${i}`);
+    own.get(e).delete(i);
+  } else {
+    e.style.setProperty(`--p${i}`, value);
+    own.get(e).set(i, String(value));
+  }
+}
+
+function expected(e, i) {
+  for (; e != tree; e = e.parentNode) {
+    if (own.get(e).has(i)) {
+      return own.get(e).get(i);
+    }
+  }
+  return "";
+}
+
+function check(step) {
+  const errors = [];
+  for (const e of elements) {
+    const style = getComputedStyle(e);
+    const [p0, p1, p2, p90] = [0, 1, 2, 90].map(i => +expected(e, i));
+    const checks = [[style.zIndex, p0], [style.order, p1], [style.flexGrow, p2 + p90]];
+    checks.push([style.left, `${e.style.getPropertyValue("--alone") || 0}px`]);
+    const i = random(COUNT);
+    checks.push([style.getPropertyValue(`--p${i}`), expected(e, i)]);
+    for (const [actual, wanted] of checks) {
+      if (actual !== String(wanted)) {
+        errors.push(`${actual} instead of ${wanted}`);
+      }
+    }
+  }
+  assert_equals(errors.join(), "", `Step ${step}`);
+}
+
+test(() => {
+  for (let i = 0; i < COUNT; i++) {
+    set(elements[0], i, i);
+  }
+  check("initial");
+  for (let step = 0; step < 150; step++) {
+    for (let i = random(4); i >= 0; i--) {
+      const e = elements[random(3) ? random(8) : random(elements.length)];
+      if (random(12) == 0) {
+        const value = random(3);
+        for (let j = random(COUNT); j < COUNT; j++) {
+          set(e, j, value);
+        }
+      } else if (random(5) == 0) {
+        e.style.setProperty("--alone", random(100));
+      } else {
+        set(e, [0, 1, 2, 90, random(COUNT)][random(5)], random(5) ? random(3) : null);
+      }
+    }
+    check(step);
+  }
+}, "Inherited values after random changes");
+</script>

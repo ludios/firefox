@@ -11,6 +11,7 @@ use indexmap::IndexMap;
 use servo_arc::Arc;
 use std::hash::BuildHasherDefault;
 use std::sync::LazyLock;
+use uluru::LRUCache;
 
 /// A map for a set of custom properties, which implements copy-on-write behavior on insertion with
 /// cheap copying.
@@ -45,6 +46,9 @@ struct Inner {
     /// The number of ancestors we have.
     ancestor_count: u8,
 }
+
+/// Maps with at most this many own properties are cheap to copy and to compare.
+const SMALL_MAP_SIZE: usize = 8;
 
 /// A not-too-large, not too small ancestor limit, to prevent creating too-big chains.
 const ANCESTOR_COUNT_LIMIT: usize = 4;
@@ -106,6 +110,13 @@ fn can_deduplicate_values(
 
 impl PartialEq for Inner {
     fn eq(&self, other: &Self) -> bool {
+        self.own_properties_eq(other) && self.parent == other.parent
+    }
+}
+
+impl Inner {
+    /// Compares everything but the parents.
+    fn own_properties_eq(&self, other: &Self) -> bool {
         if self.len != other.len {
             return false;
         }
@@ -123,23 +134,17 @@ impl PartialEq for Inner {
         //
         // Note also that for this comparison we do care about e.g. attribute-tainting being
         // different.
-        {
-            let own = self.own_properties.as_slice();
-            let other = other.own_properties.as_slice();
-            if own.len() != other.len() {
-                return false;
-            }
-            for ((own_k, own_v), (other_k, other_v)) in own.iter().zip(other.iter()) {
-                if own_k != other_k || !can_deduplicate_values(own_v.as_ref(), other_v.as_ref()) {
-                    return false;
-                }
-            }
-        }
-        self.parent == other.parent
+        let own = self.own_properties.as_slice();
+        let other = other.own_properties.as_slice();
+        own.len() == other.len()
+            && own
+                .iter()
+                .zip(other.iter())
+                .all(|((own_k, own_v), (other_k, other_v))| {
+                    own_k == other_k && can_deduplicate_values(own_v.as_ref(), other_v.as_ref())
+                })
     }
-}
 
-impl Inner {
     fn iter(&self) -> Iter<'_> {
         Iter {
             current: self,
@@ -178,8 +183,7 @@ impl Inner {
 
     /// Whether we should expand the chain, or just copy-on-write.
     fn should_expand_chain(&self) -> bool {
-        const SMALL_THRESHOLD: usize = 8;
-        if self.own_properties.len() <= SMALL_THRESHOLD {
+        if self.own_properties.len() <= SMALL_MAP_SIZE {
             return false; // Just copy, to avoid very long chains.
         }
         self.ancestor_count < ANCESTOR_COUNT_LIMIT as u8
@@ -254,5 +258,53 @@ impl CustomPropertiesMap {
     /// Return iterator to go through all properties.
     pub fn iter(&self) -> Iter<'_> {
         self.0.iter()
+    }
+}
+
+struct Comparison {
+    a: Arc<Inner>,
+    b: Arc<Inner>,
+    are_equal: bool,
+}
+
+/// Remembers the last comparisons between two large maps.
+///
+/// When an element gets a new map, all the descendants that inherit it compare the same two maps to
+/// compute their damage, and there can be thousands of properties in them.
+#[derive(Default)]
+pub struct ComparisonCache(LRUCache<Comparison, 4>);
+
+impl ComparisonCache {
+    /// Returns whether `a == b`.
+    pub fn are_equal(&mut self, a: &CustomPropertiesMap, b: &CustomPropertiesMap) -> bool {
+        self.are_inner_equal(&a.0, &b.0)
+    }
+
+    fn are_inner_equal(&mut self, a: &Arc<Inner>, b: &Arc<Inner>) -> bool {
+        if Arc::ptr_eq(a, b) {
+            return true;
+        }
+        let is_cheap = a.len != b.len || a.own_properties.len() <= SMALL_MAP_SIZE;
+        if !is_cheap
+            && let Some(are_equal) = self
+                .0
+                .lookup(|c| (Arc::ptr_eq(&c.a, a) && Arc::ptr_eq(&c.b, b)).then_some(c.are_equal))
+        {
+            return are_equal;
+        }
+        let are_equal = a.own_properties_eq(b)
+            && match (&a.parent, &b.parent) {
+                (Some(a), Some(b)) => self.are_inner_equal(a, b),
+                (None, None) => true,
+                _ => false,
+            };
+        if !is_cheap {
+            self.0.insert(Comparison {
+                a: a.clone(),
+                b: b.clone(),
+                are_equal,
+            });
+        }
+        are_equal
     }
 }

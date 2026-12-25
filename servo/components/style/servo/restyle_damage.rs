@@ -10,6 +10,7 @@ use bitflags::Flags;
 use crate::computed_values::isolation::T as Isolation;
 use crate::computed_values::mix_blend_mode::T as MixBlendMode;
 use crate::computed_values::transform_style::T as TransformStyle;
+use crate::custom_properties_map::ComparisonCache;
 use crate::dom::TElement;
 use crate::matching::{StyleChange, StyleDifference};
 use crate::properties::{
@@ -59,6 +60,7 @@ impl ServoRestyleDamage {
     pub fn compute_style_difference<E: TElement>(
         old: &ComputedValues,
         new: &ComputedValues,
+        comparison_cache: &mut ComparisonCache,
     ) -> StyleDifference {
         if std::ptr::eq(old, new) {
             return StyleDifference {
@@ -78,11 +80,14 @@ impl ServoRestyleDamage {
         let old_custom_props = old.custom_properties();
         let new_custom_props = new.custom_properties();
         let mut custom_properties_changed = false;
-        if old_custom_props.inherited != new_custom_props.inherited {
+        if !comparison_cache.are_equal(&old_custom_props.inherited, &new_custom_props.inherited) {
             any_style_changed = true;
             custom_properties_changed = true;
             reset_only = false;
-        } else if old_custom_props.non_inherited != new_custom_props.non_inherited {
+        } else if !comparison_cache.are_equal(
+            &old_custom_props.non_inherited,
+            &new_custom_props.non_inherited,
+        ) {
             any_style_changed = true;
             custom_properties_changed = true;
         };

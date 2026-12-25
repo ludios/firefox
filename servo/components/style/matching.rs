@@ -12,6 +12,7 @@ use crate::computed_value_flags::ComputedValueFlags;
 use crate::context::CascadeInputs;
 use crate::context::{ElementCascadeInputs, QuirksMode};
 use crate::context::{SharedStyleContext, StyleContext};
+use crate::custom_properties_map::ComparisonCache;
 use crate::data::ElementData;
 #[cfg(feature = "servo")]
 use crate::data::ElementStyles;
@@ -759,6 +760,7 @@ trait PrivateMatchMethods: TElement {
     fn accumulate_damage_for(
         &self,
         shared_context: &SharedStyleContext,
+        comparison_cache: &mut ComparisonCache,
         damage: &mut RestyleDamage,
         old_values: &ComputedValues,
         new_values: &ComputedValues,
@@ -771,7 +773,8 @@ trait PrivateMatchMethods: TElement {
                 .contains(TraversalFlags::Forgetful)
         );
 
-        let difference = self.compute_style_difference(old_values, new_values, pseudo);
+        let difference =
+            self.compute_style_difference(old_values, new_values, pseudo, comparison_cache);
 
         *damage |= difference.damage;
 
@@ -1127,6 +1130,7 @@ pub trait MatchMethods: TElement {
 
         child_restyle_hint |= self.accumulate_damage_for(
             context.shared,
+            &mut context.thread_local.custom_properties_comparison_cache,
             &mut data.damage,
             &old_primary_style,
             new_primary_style,
@@ -1149,6 +1153,7 @@ pub trait MatchMethods: TElement {
                 (Some(old), Some(new)) => {
                     self.accumulate_damage_for(
                         context.shared,
+                        &mut context.thread_local.custom_properties_comparison_cache,
                         &mut data.damage,
                         old,
                         new,
@@ -1211,15 +1216,20 @@ pub trait MatchMethods: TElement {
         old_values: &ComputedValues,
         new_values: &ComputedValues,
         pseudo: Option<&PseudoElement>,
+        comparison_cache: &mut ComparisonCache,
     ) -> StyleDifference {
         debug_assert!(pseudo.is_none_or(|p| p.is_eager()));
         #[cfg(feature = "gecko")]
         {
-            RestyleDamage::compute_style_difference(old_values, new_values)
+            RestyleDamage::compute_style_difference(old_values, new_values, comparison_cache)
         }
         #[cfg(feature = "servo")]
         {
-            RestyleDamage::compute_style_difference::<Self>(old_values, new_values)
+            RestyleDamage::compute_style_difference::<Self>(
+                old_values,
+                new_values,
+                comparison_cache,
+            )
         }
     }
 }

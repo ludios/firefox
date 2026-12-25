@@ -4,6 +4,7 @@
 
 //! Gecko's restyle damage computation (aka change hints, aka `nsChangeHint`).
 
+use crate::custom_properties_map::ComparisonCache;
 use crate::gecko_bindings::bindings;
 use crate::gecko_bindings::structs;
 use crate::gecko_bindings::structs::nsChangeHint;
@@ -46,6 +47,7 @@ impl GeckoRestyleDamage {
     pub fn compute_style_difference(
         old_style: &ComputedValues,
         new_style: &ComputedValues,
+        comparison_cache: &mut ComparisonCache,
     ) -> StyleDifference {
         let mut any_style_changed = false;
         let mut reset_only = false;
@@ -61,11 +63,14 @@ impl GeckoRestyleDamage {
         let old_custom_props = old_style.custom_properties();
         let new_custom_props = new_style.custom_properties();
         let mut custom_properties_changed = false;
-        if old_custom_props.inherited != new_custom_props.inherited {
+        if !comparison_cache.are_equal(&old_custom_props.inherited, &new_custom_props.inherited) {
             any_style_changed = true;
             custom_properties_changed = true;
             reset_only = false;
-        } else if old_custom_props.non_inherited != new_custom_props.non_inherited {
+        } else if !comparison_cache.are_equal(
+            &old_custom_props.non_inherited,
+            &new_custom_props.non_inherited,
+        ) {
             any_style_changed = true;
             custom_properties_changed = true;
         };
