@@ -11,16 +11,40 @@
 namespace mozilla::net {
 
 NS_IMPL_ADDREF(nsAHttpConnection)
+
+// Sessions have weak references, which the socket thread can upgrade as long as
+// the last strong reference isn't gone. So only the socket thread may drop
+// that.
+bool nsAHttpConnection::DispatchRelease() {
+  if (OnSocketThread()) {
+    return false;
+  }
+
+  nsCOMPtr<nsIEventTarget> sts =
+      mozilla::components::SocketTransport::Service();
+  // Without the socket thread, at shutdown, leak the connection instead.
+  if (sts) {
+    (void)NS_WARN_IF(NS_FAILED(sts->Dispatch(
+        NewNonOwningRunnableMethod("net::nsAHttpConnection::Release", this,
+                                   &nsAHttpConnection::Release),
+        NS_DISPATCH_NORMAL)));
+  }
+  return true;
+}
+
 NS_IMETHODIMP_(MozExternalRefCountType)
 nsAHttpConnection::Release() {
-  nsrefcnt count;
+  nsrefcnt count = mRefCnt - 1;
+  if (DispatchRelease()) {
+    return count;
+  }
+
   MOZ_ASSERT(0 != mRefCnt, "dup release");
   count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "nsAHttpConnection");
   if (0 == count) {
     mRefCnt = 1; /* stablize */
-    // it is essential that the connection be destroyed on the socket thread.
-    DeleteSelfOnSocketThread();
+    delete this;
     return 0;
   }
   return count;
@@ -29,32 +53,5 @@ nsAHttpConnection::Release() {
 NS_IMPL_QUERY_INTERFACE0(nsAHttpConnection)
 
 nsAHttpConnection::~nsAHttpConnection() = default;
-
-class DeleteAHttpConnection : public Runnable {
- public:
-  explicit DeleteAHttpConnection(nsAHttpConnection* aConn)
-      : Runnable("net::DeleteAHttpConnection"), mConn(aConn) {}
-
-  NS_IMETHOD Run() override {
-    delete mConn;
-    return NS_OK;
-  }
-
- private:
-  nsAHttpConnection* mConn;
-};
-
-void nsAHttpConnection::DeleteSelfOnSocketThread() {
-  if (OnSocketThread()) {
-    delete this;
-    return;
-  }
-
-  nsCOMPtr<nsIEventTarget> sts =
-      mozilla::components::SocketTransport::Service();
-  nsCOMPtr<nsIRunnable> event = new DeleteAHttpConnection(this);
-  (void)NS_WARN_IF(
-      NS_FAILED(sts->Dispatch(event.forget(), NS_DISPATCH_NORMAL)));
-}
 
 }  // namespace mozilla::net

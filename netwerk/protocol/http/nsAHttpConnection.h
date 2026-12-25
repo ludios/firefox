@@ -174,11 +174,11 @@ class nsAHttpConnection : public nsISupports {
   virtual TimeStamp LastWriteTime() = 0;
   virtual void SetCloseReason(ConnectionCloseReason aReason) = 0;
 
-  friend class DeleteAHttpConnection;
-  void DeleteSelfOnSocketThread();
-
  protected:
   virtual ~nsAHttpConnection();
+
+ private:
+  bool DispatchRelease();
 };
 
 #define NS_DECL_NSAHTTPCONNECTION(fwdObject)                                 \
