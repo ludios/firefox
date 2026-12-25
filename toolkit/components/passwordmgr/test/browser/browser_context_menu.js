@@ -6,6 +6,10 @@
 
 "use strict";
 
+const { sinon } = ChromeUtils.importESModule(
+  "resource://testing-common/Sinon.sys.mjs"
+);
+
 // The origin for the test URIs.
 const TEST_ORIGIN = "https://example.com";
 const MULTIPLE_FORMS_PAGE_PATH =
@@ -542,6 +546,75 @@ add_task(async function test_context_menu_dismissed_before_logins_arrive() {
   } finally {
     LoginManagerContextMenu._findLogins = findLogins;
   }
+});
+
+/**
+ * The logins have to be those of the origin that the parent process knows, not
+ * those of the location that the page's process reports.
+ */
+add_task(async function test_context_menu_forged_location() {
+  await BrowserTestUtils.withNewTab(
+    {
+      gBrowser,
+      url: "https://example.net" + MULTIPLE_FORMS_PAGE_PATH,
+    },
+    async function (browser) {
+      await SpecialPowers.spawn(browser, [TEST_ORIGIN], origin => {
+        docShell.setCurrentURIForSessionStore(Services.io.newURI(origin));
+      });
+      await TestUtils.waitForCondition(
+        () => browser.currentURI.prePath == TEST_ORIGIN,
+        "Waiting for the forged location"
+      );
+
+      await openPasswordContextMenu(browser, "#test-password-1");
+      Assert.ok(POPUP_HEADER.hidden, "No logins are offered");
+      await closePopup(CONTEXT_MENU);
+    }
+  );
+});
+
+/**
+ * A page can navigate while its context menu is open.
+ */
+add_task(async function test_fill_login_of_other_origin() {
+  await BrowserTestUtils.withNewTab(
+    {
+      gBrowser,
+      url: "https://example.net" + MULTIPLE_FORMS_PAGE_PATH,
+    },
+    async function (browser) {
+      const inputElementIdentifier = await SpecialPowers.spawn(
+        browser,
+        [],
+        () => {
+          const { ContentDOMReference } = ChromeUtils.importESModule(
+            "resource://gre/modules/ContentDOMReference.sys.mjs"
+          );
+          return ContentDOMReference.get(
+            content.document.getElementById("test-password-1")
+          );
+        }
+      );
+      const actor =
+        browser.browsingContext.currentWindowGlobal.getActor("LoginManager");
+      const sendMessage = sinon.stub(actor, "sendAsyncMessage");
+      const login = loginList()[0];
+      for (const loginFormOrigin of [TEST_ORIGIN, "https://example.net"]) {
+        await actor.fillForm({
+          loginFormOrigin,
+          login,
+          inputElementIdentifier,
+        });
+        Assert.equal(
+          sendMessage.called,
+          loginFormOrigin != TEST_ORIGIN,
+          `Sent the login only to its origin: ${loginFormOrigin}`
+        );
+      }
+      sendMessage.restore();
+    }
+  );
 });
 
 /**

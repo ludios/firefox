@@ -604,27 +604,20 @@ export class LoginManagerParent extends JSWindowActorParent {
    * Trigger a login form fill and send relevant data (e.g. logins and recipes)
    * to the child process (LoginManagerChild).
    */
-  async fillForm({
-    browser,
-    loginFormOrigin,
-    login,
-    inputElementIdentifier,
-    style,
-  }) {
+  async fillForm({ loginFormOrigin, login, inputElementIdentifier, style }) {
+    if (loginFormOrigin != this.origin) {
+      lazy.log("fillForm: The login was chosen for a different origin.");
+      return;
+    }
+
     const recipes = await this.#getRecipesForHost(loginFormOrigin);
 
     // Convert the array of nsILoginInfo to vanilla JS objects since nsILoginInfo
     // doesn't support structured cloning.
     const jsLogins = [lazy.LoginHelper.loginToVanillaObject(login)];
 
-    const browserURI = browser.currentURI.spec;
-    const originMatches =
-      lazy.LoginHelper.getLoginOrigin(browserURI) == loginFormOrigin;
-
     this.sendAsyncMessage("PasswordManager:fillForm", {
       inputElementIdentifier,
-      loginFormOrigin,
-      originMatches,
       logins: jsLogins,
       recipes,
       style,

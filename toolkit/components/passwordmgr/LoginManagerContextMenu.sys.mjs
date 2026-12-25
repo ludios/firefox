@@ -58,12 +58,7 @@ export const LoginManagerContextMenu = {
       item.addEventListener(
         "command",
         function (login, _event) {
-          this._fillTargetField(
-            login,
-            inputElementIdentifier,
-            browser,
-            formOrigin
-          );
+          this._fillTargetField(login, inputElementIdentifier, formOrigin);
         }.bind(this, login)
       );
 
@@ -172,15 +167,13 @@ export const LoginManagerContextMenu = {
    *        The login we want to fill the form with.
    * @param {object} inputElementIdentifier
    *        An identifier generated for the input element via ContentDOMReference.
-   * @param {xul:browser} browser
-   *        The target tab browser.
    * @param {string} formOrigin
    *        Origin of the document we're filling after sanitization via
    *        `getLoginOrigin`.
    *        This isn't the same as the browser's top-level
    *        origin when subframes are involved.
    */
-  _fillTargetField(login, inputElementIdentifier, browser, formOrigin) {
+  _fillTargetField(login, inputElementIdentifier, formOrigin) {
     let browsingContextId = inputElementIdentifier.browsingContextId;
     let browsingContext = BrowsingContext.get(browsingContextId);
     if (!browsingContext) {
@@ -194,7 +187,6 @@ export const LoginManagerContextMenu = {
 
     actor
       .fillForm({
-        browser,
         inputElementIdentifier,
         loginFormOrigin: formOrigin,
         login,

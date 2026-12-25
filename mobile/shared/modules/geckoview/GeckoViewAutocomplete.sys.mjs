@@ -334,7 +334,7 @@ export const GeckoViewAutocomplete = {
   _prompt: null,
 
   /**
-   * Fill context for the in-flight selection (browsingContext, browser,
+   * Fill context for the in-flight selection (browsingContext,
    * inputElementIdentifier, formOrigin, selectionType, loginStyle). This is
    * re-pointed when focus moves between same-type fields so the eventual fill
    * targets the currently focused field rather than the one that first opened
@@ -626,7 +626,6 @@ export const GeckoViewAutocomplete = {
     const browser = browsingContext.top.embedderElement;
     const context = {
       browsingContext,
-      browser,
       inputElementIdentifier,
       formOrigin,
       selectionType,
@@ -836,7 +835,7 @@ export const GeckoViewAutocomplete = {
   /**
    * Fills the form for the selected option using the given fill context.
    *
-   * @param aSession The fill context (browsingContext, browser,
+   * @param aSession The fill context (browsingContext,
    *                 inputElementIdentifier, formOrigin, selectionType,
    *                 loginStyle).
    * @param aSelectedOption The {SelectOption} the user selected.
@@ -863,7 +862,6 @@ export const GeckoViewAutocomplete = {
         aSession.browsingContext.currentWindowGlobal.getActor("LoginManager");
 
       await actor.fillForm({
-        browser: aSession.browser,
         inputElementIdentifier: aSession.inputElementIdentifier,
         loginFormOrigin: aSession.formOrigin,
         login: selectedLogin,

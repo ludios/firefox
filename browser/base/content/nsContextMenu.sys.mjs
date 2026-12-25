@@ -1240,6 +1240,16 @@ export class nsContextMenu {
     }
   }
 
+  /**
+   * The origin whose logins may be offered. documentURIObject isn't safe for
+   * this, because the page's process controls it.
+   */
+  get loginOrigin() {
+    return lazy.LoginHelper.getLoginOrigin(
+      this.contentData?.principal?.originNoSuffix
+    );
+  }
+
   initPasswordManagerItems() {
     let { document } = this;
     let showUseSavedLogin = false;
@@ -1275,8 +1285,7 @@ export class nsContextMenu {
         "main-context-menu-use-saved-password"
       );
 
-      let documentURI = this.contentData?.documentURIObject;
-      let formOrigin = lazy.LoginHelper.getLoginOrigin(documentURI?.spec);
+      let formOrigin = this.loginOrigin;
       let isGeneratedPasswordEnabled =
         lazy.LoginHelper.generationAvailable &&
         lazy.LoginHelper.generationEnabled;
@@ -1300,10 +1309,7 @@ export class nsContextMenu {
         this.#passwordItemsAbortController.signal
       );
     } finally {
-      const documentURI = this.contentData?.documentURIObject;
-      const showRelay =
-        this.contentData?.context.showRelay &&
-        lazy.LoginHelper.getLoginOrigin(documentURI?.spec);
+      const showRelay = this.contentData?.context.showRelay && this.loginOrigin;
 
       this.showItem("fill-login", showUseSavedLogin);
       this.showItem("fill-login-generated-password", showGenerate);
@@ -1488,9 +1494,7 @@ export class nsContextMenu {
   }
 
   useRelayMask() {
-    const documentURI = this.contentData?.documentURIObject;
-    const aOrigin = lazy.LoginHelper.getLoginOrigin(documentURI?.spec);
-    this.actor.useRelayMask(this.targetIdentifier, aOrigin);
+    this.actor.useRelayMask(this.targetIdentifier, this.loginOrigin);
   }
 
   useGeneratedPassword() {

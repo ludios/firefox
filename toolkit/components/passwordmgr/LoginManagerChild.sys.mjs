@@ -1398,11 +1398,9 @@ export class LoginManagerChild extends JSWindowActorChild {
     switch (msg.name) {
       case "PasswordManager:fillForm": {
         this.fillForm({
-          loginFormOrigin: msg.data.loginFormOrigin,
           loginsFound: lazy.LoginHelper.vanillaObjectsToLogins(msg.data.logins),
           recipes: msg.data.recipes,
           inputElementIdentifier: msg.data.inputElementIdentifier,
-          originMatches: msg.data.originMatches,
           style: msg.data.style,
         });
         break;
@@ -2065,9 +2063,6 @@ export class LoginManagerChild extends JSWindowActorChild {
    *
    * @param An object with the following properties:
    *        {
-   *          loginFormOrigin:
-   *            String with the origin for which the login UI was displayed.
-   *            This must match the origin of the form used for the fill.
    *          loginsFound:
    *            Array containing the login to fill. While other messages may
    *            have more logins, for this use case this is expected to have
@@ -2077,18 +2072,9 @@ export class LoginManagerChild extends JSWindowActorChild {
    *            Fill recipes transmitted together with the original message.
    *          inputElementIdentifier:
    *            An identifier generated for the input element via ContentDOMReference.
-   *          originMatches:
-   *            True if the origin of the form matches the page URI.
    *        }
    */
-  fillForm({
-    loginFormOrigin,
-    loginsFound,
-    recipes,
-    inputElementIdentifier,
-    originMatches,
-    style,
-  }) {
+  fillForm({ loginsFound, recipes, inputElementIdentifier, style }) {
     if (!inputElementIdentifier) {
       lazy.log("No input element specified.");
       return;
@@ -2098,22 +2084,6 @@ export class LoginManagerChild extends JSWindowActorChild {
     if (!inputElement) {
       lazy.log("Could not resolve inputElementIdentifier to a living element.");
       return;
-    }
-
-    if (!originMatches) {
-      if (
-        lazy.LoginHelper.getLoginOrigin(
-          inputElement.ownerDocument.documentURI
-        ) != loginFormOrigin
-      ) {
-        lazy.log(
-          "The requested origin doesn't match the one from the",
-          "document. This may mean we navigated to a document from a different",
-          "site before we had a chance to indicate this change in the user",
-          "interface."
-        );
-        return;
-      }
     }
 
     let clobberUsername = true;
