@@ -21,7 +21,7 @@ use selectors::matching::{
     self, MatchingContext, MatchingForInvalidation, MatchingMode, NeedsSelectorFlags,
     SelectorCaches,
 };
-use selectors::parser::{Combinator, Component, LocalName};
+use selectors::parser::{Combinator, Component, LocalName, Selector};
 use selectors::subtree_filter::hash_for_subtree_filter;
 use selectors::{Element, OpaqueElement, SelectorList};
 use smallvec::SmallVec;
@@ -606,7 +606,7 @@ where
     // We need to return elements in document order, and reordering them
     // afterwards is kinda silly.
     if selector_list.len() > 1 {
-        return Err(());
+        return query_selector_list_fast::<E, Q>(root, selector_list, results, matching_context);
     }
 
     let selector = &selector_list.slice()[0];
@@ -822,6 +822,60 @@ where
         },
     }
 
+    Ok(())
+}
+
+/// Returns two hashes, at least one of which is in the subtree Bloom filter of any
+/// element that `selector` could match.
+fn subtree_filter_hashes(selector: &Selector<SelectorImpl>) -> Option<(u64, u64)> {
+    let hash = |name: &crate::LocalName| hash_for_subtree_filter(name.0.get_hash32());
+    selector.iter().find_map(|component| match *component {
+        Component::Class(ref class) => {
+            let hash = hash_for_subtree_filter(class.0.get_hash32());
+            Some((hash, hash))
+        },
+        Component::LocalName(ref local_name) => {
+            Some((hash(&local_name.name), hash(&local_name.lower_name)))
+        },
+        ref other => get_attr_name(other).map(|name| (hash(name), hash(name))),
+    })
+}
+
+/// Fast path for lists of selectors that each need some class, attribute or local name, like
+/// `[style], [fill], [color]`: skips the subtrees where none of those can appear.
+fn query_selector_list_fast<E, Q>(
+    root: E::ConcreteNode,
+    selector_list: &SelectorList<E::Impl>,
+    results: &mut Q::Output,
+    matching_context: &mut MatchingContext<E::Impl>,
+) -> Result<(), ()>
+where
+    E: TElement,
+    Q: SelectorQuery<E>,
+{
+    // The Bloom filter can only be used for classes when case sensitive.
+    if matching_context.classes_and_ids_case_sensitivity() != CaseSensitivity::CaseSensitive {
+        return Err(());
+    }
+    let hashes = selector_list
+        .slice()
+        .iter()
+        .map(subtree_filter_hashes)
+        .collect::<Option<SmallVec<[(u64, u64); 8]>>>()
+        .ok_or(())?;
+    collect_all_elements::<E, Q, _>(root, results, |element| {
+        if !hashes.iter().any(|&(hash, hash_lower)| {
+            element.subtree_may_have_hashes(hash)
+                || (hash != hash_lower && element.subtree_may_have_hashes(hash_lower))
+        }) {
+            return Operation::RejectSkippingChildren;
+        }
+        Operation::from(matching::matches_selector_list(
+            selector_list,
+            element,
+            matching_context,
+        ))
+    });
     Ok(())
 }
 
