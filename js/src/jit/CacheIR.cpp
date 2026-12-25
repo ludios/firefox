@@ -1576,6 +1576,11 @@ AttachDecision GetPropIRGenerator::tryAttachCrossCompartmentWrapper(
 static JSObject* NewWrapperWithObjectShape(JSContext* cx,
                                            Handle<NativeObject*> obj);
 
+// Returns nullptr if no stubs for xrays should be attached.
+static JS::XrayJitInfo* GetXrayJitInfoForAttach() {
+  return JS::Prefs::xray_caches() ? GetXrayJitInfo() : nullptr;
+}
+
 static NativeObject* GetXrayExpando(JSObject* xray) {
   Value v = GetProxyReservedSlot(xray, GetXrayJitInfo()->xrayHolderSlot);
   if (v.isObject()) {
@@ -1637,7 +1642,7 @@ AttachDecision GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper(
     return AttachDecision::NoAction;
   }
 
-  JS::XrayJitInfo* info = GetXrayJitInfo();
+  JS::XrayJitInfo* info = GetXrayJitInfoForAttach();
   if (!info || !info->isCrossCompartmentXray(GetProxyHandler(obj))) {
     return AttachDecision::NoAction;
   }
@@ -3352,7 +3357,7 @@ AttachDecision GetPropIRGenerator::tryAttachTypedArrayElement(
 // compartment can read its elements, otherwise nullptr. Xrays with expandos are
 // not supported.
 static TypedArrayObject* MaybeUnwrapTypedArrayXray(HandleObject obj) {
-  JS::XrayJitInfo* info = GetXrayJitInfo();
+  JS::XrayJitInfo* info = GetXrayJitInfoForAttach();
   if (!info || !info->canReadTypedArrayElementsThroughXray(obj) ||
       !info->compartmentHasExclusiveExpandos(obj) || GetXrayExpando(obj)) {
     return nullptr;
@@ -3874,7 +3879,7 @@ AttachDecision GetNameIRGenerator::tryAttachSandboxProxyGlobalName(
     return AttachDecision::NoAction;
   }
 
-  JS::XrayJitInfo* xrayInfo = GetXrayJitInfo();
+  JS::XrayJitInfo* xrayInfo = GetXrayJitInfoForAttach();
   if (!xrayInfo) {
     return AttachDecision::NoAction;
   }

@@ -10134,6 +10134,16 @@
   mirror: always
   set_spidermonkey_pref: always
 
+# Let the JITs attach stubs for gets through Xrays, such as those of content
+# scripts, and for the window's names (`document`) in sandboxes, and let Xrays
+# remember what they found on prototypes. Code that already has such stubs keeps
+# them when this is turned off.
+- name: javascript.options.xray_caches
+  type: bool
+  value: true
+  mirror: always
+  set_spidermonkey_pref: always
+
 # Use better error message when accessing property of null or undefined.
 - name: javascript.options.property_error_message_fix
   type: bool

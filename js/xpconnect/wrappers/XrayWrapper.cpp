@@ -30,6 +30,7 @@
 #include "js/friend/WindowProxy.h"      // js::IsWindowProxy
 #include "js/friend/XrayJitInfo.h"      // JS::XrayJitInfo
 #include "js/Object.h"  // JS::GetClass, JS::GetCompartment, JS::GetReservedSlot, JS::SetReservedSlot
+#include "js/Prefs.h"   // JS::Prefs
 #include "js/PropertyAndElement.h"  // JS_AlreadyHasOwnPropertyById, JS_DefineProperty, JS_DefinePropertyById, JS_DeleteProperty, JS_DeletePropertyById, JS_HasProperty, JS_HasPropertyById
 #include "js/PropertyDescriptor.h"  // JS::PropertyDescriptor, JS_GetOwnPropertyDescriptorById, JS_GetPropertyDescriptorById
 #include "js/PropertySpec.h"
@@ -2220,7 +2221,7 @@ bool XrayWrapper<Base, Traits>::get(JSContext* cx, HandleObject wrapper,
                                     HandleValue receiver, HandleId id,
                                     MutableHandleValue vp) const {
   if constexpr (std::is_same_v<Traits, DOMXrayTraits>) {
-    if (this == &singleton && !id.isInt()) {
+    if (this == &singleton && !id.isInt() && JS::Prefs::xray_caches()) {
       bool done;
       if (!GetDOMXrayProperty(cx, wrapper, receiver, id, vp, &done)) {
         return false;

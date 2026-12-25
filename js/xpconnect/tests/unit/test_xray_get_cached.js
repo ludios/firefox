@@ -544,17 +544,25 @@ const CASES = [
   },
 ];
 
+function clearPrefs() {
+  Services.prefs.clearUserPref("dom.pointer-lock.enabled");
+  Services.prefs.clearUserPref("dom.headingoffset.enabled");
+  Services.prefs.clearUserPref("javascript.options.xray_caches");
+}
+registerCleanupFunction(clearPrefs);
+
 for (const { name, before, expected, reads = WARMUP, ...options } of CASES) {
   add_task(function test_case() {
     info(name);
     before?.();
+    Services.prefs.setBoolPref("javascript.options.xray_caches", false);
     const cold = readWith({ ...options, reads: 1 });
+    Services.prefs.clearUserPref("javascript.options.xray_caches");
     before?.();
     const warm = readWith({ ...options, reads });
     before?.();
     const mixed = readWith({ ...options, reads: 100, mixed: true });
-    Services.prefs.clearUserPref("dom.pointer-lock.enabled");
-    Services.prefs.clearUserPref("dom.headingoffset.enabled");
+    clearPrefs();
     if (expected !== undefined) {
       Assert.equal(cold, expected, `${name}: the interpreter's result`);
     }
