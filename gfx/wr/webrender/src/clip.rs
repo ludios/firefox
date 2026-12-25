@@ -367,39 +367,14 @@ impl ClipTree {
         mut node1: ClipNodeId,
         mut node2: ClipNodeId,
     ) -> ClipNodeId {
-        // TODO(gw): Consider caching / storing the depth in the node?
-        fn get_node_depth(
-            id: ClipNodeId,
-            nodes: &[ClipTreeNode],
-        ) -> usize {
-            let mut depth = 0;
-            let mut current = id;
-
-            while current != ClipNodeId::NONE {
-                let node = &nodes[current.0 as usize];
-                depth += 1;
-                current = node.parent;
-            }
-
-            depth
-        }
-
-        let mut depth1 = get_node_depth(node1, &self.nodes);
-        let mut depth2 = get_node_depth(node2, &self.nodes);
-
-        while depth1 > depth2 {
-            node1 = self.nodes[node1.0 as usize].parent;
-            depth1 -= 1;
-        }
-
-        while depth2 > depth1 {
-            node2 = self.nodes[node2.0 as usize].parent;
-            depth2 -= 1;
-        }
-
+        // A node is always added after its parent, so the one with the larger
+        // id can't be an ancestor of the other one.
         while node1 != node2 {
-            node1 = self.nodes[node1.0 as usize].parent;
-            node2 = self.nodes[node2.0 as usize].parent;
+            if node1.0 > node2.0 {
+                node1 = self.nodes[node1.0 as usize].parent;
+            } else {
+                node2 = self.nodes[node2.0 as usize].parent;
+            }
         }
 
         node1
