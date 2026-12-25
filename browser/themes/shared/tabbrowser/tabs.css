@@ -3543,6 +3543,13 @@ toolbar:not(#TabsToolbar) #firefox-view-button {
     margin-inline-start: calc(var(--panel-menuitem-margin-inline) + var(--icon-size) + var(--panel-menuitem-padding-inline));
   }
 
+  /* The contents are added when the row is about to scroll into view, which
+     shouldn't lay out the whole list. */
+  &[fill-lazily] {
+    contain: size layout;
+    min-height: max(var(--size-item-medium), max(var(--size-item-small), 1lh) + 2 * var(--panel-menuitem-padding-block));
+  }
+
   &[selected] {
     font-weight: var(--font-weight-semibold);
   }

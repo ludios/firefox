@@ -5,6 +5,7 @@
 import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 const lazy = XPCOMUtils.declareLazy({
+  BinarySearch: "resource://gre/modules/BinarySearch.sys.mjs",
   PanelMultiView:
     "moz-src:///browser/components/customizableui/PanelMultiView.sys.mjs",
   TabMetrics: "moz-src:///browser/components/tabbrowser/TabMetrics.sys.mjs",
@@ -495,6 +496,7 @@ class TabsListBase {
         this.containerNode.insertBefore(newRow, nextRow);
       }
     }
+    this._fillRow(newRow);
   }
 
   _tabClose(tab) {
@@ -528,6 +530,14 @@ class TabsListBase {
    * @abstract
    */
   _createRow(_tab) {
+    throw new Error("Trying to access the base class, must be overridden");
+  }
+
+  /**
+   * @param {XulToolbarItem} _row
+   * @abstract
+   */
+  _fillRow(_row) {
     throw new Error("Trying to access the base class, must be overridden");
   }
 
@@ -605,6 +615,13 @@ class TabsListBase {
   }
 }
 
+/**
+ * How many rows at the start and at the end of a list get their contents right
+ * away. The others get them when they are about to scroll into view, because
+ * those of thousands of tabs take seconds to create and lay out.
+ */
+const PREFILLED_ROWS = 100;
+
 const TABS_PANEL_EVENTS = {
   show: "ViewShowing",
   hide: "PanelMultiViewHidden",
@@ -630,6 +647,9 @@ export class TabsPanel extends TabsListBase {
     /** @type {XULElement|null} */
     this.panelMultiView = null;
   }
+
+  /** @type {boolean} */
+  #fillPending = false;
 
   /**
    * The panel holds items that are not rows of this list, such as the
@@ -675,23 +695,66 @@ export class TabsPanel extends TabsListBase {
           this.gBrowser.translateTabContextMenu();
         }
         break;
+      case "ViewShown":
+      case "scroll":
+        this.#fillRowsInViewSoon();
+        break;
       default:
         super.handleEvent(event);
         break;
     }
   }
 
-  _populate() {
-    super._populate();
+  _populateDOM() {
+    super._populateDOM();
 
-    // The loading throbber can't be set until the toolbarbutton is rendered,
-    // so set the image attributes again now that the elements are in the DOM.
-    for (let row of this.rows) {
-      // Ensure this isn't a group label
-      if (getRowVariant(row) == ROW_VARIANT_TAB) {
-        this._setImageAttributes(row, getTabFromRow(row));
+    let rows = [...this.rows];
+    rows.forEach((row, i) => {
+      if (i < PREFILLED_ROWS || i >= rows.length - PREFILLED_ROWS) {
+        this._fillRow(row);
+      } else {
+        row.setAttribute("fill-lazily", "true");
       }
+    });
+    if (this.listenersRegistered) {
+      this.#fillRowsInView();
     }
+  }
+
+  _removeItem(item, tab) {
+    super._removeItem(item, tab);
+    this.#fillRowsInViewSoon();
+  }
+
+  #fillRowsInViewSoon() {
+    if (!this.#fillPending) {
+      this.#fillPending = true;
+      this.view.documentGlobal.requestAnimationFrame(() => {
+        this.#fillPending = false;
+        this.#fillRowsInView();
+      });
+    }
+  }
+
+  /**
+   * Fills the rows that are visible or can be reached by scrolling the height
+   * of the panel.
+   */
+  #fillRowsInView() {
+    let { top, bottom, height } = this.containerNode
+      .closest(".panel-subview-body")
+      .getBoundingClientRect();
+    /** @type {XulToolbarItem[]} */
+    let rows = [...this.containerNode.querySelectorAll("[fill-lazily]")];
+    let indexAt = position =>
+      lazy.BinarySearch.insertionIndexOf(
+        (y, row) => y - row.getBoundingClientRect().bottom,
+        rows,
+        position
+      );
+    rows
+      .slice(indexAt(top - height), indexAt(bottom + height) + 1)
+      .forEach(this._fillRow, this);
   }
 
   _selectTab(tab) {
@@ -702,16 +765,21 @@ export class TabsPanel extends TabsListBase {
   _setupListeners() {
     super._setupListeners();
     this.panelMultiView.addEventListener(TABS_PANEL_EVENTS.hide, this);
+    this.view.addEventListener("ViewShown", this);
+    this.view.addEventListener("scroll", this, true);
   }
 
   _cleanupListeners() {
     super._cleanupListeners();
     this.panelMultiView.removeEventListener(TABS_PANEL_EVENTS.hide, this);
+    this.view.removeEventListener("ViewShown", this);
+    this.view.removeEventListener("scroll", this, true);
   }
 
   /**
    * @param {MozTabbrowserTab} tab
    * @returns {XulToolbarItem}
+   *   A row without contents, which `_fillRow` adds.
    */
   _createRow(tab) {
     let { doc } = this;
@@ -721,7 +789,6 @@ export class TabsPanel extends TabsListBase {
     if (this.className) {
       row.classList.add(this.className);
     }
-    row.setAttribute("context", "tabContextMenu");
     row.setAttribute("row-variant", ROW_VARIANT_TAB);
 
     /**
@@ -732,6 +799,27 @@ export class TabsPanel extends TabsListBase {
      */
     row._tab = tab;
     this.tabToElement.set(tab, row);
+
+    if (tab.group) {
+      row.classList.add("grouped");
+    }
+    this._setRowAttributes(row, tab);
+
+    return row;
+  }
+
+  /**
+   * Adds the contents of a tab's row, which must be in the document, unless it
+   * has them already.
+   *
+   * @param {XulToolbarItem} row
+   */
+  _fillRow(row) {
+    if (row.hasChildNodes()) {
+      return;
+    }
+    let { doc } = this;
+    let tab = getTabFromRow(row);
 
     /** @type {XULElement & { tab?: MozTabbrowserTab }} */
     let button = doc.createXULElement("toolbarbutton");
@@ -749,6 +837,7 @@ export class TabsPanel extends TabsListBase {
      * @see TabContextMenu.updateContextMenu
      */
     button.tab = tab;
+    row.setAttribute("context", "tabContextMenu");
 
     if (tab.userContextId) {
       tab.classList.forEach(property => {
@@ -760,10 +849,6 @@ export class TabsPanel extends TabsListBase {
         }
       });
       button.classList.add("all-tabs-container-indicator");
-    }
-
-    if (tab.group) {
-      row.classList.add("grouped");
     }
 
     row.appendChild(button);
@@ -790,8 +875,6 @@ export class TabsPanel extends TabsListBase {
     }
 
     this._setRowAttributes(row, tab);
-
-    return row;
   }
 
   /**
@@ -865,6 +948,9 @@ export class TabsPanel extends TabsListBase {
    */
   _setRowAttributes(row, tab) {
     setAttributes(row, { selected: tab.selected });
+    if (!row.hasChildNodes()) {
+      return;
+    }
 
     let tooltiptext = this.gBrowser.getTabTooltip(tab);
     let busy = tab.getAttribute("busy");

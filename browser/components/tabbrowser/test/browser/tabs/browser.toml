@@ -577,6 +577,9 @@ tags = "vertical-tabs"
 ["browser_tab_manager_keyboard_access.js"]
 tags = "vertical-tabs"
 
+["browser_tab_manager_many_tabs.js"]
+tags = "vertical-tabs"
+
 ["browser_tab_move_active_tab.js"]
 tags = "vertical-tabs"
 
