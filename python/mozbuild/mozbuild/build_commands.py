@@ -318,19 +318,20 @@ def build(  # noqa: PLR0913
                     raise Exception("Cannot find pgo-extended-corpus.")
 
             topobjdir = command_context.topobjdir
-            # rustc and clang can use the same profile under the same conditions
-            # as cross-language LTO.
-            cross = any(
-                arg.startswith(("--enable-lto=", "MOZ_LTO=")) and "cross" in arg
+            # With cross-language LTO, rustc and clang share one profile.
+            lto = [
+                arg
                 for arg in configure_args
-            )
-            mode = "cross" if cross else "1"
+                if arg.startswith(("--enable-lto", "--disable-lto", "MOZ_LTO="))
+            ]
+            mode = "cross" if lto and "cross" in lto[-1] else "1"
 
             def generate_profile(name, append_env, pgo_env):
                 """Make an instrumented build in the directory name of the
                 objdir, run the training corpus on it, and return the exit
                 status and the path of the merged profile. GCC has no merged
                 profile, and then the path is None."""
+                nonlocal mode
                 instr = command_context._spawn(BuildDriver)
                 instr._topobjdir = mozpath.join(topobjdir, name)
                 status = instr.build(
@@ -379,8 +380,32 @@ def build(  # noqa: PLR0913
                     pgo_cmd.extend(["--extended-corpus", str(pgo_extended_corpus)])
 
                 subprocess.check_call(pgo_cmd, cwd=instr.topobjdir, env=pgo_env)
+                if "LLVM_PROFDATA" not in pgo_env:
+                    return 0, None
+
                 profile = mozpath.join(instr.topobjdir, "merged.profdata")
-                return 0, profile if "LLVM_PROFDATA" in pgo_env else None
+                if mode == "cross" and subprocess.call(
+                    [
+                        instr.config_environment.substs["RUSTC"],
+                        "-O",
+                        "--crate-type=lib",
+                        "--emit=obj",
+                        f"-Cprofile-use={profile}",
+                        "-o",
+                        mozpath.join(instr.topobjdir, "profile-check.o"),
+                        "-",
+                    ],
+                    stdin=subprocess.DEVNULL,
+                ):
+                    command_context.log(
+                        logging.WARNING,
+                        "pgo",
+                        {},
+                        "rustc can't read the profile that llvm-profdata wrote: "
+                        "building Rust code without it.",
+                    )
+                    mode = "1"
+                return 0, profile
 
             status, profile = generate_profile(
                 "instrumented", {"MOZ_PROFILE_GENERATE": mode}, {}
