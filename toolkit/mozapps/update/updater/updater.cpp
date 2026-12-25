@@ -5152,7 +5152,9 @@ int NS_main(int argc, NS_tchar** argv) {
 
 #ifdef XP_MACOSX
   if (isElevationTypeElevated(sElevationType)) {
-    SetGroupOwnershipAndPermissions(gInstallDirPath);
+    if (gSucceeded) {
+      SetGroupOwnershipAndPermissions(gInstallDirPath);
+    }
     freeArguments(argc, argv);
     CleanupElevatedMacUpdate(!gSucceeded);
   } else if (IsOwnedByGroupAdmin(gInstallDirPath)) {
