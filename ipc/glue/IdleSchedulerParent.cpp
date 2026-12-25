@@ -269,7 +269,9 @@ IPCResult IdleSchedulerParent::RecvRunningPrioritizedOperation() {
 }
 
 IPCResult IdleSchedulerParent::RecvPrioritizedOperationDone() {
-  MOZ_ASSERT(mRunningPrioritizedOperation);
+  if (!mRunningPrioritizedOperation) {
+    return IPC_OK();
+  }
 
   --mRunningPrioritizedOperation;
   if (mRunningPrioritizedOperation == 0) {
@@ -314,7 +316,10 @@ IPCResult IdleSchedulerParent::RecvStartedGC() {
 }
 
 IPCResult IdleSchedulerParent::RecvDoneGC() {
-  MOZ_ASSERT(mDoingGC);
+  if (!mDoingGC) {
+    return IPC_OK();
+  }
+
   sActiveGCs--;
   mDoingGC = false;
   Schedule(nullptr);
