@@ -2440,6 +2440,12 @@ static inline bool SupportsExtendMode(const SurfacePattern& aPattern) {
   }
 }
 
+// Backing textures are either R8 or RGBA8, so the data of a surface with any
+// other pixel size can't be uploaded.
+static inline bool IsSupportedTextureFormat(SurfaceFormat aFormat) {
+  return aFormat == SurfaceFormat::A8 || BytesPerPixel(aFormat) == 4;
+}
+
 // Whether a pattern can be mapped to an available WebGL shader.
 bool SharedContextWebgl::SupportsPattern(const Pattern& aPattern) {
   switch (aPattern.GetType()) {
@@ -2454,6 +2460,10 @@ bool SharedContextWebgl::SupportsPattern(const Pattern& aPattern) {
         // If the surface is already uploaded to a texture, then just use it.
         if (IsCompatibleSurface(surfacePattern.mSurface)) {
           return true;
+        }
+
+        if (!IsSupportedTextureFormat(surfacePattern.mSurface->GetFormat())) {
+          return false;
         }
 
         IntSize size = surfacePattern.mSurface->GetSize();
@@ -2889,6 +2899,9 @@ already_AddRefed<TextureHandle> SharedContextWebgl::AllocateTextureHandle(
     bool aAllowShared, bool aRenderable, const WebGLTexture* aAvoid) {
   // Don't allow allocating textures bigger than the reported limit.
   if (size_t(std::max(aSize.width, aSize.height)) > mMaxTextureSize) {
+    return nullptr;
+  }
+  if (!IsSupportedTextureFormat(aFormat)) {
     return nullptr;
   }
   RefPtr<TextureHandle> handle;

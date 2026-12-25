@@ -6,6 +6,11 @@ LOCAL_INCLUDES += [
     "/dom/canvas",
     "/dom/workers",
 ]
+LOCAL_INCLUDES += CONFIG["SKIA_INCLUDES"]
+
+SOURCES += [
+    "TestDrawTargetWebgl.cpp",  # Isolate Skia
+]
 
 UNIFIED_SOURCES += [
     "TestOffscreenCanvas.cpp",
