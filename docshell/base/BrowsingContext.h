@@ -348,9 +348,6 @@ struct EmbedderColorSchemes {
    * protections */                                                            \
   FIELD(InnerSizeSpoofedForRFP, CSSIntSize,                                    \
         {.mTopOnly = true, .mCanSet = CanSet::Unrestricted})                   \
-  /* Used to propagate document's IPAddressSpace  */                           \
-  FIELD(IPAddressSpace, nsILoadInfo::IPAddressSpace,                           \
-        {.mCanSet = CanSet::ParentOnly})                                       \
   /* This is true if we should redirect to an error page when inserting *      \
    * meta tags flagging adult content into our documents */                    \
   FIELD(ParentalControlsEnabled, bool, {.mCanSet = CanSet::ParentOnly})        \
@@ -755,14 +752,6 @@ class BrowsingContext : public nsILoadContext,
 
   bool IsActive() const;
   bool ForceOffline() const { return GetForceOffline(); }
-
-  nsILoadInfo::IPAddressSpace GetCurrentIPAddressSpace() const {
-    return GetIPAddressSpace();
-  }
-
-  void SetCurrentIPAddressSpace(nsILoadInfo::IPAddressSpace aIPAddressSpace) {
-    (void)SetIPAddressSpace(aIPAddressSpace);
-  }
 
   bool ForceDesktopViewport() const { return GetForceDesktopViewport(); }
 

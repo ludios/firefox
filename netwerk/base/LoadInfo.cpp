@@ -27,6 +27,7 @@
 #include "mozilla/dom/PerformanceStorage.h"
 #include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/ToJSValue.h"
+#include "mozilla/dom/WindowContext.h"
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "mozilla/dom/nsHTTPSOnlyUtils.h"
 #include "mozilla/net/CookieJarSettings.h"
@@ -2075,45 +2076,23 @@ LoadInfo::SetSkipHTTPSUpgrade(bool aSkipHTTPSUpgrade) {
 }
 
 void LoadInfo::UpdateParentAddressSpaceInfo() {
-  MOZ_ASSERT(mInternalContentPolicyType != nsContentPolicyType::TYPE_INVALID,
-             "Content policy must be set before updating address spsace");
-  ExtContentPolicyType externalType =
-      nsContentUtils::InternalContentPolicyTypeToExternal(
-          mInternalContentPolicyType);
+  if (nsCOMPtr<nsINode> node = LoadingNode()) {
+    if (nsIPolicyContainer* policyContainer =
+            node->OwnerDoc()->GetPolicyContainer()) {
+      mParentIpAddressSpace =
+          PolicyContainer::GetIPAddressSpace(policyContainer);
+      return;
+    }
+  }
 
-  RefPtr<mozilla::dom::BrowsingContext> bc;
-  GetBrowsingContext(getter_AddRefs(bc));
-  if (!bc) {
-    // For workers, read the IP address space from the policy container
-    // which was propagated from the parent document.
-    if (mClientInfo.isSome() && mClientInfo->Type() != ClientType::Window) {
-      nsCOMPtr<nsIPolicyContainer> policyContainer = GetPolicyContainer();
-      if (policyContainer) {
-        mParentIpAddressSpace =
-            PolicyContainer::Cast(policyContainer)->GetIPAddressSpace();
-        return;
-      }
-    }
-    mParentIpAddressSpace = nsILoadInfo::Local;
-    return;
+  RefPtr<WindowContext> window = WindowContext::GetById(mInnerWindowID);
+  if (!window) {
+    // A top-level load: use the document that it replaces.
+    RefPtr<BrowsingContext> bc = BrowsingContext::Get(mBrowsingContextID);
+    window = bc ? bc->GetCurrentWindowContext() : nullptr;
   }
-  // if this main or sub document then we need to assign IPAddressSpace of
-  // the parent's browsing context
-  if (externalType == ExtContentPolicy::TYPE_DOCUMENT ||
-      externalType == ExtContentPolicy::TYPE_SUBDOCUMENT) {
-    if (bc->GetParent()) {
-      mParentIpAddressSpace = bc->GetParent()->GetCurrentIPAddressSpace();
-    } else if (RefPtr<dom::BrowsingContext> opener = bc->GetOpener()) {
-      mParentIpAddressSpace = opener->GetCurrentIPAddressSpace();
-    } else {
-      // XXX (sunil): add if this was loaded from about:blank. In that case we
-      // need to give assign local IPAddress
-    }
-  } else {
-    // For non-document loads, we need to set the parent IPAddressSpace to
-    // IPAddress space of the browsing context
-    mParentIpAddressSpace = bc->GetCurrentIPAddressSpace();
-  }
+  mParentIpAddressSpace =
+      window ? window->GetIPAddressSpace() : nsILoadInfo::Local;
 }
 
 }  // namespace mozilla::net

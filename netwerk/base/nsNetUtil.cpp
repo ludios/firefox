@@ -29,6 +29,7 @@
 #include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/PolicyContainer.h"
+#include "mozilla/dom/WindowContext.h"
 #include "mozilla/dom/nsCSPUtils.h"
 #include "mozilla/dom/nsHTTPSOnlyUtils.h"
 #include "mozilla/dom/nsMixedContentBlocker.h"
@@ -4409,15 +4410,17 @@ nsresult AddExtraHeaders(nsIHttpChannel* aHttpChannel,
 nsILoadInfo::IPAddressSpace GetParentIPAddressSpace(nsILoadInfo* aLoadInfo) {
   MOZ_ASSERT(aLoadInfo);
 
-  RefPtr<mozilla::dom::BrowsingContext> bc;
-  aLoadInfo->GetBrowsingContext(getter_AddRefs(bc));
-  if (bc) {
-    return bc->GetCurrentIPAddressSpace();
+  // The address space belongs to the document, not to its browsing context,
+  // which may show another document by now, or may be about to.
+  uint64_t innerWindowId = aLoadInfo->GetInnerWindowID();
+  if (RefPtr<mozilla::dom::WindowContext> window =
+          mozilla::dom::WindowContext::GetById(innerWindowId)) {
+    return window->GetIPAddressSpace();
   }
 
-  // Loads that are not tied to a browsing context (worker requests, and
-  // notification icon loads which have no requesting node) read the address
-  // space from the policy container propagated from the parent document.
+  // Loads that are not tied to a window (worker requests, notification icon
+  // loads which have no requesting node, and loads that outlive their window)
+  // read the address space from the policy container of their client.
   nsCOMPtr<nsIPolicyContainer> policyContainer =
       aLoadInfo->GetPolicyContainer();
   if (policyContainer) {
@@ -4428,7 +4431,17 @@ nsILoadInfo::IPAddressSpace GetParentIPAddressSpace(nsILoadInfo* aLoadInfo) {
     }
   }
 
-  return aLoadInfo->GetParentIpAddressSpace();
+  nsILoadInfo::IPAddressSpace addressSpace =
+      aLoadInfo->GetParentIpAddressSpace();
+  if (addressSpace == nsILoadInfo::Unknown && !innerWindowId) {
+    RefPtr<mozilla::dom::BrowsingContext> bc;
+    aLoadInfo->GetBrowsingContext(getter_AddRefs(bc));
+    if (mozilla::dom::WindowContext* window =
+            bc ? bc->GetCurrentWindowContext() : nullptr) {
+      return window->GetIPAddressSpace();
+    }
+  }
+  return addressSpace;
 }
 
 bool IsLocalHostAccess(

@@ -713,7 +713,7 @@ interface nsILoadInfo : nsISupports
 
 /**
 * IP AddressSpace of the document/sub-document that trigeered this request.
-* This will be set from the browsing context of the document that triggered this request.
+* This will be set from the policy container of the document that triggered this request.
 */
   [infallible] attribute nsILoadInfo_IPAddressSpace parentIpAddressSpace;
 

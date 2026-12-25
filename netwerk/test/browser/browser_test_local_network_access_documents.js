@@ -1,0 +1,278 @@
+"use strict";
+
+// The Local Network Access checks have to use the address space of the document
+// that makes a request, whatever its browsing context has loaded or tried to
+// load.
+
+Services.scriptloader.loadSubScript(
+  new URL("head_local_network_access.js", gTestPath).href,
+  this
+);
+
+const PUBLIC_PAGE = `${LNA_BASE_URL}lna_document.sjs`;
+const LOCAL_SERVER = "http://localhost:21555";
+
+add_setup(async function () {
+  await setupLnaPrefs();
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["network.lna.address_space.public.override", "127.0.0.1:4443"],
+      ["network.loopback-network.prompt.testing", true],
+      ["network.loopback-network.prompt.testing.allow", false],
+      ["dom.disable_open_during_load", false],
+      ["browser.cache.disk.enable", true],
+      ["browser.cache.memory.enable", true],
+    ],
+  });
+  const server = await setupLnaServer();
+  server.registerPathHandler("/no-content", (request, response) => {
+    response.setStatusLine(request.httpVersion, 204, "No Content");
+  });
+  server.registerPathHandler("/page", (request, response) => {
+    response.setHeader("Content-Type", "text/html", false);
+    response.write("<!DOCTYPE html><p>local page");
+  });
+});
+
+function runInPage(target, code) {
+  return SpecialPowers.spawn(target, [code], async source => {
+    await content.wrappedJSObject.eval(`(async () => { ${source} })()`);
+  });
+}
+
+function canFetchFromLocalServer(target) {
+  const url = `${LOCAL_SERVER}/?rand=${Math.random()}`;
+  return SpecialPowers.spawn(target, [url], address =>
+    content.fetch(address).then(
+      () => true,
+      () => false
+    )
+  );
+}
+
+function requestStatus(url) {
+  return new Promise(resolve => {
+    Services.obs.addObserver(function observer(subject, topic) {
+      const channel = subject.QueryInterface(Ci.nsIHttpChannel);
+      if (channel.URI.spec === url) {
+        Services.obs.removeObserver(observer, topic);
+        resolve(channel.status);
+      }
+    }, "http-on-stop-request");
+  });
+}
+
+function withPublicPage(task) {
+  return BrowserTestUtils.withNewTab(PUBLIC_PAGE, async browser => {
+    ok(!(await canFetchFromLocalServer(browser)), "The page itself is blocked");
+    await task(browser);
+  });
+}
+
+add_task(async function test_local_document() {
+  await BrowserTestUtils.withNewTab(`${LOCAL_SERVER}/page`, async browser => {
+    ok(await canFetchFromLocalServer(browser), "A local page is allowed");
+    await runInPage(
+      browser,
+      `await new Promise(resolve => {
+         const frame = document.createElement("iframe");
+         frame.src = URL.createObjectURL(new Blob([""], { type: "text/html" }));
+         frame.onload = resolve;
+         document.body.append(document.createElement("iframe"), frame);
+       });`
+    );
+    for (const frame of browser.browsingContext.children) {
+      ok(await canFetchFromLocalServer(frame), "Its frame is allowed");
+    }
+  });
+});
+
+add_task(async function test_inheriting_documents() {
+  await withPublicPage(async browser => {
+    await runInPage(
+      browser,
+      `const frames = {
+         initial: {},
+         blank: { src: "about:blank" },
+         srcdoc: { srcdoc: "<p>srcdoc" },
+         sandboxed: { srcdoc: "<p>srcdoc", sandbox: "allow-scripts" },
+         data: { src: "data:text/html,<p>data" },
+         blob: { src: URL.createObjectURL(new Blob([""], { type: "text/html" })) },
+         script: { src: "javascript:'<p>script'" },
+       };
+       for (const [name, attributes] of Object.entries(frames)) {
+         const frame = document.createElement("iframe");
+         frame.name = name;
+         for (const attribute in attributes) {
+           frame.setAttribute(attribute, attributes[attribute]);
+         }
+         await new Promise(resolve => {
+           frame.onload = resolve;
+           document.body.append(frame);
+         });
+       }`
+    );
+    is(browser.browsingContext.children.length, 7, "All frames are there");
+    for (const frame of browser.browsingContext.children) {
+      ok(!(await canFetchFromLocalServer(frame)), `${frame.name} is blocked`);
+    }
+  });
+});
+
+add_task(async function test_frame_that_stays_on_its_document() {
+  await withPublicPage(async browser => {
+    const url = `${LOCAL_SERVER}/no-content?frame`;
+    await SpecialPowers.pushPrefEnv({
+      set: [["network.loopback-network.prompt.testing.allow", true]],
+    });
+    const status = requestStatus(url);
+    await runInPage(
+      browser,
+      `const frame = document.createElement("iframe");
+       document.body.append(frame);
+       frame.contentWindow.location = "${url}";`
+    );
+    is(
+      await status,
+      Cr.NS_BINDING_ABORTED,
+      "The frame's load got a response without content"
+    );
+    await SpecialPowers.popPrefEnv();
+
+    const [frame] = browser.browsingContext.children;
+    ok(!(await canFetchFromLocalServer(frame)), "Its document is blocked");
+  });
+});
+
+add_task(async function test_page_that_stays_on_its_document() {
+  await withPublicPage(async browser => {
+    const url = `${LOCAL_SERVER}/no-content?top`;
+    const status = requestStatus(url);
+    await runInPage(browser, `location = "${url}";`);
+    is(
+      await status,
+      Cr.NS_BINDING_ABORTED,
+      "The page's load got a response without content"
+    );
+    ok(!(await canFetchFromLocalServer(browser)), "The page is blocked");
+  });
+});
+
+add_task(async function test_popup_that_was_on_a_local_page() {
+  await withPublicPage(async browser => {
+    const opened = BrowserTestUtils.waitForNewTab(
+      gBrowser,
+      `${LOCAL_SERVER}/page`,
+      true
+    );
+    await runInPage(
+      browser,
+      `window.popup = window.open("${LOCAL_SERVER}/page");`
+    );
+    const tab = await opened;
+
+    const loaded = BrowserTestUtils.browserLoaded(tab.linkedBrowser, {
+      wantLoad: "about:blank",
+    });
+    await runInPage(browser, `popup.location = "about:blank";`);
+    await loaded;
+    ok(
+      !(await canFetchFromLocalServer(tab.linkedBrowser)),
+      "The page's about:blank is blocked"
+    );
+    BrowserTestUtils.removeTab(tab);
+  });
+});
+
+add_task(async function test_popup_without_opener() {
+  await withPublicPage(async browser => {
+    const opened = BrowserTestUtils.waitForNewTab(
+      gBrowser,
+      url => url.startsWith("blob:"),
+      true
+    );
+    await runInPage(
+      browser,
+      `const blob = new Blob(["<p>blob"], { type: "text/html" });
+       window.open(URL.createObjectURL(blob), "_blank", "noopener");`
+    );
+    const tab = await opened;
+    ok(
+      !(await canFetchFromLocalServer(tab.linkedBrowser)),
+      "The page's blob: document is blocked"
+    );
+    BrowserTestUtils.removeTab(tab);
+  });
+});
+
+add_task(async function test_history() {
+  await withPublicPage(async browser => {
+    BrowserTestUtils.startLoadingURIString(browser, `${LOCAL_SERVER}/page`);
+    await BrowserTestUtils.browserLoaded(browser, {
+      wantLoad: `${LOCAL_SERVER}/page`,
+    });
+    ok(await canFetchFromLocalServer(browser), "The local page is allowed");
+
+    let shown = BrowserTestUtils.waitForContentEvent(browser, "pageshow", true);
+    browser.goBack();
+    await shown;
+    ok(!(await canFetchFromLocalServer(browser)), "The first page is blocked");
+
+    shown = BrowserTestUtils.waitForContentEvent(browser, "pageshow", true);
+    browser.goForward();
+    await shown;
+    ok(await canFetchFromLocalServer(browser), "The local page is allowed");
+  });
+});
+
+add_task(async function test_documents_from_the_cache() {
+  await withPublicPage(async browser => {
+    const url = `${PUBLIC_PAGE}?${Math.random()}`;
+    await runInPage(
+      browser,
+      `await (await fetch("${url}")).text();
+       const frame = document.createElement("iframe");
+       const object = document.createElement("object");
+       frame.src = object.data = "${url}";
+       object.type = "text/html";
+       for (const element of [frame, object]) {
+         await new Promise(resolve => {
+           element.onload = resolve;
+           document.body.append(element);
+         });
+       }`
+    );
+    const frames = browser.browsingContext.children;
+    is(frames.length, 2, "Both documents are there");
+    for (const frame of frames) {
+      const fromCache = await SpecialPowers.spawn(
+        frame,
+        [],
+        () =>
+          content.performance.getEntriesByType("navigation")[0].transferSize ===
+          0
+      );
+      ok(fromCache, "The document is from the cache");
+      ok(!(await canFetchFromLocalServer(frame)), "The document is blocked");
+    }
+  });
+});
+
+add_task(async function test_request_of_a_removed_frame() {
+  await withPublicPage(async browser => {
+    const url = `${LOCAL_SERVER}/?removed`;
+    const status = requestStatus(url);
+    await runInPage(
+      browser,
+      `const frame = document.createElement("iframe");
+       document.body.append(frame);
+       frame.contentWindow.fetch("${url}", { keepalive: true }).catch(() => {});
+       frame.remove();`
+    );
+    is(
+      await status,
+      Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+      "The request is blocked"
+    );
+  });
+});

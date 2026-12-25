@@ -391,6 +391,14 @@ void PolicyContainer::SetIPAddressSpace(
   mIPAddressSpace = aIPAddressSpace;
 }
 
+nsILoadInfo::IPAddressSpace PolicyContainer::GetIPAddressSpace(
+    const nsIPolicyContainer* aPolicyContainer) {
+  if (!aPolicyContainer) {
+    return nsILoadInfo::Unknown;
+  }
+  return PolicyContainer::Cast(aPolicyContainer)->GetIPAddressSpace();
+}
+
 NS_IMETHODIMP PolicyContainer::GetCsp(nsIContentSecurityPolicy** aCsp) {
   nsCOMPtr<nsIContentSecurityPolicy> csp = mCSP;
   csp.forget(aCsp);

@@ -448,6 +448,8 @@ void WindowGlobalChild::OnNewDocument(Document* aDocument) {
   if (auto policy = aDocument->GetEmbedderPolicy()) {
     txn.SetEmbedderPolicy(*policy);
   }
+  txn.SetIPAddressSpace(
+      PolicyContainer::GetIPAddressSpace(aDocument->GetPolicyContainer()));
   txn.SetShouldResistFingerprinting(aDocument->ShouldResistFingerprinting(
       RFPTarget::IsAlwaysEnabledForPrecompute));
   txn.SetOverriddenFingerprintingSettings(

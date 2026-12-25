@@ -14,6 +14,7 @@
 #include "mozilla/dom/JSWindowActorParent.h"
 #include "mozilla/dom/JSWindowActorProtocol.h"
 #include "mozilla/dom/ParentProcessChannelHandle.h"
+#include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/PopupBlocker.h"
 #include "mozilla/dom/WindowContext.h"
 #include "mozilla/dom/WindowGlobalChild.h"
@@ -150,6 +151,8 @@ WindowGlobalInit WindowGlobalActor::WindowInitializer(
   if (auto policy = doc->GetEmbedderPolicy()) {
     fields.Get<Indexes::IDX_EmbedderPolicy>() = *policy;
   }
+  fields.Get<Indexes::IDX_IPAddressSpace>() =
+      PolicyContainer::GetIPAddressSpace(doc->GetPolicyContainer());
 
   // Init Mixed Content Fields
   nsCOMPtr<nsIURI> innerDocURI = NS_GetInnermostURI(doc->GetDocumentURI());

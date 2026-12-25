@@ -101,6 +101,10 @@ class BrowsingContextGroup;
   /* Whether the principal of this window is for a local                       \
    * IP address */                                                             \
   FIELD(IsLocalIP, bool, {.mCanSet = CanSet::OwnerOnly})                       \
+  /* The IP address space of the document's policy container, for Local        \
+   * Network Access checks of the loads of this window. */                     \
+  FIELD(IPAddressSpace, nsILoadInfo::IPAddressSpace,                           \
+        {.mCanSet = CanSet::OwnerOnly})                                        \
   /* Whether any of the windows in the subtree rooted at this window has       \
    * active peer connections or not (only set on the top window). */           \
   FIELD(HasActivePeerConnections, bool,                                        \

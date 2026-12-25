@@ -120,11 +120,12 @@ class PolicyContainer : public nsIPolicyContainer {
 
   // == IP Address Space ==
   // Stored per
-  // https://wicg.github.io/local-network-access/#integration-with-html to allow
-  // worker contexts (which have no browsing context) to perform Local Network
-  // Access checks against their parent document's address space.
+  // https://wicg.github.io/local-network-access/#integration-with-html for the
+  // Local Network Access checks of documents and workers.
   nsILoadInfo::IPAddressSpace GetIPAddressSpace() const;
   void SetIPAddressSpace(nsILoadInfo::IPAddressSpace aIPAddressSpace);
+  static nsILoadInfo::IPAddressSpace GetIPAddressSpace(
+      const nsIPolicyContainer* aPolicyContainer);
 
  private:
   struct Options {

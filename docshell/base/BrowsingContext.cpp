@@ -409,7 +409,6 @@ BrowsingContext::FieldValues BrowsingContext::ComputeInitialFields(
     fields.Get<IDX_DefaultLoadFlags>() = inherit->GetDefaultLoadFlags();
     fields.Get<IDX_UseGlobalHistory>() = inherit->GetUseGlobalHistory();
     fields.Get<IDX_AllowJavascript>() = inherit->GetAllowJavascript();
-    fields.Get<IDX_IPAddressSpace>() = inherit->GetIPAddressSpace();
     fields.Get<IDX_ParentalControlsEnabled>() =
         inherit->GetParentalControlsEnabled();
   }

@@ -273,6 +273,12 @@ support-files = [
   "fetch_from_tracker.sjs",
 ]
 
+["browser_test_local_network_access_documents.js"]
+support-files = [
+  "head_local_network_access.js",
+  "lna_document.sjs",
+]
+
 ["browser_test_local_network_access_feature_policy.js"]
 support-files = [
   "head_local_network_access.js",

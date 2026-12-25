@@ -6363,6 +6363,18 @@ nsresult nsHttpChannel::InitCacheEntry() {
   // mark this weakly framed until a response body is seen
   mCacheEntry->SetMetaDataElement("strongly-framed", "0");
 
+  // Every response gets its address, because a document can be loaded from an
+  // entry that a subresource load made. See
+  // MaybeUpdateDocumentIPAddressSpaceFromCache.
+  if ((!mProxyInfo || xpc::IsInAutomation()) &&
+      mPeerAddr.GetIpAddressSpace() != nsILoadInfo::IPAddressSpace::Unknown) {
+    uint16_t port;
+    mPeerAddr.GetPort(&port);
+    mCacheEntry->SetMetaDataElement("peer-ip-address",
+                                    mPeerAddr.ToString().get());
+    mCacheEntry->SetMetaDataElement("peer-port", ToString(port).c_str());
+  }
+
   rv = AddCacheEntryHeaders(mCacheEntry, false);
   if (NS_FAILED(rv)) return rv;
 
@@ -9390,29 +9402,7 @@ void nsHttpChannel::UpdateCurrentIpAddressSpace() {
                                       echConfigUsed);
   }
 
-  nsILoadInfo::IPAddressSpace docAddressSpace = mPeerAddr.GetIpAddressSpace();
-  mLoadInfo->SetIpAddressSpace(docAddressSpace);
-  ExtContentPolicyType type = mLoadInfo->GetExternalContentPolicyType();
-  if (type == ExtContentPolicy::TYPE_DOCUMENT ||
-      type == ExtContentPolicy::TYPE_SUBDOCUMENT) {
-    RefPtr<mozilla::dom::BrowsingContext> bc;
-    mLoadInfo->GetTargetBrowsingContext(getter_AddRefs(bc));
-    if (bc) {
-      bc->SetCurrentIPAddressSpace(docAddressSpace);
-    }
-
-    if (mCacheEntry) {
-      // store the ipaddr information into the cache metadata entry
-      if (mPeerAddr.GetIpAddressSpace() !=
-          nsILoadInfo::IPAddressSpace::Unknown) {
-        uint16_t port;
-        mPeerAddr.GetPort(&port);
-        mCacheEntry->SetMetaDataElement("peer-ip-address",
-                                        mPeerAddr.ToString().get());
-        mCacheEntry->SetMetaDataElement("peer-port", ToString(port).c_str());
-      }
-    }
-  }
+  mLoadInfo->SetIpAddressSpace(mPeerAddr.GetIpAddressSpace());
 }
 
 NS_IMETHODIMP
@@ -9504,12 +9494,9 @@ nsHttpChannel::OnStartRequest(nsIRequest* request) {
                                       mEffectiveTRRMode, mTRRSkipReason,
                                       echConfigUsed);
     // update IP AddressSpace for non-proxy connections and tests
-    // We need to update the browsing context for tests as browser tests
-    // uses local proxy to connect to
-    // external domains
+    // We need to update it for tests as browser tests uses local proxy to
+    // connect to external domains
     if (!mProxyInfo || xpc::IsInAutomation()) {
-      // If this is main document load or iframe store the IP Address space in
-      // the browsing context
       UpdateCurrentIpAddressSpace();
     }
 
@@ -9667,17 +9654,13 @@ void nsHttpChannel::MaybeUpdateDocumentIPAddressSpaceFromCache() {
   MOZ_ASSERT(mLoadInfo);
   ExtContentPolicyType type = mLoadInfo->GetExternalContentPolicyType();
 
-  // Update the IPAddressSpace in the BrowsingContext only for main or sub
-  // document
   if (type != ExtContentPolicy::TYPE_DOCUMENT &&
-      type != ExtContentPolicy::TYPE_SUBDOCUMENT) {
+      type != ExtContentPolicy::TYPE_SUBDOCUMENT &&
+      type != ExtContentPolicy::TYPE_OBJECT) {
     return;
   }
 
-  RefPtr<mozilla::dom::BrowsingContext> bc;
-  mLoadInfo->GetTargetBrowsingContext(getter_AddRefs(bc));
-
-  if (!bc || !mCacheEntry) {
+  if (!mCacheEntry) {
     return;
   }
 
@@ -9693,7 +9676,6 @@ void nsHttpChannel::MaybeUpdateDocumentIPAddressSpaceFromCache() {
     rv = ipAddr.InitFromString(ipAddrStr, port);
     NS_ENSURE_SUCCESS_VOID(rv);
     mLoadInfo->SetIpAddressSpace(ipAddr.GetIpAddressSpace());
-    bc->SetCurrentIPAddressSpace(ipAddr.GetIpAddressSpace());
   }
 }
 
