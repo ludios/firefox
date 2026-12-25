@@ -205,11 +205,11 @@ function createNavigableContentWindow(uri) {
   };
 }
 
-function setupReader(window, warm) {
+function setupReader(window, name, warm) {
   const sandbox = makeSandbox(window);
   Cu.evalInSandbox(
     `
-    function read() { try { return HTMLInputElement; } catch (e) { return e.name; } }
+    function read() { try { return ${name}; } catch (e) { return e.name; } }
     function warm() { let r; for (let i = 0; i < ${WARMUP}; i++) { r = read(); } return r; }
   `,
     sandbox
@@ -220,64 +220,102 @@ function setupReader(window, warm) {
   return sandbox;
 }
 
-add_task(function test_navigation_of_window_proxy() {
-  // The sandbox prototype is an Xray to the WindowProxy, which resolves against
-  // whatever inner window is current. Navigating swaps the inner window while
-  // leaving the Xray, the sandbox shape and the pref generation untouched.
-  for (const warm of [false, true]) {
-    const { webnav, window, navigate } = createNavigableContentWindow(
-      "http://example.com/"
-    );
-    const sandbox = setupReader(window, warm);
-    const before = sandbox.read();
-    Assert.strictEqual(before, window.HTMLInputElement, `warm=${warm}: before`);
+add_task(function test_navigation_that_keeps_the_inner_window() {
+  // The first navigation from an initial about:blank clears the holder of the
+  // window's Xray, which had the attribute.
+  for (const expr of ["typeof ontouchstart", "typeof window.ontouchstart"]) {
+    for (const warm of [false, true]) {
+      const webnav = Services.appShell.createWindowlessBrowser(false);
+      const { defaultView: window, nodePrincipal } = webnav.document;
+      const { innerWindowId } = window.windowGlobalChild;
+      window.browsingContext.touchEventsOverride = "enabled";
+      const sandbox = setupReader(window, expr, warm);
+      Assert.strictEqual(sandbox.read(), "object", `warm=${warm}: ${expr}`);
 
-    navigate();
-    Assert.notStrictEqual(
-      window.HTMLInputElement,
-      before,
-      `control (warm=${warm}): navigation produced a new inner window`
+      webnav.docShell.createAboutBlankDocumentViewer(
+        nodePrincipal,
+        nodePrincipal
+      );
+      window.browsingContext.touchEventsOverride = "disabled";
+      Assert.strictEqual(
+        window.windowGlobalChild.innerWindowId,
+        innerWindowId,
+        "control: the navigation keeps the inner window"
+      );
+      Assert.strictEqual(
+        sandbox.read(),
+        "undefined",
+        `warm=${warm}: ${expr} after touch events are disabled`
+      );
+      webnav.close();
+    }
+  }
+});
+
+for (const name of ["HTMLInputElement", "document"]) {
+  add_task(function test_navigation_of_window_proxy() {
+    // The sandbox prototype is an Xray to the WindowProxy, which resolves against
+    // whatever inner window is current. Navigating swaps the inner window while
+    // leaving the Xray and the sandbox shape untouched.
+    for (const warm of [false, true]) {
+      const { webnav, window, navigate } = createNavigableContentWindow(
+        "http://example.com/"
+      );
+      const sandbox = setupReader(window, name, warm);
+      const before = sandbox.read();
+      Assert.strictEqual(before, window[name], `warm=${warm}: ${name} before`);
+
+      navigate();
+      Assert.notStrictEqual(
+        window[name],
+        before,
+        `control (warm=${warm}): navigation produced a new inner window`
+      );
+      Assert.strictEqual(
+        sandbox.read(),
+        window[name],
+        `warm=${warm}: read of ${name} sees the new inner window`
+      );
+      webnav.close();
+    }
+  });
+
+  add_task(async function test_window_destroyed_nukes_xray() {
+    // Destroying the window nukes wrappers from non-web compartments into it,
+    // including the sandbox's Xray, but leaves the (expanded-principal) sandbox
+    // itself scriptable. The Xray keeps its identity and reserved slots.
+    //
+    // The nuke happens asynchronously, and without this any GC while waiting
+    // for it would discard the warm stub before it can be tested.
+    Cu.getJSTestingFunctions().gcPreserveCode();
+    const results = {};
+    for (const warm of [false, true]) {
+      const { webnav, window } = createNavigableContentWindow(
+        "http://example.com/"
+      );
+      const sandbox = setupReader(window, name, warm);
+      Assert.strictEqual(
+        sandbox.read(),
+        window[name],
+        `warm=${warm}: ${name} before`
+      );
+
+      webnav.close();
+      await TestUtils.waitForCondition(
+        () => Cu.isDeadWrapper(window),
+        `${name}: window wrappers are nuked`
+      );
+      results[warm] = sandbox.read();
+    }
+    Assert.strictEqual(
+      results[false],
+      "TypeError",
+      `control: the interpreter's read of ${name} throws on the dead Xray`
     );
     Assert.strictEqual(
-      sandbox.read(),
-      window.HTMLInputElement,
-      `warm=${warm}: read after navigation sees the new inner window`
+      results[true],
+      results[false],
+      `warm read of ${name} matches cold read after the Xray is nuked`
     );
-    webnav.close();
-  }
-});
-
-add_task(async function test_window_destroyed_nukes_xray() {
-  // Destroying the window nukes wrappers from non-web compartments into it,
-  // including the sandbox's Xray, but leaves the (expanded-principal) sandbox
-  // itself scriptable. The Xray keeps its identity and reserved slots.
-  //
-  // The nuke happens asynchronously, and without this any GC while waiting
-  // for it would discard the warm stub before it can be tested.
-  Cu.getJSTestingFunctions().gcPreserveCode();
-  const results = {};
-  for (const warm of [false, true]) {
-    const { webnav, window } = createNavigableContentWindow(
-      "http://example.com/"
-    );
-    const sandbox = setupReader(window, warm);
-    Assert.equal(typeof sandbox.read(), "function", `warm=${warm}: before`);
-
-    webnav.close();
-    await TestUtils.waitForCondition(
-      () => Cu.isDeadWrapper(window),
-      "window wrappers are nuked"
-    );
-    results[warm] = sandbox.read();
-  }
-  Assert.strictEqual(
-    results[false],
-    "TypeError",
-    "control: the interpreter throws on the dead Xray"
-  );
-  Assert.strictEqual(
-    results[true],
-    results[false],
-    "warm read matches cold read after the Xray is nuked"
-  );
-});
+  });
+}

@@ -3867,7 +3867,7 @@ static bool NeedEnvironmentShapeGuard(JSContext* cx, JSObject* envObj) {
 //  * an expando on the xray (its shape),
 //  * the end of the sandbox, which replaces the handler of the xray,
 //  * a navigation of the window, which leaves the xray as it is, but not the
-//    realm behind it.
+//    realm behind it or else the xray's holder.
 AttachDecision GetNameIRGenerator::tryAttachSandboxProxyGlobalName(
     ObjOperandId objId, HandleId id) {
   if (!IsGlobalOp(JSOp(*pc_)) || script_->hasNonSyntacticScope()) {
@@ -3895,7 +3895,7 @@ AttachDecision GetNameIRGenerator::tryAttachSandboxProxyGlobalName(
   // The global's prototype must be a proxy wrapping a cross-compartment Xray;
   // that is the shape of a content-script sandbox.
   RootedObject protoObj(cx_, global->staticPrototype());
-  if (!protoObj || !protoObj->is<ProxyObject>()) {
+  if (!protoObj || !xrayInfo->isSandboxPrototypeProxy(protoObj)) {
     return AttachDecision::NoAction;
   }
   Value targetVal = GetProxyPrivate(protoObj);
@@ -3923,34 +3923,65 @@ AttachDecision GetNameIRGenerator::tryAttachSandboxProxyGlobalName(
     return AttachDecision::NoAction;
   }
 
-  // The property must be an own property of the Xray: a WebIDL constructor such
-  // as HTMLInputElement.
+  // The property must be an own property of the Xray: a resolved WebIDL
+  // constructor such as HTMLInputElement, a method or an attribute.
   Rooted<Maybe<PropertyDescriptor>> desc(cx_);
   if (!GetOwnPropertyDescriptor(cx_, xray, id, &desc)) {
     cx_->clearPendingException();
     return AttachDecision::NoAction;
   }
-  if (desc.isNothing() || !desc->isDataDescriptor() ||
-      !desc->value().isObject() || IsXrayExpandoProperty(xray, id)) {
+  if (desc.isNothing() || IsXrayExpandoProperty(xray, id)) {
     return AttachDecision::NoAction;
   }
 
-  // The xray looks interface objects up each time, and some can disappear.
-  RootedObject value(cx_, &desc->value().toObject());
-  if (!IsWrapperForRealm(value, innerWindow->nonCCWRealm()) ||
-      !xrayInfo->isUnconditionalInterfaceName(id)) {
-    return AttachDecision::NoAction;
-  }
-
-  // SandboxProxyHandler puts another wrapper around some callables.
-  RootedValue viaProxy(cx_);
-  RootedObject globalObj(cx_, global);
-  if (!GetProperty(cx_, globalObj, globalObj, id, &viaProxy)) {
+  // The realm guard below needs a wrapper of something in the window's realm.
+  RootedObject keepAlive(cx_);
+  if (!GetPrototype(cx_, xray, &keepAlive)) {
     cx_->clearPendingException();
     return AttachDecision::NoAction;
   }
-  if (!viaProxy.isObject() || &viaProxy.toObject() != value) {
+  if (!IsWrapperForRealm(keepAlive, innerWindow->nonCCWRealm())) {
     return AttachDecision::NoAction;
+  }
+
+  RootedObject value(cx_);
+  RootedFunction getter(cx_);
+  if (desc->isAccessorDescriptor()) {
+    if (!desc->getter() || !desc->getter()->is<JSFunction>() ||
+        !desc->getter()->as<JSFunction>().isNativeWithoutJitEntry()) {
+      return AttachDecision::NoAction;
+    }
+    getter = &desc->getter()->as<JSFunction>();
+  } else {
+    if (!desc->value().isObject()) {
+      return AttachDecision::NoAction;
+    }
+    value = &desc->value().toObject();
+    // Unlike methods and attributes, interface objects aren't kept on the
+    // Xray's holder, but looked up each time. Some can disappear.
+    if (!value->is<JSFunction>() &&
+        (!IsWrapperForRealm(value, innerWindow->nonCCWRealm()) ||
+         !xrayInfo->isUnconditionalInterfaceName(id))) {
+      return AttachDecision::NoAction;
+    }
+
+    // SandboxProxyHandler puts another wrapper around methods.
+    RootedValue viaProxy(cx_);
+    RootedObject globalObj(cx_, global);
+    if (!GetProperty(cx_, globalObj, globalObj, id, &viaProxy)) {
+      cx_->clearPendingException();
+      return AttachDecision::NoAction;
+    }
+    if (!viaProxy.isObject()) {
+      return AttachDecision::NoAction;
+    }
+    if (&viaProxy.toObject() != value) {
+      if (!value->is<JSFunction>() || !viaProxy.toObject().is<ProxyObject>() ||
+          GetProxyPrivate(&viaProxy.toObject()) != ObjectValue(*value)) {
+        return AttachDecision::NoAction;
+      }
+      value = &viaProxy.toObject();
+    }
   }
 
   RootedObject expandoShapeWrapper(cx_);
@@ -3987,7 +4018,8 @@ AttachDecision GetNameIRGenerator::tryAttachSandboxProxyGlobalName(
       writer.loadWrapperTarget(xrayId, /* fallible = */ false);
   ObjOperandId innerWindowId =
       writer.loadWrapperTarget(windowProxyId, /* fallible = */ true);
-  writer.guardRealm(innerWindowId, value, innerWindow->nonCCWRealm());
+  writer.guardRealm(innerWindowId, keepAlive, innerWindow->nonCCWRealm());
+  EmitGuardXrayHolder(writer, xrayId, xray);
 
   // Make sure no expando on the Xray has appeared to shadow the property.
   if (expandoShapeWrapper) {
@@ -3996,7 +4028,14 @@ AttachDecision GetNameIRGenerator::tryAttachSandboxProxyGlobalName(
     writer.guardXrayNoExpando(xrayId);
   }
 
-  writer.loadObjectResult(writer.loadObject(value));
+  if (getter) {
+    // SandboxCallableProxyHandler replaces a |this| value that is the sandbox's
+    // global by the Xray.
+    writer.callNativeGetterResult(writer.boxObject(xrayId), getter,
+                                  cx_->realm() == getter->realm());
+  } else {
+    writer.loadObjectResult(writer.loadObject(value));
+  }
 
   trackAttached("GetName.SandboxProxyGlobalName");
   return AttachDecision::Attach;

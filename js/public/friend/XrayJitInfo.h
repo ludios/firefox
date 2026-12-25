@@ -61,6 +61,10 @@ struct XrayJitInfo {
   // scripts.
   bool (*canReadTypedArrayElementsThroughXray)(JSObject* obj);
 
+  // Test whether |obj| is a proxy between a sandbox's global and the object
+  // that was specified as the sandbox's prototype.
+  bool (*isSandboxPrototypeProxy)(JSObject* obj);
+
   // Proxy reserved slot used by xrays in sandboxes to store their holder
   // object.
   size_t xrayHolderSlot;

@@ -2557,6 +2557,7 @@ JS::XrayJitInfo gXrayJitInfo = {
     XrayCanGainProperty,
     mozilla::dom::WebIDLGlobalNameHash::IsExposedUnconditionally,
     CanReadTypedArrayElementsThroughXray,
+    IsSandboxPrototypeProxy,
     JSSLOT_XRAY_HOLDER,
     XrayTraits::HOLDER_SLOT_EXPANDO,
     JSSLOT_EXPANDO_PROTOTYPE};

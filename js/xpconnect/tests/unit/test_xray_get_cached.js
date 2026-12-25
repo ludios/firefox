@@ -183,6 +183,47 @@ const CASES = [
     expected: "true",
   },
   {
+    name: "bare name of an attribute",
+    expr: "document === targets.document",
+    expected: "true",
+  },
+  {
+    name: "bare name of an attribute shadowed on the window's xray",
+    expr: "origin",
+    script: "Object.defineProperty(window, 'origin', { value: 7 })",
+    expected: "7",
+  },
+  {
+    name: "bare name of an attribute shadowed on the sandbox's global",
+    expr: "origin",
+    script: "globalThis.origin = 7",
+    expected: "7",
+  },
+  {
+    name: "bare name of an attribute shadowed by the page",
+    expr: "origin === 7",
+    script: `window.eval("Object.defineProperty(window, 'origin', { value: 7 })")`,
+    expected: "false",
+  },
+  {
+    name: "bare name of a method",
+    expr: "getComputedStyle(x).position",
+    script: "targets.div.style.position = 'fixed'",
+    expected: "fixed",
+  },
+  {
+    name: "bare name of a method shadowed on the window's xray",
+    expr: "typeof getComputedStyle",
+    script: "window.getComputedStyle = 7",
+    expected: "number",
+  },
+  {
+    name: "bare name of a method shadowed by the page",
+    expr: "typeof getComputedStyle",
+    script: "window.eval('getComputedStyle = 7')",
+    expected: "function",
+  },
+  {
     name: "static attribute on another interface object",
     expr: "typeof x.supportedEntryTypes",
     setup: "warm(window.PerformanceObserver)",
