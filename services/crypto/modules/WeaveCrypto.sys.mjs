@@ -74,17 +74,13 @@ WeaveCrypto.prototype = {
       iv,
       OPERATIONS.ENCRYPT
     );
-    return this.encodeBase64(encrypted);
+    return encrypted.toBase64();
   },
 
   async decrypt(cipherText, symmetricKey, iv) {
     this.log("decrypt() called");
-    if (cipherText.length) {
-      cipherText = atob(cipherText);
-    }
-    let cipherTextBuffer = this.byteCompressInts(cipherText);
     let decrypted = await this._commonCrypt(
-      cipherTextBuffer,
+      Uint8Array.fromBase64(cipherText),
       symmetricKey,
       iv,
       OPERATIONS.DECRYPT
@@ -95,11 +91,11 @@ WeaveCrypto.prototype = {
   /**
    * _commonCrypt
    *
-   * @param {ArrayBuffer} data - data to encrypt/decrypt.
+   * @param {ArrayBuffer|Uint8Array} data - data to encrypt/decrypt.
    * @param {string} symKeyStr - symmetric key (Base64 String).
    * @param {string} ivStr - initialization vector (Base64 String).
    * @param {number} operation - operation to apply (either OPERATIONS.ENCRYPT or OPERATIONS.DECRYPT)
-   * @returns {ArrayBuffer}
+   * @returns {Promise<Uint8Array>}
    *   The encrypted/decrypted data.
    */
   async _commonCrypt(data, symKeyStr, ivStr, operation) {
@@ -136,7 +132,7 @@ WeaveCrypto.prototype = {
     };
     let key = await crypto.subtle.generateKey(algo, true, CRYPT_ALGO_USAGES);
     let keyBytes = await crypto.subtle.exportKey("raw", key);
-    return this.encodeBase64(new Uint8Array(keyBytes));
+    return new Uint8Array(keyBytes).toBase64();
   },
 
   generateRandomIV() {
@@ -149,7 +145,7 @@ WeaveCrypto.prototype = {
     let randBytes = new Uint8Array(byteCount);
     crypto.getRandomValues(randBytes);
 
-    return this.encodeBase64(randBytes);
+    return randBytes.toBase64();
   },
 
   //
@@ -208,18 +204,6 @@ WeaveCrypto.prototype = {
       arrayBuffer[i] = str.charCodeAt(i) & 0xff;
     }
     return arrayBuffer;
-  },
-
-  expandData(data) {
-    let expanded = "";
-    for (let i = 0; i < data.length; i++) {
-      expanded += String.fromCharCode(data[i]);
-    }
-    return expanded;
-  },
-
-  encodeBase64(data) {
-    return btoa(this.expandData(data));
   },
 
   makeUint8Array(input, isEncoded) {
