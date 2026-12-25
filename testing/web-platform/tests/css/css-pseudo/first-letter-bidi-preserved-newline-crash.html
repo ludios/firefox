@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Resizing a block with a ::first-letter, a right-to-left override and a preserved newline</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-letter-pseudo">
+<style>
+section { font: 16px/18px monospace; white-space: pre-wrap; }
+div::first-letter { color: blue; }
+</style>
+<section><div><bdo dir="rtl">m&#x20;
+abc</bdo></div></section>
+<script>
+  for (const width of ["1.6ch", "0.7ch", "10ch"]) {
+    for (const section of document.querySelectorAll("section")) {
+      section.style.width = width;
+    }
+    document.body.offsetTop;
+  }
+</script>

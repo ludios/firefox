@@ -11341,6 +11341,15 @@ void nsTextFrame::ReflowText(nsLineLayout& aLineLayout, nscoord aAvailableWidth,
     ClearTextRuns();
     iter = EnsureTextRun(nsTextFrame::eInflated, aDrawTarget, lineContainer,
                          aLineLayout.GetLine(), &flowEndInTextRun);
+    if (mTextRun && iter.GetOriginalEnd() < offset + length) {
+      // The textrun still ends too early if a next-in-flow with a different
+      // bidi level maps some of this text. Take that text back first.
+      SetLength(offset + length - GetContentOffset(), &aLineLayout,
+                ALLOW_FRAME_CREATION_AND_DESTRUCTION);
+      ClearTextRuns();
+      iter = EnsureTextRun(nsTextFrame::eInflated, aDrawTarget, lineContainer,
+                           aLineLayout.GetLine(), &flowEndInTextRun);
+    }
   }
 
   if (!mTextRun) {
