@@ -5,10 +5,14 @@
 #include "gtest/gtest.h"
 
 #include "IPCTestUtils.h"
+#include "mozilla/ErrorResult.h"
 #include "mozilla/RemoteLazyInputStream.h"
 #include "mozilla/RemoteLazyInputStreamStorage.h"
 #include "mozilla/SlicedInputStream.h"
 #include "mozilla/SpinEventLoopUntil.h"
+#include "mozilla/dom/BlobImpl.h"
+#include "mozilla/dom/IPCBlob.h"
+#include "mozilla/dom/IPCBlobUtils.h"
 #include "mozilla/gtest/MozAssertions.h"
 #include "mozilla/ipc/IPCStreamUtils.h"
 #include "nsStringStream.h"
@@ -97,6 +101,21 @@ TEST(SlicedInputStream, SerializesOnlyTheSlice)
   nsCOMPtr<nsIInputStream> received = DeserializeIPCStream(params);
   ASSERT_TRUE(received);
   EXPECT_EQ(ReadAll(received), "23456"_ns);
+}
+
+TEST(IPCBlobUtils, BlobWithoutStreamIsEmpty)
+{
+  dom::IPCBlob blob;
+  blob.size() = 10;
+  blob.inputStream() = RefPtr<RemoteLazyInputStream>();
+
+  RefPtr<dom::BlobImpl> impl = dom::IPCBlobUtils::Deserialize(blob);
+  ASSERT_TRUE(impl);
+  IgnoredErrorResult rv;
+  nsCOMPtr<nsIInputStream> stream;
+  impl->CreateInputStream(getter_AddRefs(stream), rv);
+  ASSERT_FALSE(rv.Failed());
+  EXPECT_EQ(ReadAll(stream), ""_ns);
 }
 
 }  // namespace mozilla::ipc

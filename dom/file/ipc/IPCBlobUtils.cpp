@@ -17,6 +17,7 @@
 #include "mozilla/ipc/PBackgroundChild.h"
 #include "mozilla/ipc/PBackgroundParent.h"
 #include "mozilla/ipc/ProtocolUtils.h"
+#include "nsStringStream.h"
 #include "prtime.h"
 
 namespace mozilla::dom::IPCBlobUtils {
@@ -45,7 +46,10 @@ already_AddRefed<BlobImpl> Deserialize(const IPCBlob& aIPCBlob) {
       break;
   }
 
-  MOZ_ASSERT(inputStream);
+  if (NS_WARN_IF(!inputStream)) {
+    MOZ_ALWAYS_SUCCEEDS(
+        NS_NewCStringInputStream(getter_AddRefs(inputStream), ""_ns));
+  }
 
   RefPtr<StreamBlobImpl> blobImpl;
 
