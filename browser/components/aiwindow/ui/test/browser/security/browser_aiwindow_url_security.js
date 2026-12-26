@@ -113,6 +113,52 @@ describe("Link unfurling in an ai-chat-message", () => {
     );
   });
 
+  it("shows a raw URL once, in whichever spelling", async () => {
+    const urls = [
+      // The spelling is harmless, so the text stays.
+      [
+        "<https://de.wikipedia.org/wiki/K%C3%B6ln>",
+        "https://de.wikipedia.org/wiki/K\u00f6ln",
+      ],
+      [
+        "[https://Example.com/Page](https://Example.com/Page)",
+        "https://Example.com/Page",
+      ],
+      [
+        "[https://example.com?q=1](https://example.com?q=1)",
+        "https://example.com?q=1",
+      ],
+      // The spelling could mislead, so the link's URL replaces the text.
+      [
+        "<https://example.com/%20https://bank.example/>",
+        "https://example.com/%20https://bank.example/",
+      ],
+      [
+        "[https://example.com/\u202Egpj](https://example.com/\u202Egpj)",
+        "https://example.com/%E2%80%AEgpj",
+      ],
+      [
+        "[https://ex\u0430mple.com/](https://ex\u0430mple.com/)",
+        "https://xn--exmple-4nf.com/",
+      ],
+    ];
+    await renderAssistantMessage(tab.linkedBrowser, {
+      messageId: "test-spellings",
+      message: urls.map(([markdown]) => markdown).join("\n\n"),
+    });
+
+    const { anchors } = await waitForRenderedLinks(
+      tab.linkedBrowser,
+      "test-spellings",
+      { anchors: urls.length, labels: 0 }
+    );
+    Assert.deepEqual(
+      anchors.map(anchor => anchor.text),
+      urls.map(([, text]) => text),
+      "Every URL is one link, with a text that names its target"
+    );
+  });
+
   it("stops disclosing a link once its URL is seen", async () => {
     const url = "https://example.com/article";
     await renderAssistantMessage(tab.linkedBrowser, {

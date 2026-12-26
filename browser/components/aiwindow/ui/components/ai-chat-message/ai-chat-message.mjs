@@ -333,8 +333,8 @@ export class AIChatMessage extends MozLitElement {
    * generate URLs. We unfurl these unseen links so that the user has a disclosure as
    * to the contents of the links. Unseen link text is no longer clickable (but dash
    * underlined) while the link is fully displayed as an underlined and clickable link
-   * surrounded by parentheses. If the text is exactly the URL that the link goes to,
-   * then the unfurling is skipped.
+   * surrounded by parentheses. If the text is just the URL that the link goes to, then
+   * the unfurling is skipped.
    *
    * @param {Element} root - The element containing rendered markdown
    */
@@ -372,8 +372,17 @@ export class AIChatMessage extends MozLitElement {
 
         const { textContent, href } = anchor;
         const text = textContent.trim();
-        if (text == href || `${text}/` == href) {
-          // This is just a raw URL, no disclosure is needed.
+        if (URL.parse(text)?.href == href) {
+          // This is just a raw URL, no disclosure is needed. The parser accepts other
+          // spellings, though: keep the text only if it has the real host, and no
+          // characters that hide or reorder parts of it.
+          const host = text.match(/^https?:\/\/([^/?#]*)/i)?.[1];
+          if (
+            host?.toLowerCase() != parsed.host ||
+            /[\p{C}\p{Z}]/u.test(text)
+          ) {
+            anchor.textContent = href;
+          }
           continue;
         }
 
