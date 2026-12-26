@@ -516,5 +516,56 @@ add_task(function test_preedit_string_attributes() {
 });
 
 
+// bug 2106897
+add_task(async function test_input_purpose_in_new_window() {
+  // Make the IME context of this window the active one.
+  const input = document.createElement("input");
+  document.body.appendChild(input);
+  input.focus();
+  input.blur();
+  input.remove();
+
+  // The first editor that gets focus in a new window is a password field.
+  const win = Services.ww.openWindow(
+    null,
+    "data:text/html,<body></body>",
+    "_blank",
+    "chrome,width=300,height=200",
+    null
+  );
+  // The initial about:blank document is replaced with the data: one.
+  await SimpleTest.promiseWaitForCondition(
+    () =>
+      win.location.protocol == "data:" &&
+      win.document.readyState == "complete",
+    "Waiting for the new window to load"
+  );
+  await SimpleTest.promiseFocus(win);
+  const emulatorInNewWindow = new GtkIMContextEmulatorBase();
+  try {
+    emulatorInNewWindow.attachTo(win);
+    const password = win.document.createElement("input");
+    password.type = "password";
+    win.document.body.appendChild(password);
+    password.getBoundingClientRect(); // flush the layout
+    password.focus();
+    ok(
+      emulatorInNewWindow.hasFocus,
+      "The context of the new window should've notified of focus in"
+    );
+    is(
+      emulatorInNewWindow.inputPurpose,
+      Ci.nsIGtkIMContextEmulator.PASSWORD,
+      "The input purpose of the first focused password field in a new window should be password"
+    );
+    password.blur();
+  } finally {
+    if (emulatorInNewWindow.synthesizer) {
+      emulatorInNewWindow.detachFrom(win);
+    }
+    win.close();
+  }
+});
+
 </script>
 </html>

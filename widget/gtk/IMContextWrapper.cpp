@@ -1244,7 +1244,11 @@ void IMContextWrapper::OnFocusChangeInGecko(bool aFocus) {
   mPendingSetSurrounding = false;
 
   if (aFocus) {
-    if (mSetInputPurposeAndInputHints) {
+    // If we weren't the context that had IME focus last when the input
+    // context was set, e.g., when the first editor gets focus in a new
+    // window, SetInputContext() only stored it, so we need to set them now.
+    if (mSetInputPurposeAndInputHints ||
+        (sLastFocusedContext != this && mInputContext.mIMEState.IsEditable())) {
       mSetInputPurposeAndInputHints = false;
       SetInputPurposeAndInputHints();
     }
