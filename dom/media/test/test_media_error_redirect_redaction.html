@@ -27,6 +27,15 @@ add_task(async function sameOriginViaCrossOriginRedirectIsRedacted() {
      "a same-origin resource that another origin redirected to must be redacted");
 });
 
+add_task(async function laterCrossOriginRedirectIsRedacted() {
+  // The header of the file, which is invalid, doesn't fit in the first
+  // response.
+  const { message } = await loadError("midflight-redirect.sjs?bounce" +
+    "&resource=invalid-m0c0.opus&type=audio/ogg&redirectAt=20");
+  is(message, "Failed to open media",
+     "the details must be redacted if another origin redirected a later request");
+});
+
 add_task(async function crossOriginDirectIsRedacted() {
   const { message, code } = await loadError(
     // eslint-disable-next-line sdl/no-insecure-url

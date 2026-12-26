@@ -2787,6 +2787,7 @@ void HTMLMediaElement::AbortExistingLoads() {
 
 void HTMLMediaElement::NoSupportedMediaSourceError(
     const nsACString& aErrorDetails) {
+  const bool hadCrossOriginRedirects = HadCrossOriginRedirects();
   if (mDecoder) {
     ShutdownDecoder();
   }
@@ -2798,7 +2799,7 @@ void HTMLMediaElement::NoSupportedMediaSourceError(
                                                       &isSameOriginLoad);
   }
 
-  if (NS_FAILED(rv) || !isSameOriginLoad) {
+  if (NS_FAILED(rv) || !isSameOriginLoad || hadCrossOriginRedirects) {
     // aErrorDetails can include sensitive details like MimeType or HTTP Status
     // Code. In case we're loading a 3rd party resource we should not leak this
     // and pass a Generic Error Message
