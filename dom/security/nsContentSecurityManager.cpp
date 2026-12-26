@@ -1575,12 +1575,27 @@ static bool HasBeenCrossOriginTo(nsIPrincipal* aPrincipal,
 }
 
 /* static */
+bool nsContentSecurityManager::IsLoadForStyleSheet(nsILoadInfo* aLoadInfo) {
+  switch (aLoadInfo->GetExternalContentPolicyType()) {
+    case ExtContentPolicy::TYPE_IMAGE:
+    case ExtContentPolicy::TYPE_IMAGESET:
+    case ExtContentPolicy::TYPE_FONT:
+    case ExtContentPolicy::TYPE_UA_FONT:
+    case ExtContentPolicy::TYPE_STYLESHEET:
+      return true;
+    default:
+      return false;
+  }
+}
+
+/* static */
 void nsContentSecurityManager::UpdateTaintingForChild(nsILoadInfo* aLoadInfo,
                                                       nsIURI* aURI) {
   MOZ_ASSERT(XRE_IsParentProcess());
   nsCOMPtr<nsIPrincipal> loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
   if (!loadingPrincipal ||
-      aLoadInfo->TriggeringPrincipal()->IsSystemPrincipal() ||
+      (aLoadInfo->TriggeringPrincipal()->IsSystemPrincipal() &&
+       !IsLoadForStyleSheet(aLoadInfo)) ||
       !HasBeenCrossOriginTo(loadingPrincipal, aLoadInfo, aURI)) {
     return;
   }
@@ -1596,7 +1611,8 @@ bool nsContentSecurityManager::ChildMayReadResponse(nsIHttpChannel* aChannel) {
   MOZ_ASSERT(XRE_IsParentProcess());
   nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
   if (!loadInfo->GetLoadingPrincipal() ||
-      loadInfo->TriggeringPrincipal()->IsSystemPrincipal() ||
+      (loadInfo->TriggeringPrincipal()->IsSystemPrincipal() &&
+       !IsLoadForStyleSheet(loadInfo)) ||
       loadInfo->GetServiceWorkerTaintingSynthesized()) {
     return true;
   }

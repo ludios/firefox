@@ -73,6 +73,11 @@ class nsContentSecurityManager : public nsIContentSecurityManager,
   static mozilla::dom::RequestMode SecurityModeToRequestMode(
       uint32_t aSecurityMode);
 
+  // Whether a style sheet can start a load like this one, i.e. an image, a font
+  // or another sheet. The sheet may be from any site. If it is one of the user
+  // or was made from code of an extension, it has the system principal.
+  static bool IsLoadForStyleSheet(nsILoadInfo* aLoadInfo);
+
   // These two are for requests that a content process opened in the parent.
   // The content process makes the same checks, but could be compromised. They
   // don't rely on anything that it said about the request but the principals,

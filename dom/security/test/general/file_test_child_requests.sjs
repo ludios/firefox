@@ -17,6 +17,18 @@ function handleRequest(request, response) {
     response.setHeader("Location", argument);
     return;
   }
+  if (allowed === "css") {
+    response.setHeader("Content-Type", "text/css");
+    response.write("body { color: rgb(1, 2, 3); }");
+    return;
+  }
+  if (allowed === "image") {
+    response.setHeader("Content-Type", "image/svg+xml");
+    response.write(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="37" height="37"/>`
+    );
+    return;
+  }
   if (allowed) {
     response.setHeader("Access-Control-Allow-Origin", allowed);
     response.setHeader("Access-Control-Allow-Credentials", "true");

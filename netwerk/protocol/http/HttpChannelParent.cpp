@@ -435,6 +435,25 @@ static bool IsValidHeaderFrom(PContentParent* aContent,
          ContentParent::Cast(aContent)->ValidatePrincipal(principal);
 }
 
+// An @import in a sheet that an extension loads for a content script isn't
+// loaded for a document, so it has the default attributes. Use the container
+// and the private browsing mode that the process is for.
+static void SetAttributesOfImport(const RemoteType& aRemoteType,
+                                  nsILoadInfo* aLoadInfo) {
+  nsIPrincipal* loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
+  if (aLoadInfo->GetExternalContentPolicyType() !=
+          ExtContentPolicy::TYPE_STYLESHEET ||
+      !aRemoteType.IsWeb() || !loadingPrincipal ||
+      !(loadingPrincipal->IsSystemPrincipal() ||
+        loadingPrincipal->GetIsAddonOrExpandedAddonPrincipal())) {
+    return;
+  }
+  OriginAttributes attrs = aLoadInfo->GetOriginAttributes();
+  attrs.mUserContextId = aRemoteType.UserContextId();
+  attrs.mPrivateBrowsingId = aRemoteType.PrivateBrowsingId();
+  aLoadInfo->SetOriginAttributes(attrs);
+}
+
 static constexpr nsLoadFlags kNavigationLoadFlags =
     nsIChannel::LOAD_DOCUMENT_URI | nsIRequest::LOAD_DOCUMENT_NEEDS_COOKIE |
     nsIRequest::LOAD_HTML_OBJECT_DATA;
@@ -518,6 +537,7 @@ bool HttpChannelParent::DoAsyncOpen(
     return false;
   }
 
+  SetAttributesOfImport(remoteType, loadInfo);
   if (!NeckoParent::IsValidLoadInfoFrom(pcp, aURI, loadInfo)) {
     return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
   }
@@ -1256,11 +1276,18 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
   if (!mWithholdBody && !mIPCClosed && loadingPrincipal &&
       (loadingPrincipal->IsSystemPrincipal() ||
        (loadInfo->TriggeringPrincipal()->IsSystemPrincipal() &&
-        !chan->IsNavigation()))) {
-    // It may have been redirected to another site.
+        !chan->IsNavigation() &&
+        !nsContentSecurityManager::IsLoadForStyleSheet(loadInfo)))) {
+    // It may have been redirected to another site. An imported sheet may be
+    // from any, and a page could load it too.
+    nsAutoCString contentType;
+    chan->GetContentType(contentType);
     nsCOMPtr<nsIURI> uri;
     chan->GetURI(getter_AddRefs(uri));
     mWithholdBody =
+        !(loadInfo->GetExternalContentPolicyType() ==
+              ExtContentPolicy::TYPE_STYLESHEET &&
+          contentType.EqualsLiteral("text/css")) &&
         !NeckoParent::MayLoadWithSystemPrincipal(Manager()->Manager(), uri);
   }
 
@@ -1910,6 +1937,14 @@ HttpChannelParent::StartRedirect(nsIChannel* newChannel, uint32_t redirectFlags,
 
   if (mIPCClosed) {
     return NS_BINDING_ABORTED;
+  }
+
+  // nsContentSecurityManager::CheckChannel does this for all other principals.
+  nsCOMPtr<nsILoadInfo> newLoadInfo = newChannel->LoadInfo();
+  nsCOMPtr<nsIURI> newURI;
+  if (newLoadInfo->TriggeringPrincipal()->IsSystemPrincipal() &&
+      NS_SUCCEEDED(newChannel->GetURI(getter_AddRefs(newURI)))) {
+    nsContentSecurityManager::UpdateTaintingForChild(newLoadInfo, newURI);
   }
 
   // If this is an internal redirect for service worker interception or

@@ -24,6 +24,8 @@ async function load(browser, options) {
       securityFlags,
       principalURL,
       isSystem,
+      isTriggeredBySystem,
+      contentPolicyType = Ci.nsIContentPolicy.TYPE_OTHER,
       pretendURL,
       redirectFlags,
       readCache,
@@ -41,11 +43,17 @@ async function load(browser, options) {
             loadingPrincipal.originAttributes
           );
       }
+      let triggeringPrincipal = loadingPrincipal;
+      if (isTriggeredBySystem) {
+        triggeringPrincipal =
+          Services.scriptSecurityManager.getSystemPrincipal();
+      }
       const channel = NetUtil.newChannel({
         uri: url,
         loadingPrincipal,
+        triggeringPrincipal,
         securityFlags,
-        contentPolicyType: Ci.nsIContentPolicy.TYPE_OTHER,
+        contentPolicyType,
       });
       if (pretendURL) {
         const uri = Services.io.newURI(pretendURL);
@@ -227,6 +235,66 @@ add_task(async function test_principal() {
     });
     is(result.body, "", "Can't read another site after a redirect");
   });
+});
+
+// Sheets of the user and of extensions have the system principal, and may load
+// images, fonts and other sheets from any site.
+add_task(async function test_user_style_sheet() {
+  const css =
+    `@import "${OTHER}?css"; ` +
+    `body::before { display: block; content: url("${OTHER}?image"); }`;
+  const uri = Services.io.newURI(`data:text/css,${encodeURIComponent(css)}`);
+  const service = Cc["@mozilla.org/content/style-sheet-service;1"].getService(
+    Ci.nsIStyleSheetService
+  );
+  service.loadAndRegisterSheet(uri, service.USER_SHEET);
+  await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+    await SpecialPowers.spawn(browser, [], async () => {
+      const { body } = content.document;
+      await ContentTaskUtils.waitForCondition(
+        () => body.getBoundingClientRect().height >= 37,
+        "The image of another site is loaded"
+      );
+      is(
+        content.getComputedStyle(body).color,
+        "rgb(1, 2, 3)",
+        "The imported sheet of another site is loaded"
+      );
+    });
+
+    const { TYPE_IMAGE, TYPE_FONT, TYPE_STYLESHEET } = Ci.nsIContentPolicy;
+    for (const [contentPolicyType, securityFlags] of [
+      [TYPE_IMAGE, NO_CORS],
+      [TYPE_IMAGE, SAME_ORIGIN],
+      [TYPE_FONT, CORS],
+      [TYPE_STYLESHEET, NO_CORS],
+    ]) {
+      const { body } = await load(browser, {
+        url: OTHER,
+        securityFlags,
+        contentPolicyType,
+        isTriggeredBySystem: true,
+      });
+      is(body, "", `Can't read other data as type ${contentPolicyType}`);
+    }
+
+    let { body } = await load(browser, {
+      url: `${OWN}?redirect&${OTHER}`,
+      securityFlags: NO_CORS,
+      contentPolicyType: TYPE_IMAGE,
+      isTriggeredBySystem: true,
+    });
+    is(body, "", "Can't read other data after a redirect");
+
+    ({ body } = await load(browser, {
+      url: OTHER,
+      securityFlags: NO_CORS,
+      contentPolicyType: TYPE_STYLESHEET,
+      isSystem: true,
+    }));
+    is(body, "", "Can't read other data as an imported sheet");
+  });
+  service.unregisterSheet(uri, service.USER_SHEET);
 });
 
 add_task(async function test_websocket() {

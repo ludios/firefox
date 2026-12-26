@@ -201,35 +201,33 @@ bool NeckoParent::IsValidLoadInfoFrom(PContentParent* aContent, nsIURI* aURI,
   };
 
   nsIPrincipal* loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
-  if (!isValid(loadingPrincipal)) {
+  bool isSystem = loadingPrincipal && loadingPrincipal->IsSystemPrincipal();
+  // An @import in a sheet that wasn't loaded for a document, which is one of
+  // the user or of an extension.
+  bool isSystemImport = isSystem && aLoadInfo->GetExternalContentPolicyType() ==
+                                        ExtContentPolicy::TYPE_STYLESHEET;
+  if (!isSystemImport && !isValid(loadingPrincipal)) {
     return false;
   }
 
-  bool fromStyleSheet = false;
   nsIPrincipal* triggeringPrincipal = aLoadInfo->TriggeringPrincipal();
-  switch (aLoadInfo->GetExternalContentPolicyType()) {
-    case ExtContentPolicy::TYPE_IMAGE:
-    case ExtContentPolicy::TYPE_IMAGESET:
-    case ExtContentPolicy::TYPE_FONT:
-    case ExtContentPolicy::TYPE_STYLESHEET:
-      // These can be triggered by a style sheet from any site.
-      fromStyleSheet =
-          triggeringPrincipal->GetIsContentPrincipal() &&
-          !triggeringPrincipal->GetIsAddonOrExpandedAddonPrincipal();
-      break;
-    default:
-      break;
-  }
-  if (!fromStyleSheet && !isValid(triggeringPrincipal)) {
+  if (!nsContentSecurityManager::IsLoadForStyleSheet(aLoadInfo)) {
+    if (!isValid(triggeringPrincipal)) {
+      return false;
+    }
+  } else if (aLoadInfo->GetSecurityMode() ==
+                 nsILoadInfo::SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT &&
+             triggeringPrincipal->GetIsAddonOrExpandedAddonPrincipal() &&
+             NS_SUCCEEDED(triggeringPrincipal->CheckMayLoad(aURI, false)) &&
+             !isValid(triggeringPrincipal)) {
+    // An extension doesn't need CORS for the sites that it may access.
     return false;
   }
 
   // Some tests don't set the attributes of loads with the system principal.
-  bool isSystem = loadingPrincipal->IsSystemPrincipal();
   const dom::RemoteType& remoteType = contentParent->GetRemoteType();
   const OriginAttributes& attrs = aLoadInfo->GetOriginAttributes();
-  if ((remoteType.IsWeb() || remoteType.IsWebCoopCoep() ||
-       remoteType.IsWebServiceWorker()) &&
+  if (remoteType.IsWeb() &&
       (attrs.mUserContextId != remoteType.UserContextId() ||
        attrs.mPrivateBrowsingId != remoteType.PrivateBrowsingId()) &&
       !(isSystem && xpc::IsInAutomation())) {

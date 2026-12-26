@@ -28,6 +28,14 @@ run-if = [
   "crashreporter",
 ]
 
+["browser_ext_remote_css.js"]
+run-if = [
+  "fission",
+]
+support-files = [
+  "file_remote_css.sjs",
+]
+
 ["browser_ext_subframes_process_isolation.js"]
 support-files = ["head_subframes_process_isolation.js"]
 
