@@ -567,9 +567,11 @@ TLSTransportLayer::Close(nsresult aReason) {
        static_cast<uint32_t>(aReason), onSocketThread));
 
   if (!onSocketThread) {
-    gSocketTransportService->Dispatch(NS_NewRunnableFunction(
-        "TLSTransportLayer::Close",
-        [self = RefPtr{this}, aReason] { self->Close(aReason); }));
+    if (gSocketTransportService) {
+      gSocketTransportService->Dispatch(NS_NewRunnableFunction(
+          "TLSTransportLayer::Close",
+          [self = RefPtr{this}, aReason] { self->Close(aReason); }));
+    }
     return NS_OK;
   }
 
