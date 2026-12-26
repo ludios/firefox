@@ -38,6 +38,10 @@ PATH_MAPPINGS = {
 # the task's resource usage profile.
 ITEMS = []
 
+# Seconds, more than the timeouts of all items in index.html add up to. That
+# page can't quit Firefox anymore once its process has run out of memory.
+TRAINING_TIMEOUT = 90 * 60
+
 
 def item_handler(item):
     """Record an item of the training corpus, reported by index.html when it
@@ -375,8 +379,17 @@ if __name__ == "__main__":
         )
         with stage("training run"):
             runner.start(debug_args=debug_args, interactive=interactive)
-            ret = runner.wait()
+            ret = runner.wait(None if debug_args else TRAINING_TIMEOUT)
+            if ret is None:
+                runner.stop()
         httpd.stop()
+        if ret is None:
+            last_item = ITEMS[-1][0] if ITEMS else "none"
+            print(
+                f"Error: PGO training wasn't done after {TRAINING_TIMEOUT}s, "
+                f"last finished item: {last_item}"
+            )
+            sys.exit(1)
         if ret:
             print("Firefox exited with code %d during profiling" % ret)
             logfile = process_args.get("logfile")
