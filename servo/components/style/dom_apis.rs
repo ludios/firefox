@@ -841,7 +841,7 @@ where
     let mut all_hashes = SmallVec::<[u64; 8]>::new();
     for selector in selector_list.slice() {
         let (hashes, hashes_lower) = compound_hashes(selector.iter(), class_case_sensitivity);
-        if hashes == 0 {
+        if hashes == 0 || hashes_lower == 0 {
             return Err(());
         }
         all_hashes.extend([hashes, hashes_lower]);
