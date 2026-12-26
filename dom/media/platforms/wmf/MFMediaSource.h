@@ -165,7 +165,7 @@ class MFMediaSource : public Microsoft::WRL::RuntimeClass<
   bool mIsVideoEnded MOZ_GUARDED_BY(mMutex);
 
   // Modify on MF thread pool and the manager thread, read on any threads.
-  State mState MOZ_GUARDED_BY(mMutex);
+  State mState MOZ_GUARDED_BY(mMutex) = State::Initialized;
 
   Microsoft::WRL::ComPtr<MFMediaEngineStream> mAudioStream
       MOZ_GUARDED_BY(mMutex);
