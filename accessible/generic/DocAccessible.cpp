@@ -1447,6 +1447,7 @@ void DocAccessible::UnbindFromDocument(LocalAccessible* aAccessible) {
 
   MOZ_ASSERT(!mARIAOwnsHash.Contains(aAccessible),
              "Container still lingering in mARIAOwnsHash");
+  mARIAOwnsHash.Remove(aAccessible);
 
   // Fire focus event on accessible having DOM focus if last focus was removed
   // from the tree.

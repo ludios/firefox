@@ -188,3 +188,61 @@ addAccessibleTask(
   },
   { iframe: true, remoteIframe: true }
 );
+
+/**
+ * Changing the areas doesn't remove aria-owned children of the image map, even
+ * if they have no frame.
+ */
+addAccessibleTask(
+  `
+  <map name="map" id="map">
+    <area shape="rect" coords="0,0,15,15" href="#1">
+  </map>
+  <img id="imgmap" usemap="#map" width="447" height="15"
+       src="http://example.com/a11y/accessible/tests/mochitest/letters.gif">
+  <div id="owned" role="group" style="display: contents">
+    <div role="list" aria-owns="item"></div>
+  </div>
+  <div id="container" role="group"><div id="item" role="listitem"></div></div>`,
+  async function testAriaOwnedChildren(browser, accDoc) {
+    await waitForImageMap(browser, accDoc);
+    const imgmap = findAccessibleChildByID(accDoc, "imgmap");
+    const container = findAccessibleChildByID(accDoc, "container");
+    const owned = { GROUPING: [{ LIST: [{ LISTITEM: [] }] }] };
+
+    const onShow = waitForEvent(EVENT_SHOW, "owned");
+    await invokeSetAttribute(browser, "imgmap", "aria-owns", "owned");
+    await onShow;
+    testAccessibleTree(imgmap, { IMAGE_MAP: [{ LINK: [] }, owned] });
+    testAccessibleTree(container, { GROUPING: [] });
+
+    let onReorder = waitForEvent(EVENT_REORDER, "imgmap");
+    await invokeContentTask(browser, [], () => {
+      const area = content.document.createElement("area");
+      area.shape = "rect";
+      area.coords = "17,0,30,14";
+      area.href = "#2";
+      content.document.getElementById("map").append(area);
+    });
+    await onReorder;
+    testAccessibleTree(imgmap, {
+      IMAGE_MAP: [{ LINK: [] }, { LINK: [] }, owned],
+    });
+
+    onReorder = waitForEvent(EVENT_REORDER, "imgmap");
+    await invokeContentTask(browser, [], () => {
+      content.document.querySelector("area").remove();
+    });
+    await onReorder;
+    testAccessibleTree(imgmap, { IMAGE_MAP: [{ LINK: [] }, owned] });
+
+    onReorder = waitForEvent(EVENT_REORDER, "container");
+    await invokeContentTask(browser, [], () => {
+      content.document.getElementById("owned").remove();
+    });
+    await onReorder;
+    testAccessibleTree(imgmap, { IMAGE_MAP: [{ LINK: [] }] });
+    testAccessibleTree(container, { GROUPING: [{ LISTITEM: [] }] });
+  },
+  { chrome: true, topLevel: true, iframe: true, remoteIframe: true }
+);
