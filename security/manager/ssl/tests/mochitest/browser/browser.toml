@@ -52,6 +52,9 @@ skip-if = [
 
 ["browser_loadPKCS11Module_ui.js"]
 
+["browser_randomGenerator_worker.js"]
+support-files = ["randomGenerator_worker.sjs"]
+
 ["browser_reset_password_ui.js"]
 
 ["browser_setDisableAllSecurityChecksAndLetAttackersInterceptMyData.js"]

@@ -31,6 +31,13 @@ NS_IMETHODIMP
 nsRandomGenerator::GenerateRandomBytesInto(uint8_t* aBuffer, uint32_t aLength) {
   NS_ENSURE_ARG_POINTER(aBuffer);
 
+  // On another thread, this waits for the main thread. It can't be done while
+  // the service is created: the main thread could already be waiting for the
+  // service, and then neither of the two would ever continue.
+  if (!EnsureNSSInitializedChromeOrContent()) {
+    return NS_ERROR_FAILURE;
+  }
+
   mozilla::UniquePK11SlotInfo slot(PK11_GetInternalSlot());
   if (!slot) {
     return NS_ERROR_FAILURE;

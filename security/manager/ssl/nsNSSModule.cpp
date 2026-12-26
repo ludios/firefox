@@ -12,7 +12,6 @@
 #include "mozilla/SyncRunnable.h"
 #include "nsCertTree.h"
 #include "nsNSSCertificateDB.h"
-#include "nsRandomGenerator.h"
 #include "nsXULAppAPI.h"
 
 namespace mozilla {
@@ -89,7 +88,6 @@ IMPL(SecretDecoderRing, nullptr)
 IMPL(nsNSSCertificateDB, nullptr)
 IMPL(nsCertTree, nullptr)
 IMPL(ContentSignatureVerifier, nullptr)
-IMPL(nsRandomGenerator, nullptr, ProcessRestriction::AnyProcess)
 IMPL(OSReauthenticator, nullptr, ProcessRestriction::ParentProcessOnly,
      ThreadRestriction::MainThreadOnly)
 #undef IMPL
