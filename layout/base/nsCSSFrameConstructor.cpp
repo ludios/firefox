@@ -7833,13 +7833,22 @@ bool nsCSSFrameConstructor::MaybeRecreateContainerForFrameRemoval(
     return true;
   }
 
-  // Removing a block may move the inlines after it to the ::first-line.
-  if (parent->IsBlockFrameOrSubclass() && !inFlowFrame->IsInlineOutside()) {
-    nsIFrame* prevSibling = inFlowFrame->GetPrevSibling();
-    for (nsIFrame* f = parent; !prevSibling && (f = f->GetPrevInFlow());) {
+  // Removing a block may move the inlines after it to the ::first-line. Table
+  // parts may be the only child of a pseudo that is removed with them.
+  nsIFrame* removed = inFlowFrame;
+  nsIFrame* removedParent = parent;
+  while (IsWrapperPseudo(removedParent) &&
+         CanRemoveWrapperPseudoForChildRemoval(removed, removedParent)) {
+    removed = removedParent;
+    removedParent = removed->GetParent();
+  }
+  if (removedParent->IsBlockFrameOrSubclass() && !removed->IsInlineOutside()) {
+    nsIFrame* prevSibling = removed->GetPrevSibling();
+    for (nsIFrame* f = removedParent;
+         !prevSibling && (f = f->GetPrevInFlow());) {
       prevSibling = f->PrincipalChildList().LastChild();
     }
-    nsIFrame* lastContinuation = inFlowFrame->LastContinuation();
+    nsIFrame* lastContinuation = removed->LastContinuation();
     nsIFrame* nextSibling = lastContinuation->GetNextSibling();
     for (nsIFrame* f = lastContinuation->GetParent();
          !nextSibling && (f = f->GetNextInFlow());) {
@@ -7847,9 +7856,11 @@ bool nsCSSFrameConstructor::MaybeRecreateContainerForFrameRemoval(
     }
     if (nextSibling && nextSibling->IsInlineOutside() &&
         (!prevSibling || prevSibling->IsLineFrame()) &&
-        ShouldHaveFirstLineStyle(parent->GetContent(), parent->Style())) {
+        ShouldHaveFirstLineStyle(removedParent->GetContent(),
+                                 removedParent->Style())) {
       TRACE("First line");
-      RecreateFramesForContent(parent->GetContent(), InsertionKind::Async);
+      RecreateFramesForContent(removedParent->GetContent(),
+                               InsertionKind::Async);
       return true;
     }
   }
