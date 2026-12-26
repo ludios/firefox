@@ -2795,7 +2795,6 @@ bool SharedContextWebgl::UploadSurfaceToHandle(
   }
   bool needZero = true;
   if (!backing->IsInitialized()) {
-    backing->MarkInitialized();
     InitTexParameters(tex);
     if (aHandle->GetSize() != backing->GetSize()) {
       if (!UploadSurface(nullptr, backing->GetFormat(),
@@ -2806,6 +2805,7 @@ bool SharedContextWebgl::UploadSurfaceToHandle(
       // Backing texture is zero-initialized.
       needZero = false;
     }
+    backing->MarkInitialized();
   }
   IntRect srcRect(aSrcOffset, aHandle->GetSize());
   if (aZero && needZero) {
@@ -6844,7 +6844,6 @@ already_AddRefed<SourceSurface> SharedContextWebgl::ImportSurfaceDescriptor(
     mLastTexture = tex;
   }
   if (!backing->IsInitialized()) {
-    backing->MarkInitialized();
     InitTexParameters(tex);
     if (handle->GetSize() != backing->GetSize() &&
         !UploadSurface(nullptr, backing->GetFormat(),
@@ -6852,6 +6851,7 @@ already_AddRefed<SourceSurface> SharedContextWebgl::ImportSurfaceDescriptor(
                        true, true)) {
       return nullptr;
     }
+    backing->MarkInitialized();
   }
 
   IntRect bounds = handle->GetBounds();
