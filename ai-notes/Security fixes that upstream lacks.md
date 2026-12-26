@@ -1,13 +1,76 @@
 # Security fixes that upstream lacks
 
-On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between a421f14353f5 (2026-12-25) and 91e2658f62fd (2026-12-26), mixed with some of other work. Each message says what was wrong and how web content or a compromised content process could use it.
+On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between a421f14353f5 (2026-12-25) and 91e2658f62fd (2026-12-26), mixed with some of other work. A review of these commits led to another 212 on 2026-12-26 (7e4037394e42..d01a31d59d16), which repair mistakes in them and close more holes. Two more audits, of older security fixes and of code that no fix had touched, led to the commits 67606ea74187..61fc7115446c. Each message says what was wrong and how web content or a compromised content process could use it.
 
 ## For a rebase
 
 - These upstream commits had been backed out and are relanded here, with repairs in commits of their own. Drop both when upstream lands them again, but compare first, because the repairs may still be needed: bugs 2054725, 2056124, 2072541, 2087711, 2094595, 2096565, 2097985, 2103842, 2105883 and 2105889. Their subjects start with the bug number; a repair's message names the bug.
 - Upstream will fix many of the other holes in its own way. When a rebase conflicts in such a place, prefer upstream's version if it covers the case in the commit message, and keep the fork's test.
 - Fields of `BrowsingContext` and `WindowContext`: the fork replaced most `CanSet::Unrestricted` with an owner, embedder or parent check. A new upstream field or a new sender needs the same thought.
-- The parent process now validates the principals, the origin attributes and the `Origin` header of requests from content processes, and keeps back responses that the principal may not read. New upstream code that requests with a foreign principal from a content process gets NS_ERROR_CONTENT_BLOCKED; so far these were honest: style sheets, developer tools (all checks are off while they are open), PDF viewer, reader mode.
+- The parent process now validates the principals, the origin attributes and the `Origin` header of requests from content processes, and keeps back responses that the principal may not read. New upstream code that requests with a foreign principal from a content process gets NS_ERROR_CONTENT_BLOCKED; so far these were honest: style sheets of users and extensions, XSLT, developer tools (the checks are off only for processes of a tab that they debug), PDF viewer, reader mode.
+- Images of websites in the browser's own interface go through `moz-remote-image:`, which requests them with a null principal. A new upstream user of it that names another principal still works, but an image with `Cross-Origin-Resource-Policy: same-origin` doesn't show.
+- `HttpChannelOpenArgs` has no `thirdPartyFlags`, and responses sent to a content process have no `Authorization` headers. A conflict there most likely means that upstream code reads them in the content process.
+- The `documentURI` of a `WindowGlobalParent` is whatever the content process says; only the principal is validated. `E10SUtils.mayLoadInRemoteType()` tells whether the process could have loaded such a URL.
+
+## Changed on purpose
+
+For when something seems broken. The commit messages have the details.
+
+Privacy and network:
+
+- A cross-origin frame reaches local addresses only with `allow="local-network"` or `allow="loopback-network"`, even if its own site has the permission. The Local Network Access prompt also covers popups, frames, pages of service workers, Early Hints, Reader View, and private IPv4 addresses inside NAT64 and 6to4 ones; DNS over HTTPS answers with those are refused.
+- Cookies: requests of documents without a window carry no SameSite cookies to other sites; workers in third-party frames don't use first-party cookies; cookie extensions don't see or delete cookies of restricted and quarantined domains; Reader View sends no cookies after a redirect to another site if first-party isolation is on.
+- "Exclude from DNS over HTTPS" and "Continue" for HTTPS-Only work only on real error pages of the tab itself, the former only after a failed name lookup.
+- DRM licenses of sandboxed documents aren't kept, and a site whose salt file is damaged gets a new ID and loses its licenses.
+- Icons of declarative push messages from a public site don't load from the local network.
+- Requests through a proxy never join a direct HTTP/2 connection.
+- WebRTC: `getStats()` gives `null` as the address of a local candidate until it has its mDNS name. With `media.peerconnection.ice.no_host`, host addresses stay hidden, also from sites that may use the camera; with a relay-only policy, `icecandidateerror` has no address. A TURN server can't redirect to loopback or link-local addresses.
+- Connections are closed after unknown transfer codings and after data beyond the end of a response. Extensions can't send `Transfer-Encoding` or an invalid `Content-Length`.
+- Remote Settings ignores bundles that aren't newer than what is there, and keeps the local data when its certificate has expired.
+
+Pages:
+
+- Pages with `Cross-Origin-Embedder-Policy`: opaque responses from the Cache API need a valid `Cross-Origin-Resource-Policy` header, and a misspelled value of that header counts as missing. `credentialless` pages must fetch entries again that were cached with cookies. A `blob:` link opened in a new tab gives a page that isn't isolated.
+- Popups of sandboxed frames are sandboxed from the start. A cross-origin `<frame>` can't use the camera or microphone.
+- Text directives (`:~:text=`) don't show up in `hashchange` events or in URLs of service workers.
+- `history.replaceState()` in a frame isn't undone when another frame goes back.
+- `file:///dev/fd`, `/dev/std*` and links in `/proc` don't load.
+- Documents with a different embedder, integrity or style policy don't share cached style sheets, scripts and images. The same style sheet with and without `integrity` is loaded twice.
+- Shared scripts, style sheets and images are revalidated if the response has a `Vary` header that names more than the usual ones (`Accept-Encoding`, `Origin`, `Accept`, `Sec-Fetch-Dest`, `Sec-Fetch-Mode`).
+- Media without `crossorigin` that another site redirected can't be captured or read, even if it ends at the page's own site.
+- `<svg:use>` doesn't run handlers or `javascript:` links of what it clones.
+- OPFS: a directory can't be moved while a file in it is open for writing, and nothing can be moved onto a directory that contains it. `createWritable({ keepExistingData: true })` counts the copy against the quota.
+- Script in a `srcdoc` or similar document can't read the CSP nonces either.
+- A `<select>` opened by script has no saved row selected, and a click on an autofill row does nothing in the first half second after the row replaced another one.
+- A camera or screen permission that the page doesn't use within a minute expires. Prompts don't name a frame that an outer page may have named.
+
+Graphics and media:
+
+- A frame draws at most 131072 pieces of repeated images; see below. Filter chains end at 4096 nodes.
+- Fonts with extremely long outlines or deeply nested glyphs are refused.
+- AV1 frames with missing tiles are refused. WebCodecs no longer reports errors from before a `reset()`.
+- Windows: fonts on network shares are sent as data; playback fails at the start if the media source can't be created.
+
+Browser and desktop:
+
+- What the UI copies in a private window has the mark that clipboard managers use to skip it.
+- The DevTools WebSocket server refuses connections from web pages. Tools may send no `Origin` or the server's own address.
+- If an extension adds an `Authorization` header to the load of a PDF, the viewer's range requests lack it, so a jump to the end of a big file waits for the rest. The JSON viewer doesn't show that header.
+- Policies such as `BlockAboutConfig` cover every spelling of the `chrome:` URL.
+- Windows: the file picker doesn't open in the last directory if that is on a network path without a drive letter. The profiler has no symbols for libraries that only a child process loads from a network share.
+- Android: format characters in file names, e.g. joiners in emoji, become `_`. The camera needs an answer from the app each time, and the page that asked must still be shown.
+- GTK: pages can't start a drag of `file:` URLs; of several URLs only the first reaches other programs; `about:` and `chrome:` links can't be dragged to another Firefox process. `.desktop` files of web apps have other names.
+- Link previews show the domain, not the site's own name for itself. In chat messages of the AI window, a link shows its target if its text is another URL, and an ambiguous URL in its encoded form.
+- Saving a PDF always saves the open document. The spell-checking language and the last upload directory are kept per site in about:blank and srcdoc frames too; all PDFs share one.
+- "Copy as cURL (cmd)" says so in its label, because PowerShell reads quotes differently. `about:devtools-toolbox` with a port asks each time.
+- A forged or impossible request ends the tab's process in more places than before, e.g. a bad text offset.
+
+Extensions:
+
+- `search` in a private tab that the extension may not access gives "Invalid tab ID"; `pageAction.openPopup()` fails if such a window is on top.
+- A web process can open the pages of an extension only if they are web-accessible or the extension already runs in that process.
+- Restricted, quarantined and policy-blocked hosts also match with a trailing dot.
+- `inspectedWindow.eval("0n")` gives an error, as `1n` does. A discarded tab that `tabs.update` sends to about:blank ends up in the extension process.
 
 ## Known holes that are left
 
@@ -16,16 +79,26 @@ A compromised content process can still:
 - fake the address bar (`BrowserParent::RecvOnLocationChange`);
 - act as a content script of an extension that runs on all sites, e.g. uBlock Origin, including its cross-origin requests;
 - set `Host` and `Cookie` headers, decide whether a request needs a CORS preflight, and read the headers of responses that fail CORS;
+- open the pages of an extension that has a content script in it, and use such a page's address as `sender.url` in messages to an extension that runs on all sites (extension frames in web pages run in the page's process, so the parent can't refuse it);
+- set the `window.name` that the previous site of a tab gets back;
+- send any `cookieJarSettings`, third-party state and browsing context with a `fetch()` of a worker;
+- choose the IP address space of its documents and requests, which decides about the Local Network Access prompt;
 - name the same site in another container (upstream bug 2064204);
 - read the clipboard without a user gesture, and use WebRTC sockets without a Local Network Access prompt.
 
 Others:
 
+- Android and macOS: a compromised content process can guess the number of another process's video surface (`SurfaceTextureDescriptor`, `SurfaceDescriptorMacIOSurface`). Clients there really send these, so they need an owner check.
+- `FT_Load_Sfnt_Table` runs without the lock of the shared font face; a lock there would deadlock with `gfxFT2FontBase::GetFTGlyphExtents`.
 - `Unknown` as the IP address space still allows everything. It is left for documents that came through a proxy or from outside the web.
 - The macOS root updater takes any directory from a caller that has a valid MAR file.
 - A sandboxed popup loses its sandbox flags after it has shown an `about:` page.
+- A private IPv4 address behind a NAT64 gateway counts as public if the network's own prefix isn't a /96 or hasn't been looked up yet.
+- `AlphaBatchList::set_params_and_get_batch` in WebRender takes quadratic time for tiled images. A frame gets 131072 quads for them at most, so a repeated image that is larger than a texture can end early on a 4K screen.
 
 ## Not tested
 
-- Never compiled here: macOS, Kotlin and Java code. Compiled but never run: Windows code.
-- Never run: real cameras, screen sharing on Wayland, encrypted MP4, GTK drags from other programs.
+- Never compiled here: macOS, Kotlin and Java code.
+- Windows: the gtests and about a hundred checks of the browser ran in a virtual machine without a GPU, but no mochitests. The updater, the maintenance service and the file picker on a network path were only compiled.
+- Never run: real cameras, PipeWire cameras, screen sharing on Wayland, encrypted MP4, GTK drags from other programs and to them on Wayland.
+- Fixes against a compromised content process mostly have no test, because that needs a patched process. Many were shown once with one.
