@@ -91,8 +91,8 @@ static nsresult CopyFromLockedMacIOSurface(MacIOSurface* aSurface,
   if (ioFormat == SurfaceFormat::NV12 || ioFormat == SurfaceFormat::NV16) {
     /* Extract and separate the CbCr planes */
     size_t cbCrStride = aSurface->GetBytesPerRow(1);
-    size_t cbCrWidth = aSurface->GetDevicePixelWidth(1);
-    size_t cbCrHeight = aSurface->GetDevicePixelHeight(1);
+    size_t cbCrWidth = (width + 1) >> 1;
+    size_t cbCrHeight = ioFormatNV16 ? height : (height + 1) >> 1;
 
     auto cbPlane = std::make_unique<uint8_t[]>(cbCrWidth * cbCrHeight);
     auto crPlane = std::make_unique<uint8_t[]>(cbCrWidth * cbCrHeight);
@@ -142,8 +142,8 @@ static nsresult CopyFromLockedMacIOSurface(MacIOSurface* aSurface,
     // ConvertYCbCrToRGB uses scale=256, which correctly maps the high-bit
     // storage to 8-bit output.
     size_t cbCrStride = aSurface->GetBytesPerRow(1);
-    size_t cbCrWidth = aSurface->GetDevicePixelWidth(1);
-    size_t cbCrHeight = aSurface->GetDevicePixelHeight(1);
+    size_t cbCrWidth = (width + 1) >> 1;
+    size_t cbCrHeight = ioFormatP210 ? height : (height + 1) >> 1;
 
     auto cbPlane = std::make_unique<uint16_t[]>(cbCrWidth * cbCrHeight);
     auto crPlane = std::make_unique<uint16_t[]>(cbCrWidth * cbCrHeight);
