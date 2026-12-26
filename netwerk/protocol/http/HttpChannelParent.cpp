@@ -1444,11 +1444,14 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
   requestHead->Enter();
 
   nsHttpHeaderArray cleanedUpRequestHeaders;
-  bool cleanedUpRequest = false;
-  if (requestHead->HasHeader(nsHttp::Cookie)) {
+  bool cleanedUpRequest = requestHead->HasHeader(nsHttp::Cookie) ||
+                          requestHead->HasHeader(nsHttp::Authorization) ||
+                          requestHead->HasHeader(nsHttp::Proxy_Authorization);
+  if (cleanedUpRequest) {
     cleanedUpRequestHeaders = requestHead->Headers();
     cleanedUpRequestHeaders.ClearHeader(nsHttp::Cookie);
-    cleanedUpRequest = true;
+    cleanedUpRequestHeaders.ClearHeader(nsHttp::Authorization);
+    cleanedUpRequestHeaders.ClearHeader(nsHttp::Proxy_Authorization);
   }
 
   rv = NS_OK;

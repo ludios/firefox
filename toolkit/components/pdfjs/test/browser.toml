@@ -133,6 +133,8 @@ support-files = ["file_pdfjs_hcm.pdf"]
 
 ["browser_pdfjs_highlight_telemetry.js"]
 
+["browser_pdfjs_http_auth.js"]
+
 ["browser_pdfjs_jpeg2000.js"]
 support-files = ["file_pdfjs_jp2_image.pdf"]
 

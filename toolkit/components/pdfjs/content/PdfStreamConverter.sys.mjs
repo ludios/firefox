@@ -35,6 +35,7 @@ const caretBrowsingModePref = "accessibility.browsewithcaret";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   NetUtil: "resource://gre/modules/NetUtil.sys.mjs",
   NetworkManager: "resource://pdf.js/PdfJsNetwork.sys.mjs",
   PdfJs: "resource://pdf.js/PdfJs.sys.mjs",
@@ -955,7 +956,8 @@ class RangedChromeActions extends ChromeActions {
     originalRequest,
     rangeEnabled,
     streamingEnabled,
-    dataListener
+    dataListener,
+    cookieJarSettings
   ) {
     super(domWindow, contentDispositionFilename);
     this.dataListener = dataListener;
@@ -992,6 +994,9 @@ class RangedChromeActions extends ChromeActions {
         // override this XMLHttpRequest's OriginAttributes with our cached parent window's
         // OriginAttributes, as we are currently running under the SystemPrincipal
         this.setOriginAttributes(self.getWindowOriginAttributes());
+        // The parent process finds the HTTP credentials of the original request
+        // by the partition key in its settings.
+        netChannel.loadInfo.cookieJarSettings = cookieJarSettings;
         if (
           "nsIPrivateBrowsingChannel" in Ci &&
           netChannel instanceof Ci.nsIPrivateBrowsingChannel
@@ -1584,7 +1589,8 @@ PdfStreamConverter.prototype = {
             aRequest,
             rangeRequest,
             streamRequest,
-            dataListener
+            dataListener,
+            cookieJarSettings
           );
         } else {
           actions = new StandardChromeActions(
@@ -1636,6 +1642,14 @@ PdfStreamConverter.prototype = {
       Services.scriptSecurityManager.getChannelResultPrincipal(aRequest);
     aRequest.owner = resourcePrincipal;
     aRequest.setProperty("noPDFJSPrincipal", originalPrincipal);
+
+    // Copy the settings, because the viewer's document changes the partition key
+    // of the original ones.
+    const cookieJarSettings = lazy.E10SUtils.deserializeCookieJarSettings(
+      lazy.E10SUtils.serializeCookieJarSettings(
+        aRequest.loadInfo.cookieJarSettings
+      )
+    );
 
     channel.asyncOpen(proxy);
   },
