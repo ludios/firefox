@@ -42,7 +42,7 @@ static const DelegateInfo sPermissionsMap[] = {
     {"midi", nullptr, DelegatePolicy::eDelegateUseIframeOrigin},
     // Like "midi" but with sysex support.
     {"midi-sysex", nullptr, DelegatePolicy::eDelegateUseIframeOrigin},
-    {"serial", nullptr, DelegatePolicy::eDelegateUsePermissionsPolicy},
+    {"serial", u"serial", DelegatePolicy::eDelegateUsePermissionsPolicy},
     {"storage-access", nullptr, DelegatePolicy::eDelegateUseIframeOrigin},
     {"camera", u"camera", DelegatePolicy::eDelegateUsePermissionsPolicy},
     {"microphone", u"microphone",
@@ -148,36 +148,19 @@ bool PermissionDelegateHandler::EmbeddersAllowPermission(
     WindowGlobalParent* aWindow, const nsACString& aType) {
   const DelegateInfo* info =
       GetPermissionDelegateInfo(NS_ConvertUTF8toUTF16(aType));
-  if (!info || info->mPolicy != DelegatePolicy::eDelegateUsePermissionsPolicy ||
-      !info->mFeatureName) {
+  if (!info) {
     return true;
   }
-
+  if (info->mPolicy == DelegatePolicy::ePersistDeniedCrossOrigin) {
+    return aWindow->DocumentPrincipal()->Subsumes(
+        aWindow->TopWindowContext()->DocumentPrincipal());
+  }
+  if (info->mPolicy != DelegatePolicy::eDelegateUsePermissionsPolicy) {
+    return true;
+  }
   nsDependentString feature(info->mFeatureName);
-  if (!PermissionsPolicyUtils::IsSupportedFeature(feature)) {
-    return true;
-  }
-
-  RefPtr<WindowGlobalParent> window = aWindow;
-  while (RefPtr<WindowGlobalParent> embedder =
-             window->GetParentWindowContext()) {
-    const auto& container =
-        window->BrowsingContext()->GetContainerPermissionsPolicy();
-    if (container &&
-        embedder->GetContentParent() != aWindow->GetContentParent()) {
-      if (!container->mSelfOrigin) {
-        return false;
-      }
-      auto policy = MakeRefPtr<PermissionsPolicy>(nullptr);
-      policy->SetDefaultOrigin(window->DocumentPrincipal());
-      policy->InheritPolicy(*container);
-      if (!policy->AllowsFeature(feature, Optional<nsAString>())) {
-        return false;
-      }
-    }
-    window = embedder;
-  }
-  return true;
+  return !PermissionsPolicyUtils::IsSupportedFeature(feature) ||
+         PermissionsPolicyUtils::IsFeatureAllowed(aWindow, feature);
 }
 
 bool PermissionDelegateHandler::Initialize() {

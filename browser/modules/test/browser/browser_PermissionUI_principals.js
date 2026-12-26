@@ -13,11 +13,12 @@ const { PermissionTestUtils } = ChromeUtils.importESModule(
 const PAGE = "https://example.com/";
 const OTHER_ORIGIN = "https://example.org";
 
-function askForGeolocation(browsingContext) {
-  return SpecialPowers.spawn(browsingContext, [OTHER_ORIGIN], async origin => {
+function askFor(type, browsingContext) {
+  const args = [type, OTHER_ORIGIN];
+  return SpecialPowers.spawn(browsingContext, args, async (name, origin) => {
     let types = Cc["@mozilla.org/array;1"].createInstance(Ci.nsIMutableArray);
     types.appendElement({
-      type: "geolocation",
+      type: name,
       options: Cc["@mozilla.org/array;1"].createInstance(Ci.nsIArray),
       QueryInterface: ChromeUtils.generateQI(["nsIContentPermissionType"]),
     });
@@ -44,7 +45,7 @@ add_task(async function test_forged_principals() {
       PopupNotifications.panel,
       "popupshown"
     );
-    let answer = askForGeolocation(browser);
+    let answer = askFor("geolocation", browser);
     is(
       await Promise.race([shown.then(() => "prompted"), answer]),
       "prompted",
@@ -66,7 +67,9 @@ add_task(async function test_forged_principals() {
 });
 
 add_task(async function test_frame_without_delegation() {
-  PermissionTestUtils.add(PAGE, "geo", Services.perms.ALLOW_ACTION);
+  const { ALLOW_ACTION } = Services.perms;
+  PermissionTestUtils.add(PAGE, "geo", ALLOW_ACTION);
+  PermissionTestUtils.add(OTHER_ORIGIN, "desktop-notification", ALLOW_ACTION);
   await BrowserTestUtils.withNewTab(PAGE, async browser => {
     for (let [allow, expected] of [
       ["", "canceled"],
@@ -89,11 +92,17 @@ add_task(async function test_frame_without_delegation() {
         continue;
       }
       is(
-        await askForGeolocation(frame),
+        await askFor("geolocation", frame),
         expected,
         `A request of a frame with allow="${allow}" is ${expected}`
+      );
+      is(
+        await askFor("desktop-notification", frame),
+        "canceled",
+        "Frames of other sites can't ask for notifications"
       );
     }
   });
   PermissionTestUtils.remove(PAGE, "geo");
+  PermissionTestUtils.remove(OTHER_ORIGIN, "desktop-notification");
 });
