@@ -39,6 +39,20 @@ function search(browser, selector, searchString) {
   );
 }
 
+function openPopupWithRows(browser, selector, rowIds) {
+  return SpecialPowers.spawn(browser, [selector, rowIds], (sel, ids) => {
+    const input = content.document.querySelector(sel);
+    content.windowGlobalChild
+      .getActor("AutoComplete")
+      .sendAsyncMessage("AutoComplete:MaybeOpenPopup", {
+        results: ids.map(comment => ({ style: "parentRow", comment })),
+        rect: content.windowUtils.getElementBoundingScreenRect(input),
+        dir: "ltr",
+        selectedIndex: -1,
+      });
+  });
+}
+
 function selectBy(browser, reverse = false) {
   return SpecialPowers.spawn(browser, [reverse], isReverse => {
     Services.cpmm.sendSyncMessage("AutoComplete:SelectBy", {
@@ -76,6 +90,31 @@ add_task(async function test_search_reveals_no_records() {
   );
 });
 
+add_task(async function test_insecure_page() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["dom.security.https_first", false]],
+  });
+  await BrowserTestUtils.withNewTab(
+    { gBrowser, url: CREDITCARD_FORM_URL.replace("https:", "http:") },
+    async browser => {
+      await focusAndWaitForFieldsIdentified(browser, "#cc-name");
+      await closePopup(browser);
+
+      const [{ rowIds }] = await search(browser, "#cc-name", "");
+      await openPopupWithRows(browser, "#cc-name", rowIds);
+      await search(browser, "#cc-name", "");
+      Assert.deepEqual(
+        getDisplayedPopupItems(browser).map(item =>
+          item.getAttribute("originaltype")
+        ),
+        ["insecureWarning"],
+        "the child process can't hide that the page is insecure"
+      );
+    }
+  );
+  await SpecialPowers.popPrefEnv();
+});
+
 add_task(async function test_popup_reveals_no_records() {
   await BrowserTestUtils.withNewTab(
     { gBrowser, url: CREDITCARD_FORM_URL },
@@ -88,17 +127,7 @@ add_task(async function test_popup_reveals_no_records() {
       const seenByChild = [];
       for (const typed of ["J", "x"]) {
         const [{ rowIds }] = await search(browser, "#cc-name", typed);
-        await SpecialPowers.spawn(browser, [rowIds], ids => {
-          const input = content.document.querySelector("#cc-name");
-          content.windowGlobalChild
-            .getActor("AutoComplete")
-            .sendAsyncMessage("AutoComplete:MaybeOpenPopup", {
-              results: ids.map(comment => ({ style: "parentRow", comment })),
-              rect: content.windowUtils.getElementBoundingScreenRect(input),
-              dir: "ltr",
-              selectedIndex: -1,
-            });
-        });
+        await openPopupWithRows(browser, "#cc-name", rowIds);
         await search(browser, "#cc-name", typed);
         shown.push(popup.popupOpen);
         seenByChild.push(

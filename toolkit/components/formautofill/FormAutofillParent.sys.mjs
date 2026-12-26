@@ -1244,6 +1244,16 @@ export class FormAutofillParent extends JSWindowActorParent {
    * AutoComplete-related functions
    */
 
+  get #isInsecureOrigin() {
+    const { documentPrincipal } = this.manager;
+    const principal = documentPrincipal.precursorPrincipal ?? documentPrincipal;
+    return (
+      principal.schemeIs("http") &&
+      !principal.isOriginPotentiallyTrustworthy &&
+      !principal.isLocalIpAddress
+    );
+  }
+
   /**
    * Retrieves autocomplete entries for a given search string and data context.
    *
@@ -1256,7 +1266,7 @@ export class FormAutofillParent extends JSWindowActorParent {
    * @param {string} options.scenarioName
    *                 The scenario name used in the autocomplete operation to fetch external entries.
    * @param {boolean} options.isSecure
-   *                 Whether the form is secure.
+   *                 Whether the form is secure. The page's process can't say so for an http: page.
    * @param {boolean} options.isInputAutofilled
    *                 Whether the element still holds the value it was autofilled with.
    * @returns {Promise<object>} A promise that resolves to an object containing two properties: `rows` and `rowCount`.
@@ -1265,8 +1275,8 @@ export class FormAutofillParent extends JSWindowActorParent {
    *         search string, otherwise the child process could find out what the records contain.
    */
   async searchAutoCompleteEntries(searchString, options) {
-    const { elementId, inputType, scenarioName, isSecure, isInputAutofilled } =
-      options;
+    const { elementId, inputType, scenarioName, isInputAutofilled } = options;
+    const isSecure = options.isSecure && !this.#isInsecureOrigin;
 
     const section = this.getSectionByElementId(elementId);
     if (!section.isValidSection() || !section.isEnabled()) {
