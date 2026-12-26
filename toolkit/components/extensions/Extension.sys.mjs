@@ -3566,7 +3566,7 @@ export class Extension extends ExtensionData {
      * @type {WeakSet<WindowGlobalParent>}
      */
     this.activatedWindows = new WeakSet();
-    this.revokedOrigins = [];
+    this.revokedOrigins = new Set();
     this._otherScriptableOrigins = null;
 
     this.emitter = new EventEmitter();
@@ -3610,7 +3610,9 @@ export class Extension extends ExtensionData {
 
       updateAllowedOrigins(this.policy, permissions.origins, /* isAdd */ false);
       this.allowedOrigins = this.policy.allowedOrigins;
-      this.revokedOrigins.push(...permissions.origins);
+      for (let origin of permissions.origins) {
+        this.revokedOrigins.add(origin);
+      }
       this._otherScriptableOrigins = null;
 
       if (this.policy.active) {
@@ -3635,7 +3637,7 @@ export class Extension extends ExtensionData {
    */
   get otherScriptableOrigins() {
     this._otherScriptableOrigins ??= new MatchPatternSet(
-      this.contentScripts.flatMap(s => s.matches).concat(this.revokedOrigins),
+      [...this.contentScripts.flatMap(s => s.matches), ...this.revokedOrigins],
       { restrictSchemes: false, ignorePath: true }
     );
     return this._otherScriptableOrigins;
