@@ -759,8 +759,6 @@ GLint WebGLTexture::MaxMipmapLevelForDriver(uint32_t maxLevel) const {
 
 void WebGLTexture::RefreshDriverMaxMipmapLevel() const {
   if (!mContext->gl->HasTexParamMipmapLevel()) return;
-  const gl::ScopedBindTexture scopeBindTexture(mContext->gl, mGLName,
-                                               mTarget.get());
   mContext->gl->fTexParameteri(mTarget.get(), LOCAL_GL_TEXTURE_MAX_LEVEL,
                                MaxMipmapLevelForDriver(mMaxMipmapLevel));
 }

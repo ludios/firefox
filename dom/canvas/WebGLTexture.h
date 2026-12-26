@@ -257,6 +257,7 @@ class WebGLTexture final : public WebGLContextBoundObject,
  protected:
   void ClampLevelBaseAndMax();
   GLint MaxMipmapLevelForDriver(uint32_t maxLevel) const;
+  // The texture must be bound.
   void RefreshDriverMaxMipmapLevel() const;
   void RefreshSwizzle() const;
 
