@@ -104,6 +104,43 @@ add_task(async function test_storage_access_prettify_host_port() {
   }
 });
 
+// Tests that the storage access prompt shows all of a long host, and the hint.
+add_task(async function test_storage_access_prompt_long_host() {
+  const host =
+    "abc.login.secures.documents.drives.accounts.support.google.com.example.org";
+
+  await BrowserTestUtils.withNewTab(
+    { gBrowser, url: "https://example.com" },
+    async function (browser) {
+      let request = makeMockPermissionRequest(browser);
+      request.getDelegatePrincipal = () =>
+        Services.scriptSecurityManager.createContentPrincipalFromOrigin(
+          `https://${host}`
+        );
+
+      let shownPromise = BrowserTestUtils.waitForEvent(
+        PopupNotifications.panel,
+        "popupshown"
+      );
+      new PermissionUI.StorageAccessPermissionPrompt(request).prompt();
+      await shownPromise;
+
+      let node = getPopupNotificationNode();
+      for (let name of ["description", "hint-text"]) {
+        let element = node.querySelector(`.popup-notification-${name}`);
+        ok(element.textContent.includes(host), `The ${name} has the host`);
+        Assert.lessOrEqual(
+          element.scrollWidth,
+          element.clientWidth,
+          `The ${name} doesn't overflow`
+        );
+      }
+
+      await clickSecondaryAction();
+    }
+  );
+});
+
 // Tests that LNA prompts return a custom temporaryPermissionExpireTimeMS
 // while non-LNA prompts return undefined (using the default).
 add_task(async function test_lna_temporary_permission_expire_time_getter() {

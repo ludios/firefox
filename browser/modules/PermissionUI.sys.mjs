@@ -2326,16 +2326,17 @@ class StorageAccessPermissionPrompt extends PermissionPromptForRequest {
     let learnMoreURL =
       Services.urlFormatter.formatURLPref("app.support.baseURL") +
       "third-party-cookies";
-    let hostPort = this.prettifyHostPort(this.principal.hostPort);
-    let hintText = lazy.PermissionL10n.formatValue("perm-storage-access-hint", {
-      host: hostPort,
-    });
     return {
       learnMoreURL,
       displayURI: false,
-      hintText,
       escAction: "secondarybuttoncommand",
     };
+  }
+
+  get hintText() {
+    return lazy.PermissionL10n.formatValue("perm-storage-access-hint", {
+      host: this.prettifyHostPort(this.principal.hostPort),
+    });
   }
 
   get notificationID() {

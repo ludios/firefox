@@ -55,6 +55,12 @@ popupnotificationcontent {
   flex: 1 auto;
 }
 
+/* A message can also contain a host name without marking it as a name. */
+.popup-notification-description,
+.popup-notification-hint-text {
+  overflow-wrap: anywhere;
+}
+
 /*
  * Ensure that host names in PopupNotifications wrap. This targets the "name"
  * and "secondName" elements in the description container which are the "name"
