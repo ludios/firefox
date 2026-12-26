@@ -34,3 +34,13 @@ test(() => {
   const init = {body: new ReadableStream(), duplex: 'half'};
   assert_throws_js(TypeError, () => {new Request(input, init)});
 }, 'keepalive flag from a Request input with stream body');
+
+promise_test(t => {
+  // A keepalive request body is limited to 64 KiB, so fetch() must reject
+  // this request only if it keeps the keepalive flag of its Request input.
+  const body = '*'.repeat(65536 + 1);
+  const request = new Request(
+      '../resources/trickle.py?count=1&ms=0',
+      {method: 'POST', keepalive: true, body});
+  return promise_rejects_js(t, TypeError, fetch(request));
+}, 'fetch() keeps the keepalive flag of a Request input');
