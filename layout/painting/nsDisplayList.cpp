@@ -8034,8 +8034,8 @@ WebRenderCommandsResult nsDisplayText::CreateWebRenderCommandsForFrame(
 
   LCPTextFrameHelper::MaybeUnionTextFrame(aFrame, boundsRelativeToSelf);
 
-  const bool canRetain =
-      !isSelected && aVisIStartEdge == 0 && aVisIEndEdge == 0;
+  const bool canRetain = aBuilder.CanRetainText() && !isSelected &&
+                         aVisIStartEdge == 0 && aVisIEndEdge == 0;
   const wr::TextState textState{
       boundsRelativeToSelf.x, boundsRelativeToSelf.y, appUnitsPerDevPixel,
       aBuilder.GetInheritedOpacity(), gfx::ScaledFont::DeletionCounter()};

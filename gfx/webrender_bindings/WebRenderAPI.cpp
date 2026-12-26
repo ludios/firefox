@@ -1860,8 +1860,8 @@ void DisplayListBuilder::PushText(const wr::LayoutRect& aBounds,
 
 bool DisplayListBuilder::RetainText(const nsIFrame* aFrame,
                                     const wr::TextState& aState) {
-  return mCanRetainText &&
-         wr_dp_retain_text(mWrState, reinterpret_cast<uintptr_t>(aFrame),
+  MOZ_ASSERT(mCanRetainText);
+  return wr_dp_retain_text(mWrState, reinterpret_cast<uintptr_t>(aFrame),
                            aState);
 }
 

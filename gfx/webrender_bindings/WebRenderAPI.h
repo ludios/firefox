@@ -887,12 +887,14 @@ class DisplayListBuilder final {
                 mozilla::Range<const wr::GlyphInstance> aGlyphBuffer,
                 const wr::GlyphOptions* aGlyphOptions = nullptr);
 
-  // Makes RetainText() do nothing, for a builder that is used only once: a frame
-  // doesn't know which builder its retained text belongs to.
+  // For a builder that is used only once: a frame doesn't know which builder
+  // its retained text belongs to.
   void DisableRetainedText() { mCanRetainText = false; }
+  bool CanRetainText() const { return mCanRetainText; }
 
   // Remembers the text pushed since Save() for aFrame, unless there was none or
-  // something else was pushed too. Returns whether it did.
+  // something else was pushed too. Returns whether it did. Needs
+  // CanRetainText().
   bool RetainText(const nsIFrame* aFrame, const wr::TextState& aState);
 
   // Pushes what RetainText() remembered for aFrame again. The caller has to
