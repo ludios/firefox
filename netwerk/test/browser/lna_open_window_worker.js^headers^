@@ -1,1 +1,2 @@
 Content-Security-Policy: img-src 'none'
+Cross-Origin-Embedder-Policy: require-corp

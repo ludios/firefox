@@ -1524,6 +1524,7 @@ void WorkerPrivate::StorePolicyContainerArgsOnClient() {
 
   policyContainerArgs.ipAddressSpace() =
       static_cast<nsILoadInfo::IPAddressSpace>(mLoadInfo.mIPAddressSpace);
+  policyContainerArgs.embedderPolicy() = GetEmbedderPolicy();
 
   clientSource.SetPolicyContainerArgs(policyContainerArgs);
 }

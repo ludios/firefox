@@ -472,6 +472,16 @@ add_task(async function test_window_opened_by_a_service_worker() {
       content.document.policyContainer.csp?.getPolicy(0)
     );
     is(csp, "img-src 'none'", "It has the CSP of the worker");
+    const allowed = await SpecialPowers.spawn(
+      tab.linkedBrowser,
+      [PUBLIC_PAGE.replace("example.com", "example.org")],
+      url =>
+        content.fetch(url, { mode: "no-cors" }).then(
+          () => true,
+          () => false
+        )
+    );
+    ok(!allowed, "It has the Cross-Origin-Embedder-Policy of the worker");
     BrowserTestUtils.removeTab(tab);
     await runInPage(
       browser,
