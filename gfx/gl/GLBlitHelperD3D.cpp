@@ -120,7 +120,10 @@ class BindAnglePlanes final {
     if (mSuccess) {
       mStreamsAcquired = true;
       for (uint8_t i = 0; i < mNumPlanes; i++) {
-        NOTE_IF_FALSE(egl->fStreamConsumerAcquireKHR(mStreams[i]));
+        if (!egl->fStreamConsumerAcquireKHR(mStreams[i])) {
+          NS_WARNING("BindAnglePlanes failed to acquire a stream.");
+          mSuccess = false;
+        }
 
         auto& mutex = mMutexList[i];
         texD3DList[i]->QueryInterface(IID_IDXGIKeyedMutex,
@@ -393,7 +396,6 @@ bool GLBlitHelper::BlitAngleYCbCr(
       OpenSharedTexture(d3d, handleList[2])};
   const BindAnglePlanes bindPlanes(this, 3, texList);
   if (!bindPlanes.Success()) {
-    MOZ_GL_ASSERT(mGL, false);  // BindAnglePlanes failed.
     return false;
   }
 
