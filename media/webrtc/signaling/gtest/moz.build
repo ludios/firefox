@@ -47,6 +47,7 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] != "uikit" and not (
         "MockCall.cpp",
         "peer_connection_unittest.cpp",
         "sdp_unittests.cpp",
+        "video_capture_unittest.cpp",
         "videoconduit_unittests.cpp",
     ]
     SOURCE_HEADERS += [

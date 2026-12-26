@@ -528,15 +528,16 @@ void VideoCaptureModulePipeWire::ProcessBuffers() {
       continue;
     }
 
-    if (static_cast<uint64_t>(spaBuffer->datas[0].chunk->offset) +
-            spaBuffer->datas[0].chunk->size >
+    // The producer can change the chunk at any time.
+    const spa_chunk chunk = *spaBuffer->datas[0].chunk;
+    if (static_cast<uint64_t>(chunk.offset) + chunk.size >
         spaBuffer->datas[0].maxsize) {
       RTC_LOG(LS_ERROR) << "Dropping frame with invalid size";
       pw_stream_queue_buffer(stream_, buffer);
       continue;
     }
 
-    SetStride(spaBuffer->datas[0].chunk->stride);
+    SetStride(chunk.stride);
 
     struct spa_meta_videotransform* videotransform;
     videotransform =
@@ -563,11 +564,10 @@ void VideoCaptureModulePipeWire::ProcessBuffers() {
         return;
       }
 
-      IncomingFrame(frame.get(), spaBuffer->datas[0].chunk->size,
-                    configured_capability_);
+      IncomingFrame(frame.get(), chunk.size, configured_capability_);
     } else {  // SPA_DATA_MemPtr
-      IncomingFrame(static_cast<uint8_t*>(spaBuffer->datas[0].data),
-                    spaBuffer->datas[0].chunk->size, configured_capability_);
+      IncomingFrame(static_cast<uint8_t*>(spaBuffer->datas[0].data), chunk.size,
+                    configured_capability_);
     }
 
     pw_stream_queue_buffer(stream_, buffer);

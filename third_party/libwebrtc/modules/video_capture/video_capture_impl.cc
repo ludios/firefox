@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <optional>
 
 #include "api/scoped_refptr.h"
 #include "api/sequence_checker.h"
@@ -61,6 +62,43 @@ int32_t VideoCaptureImpl::RotationFromDegrees(int degrees,
       return -1;
       ;
   }
+}
+
+// Returns the number of bytes that ConvertToI420() reads for these arguments,
+// or nothing if the rows of the frame don't fit in the stride. A stride of 0
+// stands for rows without padding.
+static std::optional<uint64_t> CalcSourceSize(VideoType type,
+                                              int32_t width,
+                                              int32_t height,
+                                              int32_t stride) {
+  const int32_t even_width = width + (width & 1);
+  uint64_t row = 0;
+  uint64_t rows = height;
+  switch (type) {
+    case VideoType::kI420:
+    case VideoType::kIYUV:
+    case VideoType::kYV12:
+    case VideoType::kNV12:
+    case VideoType::kNV21:
+      row = even_width;
+      // Two chroma rows with half of the stride, or one with the full stride.
+      rows += (rows + 1) / 2;
+      break;
+    case VideoType::kYUY2:
+    case VideoType::kUYVY:
+      row = CalcBufferSize(type, even_width, 1);
+      break;
+    default:
+      row = CalcBufferSize(type, width, 1);
+      break;
+  }
+  if (stride == 0) {
+    return row * rows;
+  }
+  if (stride < 0 || static_cast<uint64_t>(stride) < row) {
+    return std::nullopt;
+  }
+  return stride * rows;
 }
 
 // static
@@ -180,9 +218,14 @@ int32_t VideoCaptureImpl::IncomingFrame(uint8_t* videoFrame,
     // page-aligned and v4l2loopback passes us the buffer size verbatim which
     // for most cases is larger than expected.
     // See https://github.com/umlaeute/v4l2loopback/issues/190.
-    if (auto size = CalcBufferSize(frameInfo.videoType, width, abs(height));
-        videoFrameLength < size) {
-      RTC_LOG(LS_ERROR) << "Wrong incoming frame length. Expected " << size
+    const std::optional<uint64_t> size =
+        CalcSourceSize(frameInfo.videoType, width, abs(height), stride_);
+    if (!size) {
+      RTC_LOG(LS_ERROR) << "Wrong stride of incoming frame: " << stride_;
+      return -1;
+    }
+    if (videoFrameLength < *size) {
+      RTC_LOG(LS_ERROR) << "Wrong incoming frame length. Expected " << *size
                         << ", Got " << videoFrameLength << ".";
       return -1;
     }
