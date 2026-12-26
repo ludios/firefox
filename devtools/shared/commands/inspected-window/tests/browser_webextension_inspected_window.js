@@ -191,6 +191,25 @@ add_task(async function test_successfull_inspectedWindowEval_resultAsGrip() {
   await teardown({ commands, extension });
 });
 
+add_task(async function test_bigint_inspectedWindowEval_result() {
+  const { commands, extension, fakeExtCallerInfo } = await setup(URL_ROOT_SSL);
+
+  for (const expression of ["0n", "1n"]) {
+    const { exceptionInfo } = await commands.inspectedWindowCommand.eval(
+      fakeExtCallerInfo,
+      expression,
+      {}
+    );
+    is(
+      exceptionInfo?.code,
+      "E_PROTOCOLERROR",
+      `Got an API Error result for ${expression}`
+    );
+  }
+
+  await teardown({ commands, extension });
+});
+
 add_task(async function test_error_inspectedWindowEval_result() {
   const { commands, extension, fakeExtCallerInfo } = await setup(URL_ROOT_SSL);
 

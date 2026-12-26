@@ -612,7 +612,7 @@ class WebExtensionInspectedWindowActor extends Actor {
       );
     }
 
-    if (evalResult) {
+    if (evalResult || typeof evalResult === "bigint") {
       try {
         // Return the evalResult as a grip (used by the WebExtensions
         // devtools inspector's sidebar.setExpression API method).
