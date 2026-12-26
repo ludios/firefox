@@ -290,9 +290,13 @@ bool DragData::Export(nsITransferable* aTransferable, uint32_t aItemIndex) {
 RefPtr<DragData> DragData::ConvertToMozURL() const {
   // "text/uri-list" is exported as URI mime type by Gtk, perhaps in UTF8.
   // We convert it to "text/x-moz-url" which is UTF16 with line breaks.
-  if (mDataFlavor == nsDragSession::sTextUriListTypeAtom) {
+  // Files from the portals come as the same list of URIs.
+  if (mDataFlavor == nsDragSession::sTextUriListTypeAtom ||
+      mDataFlavor == nsDragSession::sPortalFileAtom ||
+      mDataFlavor == nsDragSession::sPortalFileTransferAtom) {
     MOZ_ASSERT(mAsURIData && mDragUris);
-    LOGDRAGSTATIC("ConvertToMozURL(): text/uri-list => text/x-moz-url");
+    LOGDRAGSTATIC("ConvertToMozURL(): %s => text/x-moz-url",
+                  GUniquePtr<gchar>(gdk_atom_name(mDataFlavor)).get());
 
     RefPtr<DragData> data = new DragData(nsDragSession::sURLMimeAtom);
     data->mAsURIData = true;
@@ -696,6 +700,13 @@ nsDragSession::GetData(nsITransferable* aTransferable, uint32_t aItemIndex) {
       dragData = GetDragData(sPortalFileAtom);
       if (!dragData) {
         dragData = GetDragData(sPortalFileTransferAtom);
+      }
+      // Export the files as URLs if we're asked for them. Otherwise they're
+      // exported as files, and the caller falls back to text/plain, which
+      // holds all of them for every item.
+      if (dragData && requestedFlavor == sURLMimeAtom) {
+        dragData = dragData->ConvertToMozURL();
+        mCachedDragData.InsertOrUpdate(dragData->GetFlavor(), dragData);
       }
     }
 
