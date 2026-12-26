@@ -21,20 +21,25 @@ async function geolocationStateInFrame(t, framesetOrigin, frameOrigin, allow) {
   iframe.src = framesetUrl;
   t.add_cleanup(() => iframe.remove());
   const reported = new Promise(resolve => {
-    window.addEventListener("message", e => resolve(e.data.geolocation), { once: true });
+    window.addEventListener("message", function listener(e) {
+      if (e.source === iframe.contentWindow[0]) {
+        window.removeEventListener("message", listener);
+        resolve(e.data.geolocation);
+      }
+    });
   });
   document.body.append(iframe);
   return reported;
 }
 
 promise_test(async t => {
-  assert_not_equals(await geolocationStateInFrame(t, ORIGIN, ORIGIN, ""), "denied");
+  assert_in_array(await geolocationStateInFrame(t, ORIGIN, ORIGIN, ""), ["prompt", "granted"]);
 }, "Allowed in a same-origin frame of a same-origin iframe");
 
 promise_test(async t => {
-  assert_not_equals(
+  assert_in_array(
     await geolocationStateInFrame(t, HTTPS_REMOTE_ORIGIN, HTTPS_REMOTE_ORIGIN, "geolocation"),
-    "denied");
+    ["prompt", "granted"]);
 }, "Allowed in a same-origin frame of a cross-origin iframe that is allowed to use it");
 
 promise_test(async t => {
