@@ -444,6 +444,9 @@ void HttpChannelChild::OnStartRequest(
 
   StoreAfterOnStartRequestBegun(true);
   StoreHasHTTPSRR(aArgs.hasHTTPSRR());
+  if (aArgs.loadInfoForwarder().serviceWorkerTaintingSynthesized()) {
+    StoreCorsIncludeCredentials(aArgs.corsIncludeCredentials());
+  }
 
   AutoEventEnqueuer ensureSerialDispatch(mEventQ);
 

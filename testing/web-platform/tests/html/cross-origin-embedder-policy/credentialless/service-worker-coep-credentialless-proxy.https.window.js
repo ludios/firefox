@@ -65,6 +65,11 @@ promise_test(async test => {
       const response = await fetch("/proxied", { mode: "no-cors", });
 
       send("${this_token_2}", "Document: Fetch success");
+
+      const cache = await caches.open("${this_token_2}");
+      await cache.put("/proxied", response);
+      await cache.match("/proxied");
+      send("${this_token_2}", "Document: Cache success");
     } catch (error) {
       send("${this_token_2}", "Document: Fetch error");
     }
@@ -77,6 +82,10 @@ promise_test(async test => {
 
   // The COEP:credentialless Document is allowed by CORP to get it.
   assert_equals(await receive(this_token_2), "Document: Fetch success");
+
+  // It is allowed to get it from the Cache API, too.
+  test.add_cleanup(() => caches.delete(this_token_2));
+  assert_equals(await receive(this_token_2), "Document: Cache success");
 
   // test.add_cleanup doesn't allow waiting for a promise. Unregistering a
   // ServiceWorker is an asynchronous operation. It might not be completed on

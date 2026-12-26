@@ -1382,6 +1382,7 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
 
   chan->GetRedirectCount(&args.redirectCount());
   chan->GetHasHTTPSRR(&args.hasHTTPSRR());
+  args.corsIncludeCredentials() = chan->LoadCorsIncludeCredentials();
 
   (void)chan->GetProxyType(&args.proxyType());
 

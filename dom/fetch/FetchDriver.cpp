@@ -1177,14 +1177,21 @@ FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
     nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
     if (loadInfo->GetTainting() == LoadTainting::Opaque) {
       // Documents with "COEP: credentialless" may get an opaque response from
-      // the Cache API only if the request had no credentials. The request of a
-      // service worker may have had them.
-      nsLoadFlags loadFlags = nsIRequest::LOAD_NORMAL;
-      (void)channel->GetLoadFlags(&loadFlags);
-      credentialsMode = (loadFlags & nsIRequest::LOAD_ANONYMOUS) &&
-                                !loadInfo->GetServiceWorkerTaintingSynthesized()
-                            ? RequestCredentials::Omit
-                            : RequestCredentials::Include;
+      // the Cache API only if the request had no credentials. For the response
+      // of a service worker, that is the request that the worker made.
+      bool includeCredentials = true;
+      if (loadInfo->GetServiceWorkerTaintingSynthesized()) {
+        nsCOMPtr<nsIHttpChannelInternal> internalChan =
+            do_QueryInterface(channel);
+        rv = internalChan->GetCorsIncludeCredentials(&includeCredentials);
+        MOZ_ASSERT(NS_SUCCEEDED(rv));
+      } else {
+        nsLoadFlags loadFlags = nsIRequest::LOAD_NORMAL;
+        (void)channel->GetLoadFlags(&loadFlags);
+        includeCredentials = !(loadFlags & nsIRequest::LOAD_ANONYMOUS);
+      }
+      credentialsMode = includeCredentials ? RequestCredentials::Include
+                                           : RequestCredentials::Omit;
     }
 
     response = MakeSafeRefPtr<InternalResponse>(responseStatus, statusText,

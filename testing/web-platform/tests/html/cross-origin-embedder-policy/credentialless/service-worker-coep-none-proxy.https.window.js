@@ -80,6 +80,23 @@ promise_test(async test => {
   // However, the COEP:credentialless Document is disallowed by CORP to get it.
   assert_equals(await receive(this_token_2), "Document: Fetch error");
 
+  // The COEP:credentialless Document can't read it from the Cache API either,
+  // where a COEP:unsafe-none Document can store it.
+  test.add_cleanup(() => caches.delete(this_token_2));
+  const none_token = environments["document"](coep_none)[0];
+  send(none_token, `
+    const cache = await caches.open("${this_token_2}");
+    await cache.put("/proxied", await fetch("/proxied", { mode: "no-cors" }));
+    send("${this_token_2}", "Document: Stored");
+  `);
+  assert_equals(await receive(this_token_2), "Document: Stored");
+  send(document_token, `
+    const cache = await caches.open("${this_token_2}");
+    const result = await cache.match("/proxied").then(() => "success", e => e.name);
+    send("${this_token_2}", "Document: Cache " + result);
+  `);
+  assert_equals(await receive(this_token_2), "Document: Cache TypeError");
+
   // test.add_cleanup doesn't allow waiting for a promise. Unregistering a
   // ServiceWorker is an asynchronous operation. It might not be completed on
   // time for the next test. Do it here for extra flakiness safety.

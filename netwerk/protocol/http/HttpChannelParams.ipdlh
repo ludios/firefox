@@ -59,6 +59,7 @@ struct HttpChannelOnStartRequestArgs
   CrossOriginOpenerPolicy openerPolicy;
   bool shouldWaitForOnStartRequestSent;
   bool hasHTTPSRR;
+  bool corsIncludeCredentials;
   ProxyType proxyType;
   uint8_t redirectCount;
   nsCString protocolVersion;

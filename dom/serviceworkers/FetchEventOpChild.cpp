@@ -521,11 +521,17 @@ nsresult FetchEventOpChild::StartSynthesizedResponse(
 
   // A page with "COEP: credentialless" may only get an opaque response without
   // CORP header if the service worker requested it without credentials.
-  if (nsCOMPtr<nsIHttpChannelInternal> httpChannel =
-          do_QueryInterface(underlyingChannel)) {
-    httpChannel->SetCorsIncludeCredentials(
-        response->Type() == ResponseType::Opaque &&
+  if (response->Type() == ResponseType::Opaque) {
+    nsCOMPtr<nsIHttpChannelInternal> httpChannel =
+        do_QueryInterface(underlyingChannel);
+    if (NS_WARN_IF(!httpChannel)) {
+      return NS_ERROR_FAILURE;
+    }
+    rv = httpChannel->SetCorsIncludeCredentials(
         response->GetCredentialsMode() == RequestCredentials::Include);
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
+    }
   }
 
   // A document made from this response has no address of its own, but is as
