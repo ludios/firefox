@@ -140,7 +140,9 @@ void nsDragSessionGtk::UpdateDragAction(GdkDragContext* aDragContext) {
           gdk_drag_context_get_selected_action(aDragContext);
       LOGDRAGSERVICE("  gdk_drag_context_get_selected_action() returns 0x%X",
                      gdkActionSelected);
-      if (gdkActionSelected) {
+      // We can't ask the user (Mutter selects "ask" while Alt is held), and
+      // taking it would refuse the drop, so use the source actions instead.
+      if (gdkActionSelected & ~GDK_ACTION_ASK) {
         gdkAction = gdkActionSelected;
       }
     }
