@@ -252,6 +252,26 @@ add_task(async function searchInContainerTab() {
     "The search opens in the tab's container"
   );
   gBrowser.removeTab(newTab);
+
+  let otherTab = await BrowserTestUtils.openNewForegroundTab(gBrowser);
+  let loadSpy = sinon.spy(browser, "loadURI");
+  await performSearch(
+    browser,
+    {
+      engineName: engine.name,
+      searchString: "container",
+      healthReportKey: "ContentSearchTest",
+    },
+    engine.getSubmission("container", "").uri.spec
+  );
+  Assert.equal(
+    loadSpy.firstCall.args[1].triggeringPrincipal.originAttributes
+      .userContextId,
+    1,
+    "A search in the same tab has a principal of the tab's container"
+  );
+  loadSpy.restore();
+  gBrowser.removeTab(otherTab);
 });
 
 add_task(async function badImage() {

@@ -229,6 +229,7 @@ export let ContentSearch = {
       return;
     }
     let where = lazy.BrowserUtils.whereToOpenLink(data.originalEvent);
+    let { userContextId } = browser.browsingContext.originAttributes;
 
     // There is a chance that by the time we receive the search message, the user
     // has switched away from the tab that triggered the search. If, based on the
@@ -243,15 +244,12 @@ export let ContentSearch = {
       browser.loadURI(submission.uri, {
         postData: submission.postData,
         triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal(
-          {
-            userContextId:
-              win.gBrowser.selectedBrowser.getAttribute("userContextId"),
-          }
+          { userContextId }
         ),
       });
     } else {
       let params = {
-        userContextId: browser.browsingContext.originAttributes.userContextId,
+        userContextId,
         postData: submission.postData,
         inBackground: Services.prefs.getBoolPref(
           "browser.tabs.loadInBackground"
