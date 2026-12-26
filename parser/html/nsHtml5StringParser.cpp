@@ -224,12 +224,17 @@ void nsHtml5StringParser::CancelStream() {
     return;
   }
   mStreaming = false;
-  mBuilder->Start();
+  mBuilder->DropReferences();
   mTokenizer->end();
-  mBuilder->Finish();
   mTreeBuilder->SetCustomElementRegistry(mozilla::Nothing());
   mAtomTable.Clear();
   mBuilder->SetFragmentParseRoot(nullptr);
+}
+
+void nsHtml5StringParser::TraverseStream(
+    nsCycleCollectionTraversalCallback& aCallback) {
+  ImplCycleCollectionTraverse(aCallback, mBuilder, "mBuilder");
+  mTreeBuilder->TraverseHeldObjects(aCallback);
 }
 
 void nsHtml5StringParser::ClearCaches() {

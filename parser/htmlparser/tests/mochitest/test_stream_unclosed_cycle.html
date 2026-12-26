@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>A stream that is never closed doesn't leak what its parser holds</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<script>
+const options = { sanitizer: { replaceWithChildrenElements: ["b"] } };
+
+async function isCollected(ref) {
+  await new Promise(resolve => SpecialPowers.exactGC(resolve));
+  return !ref.deref();
+}
+
+add_setup(() =>
+  SpecialPowers.pushPrefEnv({ set: [["dom.template-for.enabled", true]] })
+);
+
+add_task(async function test_node_that_holds_the_writer() {
+  async function openStream() {
+    const target = document.createElement("div");
+    const writer = target.streamAppendHTMLUnsafe(options).getWriter();
+    await writer.write("<table>");
+    const section = document.createElement("section");
+    section.append(target.firstChild);
+    section.writer = writer;
+    // The parser now holds the section, where the content of the <b> goes.
+    await writer.write("<b>");
+    return new WeakRef(section);
+  }
+  ok(await isCollected(await openStream()), "the section is collected");
+});
+
+add_task(async function test_document_that_holds_the_writer() {
+  async function openStream() {
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    const { body } = iframe.contentDocument;
+    body.writer = body.streamAppendHTMLUnsafe(options).getWriter();
+    await body.writer.write("<p>text</p>");
+    is(body.innerHTML, "<p>text</p>", "the stream wrote into the iframe");
+    iframe.remove();
+    return new WeakRef(body);
+  }
+  ok(await isCollected(await openStream()), "the body is collected");
+});
+</script>
+</body>
+</html>

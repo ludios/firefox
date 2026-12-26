@@ -25,6 +25,11 @@ class nsHtml5OplessBuilder : public nsHtml5DocumentBuilder {
   ~nsHtml5OplessBuilder();
   void Start();
   void Finish();
+  /**
+   * Drops what this builder holds for a parse. Finish() includes this.
+   * Doesn't need the document, which the cycle collector can have unlinked.
+   */
+  void DropReferences();
   void SetParser(nsParserBase* aParser);
 
  private:

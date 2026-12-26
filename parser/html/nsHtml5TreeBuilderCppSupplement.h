@@ -60,6 +60,16 @@ class nsHtml5TreeBuilder::SanitizerState {
     MOZ_ASSERT(aSanitizer);
   }
 
+  void Traverse(nsCycleCollectionTraversalCallback& aCallback) {
+    ImplCycleCollectionTraverse(aCallback, mSanitizer, "mSanitizer");
+    for (const Dropped& dropped : mDropped.Values()) {
+      ImplCycleCollectionTraverse(aCallback, dropped.mLocation.mParent,
+                                  "mDropped.mLocation.mParent");
+      ImplCycleCollectionTraverse(aCallback, dropped.mLocation.mBefore,
+                                  "mDropped.mLocation.mBefore");
+    }
+  }
+
   bool CommentsAllowed() const { return mSanitizer->CommentsAllowed(); }
 
   bool ShouldAllowProcessingInstruction(nsAtom* aTarget) const {
@@ -335,6 +345,15 @@ void nsHtml5TreeBuilder::SetSanitizer(mozilla::dom::Sanitizer* aSanitizer,
     mSanitizerState = std::make_unique<SanitizerState>(aSanitizer, aSafe);
   } else {
     mSanitizerState = nullptr;
+  }
+}
+
+void nsHtml5TreeBuilder::TraverseHeldObjects(
+    nsCycleCollectionTraversalCallback& aCallback) {
+  ImplCycleCollectionTraverse(aCallback, mCustomElementRegistry,
+                              "mCustomElementRegistry");
+  if (mSanitizerState) {
+    mSanitizerState->Traverse(aCallback);
   }
 }
 

@@ -101,6 +101,12 @@ class nsHtml5StringParser : public nsParserBase {
   nsresult FinishStream();
   void CancelStream();
 
+  /**
+   * Reports what an open session keeps alive, for the cycle collection of the
+   * object that owns this parser. That object unlinks with CancelStream().
+   */
+  void TraverseStream(nsCycleCollectionTraversalCallback& aCallback);
+
  private:
   virtual ~nsHtml5StringParser();
 

@@ -256,6 +256,12 @@ void SetCustomElementRegistry(
 }
 
 /**
+ * Reports what the tree builder itself holds to the cycle collector. The
+ * elements it created are held by mBuilder.
+ */
+void TraverseHeldObjects(nsCycleCollectionTraversalCallback& aCallback);
+
+/**
  * Sets the spec's "parser sanitizer configuration" (null not to sanitize
  * while parsing) and "remove javascript navigation URLs" for the next parse.
  * The tree builder holds aSanitizer until the parse ends.

@@ -238,6 +238,8 @@ support-files = [
 
 ["test_stream_sanitizer_replaced_location.html"]
 
+["test_stream_unclosed_cycle.html"]
+
 ["test_xml_parse_error.html"]
 support-files = [
   "file_xml_parse_error.js",

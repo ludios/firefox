@@ -7559,13 +7559,27 @@ class HTMLStreamingSink final : public UnderlyingSinkAlgorithmsWrapper {
   ~HTMLStreamingSink() { mParser->CancelStream(); }
 
   RefPtr<FragmentOrElement> mTarget;
-  RefPtr<nsHtml5StringParser> mParser;
+  // The parser isn't cycle collected. Only this object and the parser's own
+  // builder hold it, so this object reports what the parser holds.
+  const RefPtr<nsHtml5StringParser> mParser;
 };
 
 NS_IMPL_ISUPPORTS_CYCLE_COLLECTION_INHERITED_0(HTMLStreamingSink,
                                                UnderlyingSinkAlgorithmsWrapper)
-NS_IMPL_CYCLE_COLLECTION_INHERITED(HTMLStreamingSink,
-                                   UnderlyingSinkAlgorithmsWrapper, mTarget)
+
+NS_IMPL_CYCLE_COLLECTION_CLASS(HTMLStreamingSink)
+
+NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN_INHERITED(HTMLStreamingSink,
+                                                UnderlyingSinkAlgorithmsWrapper)
+  tmp->mParser->CancelStream();
+  NS_IMPL_CYCLE_COLLECTION_UNLINK(mTarget)
+NS_IMPL_CYCLE_COLLECTION_UNLINK_END
+
+NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(
+    HTMLStreamingSink, UnderlyingSinkAlgorithmsWrapper)
+  NS_IMPL_CYCLE_COLLECTION_TRAVERSE(mTarget)
+  tmp->mParser->TraverseStream(cb);
+NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 }  // namespace
 

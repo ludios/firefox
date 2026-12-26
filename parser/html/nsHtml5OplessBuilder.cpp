@@ -20,6 +20,12 @@ void nsHtml5OplessBuilder::Start() {
 void nsHtml5OplessBuilder::Finish() {
   EndDocUpdate();
   EndFlush();
+  DropReferences();
+}
+
+void nsHtml5OplessBuilder::DropReferences() {
+  MOZ_RELEASE_ASSERT(!IsInFlush() && !IsInDocUpdate(),
+                     "Tried to drop references during a flush.");
   DropParserAndPerfHint();
   mScriptLoader = nullptr;
   mDocument = nullptr;
