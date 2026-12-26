@@ -717,9 +717,12 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
       associatedBrowsingContextID = window->GetBrowsingContext()->Id();
     }
 
+    Maybe<IPCServiceWorkerDescriptor> controller = aGlobal->GetController().map(
+        [](const auto& aController) { return aController.ToIPC(); });
+
     FetchOpArgs ipcArgs(
         IPCInternalRequest(), WrapNotNull(principal), /* workerScript */ ""_ns,
-        clientInfo.ref().ToIPC(), /* controller */ Nothing(),
+        clientInfo.ref().ToIPC(), std::move(controller),
         std::move(cookieJarSettingsArgs), /* needOnDataAvailable */ false,
         /* hasCSPEventListener */ false, associatedBrowsingContextID,
         isThirdPartyContext, /* isWorkerRequest */ false,

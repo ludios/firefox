@@ -34,6 +34,8 @@ function runProbes(frame) {
 function checkProbes(res, when) {
   ok(res.page.controlled, `${when}: the page is controlled`);
   is(res.page.body, "sw", `${when}: the page fetch was intercepted`);
+  is(res.keepalive.body, "sw",
+     `${when}: the keepalive fetch of the page was intercepted`);
   ok(res.worker.controlled, `${when}: the dedicated worker is controlled`);
   is(res.worker.body, "sw",
      `${when}: the worker fetch was intercepted, got ${JSON.stringify(res.worker)}`);

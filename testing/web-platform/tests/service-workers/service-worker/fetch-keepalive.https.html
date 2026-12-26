@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Service Worker: keepalive fetches of a controlled page</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="resources/test-helpers.sub.js"></script>
+<script>
+const script = 'resources/fetch-keepalive-worker.js';
+const scope = 'resources/blank.html?fetch-keepalive';
+
+async function createControlledFrame(t) {
+  const registration =
+      await service_worker_unregister_and_register(t, script, scope);
+  t.add_cleanup(() => registration.unregister());
+  await wait_for_state(t, registration.installing, 'activated');
+  const frame = await with_iframe(scope);
+  t.add_cleanup(() => frame.remove());
+  return frame;
+}
+
+promise_test(async t => {
+  const {contentWindow} = await createControlledFrame(t);
+  const init = {keepalive: true};
+  const request = new contentWindow.Request('synthesized', init);
+  for (const args of [['synthesized', init], [request]]) {
+    const response = await contentWindow.fetch(...args);
+    assert_equals(await response.text(), 'intercepted');
+  }
+}, 'A keepalive fetch goes through the service worker');
+
+promise_test(async t => {
+  const frame = await createControlledFrame(t);
+  const {contentWindow} = frame;
+  const key = token();
+  const stash = '/fetch/api/resources/stash-';
+  contentWindow.addEventListener('pagehide', () => {
+    contentWindow.fetch(
+        `${stash}put.py?key=${key}&value=network`, {keepalive: true});
+  });
+  frame.remove();
+
+  let value = null;
+  while (value === null) {
+    await new Promise(resolve => t.step_timeout(resolve, 100));
+    value = await (await fetch(`${stash}take.py?key=${key}`)).json();
+  }
+  assert_in_array(value, ['network', 'intercepted']);
+}, 'A keepalive fetch from pagehide of a controlled page arrives');
+</script>

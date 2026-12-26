@@ -229,6 +229,7 @@ IPCResult FetchParent::RecvFetchOp(FetchOpArgs&& aArgs) {
               self->mRequest.clonePtr(),
               self->mPrincipal,
               *self->mClientInfo,
+              self->mController,
               self->mCookieJarSettings,
               self->mNeedOnDataAvailable,
               self->mCSPEventListener,

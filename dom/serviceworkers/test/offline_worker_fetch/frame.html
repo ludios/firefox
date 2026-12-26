@@ -2,10 +2,10 @@
 <script>
   const worker = new Worker("worker.js");
 
-  async function pageProbe() {
+  async function pageProbe(init) {
     const result = { controlled: !!navigator.serviceWorker.controller };
     try {
-      const response = await fetch("probe?" + Math.random());
+      const response = await fetch("probe?" + Math.random(), init);
       result.status = response.status;
       result.body = await response.text();
     } catch (e) {
@@ -22,10 +22,11 @@
   }
 
   window.addEventListener("message", async function () {
-    // Run the two probes sequentially so that neither can mask a failure of
-    // the other by keeping the service worker alive.
+    // Run the probes sequentially so that none can mask a failure of another
+    // by keeping the service worker alive.
     const page = await pageProbe();
+    const keepalive = await pageProbe({ keepalive: true });
     const workerResult = await workerProbe();
-    parent.postMessage({ page, worker: workerResult }, "*");
+    parent.postMessage({ page, keepalive, worker: workerResult }, "*");
   });
 </script>

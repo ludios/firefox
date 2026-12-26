@@ -273,6 +273,7 @@ RefPtr<FetchServicePromises> FetchService::FetchInstance::Fetch() {
   if (mArgsType == FetchArgsType::MainThreadFetch) {
     auto& args = mArgs.as<MainThreadFetchArgs>();
     mFetchDriver->SetClientInfo(args.mClientInfo);
+    mFetchDriver->SetController(args.mController);
     mFetchDriver->SetAssociatedBrowsingContextID(
         args.mAssociatedBrowsingContextID);
     mFetchDriver->SetIsThirdPartyContext(Some(args.mIsThirdPartyContext));
@@ -313,11 +314,12 @@ bool FetchService::FetchInstance::IsLocalHostFetch() const {
 }
 
 bool FetchService::FetchInstance::IsServiceWorkerEligible() const {
-  if (!mArgs.is<WorkerFetchArgs>() ||
-      mArgs.as<WorkerFetchArgs>().mController.isNothing()) {
-    return false;
-  }
-  return mRequest && !mRequest->SkipServiceWorker();
+  const bool isControlled =
+      (mArgs.is<WorkerFetchArgs>() &&
+       mArgs.as<WorkerFetchArgs>().mController.isSome()) ||
+      (mArgs.is<MainThreadFetchArgs>() &&
+       mArgs.as<MainThreadFetchArgs>().mController.isSome());
+  return isControlled && mRequest && !mRequest->SkipServiceWorker();
 }
 
 void FetchService::FetchInstance::Cancel(bool aForceAbort) {
