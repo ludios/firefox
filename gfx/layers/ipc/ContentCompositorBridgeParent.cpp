@@ -377,7 +377,7 @@ ContentCompositorBridgeParent::AllocPTextureParent(
     const SurfaceDescriptor& aSharedData, ReadLockDescriptor& aReadLock,
     const LayersBackend& aLayersBackend, const TextureFlags& aFlags,
     const uint64_t& aSerial, const wr::MaybeExternalImageId& aExternalImageId) {
-  if (aFlags & TextureFlags::REMOTE_TEXTURE) {
+  if (aFlags & (TextureFlags::REMOTE_TEXTURE | TextureFlags::SNAPSHOT)) {
     MOZ_ASSERT_UNREACHABLE("Unexpected to be called!");
     return nullptr;
   }
