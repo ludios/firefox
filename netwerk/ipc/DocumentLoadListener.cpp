@@ -1426,6 +1426,7 @@ auto DocumentLoadListener::OpenObject(
   if (aContentPolicyType != nsIContentPolicy::TYPE_INTERNAL_OBJECT &&
       aContentPolicyType != nsIContentPolicy::TYPE_INTERNAL_EMBED) {
     *aRv = NS_ERROR_UNEXPECTED;
+    mParentChannelListener = nullptr;
     return nullptr;
   }
 
@@ -1434,6 +1435,7 @@ auto DocumentLoadListener::OpenObject(
   if (!embedder || embedder->GetContentParent() != aContentParent ||
       embedder->GetBrowsingContext() != GetLoadingBrowsingContext()) {
     *aRv = NS_ERROR_UNEXPECTED;
+    mParentChannelListener = nullptr;
     return nullptr;
   }
 
