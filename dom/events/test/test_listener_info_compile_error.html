@@ -1,0 +1,90 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>getListenerInfoFor on an element whose handlers don't compile</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<iframe></iframe>
+<script>
+"use strict";
+
+const els = SpecialPowers.Cc["@mozilla.org/eventlistenerservice;1"]
+                         .getService(SpecialPowers.Ci.nsIEventListenerService);
+const iframe = document.querySelector("iframe");
+
+async function load() {
+  iframe.srcdoc = `<div onclick="}" onkeydown="}"></div>`;
+  await new Promise(resolve => { iframe.onload = resolve; });
+  return iframe.contentWindow;
+}
+
+function infoTypes(target) {
+  return Array.from(els.getListenerInfoFor(target), info => info.type);
+}
+
+function changeListeners(div) {
+  div.onclick = null;
+  for (let i = 0; i < 300; i++) {
+    div.addEventListener("added" + i, () => {});
+  }
+}
+
+add_task(async function unchanged() {
+  const win = await load();
+  win.onerror = () => true;
+  const types = infoTypes(win.document.querySelector("div"));
+  SimpleTest.isDeeply(types.sort(), ["click", "keydown"],
+                      "Handlers that don't compile are still listed");
+});
+
+add_task(async function changedByErrorEvent() {
+  const win = await load();
+  const div = win.document.querySelector("div");
+  let errors = 0;
+  win.onerror = () => {
+    if (!errors++) {
+      changeListeners(div);
+    }
+    return true;
+  };
+  const types = infoTypes(div);
+  is(errors, 2, "Both errors were reported");
+  is(types.length, 301, "The listeners of now are listed");
+  ok(!types.includes("click"), "The removed handler isn't listed");
+});
+
+add_task(async function changedByGetterOfError() {
+  const win = await load();
+  const div = win.document.querySelector("div");
+  let calls = 0;
+  win.onerror = () => true;
+  Object.defineProperty(win.SyntaxError.prototype, "name", {
+    get() {
+      if (!calls++) {
+        changeListeners(div);
+      }
+      return "SyntaxError";
+    },
+  });
+  const types = infoTypes(div);
+  isnot(calls, 0, "The getter was called");
+  is(types.length, 301, "The listeners of now are listed");
+});
+
+add_task(async function windowGoesAway() {
+  const win = await load();
+  win.document.body.setAttribute("onblur", "}");
+  win.onerror = () => {
+    iframe.remove();
+    SpecialPowers.forceGC();
+    SpecialPowers.forceCC();
+    return true;
+  };
+  infoTypes(win);
+  ok(!iframe.isConnected, "The frame was removed");
+});
+</script>
+</body>
+</html>

@@ -1909,18 +1909,29 @@ bool EventListenerManager::HasListeners() const {
 
 nsresult EventListenerManager::GetListenerInfo(
     nsTArray<RefPtr<nsIEventListenerInfo>>& aList) {
+  RefPtr<EventListenerManager> kungFuDeathGrip(this);
   nsCOMPtr<EventTarget> target = mTarget;
   NS_ENSURE_STATE(target);
   aList.Clear();
+
+  // Compile the script handlers which we haven't yet compiled. Reporting an
+  // error can run script that changes the listeners, so do this before looking
+  // at them.
+  AutoTArray<RefPtr<nsAtom>, 4> uncompiledTypes;
   for (const auto& entry : mListenerMap.mEntries) {
     for (const Listener& listener : entry.mListeners->ForwardRange()) {
-      // If this is a script handler and we haven't yet
-      // compiled the event handler itself go ahead and compile it
       if (listener.mListenerType == Listener::eJSEventListener &&
           listener.mHandlerIsString) {
-        CompileEventHandlerInternal(const_cast<Listener*>(&listener),
-                                    entry.mTypeAtom);
+        uncompiledTypes.AppendElement(entry.mTypeAtom);
       }
+    }
+  }
+  for (const auto& type : uncompiledTypes) {
+    (void)GetTypedEventHandler(type);
+  }
+
+  for (const auto& entry : mListenerMap.mEntries) {
+    for (const Listener& listener : entry.mListeners->ForwardRange()) {
       nsAutoString eventType;
       if (listener.mAllEvents) {
         eventType.SetIsVoid(true);
