@@ -52,6 +52,13 @@ class NeckoParent : public PNeckoParent {
                                        nsCOMPtr<nsILoadContext>& aResult);
 
   /*
+   * Whether developer tools are open for a tab that has a page or frame in the
+   * content process. They fetch sources there with the principals of their
+   * URLs, and send edited requests.
+   */
+  static bool IsWatchedByDevTools(PContentParent* aContent);
+
+  /*
    * Whether a content process may load a URL with the system principal. The PDF
    * viewer and reader mode do so, but only for URLs of the site that the
    * process is for.

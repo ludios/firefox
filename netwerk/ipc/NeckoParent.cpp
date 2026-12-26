@@ -169,6 +169,21 @@ void NeckoParent::CreateChannelLoadContext(
 }
 
 /* static */
+bool NeckoParent::IsWatchedByDevTools(PContentParent* aContent) {
+  if (!dom::ChromeUtils::IsDevToolsOpened()) {
+    return false;
+  }
+  for (auto* browser : aContent->ManagedPBrowserParent()) {
+    if (BrowserParent::GetFrom(browser)
+            ->GetBrowsingContext()
+            ->WatchedByDevTools()) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* static */
 bool NeckoParent::MayLoadWithSystemPrincipal(PContentParent* aContent,
                                              nsIURI* aURI) {
   auto* contentParent = ContentParent::Cast(aContent);
@@ -191,8 +206,7 @@ bool NeckoParent::MayLoadWithSystemPrincipal(PContentParent* aContent,
 /* static */
 bool NeckoParent::IsValidLoadInfoFrom(PContentParent* aContent, nsIURI* aURI,
                                       nsILoadInfo* aLoadInfo) {
-  // The developer tools fetch sources with the principals of their URLs.
-  if (dom::ChromeUtils::IsDevToolsOpened()) {
+  if (IsWatchedByDevTools(aContent)) {
     return true;
   }
 

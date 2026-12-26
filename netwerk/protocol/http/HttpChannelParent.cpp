@@ -22,7 +22,6 @@
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/dom/BrowserParent.h"
 #include "mozilla/dom/BrowsingContext.h"
-#include "mozilla/dom/ChromeUtils.h"
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/ContentProcessManager.h"
 #include "mozilla/dom/Document.h"
@@ -419,7 +418,8 @@ void HttpChannelParent::InvokeEarlyHintPreloader(
 static bool IsValidHeaderFrom(PContentParent* aContent,
                               const RequestHeaderTuple& aHeader) {
   if (!aHeader.mHeader.LowerCaseEqualsLiteral("origin") || aHeader.mEmpty ||
-      aHeader.mValue.EqualsLiteral("null") || ChromeUtils::IsDevToolsOpened()) {
+      aHeader.mValue.EqualsLiteral("null") ||
+      NeckoParent::IsWatchedByDevTools(aContent)) {
     return true;
   }
   nsCOMPtr<nsIURI> uri;
@@ -541,10 +541,11 @@ bool HttpChannelParent::DoAsyncOpen(
   if (!NeckoParent::IsValidLoadInfoFrom(pcp, aURI, loadInfo)) {
     return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
   }
+  bool isWatchedByDevTools = NeckoParent::IsWatchedByDevTools(pcp);
   // The triggering principal of such a load can be of any site, and would get
   // into the Origin header of e.g. a POST request.
   if (nsContentSecurityManager::IsLoadForStyleSheet(loadInfo) &&
-      !requestMethod.EqualsLiteral("GET")) {
+      !requestMethod.EqualsLiteral("GET") && !isWatchedByDevTools) {
     return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
   }
   // An HTTP channel is always for its own URL. Without this, the child could
@@ -575,9 +576,10 @@ bool HttpChannelParent::DoAsyncOpen(
       (extType == ExtContentPolicy::TYPE_DOCUMENT ||
        extType == ExtContentPolicy::TYPE_SUBDOCUMENT ||
        extType == ExtContentPolicy::TYPE_OBJECT ||
-       extType == ExtContentPolicy::TYPE_WEBSOCKET ||
-       extType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD ||
-       extType == ExtContentPolicy::TYPE_WEB_IDENTITY ||
+       (!isWatchedByDevTools &&
+        (extType == ExtContentPolicy::TYPE_WEBSOCKET ||
+         extType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD ||
+         extType == ExtContentPolicy::TYPE_WEB_IDENTITY)) ||
        (aLoadFlags & kNavigationLoadFlags))) {
     return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
   }
@@ -1283,7 +1285,8 @@ HttpChannelParent::OnStartRequest(nsIRequest* aRequest) {
       (loadingPrincipal->IsSystemPrincipal() ||
        (loadInfo->TriggeringPrincipal()->IsSystemPrincipal() &&
         !chan->IsNavigation() &&
-        !nsContentSecurityManager::IsLoadForStyleSheet(loadInfo)))) {
+        !nsContentSecurityManager::IsLoadForStyleSheet(loadInfo))) &&
+      !NeckoParent::IsWatchedByDevTools(Manager()->Manager())) {
     // It may have been redirected to another site. An imported sheet may be
     // from any, and a page could load it too.
     nsAutoCString contentType;

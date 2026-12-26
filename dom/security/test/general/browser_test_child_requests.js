@@ -264,6 +264,24 @@ add_task(async function test_principal() {
       isSystem: true,
     });
     is(result.body, "", "Can't read another site after a redirect");
+
+    ChromeUtils.notifyDevToolsOpened();
+    result = await load(browser, {
+      url: OTHER,
+      securityFlags: NO_CORS,
+      isSystem: true,
+    });
+    is(result.body, "", "Can't do so while another tab is being debugged");
+
+    browser.browsingContext.watchedByDevTools = true;
+    result = await load(browser, {
+      url: OTHER,
+      securityFlags: NO_CORS,
+      isSystem: true,
+    });
+    is(result.body, `"secret"`, "The developer tools can load any site");
+    browser.browsingContext.watchedByDevTools = false;
+    ChromeUtils.notifyDevToolsClosed();
   });
 });
 
