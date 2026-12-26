@@ -627,10 +627,15 @@ nsColumnSetFrame::ColumnBalanceData nsColumnSetFrame::ReflowColumns(
       ReflowInput kidReflowInput(PresContext(), aReflowInput, child, availSize,
                                  Some(kidCBSize));
       kidReflowInput.mFlags.mIsTopOfPage = [&]() {
-        if (aConfig.mForceAuto || colData.mColCount > aConfig.mUsedColCount) {
-          // If we are forced to fill columns sequentially, or this is an
-          // overflow column, no next-in-flow can take the content. Force fit it
-          // whether we are at top of page or not.
+        if (aConfig.mForceAuto) {
+          // If we are forced to fill columns sequentially, force fit the
+          // content whether we are at top of page or not.
+          return true;
+        }
+        if (colData.mColCount > 1 && !aConfig.mIsBalancing &&
+            aReflowInput.mFlags.mColumnSetWrapperHasNoBSizeLeft) {
+          // All content that the first column doesn't take goes to our later
+          // columns, including overflow columns, and they are all equally tall.
           return true;
         }
         if (aReflowInput.mFlags.mIsTopOfPage) {
