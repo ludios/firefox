@@ -9790,6 +9790,8 @@ static nsresult GetNextPrevLineFromBlockFrame(PeekOffsetStruct* aPos,
                                          // "this" frame then we go to next line
   nsIFrame* nearStoppingFrame = nullptr;  // if we are backing up from edge,
                                           // stop here
+  nsIFrame* lineParent = nullptr;
+  nsIFrame* frameAfterLine = nullptr;
   bool isBeforeFirstFrame, isAfterLastFrame;
   bool found = false;
 
@@ -9846,6 +9848,8 @@ static nsresult GetNextPrevLineFromBlockFrame(PeekOffsetStruct* aPos,
         // must reach the editing host boundary.
         return NS_ERROR_FAILURE;
       }
+      lineParent = lastFrame->GetParent();
+      frameAfterLine = lastFrame->GetNextSibling();
       // Don't enter into native anonymous subtrees.
       if (!lastFrame->ContentIsRootOfNativeAnonymousSubtree()) {
         nsIFrame::GetLastLeaf(&lastFrame);
@@ -10003,6 +10007,15 @@ static nsresult GetNextPrevLineFromBlockFrame(PeekOffsetStruct* aPos,
         // previous didnt work now we try "next"
         nsIFrame* tempFrame = frameIterator->Traverse(/* aForward = */ true);
         if (!tempFrame) {
+          break;
+        }
+        // The iterator only returns leaves, so it doesn't return the stopping
+        // frame if that's e.g. the one of an ::after element. Going on after
+        // the line could find a block from which we would come back to this
+        // line, forever.
+        nsIFrame* child =
+            nsLayoutUtils::FindChildContainingDescendant(lineParent, tempFrame);
+        if (!child || child == frameAfterLine) {
           break;
         }
         resultFrame = tempFrame;

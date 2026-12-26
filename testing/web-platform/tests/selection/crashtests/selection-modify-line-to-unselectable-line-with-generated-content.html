@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Selection.modify() must return if the previous line can't be selected and ends with generated content</title>
+<style>
+.after::after { content: "after"; }
+</style>
+<script>
+addEventListener("load", () => {
+  for (const id of ["text", "editable"]) {
+    getSelection().collapse(document.getElementById(id).firstChild, 1);
+    getSelection().modify("move", "backward", "line");
+  }
+});
+</script>
+</head>
+<body>
+<div class="after" style="user-select: none">foo</div><div></div><div id="text">bar</div>
+<div contenteditable><div class="after" contenteditable="false">foo</div><div style="height: 1em"></div><div id="editable">bar</div></div>
+</body>
+</html>
