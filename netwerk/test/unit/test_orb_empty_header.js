@@ -13,10 +13,8 @@ const { NodeHTTPServer } = ChromeUtils.importESModule(
 /* import-globals-from head_channels.js */
 
 function makeChan(uri) {
-  var principal =
-    Services.scriptSecurityManager.createContentPrincipalFromOrigin(
-      "http://example.com"
-    );
+  // Any content process may use a null principal without a precursor.
+  var principal = Services.scriptSecurityManager.createNullPrincipal({});
   let chan = NetUtil.newChannel({
     uri,
     loadingPrincipal: principal,

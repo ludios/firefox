@@ -23,20 +23,17 @@ var PrivateBrowsingLoadContext = Cu.createPrivateLoadContext();
 function make_channel(url, flags, usePrivateBrowsing) {
   var securityFlags = Ci.nsILoadInfo.SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL;
 
-  var uri = Services.io.newURI(url);
-  var principal = Services.scriptSecurityManager.createContentPrincipal(uri, {
-    privateBrowsingId: usePrivateBrowsing ? 1 : 0,
-  });
-
+  // A content process without a page of this site can't use its principal.
   var req = NetUtil.newChannel({
-    uri,
-    loadingPrincipal: principal,
+    uri: url,
+    loadUsingSystemPrincipal: true,
     securityFlags,
     contentPolicyType: Ci.nsIContentPolicy.TYPE_OTHER,
   });
 
   req.loadFlags = flags;
   if (usePrivateBrowsing) {
+    req.loadInfo.originAttributes = { privateBrowsingId: 1 };
     req.notificationCallbacks = PrivateBrowsingLoadContext;
   }
   return req;
