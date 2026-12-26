@@ -189,3 +189,75 @@ add_task(async function test_middle_click_without_activeTab() {
 
   BrowserTestUtils.removeTab(tab);
 });
+
+// The parent process has to accept the content scripts of exactly the frames
+// that activeTab applies to.
+add_task(async function test_frames_included_in_activeTab() {
+  const FRAME = "https://example.org/document-builder.sjs?html=frame";
+  const PAGE = `https://example.com/document-builder.sjs?html=${encodeURIComponent(
+    `<iframe src="https://example.com/document-builder.sjs?html=same"></iframe>
+     <iframe src="${FRAME}"></iframe>`
+  )}`;
+  let tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, PAGE);
+  let browser = tab.linkedBrowser;
+  await SpecialPowers.spawn(browser, [FRAME], async src => {
+    let frame = content.document.createElement("iframe");
+    frame.src = src;
+    content.document.body.append(frame);
+    await ContentTaskUtils.waitForEvent(frame, "load");
+  });
+  let [sameOrigin, crossOrigin, dynamic] = browser.browsingContext.children;
+
+  for (let [manifest_version, expected] of [
+    [2, [browser.browsingContext, sameOrigin, crossOrigin]],
+    [3, [browser.browsingContext, sameOrigin]],
+  ]) {
+    let action = manifest_version == 2 ? "browser_action" : "action";
+    let extension = ExtensionTestUtils.loadExtension({
+      manifest: {
+        manifest_version,
+        [action]: { default_area: "navbar" },
+        permissions: ["activeTab", "scripting"],
+      },
+      background() {
+        let { onClicked } = browser.action ?? browser.browserAction;
+        onClicked.addListener(async ({ id }) => {
+          let results = await browser.scripting.executeScript({
+            target: { tabId: id, allFrames: true },
+            func: () => {},
+          });
+          browser.test.sendMessage(
+            "frames",
+            results.map(result => result.frameId)
+          );
+        });
+        browser.test.sendMessage("ready");
+      },
+    });
+    await extension.startup();
+    await extension.awaitMessage("ready");
+
+    let ext = WebExtensionPolicy.getByID(extension.id).extension;
+    let getAccepted = () =>
+      [browser.browsingContext, sameOrigin, crossOrigin, dynamic].filter(bc =>
+        ext.mayRunInWindow(bc.currentWindowGlobal)
+      );
+    Assert.deepEqual(getAccepted(), [], "No frames before the click");
+
+    await clickBrowserAction(extension);
+    let frameIds = await extension.awaitMessage("frames");
+    Assert.deepEqual(
+      frameIds.toSorted((a, b) => a - b),
+      expected.map(bc => (bc.parent ? bc.id : 0)).toSorted((a, b) => a - b),
+      `Frames with a script, manifest version ${manifest_version}`
+    );
+    Assert.deepEqual(
+      getAccepted().map(bc => bc.id),
+      expected.map(bc => bc.id),
+      `Accepted frames, manifest version ${manifest_version}`
+    );
+    await extension.unload();
+  }
+
+  BrowserTestUtils.removeTab(tab);
+});

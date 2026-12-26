@@ -26,6 +26,29 @@ const GRAY_1PX_JPEG =
   "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCAABAAEBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/ACj/2Q==";
 
 /**
+ * Whether activeTab allows an extension to run scripts in a frame of the tab.
+ * MozDocumentMatcher::Matches in the content process has the last word, so this
+ * accepts all frames that it accepts.
+ *
+ * @param {BrowsingContext} bc
+ * @param {number} manifestVersion
+ * @returns {boolean}
+ */
+function activeTabIncludesFrame(bc, manifestVersion) {
+  const { documentPrincipal } = bc.currentWindowGlobal;
+  if (documentPrincipal.equals(bc.top.currentWindowGlobal.documentPrincipal)) {
+    return true;
+  }
+  if (manifestVersion > 2) {
+    return false;
+  }
+  while (bc.parent && !bc.createdDynamically) {
+    bc = bc.parent;
+  }
+  return !bc.parent;
+}
+
+/**
  * The platform-specific type of native tab objects, which are wrapped by
  * TabBase instances.
  *
@@ -798,7 +821,13 @@ class TabBase {
       options.hasActiveTabPermission || message === "ActivateScripts";
     const addWindow = win => {
       byProcess.get(win.domProcess).push(win.innerWindowId);
-      if (activated) {
+      if (
+        activated &&
+        activeTabIncludesFrame(
+          win.browsingContext,
+          this.extension.manifestVersion
+        )
+      ) {
         this.extension.activatedWindows.add(win);
       }
     };
