@@ -29,6 +29,8 @@ support-files = [
 
 ["browser_popup_features_shift_click.js"]
 
+["browser_sandboxed_popup_in_existing_window.js"]
+
 ["browser_sandboxed_popup_in_parent_process.js"]
 
 ["browser_suppress_initial_fullscreen.js"]
