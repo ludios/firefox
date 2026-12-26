@@ -365,7 +365,6 @@ function connectNativePort() {
     console.error("Invalid reader view article URL");
     return;
   }
-  let baseUrl = browser.runtime.getURL("/");
 
   let port = browser.runtime.connectNative("mozacReaderviewActive");
   port.onMessage.addListener(message => {
@@ -413,7 +412,6 @@ function connectNativePort() {
         break;
       case "checkReaderState":
         port.postMessage({
-          baseUrl,
           activeUrl: articleUrl,
           readerable: true,
         });

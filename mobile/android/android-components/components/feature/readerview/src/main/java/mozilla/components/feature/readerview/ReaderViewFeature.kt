@@ -225,7 +225,7 @@ class ReaderViewFeature(
         session?.engineState?.engineSession?.let { engineSession ->
             extensionController.registerContentMessageHandler(
                 engineSession,
-                ActiveReaderViewContentMessageHandler(store, session.id, WeakReference(config)),
+                ActiveReaderViewContentMessageHandler(store, session.id, readerBaseUrl, WeakReference(config)),
                 READER_VIEW_ACTIVE_CONTENT_PORT,
             )
             extensionController.registerContentMessageHandler(
@@ -287,6 +287,7 @@ class ReaderViewFeature(
     private class ActiveReaderViewContentMessageHandler(
         store: BrowserStore,
         sessionId: String,
+        private val readerBaseUrl: String?,
         // This needs to be a weak reference because the engine session this message handler will be
         // attached to has a longer lifespan than the feature instance i.e. a tab can remain open,
         // but we don't want to prevent the feature (and therefore its context/fragment) from
@@ -295,11 +296,15 @@ class ReaderViewFeature(
     ) : ReaderViewContentMessageHandler(store, sessionId) {
 
         override fun onPortMessage(message: Any, port: Port) {
+            // The content script runs in every page, whose process can connect to this port too.
+            if (readerBaseUrl == null || !port.senderUrl().startsWith(readerBaseUrl)) {
+                return
+            }
+
             super.onPortMessage(message, port)
 
             if (message is JSONObject) {
-                val baseUrl = message.getString(BASE_URL_RESPONSE_MESSAGE_KEY)
-                store.dispatch(ReaderAction.UpdateReaderBaseUrlAction(sessionId, baseUrl))
+                store.dispatch(ReaderAction.UpdateReaderBaseUrlAction(sessionId, readerBaseUrl))
 
                 port.postMessage(createShowReaderMessage(config.get(), store.state.selectedTab?.readerState?.scrollY))
 
@@ -351,7 +356,6 @@ class ReaderViewFeature(
         internal const val ACTION_VALUE_SCROLLY = "scrollY"
         internal const val ACTION_VALUE_ID = "id"
         internal const val READERABLE_RESPONSE_MESSAGE_KEY = "readerable"
-        internal const val BASE_URL_RESPONSE_MESSAGE_KEY = "baseUrl"
         internal const val ACTIVE_URL_RESPONSE_MESSAGE_KEY = "activeUrl"
 
         // Constants for storing the reader mode config in shared preferences

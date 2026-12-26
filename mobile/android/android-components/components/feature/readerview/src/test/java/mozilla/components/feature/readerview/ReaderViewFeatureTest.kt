@@ -694,6 +694,7 @@ class ReaderViewFeatureTest {
             whenever(controller.portConnected(any(), any())).thenReturn(true)
             val readerViewFeature = spy(ReaderViewFeature(testContext, engine, store, view, testDispatcher))
             readerViewFeature.extensionController = controller
+            readerViewFeature.readerBaseUrl = "moz-extension://012345/"
 
             val messageHandler = argumentCaptor<MessageHandler>()
             val message = argumentCaptor<JSONObject>()
@@ -720,8 +721,16 @@ class ReaderViewFeatureTest {
             val readerStateMessage =
                 JSONObject()
                     .put("readerable", true)
-                    .put("baseUrl", "moz-extension://")
                     .put("activeUrl", "http://mozilla.org/article")
+
+            whenever(port.senderUrl()).thenReturn("https://www.mozilla.org/moz-extension://012345/")
+            messageHandler.value.onPortMessage(readerStateMessage, port)
+            verify(port, times(1)).postMessage(any())
+            captureActionsMiddleware.assertNotDispatched(ReaderAction.UpdateReaderableAction::class)
+            captureActionsMiddleware.assertNotDispatched(ReaderAction.UpdateReaderBaseUrlAction::class)
+            captureActionsMiddleware.assertNotDispatched(ReaderAction.UpdateReaderActiveUrlAction::class)
+
+            whenever(port.senderUrl()).thenReturn("moz-extension://012345/readerview.html?url=")
             messageHandler.value.onPortMessage(readerStateMessage, port)
 
             captureActionsMiddleware.assertFirstAction(ReaderAction.UpdateReaderableAction::class) { action ->
@@ -731,7 +740,7 @@ class ReaderViewFeatureTest {
 
             captureActionsMiddleware.assertFirstAction(ReaderAction.UpdateReaderBaseUrlAction::class) { action ->
                 assertEquals(tab.id, action.tabId)
-                assertEquals("moz-extension://", action.baseUrl)
+                assertEquals("moz-extension://012345/", action.baseUrl)
             }
 
             captureActionsMiddleware.assertFirstAction(ReaderAction.UpdateReaderActiveUrlAction::class) { action ->
@@ -772,6 +781,7 @@ class ReaderViewFeatureTest {
             whenever(controller.portConnected(any(), any())).thenReturn(true)
             val readerViewFeature = spy(ReaderViewFeature(testContext, engine, store, view, testDispatcher))
             readerViewFeature.extensionController = controller
+            readerViewFeature.readerBaseUrl = "moz-extension://012345/"
 
             val messageHandler = argumentCaptor<MessageHandler>()
             val message = argumentCaptor<JSONObject>()
@@ -793,8 +803,8 @@ class ReaderViewFeatureTest {
             val readerStateMessage =
                 JSONObject()
                     .put("readerable", true)
-                    .put("baseUrl", "moz-extension://")
                     .put("activeUrl", "http://mozilla.org/article")
+            whenever(port.senderUrl()).thenReturn("moz-extension://012345/readerview.html?url=")
             messageHandler.value.onPortMessage(readerStateMessage, port)
             verify(port, times(2)).postMessage(message.capture())
             assertEquals(
