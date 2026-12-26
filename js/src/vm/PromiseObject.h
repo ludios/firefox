@@ -81,7 +81,7 @@ class SavedFrame;
 // The bits holding the embedded reaction's flags.
 #define PROMISE_FLAG_EMBEDDED_REACTION_FLAGS_SHIFT 16
 #define PROMISE_FLAG_EMBEDDED_REACTION_FLAGS_MASK \
-  (0xff << PROMISE_FLAG_EMBEDDED_REACTION_FLAGS_SHIFT)
+  (0x1ff << PROMISE_FLAG_EMBEDDED_REACTION_FLAGS_SHIFT)
 
 struct PromiseReactionRecordBuilder;
 

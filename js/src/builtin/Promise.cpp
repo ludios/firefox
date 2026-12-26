@@ -842,6 +842,10 @@ class PromiseReactionObjectStorage : public PromiseJobObject {
     //   reaction to be created. (These functions act as if they had created a
     //   promise to invoke the appropriate provided reaction function, without
     //   actually allocating a promise for them.)
+    //
+    // - When the return value of .then or .catch isn't used. The promise is
+    //   optimized out, and the reaction record has the
+    //   REACTION_FLAG_RESULT_PROMISE_OPTIMIZED_OUT flag set.
     ResultPromise = PromiseJobObject::Slots::PromiseForHost,
 
     // The host defined data for this reaction record. Can be null.
@@ -1019,12 +1023,21 @@ class PromiseReaction : public Base {
   // async-from-sync iterator object.
   static constexpr uint32_t REACTION_FLAG_ASYNC_FROM_SYNC_ITERATOR = 0x80;
 
+  // If this flag is set, this reaction record is created by
+  // Promise.prototype.then or Promise.prototype.catch, and the promise they
+  // return is optimized out because the caller doesn't use it.
+  //
+  // The promise object should be created on-demand if it would be resolved
+  // with an object, because that is observable.
+  static constexpr uint32_t REACTION_FLAG_RESULT_PROMISE_OPTIMIZED_OUT = 0x100;
+
   static constexpr uint32_t REACTION_FLAGS_ALL =
       REACTION_FLAG_RESOLVED | REACTION_FLAG_FULFILLED |
       REACTION_FLAG_FORWARDING | REACTION_FLAG_ASYNC_FUNCTION |
       REACTION_FLAG_ASYNC_GENERATOR | REACTION_FLAG_DEBUGGER_DUMMY |
       REACTION_FLAG_IGNORE_UNHANDLED_REJECTION |
-      REACTION_FLAG_ASYNC_FROM_SYNC_ITERATOR;
+      REACTION_FLAG_ASYNC_FROM_SYNC_ITERATOR |
+      REACTION_FLAG_RESULT_PROMISE_OPTIMIZED_OUT;
 
   // Reaction kinds that use the SpecializedReactionState field.
   static constexpr uint32_t REACTION_FLAGS_WITH_SPECIALIZED_STATE =
@@ -1078,6 +1091,15 @@ class PromiseReaction : public Base {
     return (flags & REACTION_FLAG_IGNORE_UNHANDLED_REJECTION)
                ? UnhandledRejectionBehavior::Ignore
                : UnhandledRejectionBehavior::Report;
+  }
+
+  void setResultPromiseOptimizedOut() {
+    MOZ_ASSERT(!this->resultPromise());
+    setFlagOnInitialState(REACTION_FLAG_RESULT_PROMISE_OPTIMIZED_OUT);
+  }
+  bool isResultPromiseOptimizedOut() const {
+    int32_t flags = this->flags();
+    return flags & REACTION_FLAG_RESULT_PROMISE_OPTIMIZED_OUT;
   }
 
   // A forwarding reaction is created when a promise X is resolved with another
@@ -1331,8 +1353,8 @@ static Realm* GetFunctionRealmIfSimple(JSObject* obj) {
 // represented as values.
 class MOZ_STACK_CLASS StackPromiseReaction
     : public PromiseReaction<PromiseReactionStackStorage> {
-  static constexpr uint32_t InlineFlagsMask = 0xff;
-  static constexpr uint32_t InlineHasPromise = 1 << 8;
+  static constexpr uint32_t InlineFlagsMask = 0x1ff;
+  static constexpr uint32_t InlineHasPromise = 1 << 9;
 
   // Indices into the extra payload of an InlinePromiseReaction MicroTask.
   enum Extra : size_t {
@@ -3523,6 +3545,15 @@ static bool RunPromiseReactionJob(JSContext* cx,
   RootedField<JSObject*, 6> promiseObj(roots, reaction->resultPromise());
   RootedField<JSObject*, 5> callee(roots);
   if (resolutionMode == ResolveMode) {
+    // Resolving a promise with an object gets the object's "then" property, and
+    // calls it if it's callable, even if nothing uses the promise.
+    if (handlerResult.isObject() && reaction->isResultPromiseOptimizedOut()) {
+      promiseObj = CreatePromiseObjectWithoutResolutionFunctions(cx);
+      if (!promiseObj) {
+        return false;
+      }
+    }
+
     callee = reaction->resolve();
 
     return CallPromiseResolveFunction(cx, callee, handlerResult, promiseObj);
@@ -4957,7 +4988,8 @@ static bool CallDefaultPromiseRejectFunction(
     return Call(cx, calleeOrRval, UndefinedHandleValue, value, &calleeOrRval);
   }
 
-  // `promiseObj` can be optimized away if it's known to be unused.
+  // `promiseObj` can be optimized away if it's known to be unused and `value`
+  // isn't an object. See also RunPromiseReactionJob.
   //
   // NewPromiseReactionJob
   // Step f. If promiseCapability is undefined, then
@@ -8375,10 +8407,17 @@ bool js::Promise_then(JSContext* cx, unsigned argc, Value* vp) {
     onRejected = Int32Value(int32_t(PromiseHandler::Thrower));
   }
 
+  // Only `then` and `catch` can leave out the result promise, if their return
+  // value isn't used.
+  auto extraStep = [resultCapability](const auto& reaction) {
+    if (!resultCapability.promise()) {
+      reaction->setResultPromiseOptimizedOut();
+    }
+  };
+
   // Steps 9-14.
   return PerformPromiseThenWithNewReaction(cx, promise, resultCapability,
-                                           onFulfilled, onRejected,
-                                           [](const auto&) {});
+                                           onFulfilled, onRejected, extraStep);
 }
 
 /**
@@ -8964,6 +9003,9 @@ void PromiseReactionRecord::forEachReactionFlag(uint32_t flags, KnownF known,
         break;
       case REACTION_FLAG_IGNORE_UNHANDLED_REJECTION:
         known("IGNORE_UNHANDLED_REJECTION");
+        break;
+      case REACTION_FLAG_RESULT_PROMISE_OPTIMIZED_OUT:
+        known("RESULT_PROMISE_OPTIMIZED_OUT");
         break;
       default:
         unknown(i);
