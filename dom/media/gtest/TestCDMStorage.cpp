@@ -455,13 +455,18 @@ class CDMStorageTest {
     EXPECT_EQ(GetNodeId(origin2, origin2, false), nodeId2);
     EXPECT_EQ(GetNodeId(origin1, origin1, false), salt);
 
-    // An empty salt is replaced.
-    const nsString origin3 = u"https://example3.com"_ns;
-    const uint32_t originHash = HashString(origin3);
-    WriteLegacyNodeIdRecord(AddToHash(originHash, originHash), ""_ns, origin3);
-    const nsCString nodeId3 = GetNodeId(origin3, origin3, false);
-    EXPECT_EQ(nodeId3.Length(), salt.Length());
-    EXPECT_EQ(GetNodeId(origin3, origin3, false), nodeId3);
+    // A salt that can't name a directory of its own is replaced.
+    const nsCString malformedSalts[] = {""_ns, "."_ns, salt + "0"_ns};
+    for (size_t i = 0; i < std::size(malformedSalts); i++) {
+      nsString origin3 = u"https://example3.com:"_ns;
+      origin3.AppendInt(static_cast<uint32_t>(i) + 1);
+      const uint32_t originHash = HashString(origin3);
+      WriteLegacyNodeIdRecord(AddToHash(originHash, originHash),
+                              malformedSalts[i], origin3);
+      const nsCString nodeId3 = GetNodeId(origin3, origin3, false);
+      EXPECT_EQ(nodeId3.Length(), salt.Length()) << malformedSalts[i].get();
+      EXPECT_EQ(GetNodeId(origin3, origin3, false), nodeId3);
+    }
 
     SetFinished();
   }
@@ -762,9 +767,10 @@ class CDMStorageTest {
         new BaseDomainNodeInfo("example1.com"_ns));
     // Collect nodeIds that are expected to remain for later comparison.
     EnumerateCDMStorageDir("id"_ns, BaseDomainNodeIdCollector(siteInfo.get()));
-    // A record that lost its salt must not make us remove the storage of all
+    // A record whose salt is damaged must not make us remove the storage of all
     // sites.
     WriteLegacyNodeIdRecord(1, ""_ns, u"http://www.example1.com"_ns);
+    WriteLegacyNodeIdRecord(2, "."_ns, u"http://www.example1.com"_ns);
     // Invoke "ForgetThisBaseDomain" on the main thread.
     SchedulerGroup::Dispatch(NewRunnableMethod<UniquePtr<BaseDomainNodeInfo>&&>(
         "CDMStorageTest::TestForgetThisBaseDomain_Forget", this,

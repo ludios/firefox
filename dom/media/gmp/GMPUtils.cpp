@@ -378,12 +378,6 @@ MediaResult ToMediaResult(GMPErr aErr, const nsACString& aMessage) {
   }
 }
 
-#ifdef MOZ_WMF_CDM
-bool IsMFCDMGMPName(const nsAString& aGMPName) {
-  constexpr auto kMFCDMGMPNamePrefix = u"mfcdm-"_ns;
-  return StringBeginsWith(aGMPName, kMFCDMGMPNamePrefix);
-}
-
 bool IsValidGMPNodeIdSalt(const nsACString& aNodeId) {
   if (aNodeId.Length() != kGMPNodeIdSaltLength) {
     return false;
@@ -394,6 +388,12 @@ bool IsValidGMPNodeIdSalt(const nsACString& aNodeId) {
     }
   }
   return true;
+}
+
+#ifdef MOZ_WMF_CDM
+bool IsMFCDMGMPName(const nsAString& aGMPName) {
+  constexpr auto kMFCDMGMPNamePrefix = u"mfcdm-"_ns;
+  return StringBeginsWith(aGMPName, kMFCDMGMPNamePrefix);
 }
 
 nsCString MFCDMTempStorePrefix(const nsAString& aStoreRoot) {

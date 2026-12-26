@@ -1464,7 +1464,8 @@ nsresult WriteToFile(nsIFile* aPath, const nsACString& aFileName,
   }
 
   PRFileDesc* f = nullptr;
-  rv = path->OpenNSPRFileDesc(PR_WRONLY | PR_CREATE_FILE, PR_IRWXU, &f);
+  rv = path->OpenNSPRFileDesc(PR_WRONLY | PR_CREATE_FILE | PR_TRUNCATE,
+                              PR_IRWXU, &f);
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return rv;
   }
@@ -1504,7 +1505,7 @@ static nsresult ReadFromFile(nsIFile* aPath, const nsACString& aFileName,
 
   if (size < 0 || size > aMaxLength) {
     PR_Close(f);
-    return NS_ERROR_FAILURE;
+    return size < 0 ? NS_ERROR_FAILURE : NS_ERROR_FILE_CORRUPTED;
   }
   aOutData.SetLength(size);
 
@@ -1521,7 +1522,7 @@ nsresult ReadSalt(nsIFile* aPath, nsACString& aOutData) {
   nsresult rv = ReadFromFile(aPath, "salt"_ns, aOutData, NodeIdSaltLength);
   NS_ENSURE_SUCCESS(rv, rv);
   // The salt names a directory in the one that has the storage of all sites.
-  return aOutData.IsEmpty() ? NS_ERROR_FILE_CORRUPTED : NS_OK;
+  return IsValidGMPNodeIdSalt(aOutData) ? NS_OK : NS_ERROR_FILE_CORRUPTED;
 }
 
 already_AddRefed<GMPStorage> GeckoMediaPluginServiceParent::GetMemoryStorageFor(
@@ -1719,40 +1720,18 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
     return rv;
   }
   if (exists) {
-    int64_t size = 0;
-    rv = saltFile->GetFileSize(&size);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      return rv;
-    }
-    exists = size != 0;
-  }
-#ifdef MOZ_WMF_CDM
-  if (exists && IsMFCDMGMPName(aGMPName)) {
-    // The salt names the site's store, so a salt that cannot name one is
-    // replaced, which gives the site a new identity.
-    int64_t size = 0;
-    rv = saltFile->GetFileSize(&size);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      return rv;
-    }
-    if (size == NodeIdSaltLength) {
-      rv = ReadSalt(path, salt);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
-        return rv;
-      }
-    }
-    if (!IsValidGMPNodeIdSalt(salt)) {
+    rv = ReadSalt(path, salt);
+    if (rv == NS_ERROR_FILE_CORRUPTED) {
+      // It can't name the site's storage, so replace it, which gives the site a
+      // new identity.
       GMP_LOG_WARNING("{}::{}: replace a malformed node ID", __CLASS__,
                       __FUNCTION__);
-      salt.Truncate();
-      rv = saltFile->Remove(false);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
-        return rv;
-      }
       exists = false;
+    } else if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
     }
   }
-#endif
+
   if (!exists) {
     // No stored salt for this origin. Generate salt, and store it and
     // the origin on disk.
@@ -1776,12 +1755,6 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
 
     // $profileDir/gmp/$platform/$gmpName/id/$hash/topLevelOrigin
     rv = WriteToFile(path, "topLevelOrigin"_ns, topLevelOrigin);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      return rv;
-    }
-
-  } else if (salt.IsEmpty()) {
-    rv = ReadSalt(path, salt);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
@@ -1931,20 +1904,16 @@ static nsresult ReadAllSalts(nsIFile* aPluginDir, nsTArray<nsCString>& aSalts) {
     // A salt that cannot name a store refers to none, and GetNodeId replaces
     // it. One that cannot be read at all keeps every store.
     bool isFile = false;
-    int64_t size = 0;
-    if (NS_FAILED(saltFile->IsFile(&isFile)) || !isFile ||
-        NS_FAILED(saltFile->GetFileSize(&size))) {
+    if (NS_FAILED(saltFile->IsFile(&isFile)) || !isFile) {
       return NS_ERROR_FAILURE;
-    }
-    if (size != kGMPNodeIdSaltLength) {
-      continue;
     }
     nsAutoCString salt;
     rv = ReadSalt(entry, salt);
-    NS_ENSURE_SUCCESS(rv, rv);
-    if (IsValidGMPNodeIdSalt(salt)) {
-      aSalts.AppendElement(salt);
+    if (rv == NS_ERROR_FILE_CORRUPTED) {
+      continue;
     }
+    NS_ENSURE_SUCCESS(rv, rv);
+    aSalts.AppendElement(salt);
   }
   return rv;
 }
