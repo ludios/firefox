@@ -144,7 +144,7 @@ mozilla::ipc::IPCResult CanvasTranslator::RecvInitTranslator(
   mBackendType = aBackendType;
 
   mHeaderShmem = aReadHandle.Map();
-  if (!mHeaderShmem) {
+  if (!mHeaderShmem || mHeaderShmem.Size() < sizeof(Header)) {
     Deactivate();
     return IPC_FAIL(this, "Failed to map canvas header shared memory.");
   }
@@ -274,9 +274,6 @@ bool CanvasTranslator::AddBuffer(
   if (mHeader->readerState != State::Paused) {
     gfxCriticalNote << "CanvasTranslator::AddBuffer bad state "
                     << uint32_t(State(mHeader->readerState));
-#ifndef FUZZING_SNAPSHOT
-    MOZ_DIAGNOSTIC_CRASH("mHeader->readerState == State::Paused");
-#endif
     Deactivate();
     return false;
   }
@@ -406,9 +403,6 @@ bool CanvasTranslator::SetDataSurfaceBuffer(
   if (mHeader->readerState != State::Paused) {
     gfxCriticalNote << "CanvasTranslator::SetDataSurfaceBuffer bad state "
                     << uint32_t(State(mHeader->readerState));
-#ifndef FUZZING_SNAPSHOT
-    MOZ_DIAGNOSTIC_CRASH("mHeader->readerState == State::Paused");
-#endif
     Deactivate();
     return false;
   }
@@ -773,8 +767,6 @@ bool CanvasTranslator::ReadPendingEvent(EventType& aEventType) {
 }
 
 bool CanvasTranslator::ReadNextEvent(EventType& aEventType) {
-  MOZ_DIAGNOSTIC_ASSERT(mHeader->readerState == State::Processing);
-
   uint32_t spinCount = mMaxSpinCount;
   do {
     if (HasPendingEvent()) {
@@ -800,7 +792,6 @@ bool CanvasTranslator::ReadNextEvent(EventType& aEventType) {
   mHeader->readerState = State::Waiting;
 
   if (mReaderSemaphore->Wait(Some(mNextEventTimeout))) {
-    MOZ_ASSERT(HasPendingEvent());
     if (!HasPendingEvent() || mHeader->readerState != State::Processing) {
       mHeader->readerState = State::Failed;
       return false;
@@ -811,13 +802,13 @@ bool CanvasTranslator::ReadNextEvent(EventType& aEventType) {
   // We have to use compareExchange here because the writer can change our
   // state if we are waiting.
   if (!mHeader->readerState.compareExchange(State::Waiting, State::Stopped)) {
-    MOZ_ASSERT(HasPendingEvent());
     if (!HasPendingEvent() || mHeader->readerState != State::Processing) {
       mHeader->readerState = State::Failed;
       return false;
     }
-    // The writer has just signaled us, so consume it before returning
-    if (!mReaderSemaphore->Wait()) {
+    // The writer signals us right after it changes the state, so consume that
+    // before returning. A misbehaving writer may never signal us.
+    if (!mReaderSemaphore->Wait(Some(TimeDuration::FromSeconds(5)))) {
       gfxCriticalNoteOnce << "Reader semaphore wait failed.";
       mHeader->readerState = State::Failed;
       return false;
@@ -830,7 +821,6 @@ bool CanvasTranslator::ReadNextEvent(EventType& aEventType) {
 
 bool CanvasTranslator::TranslateRecording() {
   MOZ_RELEASE_ASSERT(IsInTaskQueue());
-  MOZ_DIAGNOSTIC_ASSERT_IF(mFlushCheckpoint, HasPendingEvent());
 
   if (mHeader->readerState == State::Failed) {
     return false;
