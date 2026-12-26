@@ -9,13 +9,13 @@
 #include "mozilla/RemoteLazyInputStream.h"
 #include "mozilla/RemoteLazyInputStreamStorage.h"
 #include "mozilla/SlicedInputStream.h"
-#include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/dom/BlobImpl.h"
 #include "mozilla/dom/IPCBlob.h"
 #include "mozilla/dom/IPCBlobUtils.h"
 #include "mozilla/gtest/MozAssertions.h"
 #include "mozilla/ipc/IPCStreamUtils.h"
 #include "nsStringStream.h"
+#include "nsThreadUtils.h"
 
 namespace mozilla::ipc {
 
@@ -28,14 +28,18 @@ static already_AddRefed<nsIInputStream> DigitStream() {
 
 static nsCString ReadAll(nsIInputStream* aStream) {
   nsCString result;
-  MOZ_ALWAYS_TRUE(SpinEventLoopUntil("ReadAll"_ns, [&] {
+  while (true) {
     char buffer[16];
     uint32_t read = 0;
     nsresult rv = aStream->Read(buffer, sizeof(buffer), &read);
     result.Append(buffer, read);
-    return rv != NS_BASE_STREAM_WOULD_BLOCK && read == 0;
-  }));
-  return result;
+    if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
+      PR_Sleep(PR_MillisecondsToInterval(1));
+      NS_ProcessPendingEvents(nullptr);
+    } else if (read == 0) {
+      return result;
+    }
+  }
 }
 
 static RefPtr<RemoteLazyInputStream> Transfer(RemoteLazyInputStream* aStream,
