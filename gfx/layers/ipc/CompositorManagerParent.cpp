@@ -324,13 +324,17 @@ mozilla::ipc::IPCResult CompositorManagerParent::RecvAddSharedSurface(
     return IPC_OK();
   }
 
+  uint32_t resourceId = static_cast<uint32_t>(wr::AsUint64(aId));
+  {
+    StaticMonitorAutoLock lock(sMonitor);
+    if (NS_WARN_IF(mLastSharedSurfaceResourceId >= resourceId)) {
+      return IPC_FAIL(this, "Shared surface ids must increase");
+    }
+  }
+
   SharedSurfacesParent::Add(aId, std::move(aDesc), OtherChildID());
 
   StaticMonitorAutoLock lock(sMonitor);
-  uint32_t resourceId = static_cast<uint32_t>(wr::AsUint64(aId));
-  if (NS_WARN_IF(mLastSharedSurfaceResourceId >= resourceId)) {
-    return IPC_FAIL(this, "Shared surface ids must increase");
-  }
   mLastSharedSurfaceResourceId = resourceId;
   sMonitor.NotifyAll();
   return IPC_OK();
