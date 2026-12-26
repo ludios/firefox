@@ -17,6 +17,7 @@ import { GeckoViewActorParent } from "resource://gre/modules/GeckoViewActorParen
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
+  E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   PdfJsTelemetry: "resource://pdf.js/PdfJsTelemetry.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
 });
@@ -286,6 +287,9 @@ export class GeckoViewPdfJsParent extends GeckoViewActorParent {
   receiveMessage(aMsg) {
     debug`receiveMessage: name=${aMsg.name}, data=${aMsg.data}`;
 
+    if (this.manager.documentPrincipal.originNoSuffix !== "resource://pdf.js") {
+      return undefined;
+    }
     switch (aMsg.name) {
       case "PDFJS:Parent:updateControlState":
         return this.#updateControlState(aMsg);
@@ -373,8 +377,19 @@ export class GeckoViewPdfJsParent extends GeckoViewActorParent {
     this.#findHandler.updateMatchesCount(matchesCount, result);
   }
 
+  // The app loads the URL with the rights of the parent process. See
+  // PdfJsParent's _saveURL.
   #save({ data }) {
-    this.#fileSaver.save(data);
+    const { documentURI, remoteType } = this.manager;
+    if (!lazy.E10SUtils.mayLoadInRemoteType(documentURI, remoteType)) {
+      return;
+    }
+    const documentUrl = documentURI.specIgnoringRef;
+    const blobUrl = data.blobUrl.startsWith("blob:")
+      ? data.blobUrl
+      : documentUrl;
+    const originalUrl = data.originalUrl === blobUrl ? blobUrl : documentUrl;
+    this.#fileSaver.save({ filename: data.filename, blobUrl, originalUrl });
   }
 
   async #getExperimentFeature() {
