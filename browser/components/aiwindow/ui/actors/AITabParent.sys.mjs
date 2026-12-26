@@ -154,6 +154,9 @@ export class AITabParent extends JSWindowActorParent {
   #localStateJSON;
 
   actorCreated() {
+    if (!this.#isViewer) {
+      return;
+    }
     this.#headingFontPromise = this.#loadHeadingFont();
 
     const browser = this.browsingContext.top.embedderElement;
@@ -191,12 +194,7 @@ export class AITabParent extends JSWindowActorParent {
   }
 
   async receiveMessage({ data, name }) {
-    // Any process can claim to show about:smartpage, but it only runs in this
-    // one.
-    if (
-      !this.#isAITabDocument &&
-      this.manager.remoteType != lazy.E10SUtils.PRIVILEGEDABOUT_REMOTE_TYPE
-    ) {
+    if (!this.#isViewer) {
       return null;
     }
 
@@ -265,6 +263,19 @@ export class AITabParent extends JSWindowActorParent {
    */
   get #isAITabDocument() {
     return !!this.manager?.documentPrincipal?.schemeIs("ai");
+  }
+
+  /**
+   * Whether this actor's document may show stored pages. Any process can claim
+   * to show about:smartpage, but it only runs in the privileged about process.
+   *
+   * @returns {boolean}
+   */
+  get #isViewer() {
+    return (
+      this.#isAITabDocument ||
+      this.manager.remoteType == lazy.E10SUtils.PRIVILEGEDABOUT_REMOTE_TYPE
+    );
   }
 
   /**
