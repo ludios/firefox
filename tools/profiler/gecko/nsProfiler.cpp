@@ -1112,7 +1112,7 @@ void nsProfiler::GatheredOOPProfile(
 
   // Combine all the additional information into a single struct.
   if (aAdditionalInformation.isSome()) {
-    mProfileGenerationAdditionalInformation->Append(
+    mProfileGenerationAdditionalInformation->AppendFromChildProcess(
         std::move(*aAdditionalInformation));
   }
 
@@ -1258,7 +1258,7 @@ RefPtr<nsProfiler::GatheringPromise> nsProfiler::StartGathering(
                    scLengthAccumulationThreshold) {
           mWriter->Splice(profile);
           if (exitProfile.mAdditionalInformation.isSome()) {
-            mProfileGenerationAdditionalInformation->Append(
+            mProfileGenerationAdditionalInformation->AppendFromChildProcess(
                 std::move(*exitProfile.mAdditionalInformation));
           }
           LogEvent([&](Json::Value& aEvent) {

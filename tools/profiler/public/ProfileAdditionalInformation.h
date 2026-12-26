@@ -91,6 +91,11 @@ struct ProfileGenerationAdditionalInformation {
     mJSSourceEntries.AppendElements(std::move(aOther.mJSSourceEntries));
   }
 
+  // Like Append(), for the information of a child process, which may name any
+  // path. Leaves out the paths that this process must not open to symbolicate
+  // the profile.
+  void AppendFromChildProcess(ProfileGenerationAdditionalInformation&& aOther);
+
   void FinishGathering() {
     mSharedLibraries.DeduplicateEntries();
     DeduplicateJSSourceEntries();
@@ -101,6 +106,8 @@ struct ProfileGenerationAdditionalInformation {
   void DeduplicateJSSourceEntries();
 
   void ToJSValue(JSContext* aCx, JS::MutableHandle<JS::Value> aRetVal) const;
+
+  const SharedLibraryInfo& SharedLibraries() const { return mSharedLibraries; }
 
   const nsTArray<JSSourceEntry>& JSSourceEntries() const {
     return mJSSourceEntries;

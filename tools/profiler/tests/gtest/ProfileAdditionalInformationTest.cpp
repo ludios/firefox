@@ -67,6 +67,17 @@ ProfileGenerationAdditionalInformation RoundTrip(
   return result;
 }
 
+SharedLibrary Library(const std::string& aName, const std::string& aPath,
+                      const std::string& aDebugPath) {
+  return SharedLibrary(0, 0, 0, "ID", "", aName, aPath, aName, aDebugPath, "",
+                       "");
+}
+
+ProfileGenerationAdditionalInformation MakeInfo(
+    SharedLibraryInfo&& aLibraries) {
+  return ProfileGenerationAdditionalInformation(std::move(aLibraries), {});
+}
+
 std::string UTF8Text(const ProfilerJSSourceData& aData) {
   if (!aData.data().is<ProfilerJSSourceData::SourceTextUTF8>()) {
     return "<no UTF-8 text>";
@@ -185,3 +196,81 @@ TEST(ProfileAdditionalInformation, SendsSourcesBeyondTheLimitWithoutText)
             "https://example.com/a.js");
   EXPECT_EQ(UTF8Text(sources[1].sourceData), "small");
 }
+
+TEST(ProfileAdditionalInformation, PrefersLibrariesOfThisProcess)
+{
+#ifdef XP_WIN
+  const std::string ownDir = "C:\\own\\";
+  const std::string childDir = "C:\\child\\";
+#else
+  const std::string ownDir = "/own/";
+  const std::string childDir = "/child/";
+#endif
+  constexpr size_t kOwnCount = 100;
+
+  SharedLibraryInfo own;
+  SharedLibraryInfo child;
+  child.AddSharedLibrary(
+      Library("child", childDir + "child", childDir + "child"));
+  for (size_t i = 0; i < kOwnCount; ++i) {
+    const std::string name = "own" + std::to_string(i);
+    own.AddSharedLibrary(Library(name, ownDir + name, ownDir + name));
+    child.AddSharedLibrary(Library(name, childDir + name, childDir + name));
+  }
+
+  auto info = MakeInfo(std::move(own));
+  info.AppendFromChildProcess(MakeInfo(std::move(child)));
+  info.FinishGathering();
+
+  const SharedLibraryInfo& result = info.SharedLibraries();
+  ASSERT_EQ(result.GetSize(), kOwnCount + 1);
+  EXPECT_EQ(result.GetEntry(0).GetModulePath(), childDir + "child");
+  for (size_t i = 1; i <= kOwnCount; ++i) {
+    const SharedLibrary& library = result.GetEntry(i);
+    EXPECT_EQ(library.GetModulePath(), ownDir + library.GetModuleName());
+  }
+}
+
+#ifdef XP_WIN
+TEST(ProfileAdditionalInformation, DropsRemotePathsOfChildProcess)
+{
+  const std::string local = "C:\\dir\\a.dll";
+  const std::string prefixed = "\\\\?\\c:\\dir\\a.dll";
+  const std::string remotePaths[] = {
+      "\\\\host\\share\\a.dll",
+      "\\\\?\\UNC\\host\\share\\a.dll",
+      "\\\\.\\UNC\\host\\share\\a.dll",
+      "//host/share/a.dll",
+      "\\??\\UNC\\host\\share\\a.dll",
+      "a.dll",
+      "",
+  };
+
+  SharedLibraryInfo own;
+  own.AddSharedLibrary(Library("own", remotePaths[0], remotePaths[0]));
+  SharedLibraryInfo child;
+  child.AddSharedLibrary(Library("local", local, "C:\\dir\\a.pdb"));
+  child.AddSharedLibrary(Library("prefixed", prefixed, prefixed));
+  for (const std::string& path : remotePaths) {
+    child.AddSharedLibrary(Library("module", path, local));
+    child.AddSharedLibrary(Library("debug", local, path));
+  }
+
+  auto info = MakeInfo(std::move(own));
+  info.AppendFromChildProcess(MakeInfo(std::move(child)));
+
+  const SharedLibraryInfo& result = info.SharedLibraries();
+  ASSERT_EQ(result.GetSize(), 3 + std::size(remotePaths));
+  EXPECT_EQ(result.GetEntry(0).GetModulePath(), remotePaths[0]);
+  EXPECT_EQ(result.GetEntry(0).GetDebugPath(), remotePaths[0]);
+  EXPECT_EQ(result.GetEntry(1).GetModulePath(), local);
+  EXPECT_EQ(result.GetEntry(1).GetDebugPath(), "C:\\dir\\a.pdb");
+  EXPECT_EQ(result.GetEntry(2).GetModulePath(), prefixed);
+  EXPECT_EQ(result.GetEntry(2).GetDebugPath(), prefixed);
+  for (size_t i = 3; i < result.GetSize(); ++i) {
+    EXPECT_EQ(result.GetEntry(i).GetModuleName(), "debug");
+    EXPECT_EQ(result.GetEntry(i).GetModulePath(), local);
+    EXPECT_EQ(result.GetEntry(i).GetDebugPath(), local);
+  }
+}
+#endif

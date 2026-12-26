@@ -58,6 +58,7 @@ class SharedLibrary {
   const std::string& GetDebugPath() const { return mDebugPath; }
   const std::string& GetVersion() const { return mVersion; }
   const std::string& GetArch() const { return mArch; }
+  void SetDebugPath(const std::string& aDebugPath) { mDebugPath = aDebugPath; }
   size_t SizeOf() const {
     return sizeof *this + mBreakpadId.length() + mCodeId.length() +
            mModuleName.length() + mModulePath.length() + mDebugName.length() +
@@ -139,6 +140,8 @@ class SharedLibraryInfo {
   // We purposefully don't use the operator== implementation of SharedLibrary
   // because it compares all the fields including mStart, mEnd and mOffset which
   // are not the same across different processes.
+  //
+  // The first one of the duplicates is kept.
   void DeduplicateEntries() {
     static auto cmpSort = [](const SharedLibrary& a, const SharedLibrary& b) {
       return std::tie(a.GetModuleName(), a.GetBreakpadId()) <
@@ -150,7 +153,7 @@ class SharedLibraryInfo {
     };
     // std::unique requires the vector to be sorted first. It can only remove
     // consecutive duplicate elements.
-    std::sort(mEntries.begin(), mEntries.end(), cmpSort);
+    std::stable_sort(mEntries.begin(), mEntries.end(), cmpSort);
     // Remove the duplicates since it's sorted now.
     mEntries.erase(std::unique(mEntries.begin(), mEntries.end(), cmpEqual),
                    mEntries.end());

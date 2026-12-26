@@ -11,6 +11,7 @@
 #include "js/Value.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/CheckedInt.h"
+#include "mozilla/FilePreferences.h"
 #include "mozilla/JSONStringWriteFuncs.h"
 #include "mozilla/Span.h"
 #include "mozilla/ipc/SharedMemoryHandle.h"
@@ -86,6 +87,17 @@ bool IsSourceFileWithinGreDir(nsIURI* aURI) {
   return contains;
 }
 
+#ifdef XP_WIN
+bool IsPathOnDrive(const std::string& aPath) {
+  using namespace mozilla::FilePreferences;
+  const NS_ConvertUTF8toUTF16 path(aPath.data(), aPath.length());
+  return StartsWithDiskDesignatorAndBackslash(
+      nsDependentSubstring(path, StringBeginsWith(path, kDevicePathSpecifier)
+                                     ? kDevicePathSpecifier.Length()
+                                     : 0));
+}
+#endif
+
 }  // namespace
 
 JSString* mozilla::ProfileGenerationAdditionalInformation::
@@ -132,6 +144,29 @@ JSString* mozilla::ProfileGenerationAdditionalInformation::
       },
       [&](const ProfilerJSSourceData::Unavailable&) {});
   return result;
+}
+
+void mozilla::ProfileGenerationAdditionalInformation::AppendFromChildProcess(
+    ProfileGenerationAdditionalInformation&& aOther) {
+#ifdef XP_WIN
+  // Opening a UNC path would log in, as the user, to a server that the child
+  // process chose.
+  SharedLibraryInfo libraries;
+  for (size_t i = 0; i < aOther.mSharedLibraries.GetSize(); ++i) {
+    SharedLibrary& library = aOther.mSharedLibraries.GetMutableEntry(i);
+    if (!IsPathOnDrive(library.GetModulePath())) {
+      continue;
+    }
+    // The path of the PDB file comes from the build of the library. It is often
+    // only a file name, so don't drop the library because of it.
+    if (!IsPathOnDrive(library.GetDebugPath())) {
+      library.SetDebugPath(library.GetModulePath());
+    }
+    libraries.AddSharedLibrary(library);
+  }
+  aOther.mSharedLibraries = std::move(libraries);
+#endif
+  Append(std::move(aOther));
 }
 
 void mozilla::ProfileGenerationAdditionalInformation::
