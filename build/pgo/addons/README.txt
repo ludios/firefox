@@ -6,7 +6,9 @@ This is the file signed by addons.mozilla.org, unmodified.
 
 darkreader-4.9.138-ludios.xpi: a fork of Dark Reader, under the license below
 Source: https://github.com/ludios/darkreader/tree/716cd95089a4c9fd6f704a07b2b793e73ea59448
-Built with: node tasks/cli.js build --release --firefox
+Built with: npm ci --ignore-scripts && TZ=UTC npm run build:firefox
+It contains Malevic 0.20.4 (https://github.com/alexanderby/malevic), under the
+same license, Copyright (c) 2026 Alexander Shutau.
 It isn't signed, so builds with MOZ_REQUIRE_SIGNING train without it.
 
 MIT License
