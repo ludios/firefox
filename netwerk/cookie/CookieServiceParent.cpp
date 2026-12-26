@@ -368,13 +368,20 @@ IPCResult CookieServiceParent::SetCookies(
     return IPC_FAIL(this, "Invalid host in set-cookie request");
   }
 
-  // Authorize the write if the process has already loaded this cookie key, or
-  // could legitimately load this principal. The latter covers documents with no
-  // channel registration (e.g. file://), which never populate the key set.
+  // Authorize the write if the process has already loaded this cookie key, from
+  // a secure origin if aHost is one, or could legitimately load this principal.
+  // The latter covers documents with no channel registration (e.g. file://),
+  // which never populate the key set.
+  ContentProcessCookieAccess access =
+      GetContentProcessCookieAccess(baseDomain, aOriginAttributes);
+  bool hasLoadedKey =
+      access == ContentProcessCookieAccess::eAll ||
+      (access == ContentProcessCookieAccess::eNonSecureOnly &&
+       !nsMixedContentBlocker::IsPotentiallyTrustworthyOrigin(aHost));
   auto* contentParent = static_cast<dom::ContentParent*>(Manager()->Manager());
   nsCOMPtr<nsIPrincipal> principal =
       BasePrincipal::CreateContentPrincipal(aHost, aOriginAttributes);
-  if (!ContentProcessHasCookie(baseDomain, aOriginAttributes) &&
+  if (!hasLoadedKey &&
       !(contentParent && contentParent->ValidatePrincipal(principal))) {
     return IPC_FAIL(this, "Invalid set-cookie request from content process");
   }
