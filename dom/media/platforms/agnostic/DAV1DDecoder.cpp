@@ -8,6 +8,7 @@
 #include "PerformanceRecorder.h"
 #include "VideoUtils.h"
 #include "gfxUtils.h"
+#include "mozilla/ScopeExit.h"
 #include "mozilla/StaticPrefs_media.h"
 #include "mozilla/TaskQueue.h"
 #include "nsThreadUtils.h"
@@ -179,9 +180,12 @@ RefPtr<MediaDataDecoder::DecodePromise> DAV1DDecoder::InvokeDecode(
 
   if (res < 0) {
     LOG("Create decoder data error.");
+    mDecodingBuffers.Remove(aSample->Data());
     return DecodePromise::CreateAndReject(
         MediaResult(NS_ERROR_OUT_OF_MEMORY, __func__), __func__);
   }
+  // On an error, dav1d leaves us the reference to the data.
+  auto unref = MakeScopeExit([&] { dav1d_data_unref(&data); });
   DecodedData results;
   do {
     res = dav1d_send_data(mContext, &data);
