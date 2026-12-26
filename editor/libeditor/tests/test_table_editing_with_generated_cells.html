@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Test table editing next to cells which are generated content</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" href="/tests/SimpleTest/test.css">
+  <style>
+    .before::before, .after::after { display: table-cell; content: "generated"; }
+  </style>
+</head>
+<body>
+<div id="editor" contenteditable></div>
+
+<script>
+"use strict";
+
+SimpleTest.waitForExplicitFinish();
+SimpleTest.waitForFocus(() => {
+  const editingHost = document.getElementById("editor");
+  editingHost.focus();
+  const tableEditor = SpecialPowers.wrap(window).docShell.editingSession
+    .getEditorForWindow(window).QueryInterface(SpecialPowers.Ci.nsITableEditor);
+
+  function check(description, rows, edit, expected) {
+    editingHost.innerHTML = `<table>${rows}</table>`;
+    getSelection().collapse(editingHost.querySelector("#caret").firstChild, 0);
+    edit();
+    is(
+      Array.from(editingHost.querySelectorAll("tr"),
+                 row => Array.from(row.children, cell => cell.textContent || "new").join()).join(" / "),
+      expected,
+      description
+    );
+  }
+
+  const beforeRows = `<tr><td id="caret">a</td><td>b</td></tr><tr class="before"><td>c</td></tr>`;
+  check("Insert a column before ::before", beforeRows,
+        () => tableEditor.insertTableColumn(1, false), "new,a,b / new,c");
+  check("Insert a column after ::before", beforeRows,
+        () => tableEditor.insertTableColumn(1, true), "a,new,b / new,c");
+  check("Delete the column of ::before", beforeRows,
+        () => tableEditor.deleteTableColumn(1), "b / c");
+
+  const afterRows = `<tr><td>a</td><td id="caret">b</td></tr><tr class="after"><td>c</td></tr>`;
+  check("Insert a column before ::after", afterRows,
+        () => tableEditor.insertTableColumn(1, false), "a,new,b / c,new");
+  check("Insert a column after ::after", afterRows,
+        () => tableEditor.insertTableColumn(1, true), "a,b,new / c,new");
+
+  check("Delete a row with a cell that also spans a row starting with ::before",
+        `<tr><td rowspan="2" id="caret">a</td><td>b</td><td>c</td></tr><tr class="before"><td>d</td></tr>`,
+        () => tableEditor.deleteTableRow(1), "new,d");
+
+  SimpleTest.finish();
+});
+</script>
+</body>
+</html>

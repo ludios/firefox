@@ -213,6 +213,18 @@ Result<HTMLEditor::TableSize, nsresult> HTMLEditor::TableSize::Create(
  * HTMLEditor
  ******************************************************************************/
 
+// The cell may be a generated one, e.g., `tr::before { display: table-cell }`,
+// which isn't in the child list of the row.
+static EditorDOMPoint GetPointToInsertCell(Element& aCell, bool aAfter) {
+  if (aCell.IsRootOfNativeAnonymousSubtree()) {
+    nsINode* const row = aCell.GetParentNode();
+    return aCell.IsGeneratedContentContainerForBefore()
+               ? EditorDOMPoint(row, 0u)
+               : EditorDOMPoint::AtEndOf(*row);
+  }
+  return aAfter ? EditorDOMPoint::After(aCell) : EditorDOMPoint(&aCell);
+}
+
 nsresult HTMLEditor::InsertCell(Element* aCell, int32_t aRowSpan,
                                 int32_t aColSpan, bool aAfter, bool aIsHeader,
                                 Element** aNewCell) {
@@ -225,7 +237,7 @@ nsresult HTMLEditor::InsertCell(Element* aCell, int32_t aRowSpan,
   }
 
   // And the parent and offsets needed to do an insert
-  EditorDOMPoint pointToInsert(aCell);
+  const EditorDOMPoint pointToInsert = GetPointToInsertCell(*aCell, aAfter);
   if (NS_WARN_IF(!pointToInsert.IsSet())) {
     return NS_ERROR_INVALID_ARG;
   }
@@ -264,11 +276,6 @@ nsresult HTMLEditor::InsertCell(Element* aCell, int32_t aRowSpan,
     NS_WARNING_ASSERTION(
         NS_SUCCEEDED(rvIgnored),
         "Element::SetAttr(nsGkAtoms::colspan) failed, but ignored");
-  }
-  if (aAfter) {
-    DebugOnly<bool> advanced = pointToInsert.AdvanceOffset();
-    NS_WARNING_ASSERTION(advanced,
-                         "Failed to advance offset to after the old cell");
   }
 
   // TODO: Remove AutoTransactionsConserveSelection here.  It's not necessary
@@ -824,21 +831,8 @@ nsresult HTMLEditor::InsertTableColumnsWithTransaction(
         continue;
       }
 
-      EditorDOMPoint pointToInsert = [&]() {
-        if (!insertAfterPreviousCell) {
-          // Insert before the reference cell.
-          return EditorDOMPoint(cellData.mElement);
-        }
-        if (!cellData.mElement->GetNextSibling()) {
-          // Insert after the reference cell, but nothing follows it, append
-          // to the end of the row.
-          return EditorDOMPoint::AtEndOf(*cellData.mElement->GetParentNode());
-        }
-        // Otherwise, returns immediately before the next sibling.  Note that
-        // the next sibling may not be a table cell element.  E.g., it may be
-        // a text node containing only white-spaces in most cases.
-        return EditorDOMPoint(cellData.mElement->GetNextSibling());
-      }();
+      const EditorDOMPoint pointToInsert =
+          GetPointToInsertCell(*cellData.mElement, insertAfterPreviousCell);
       if (NS_WARN_IF(!pointToInsert.IsInContentNode())) {
         return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
       }
@@ -1922,6 +1916,10 @@ nsresult HTMLEditor::DeleteTableColumnWithTransaction(Element& aTableElement,
       // Skip rows which the removed cell spanned.
       rowIndex += cellData.NumberOfFollowingRows();
       continue;
+    }
+
+    if (cellData.mElement->IsRootOfNativeAnonymousSubtree()) {
+      continue;  // Generated content, there is nothing to delete.
     }
 
     // Delete the cell
