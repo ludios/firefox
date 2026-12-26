@@ -4695,6 +4695,11 @@ already_AddRefed<nsILoadInfo> HttpBaseChannel::CloneLoadInfoForRedirect(
   nsCOMPtr<nsILoadInfo> newLoadInfo =
       static_cast<mozilla::net::LoadInfo*>(mLoadInfo.get())->Clone();
 
+  if (!(aRedirectFlags & nsIChannelEventSink::REDIRECT_INTERNAL)) {
+    // This is the address space of the server that sent the redirect.
+    newLoadInfo->SetIpAddressSpace(nsILoadInfo::Unknown);
+  }
+
   ExtContentPolicyType contentPolicyType =
       mLoadInfo->GetExternalContentPolicyType();
   if (contentPolicyType == ExtContentPolicy::TYPE_DOCUMENT ||

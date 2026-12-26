@@ -29,6 +29,14 @@ add_setup(function () {
       response.finish();
     }
   });
+  server.registerPathHandler("/fresh", (request, response) => {
+    response.setHeader("Cache-Control", "max-age=3600");
+    response.write("page");
+  });
+  server.registerPathHandler("/redirect", (request, response) => {
+    response.setStatusLine(request.httpVersion, 302, "Found");
+    response.setHeader("Location", "/fresh");
+  });
   server.start(-1);
   registerCleanupFunction(() => server.stop());
   baseURL = `http://localhost:${server.identity.primaryPort}`;
@@ -80,5 +88,15 @@ add_task(async function test_partially_cached_page() {
     await load("/partial"),
     { data: "page", addressSpace: Ci.nsILoadInfo.Public },
     "It has the address space of the server that sent its first part"
+  );
+});
+
+add_task(async function test_redirect_to_page_without_address() {
+  await load("/fresh");
+  await setCachedAddress("/fresh", null);
+  Assert.deepEqual(
+    await load("/redirect"),
+    { data: "page", addressSpace: Ci.nsILoadInfo.Unknown },
+    "It doesn't have the address space of the server that redirected"
   );
 });
