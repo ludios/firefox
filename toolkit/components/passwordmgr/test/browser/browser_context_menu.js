@@ -575,6 +575,31 @@ add_task(async function test_context_menu_forged_location() {
 });
 
 /**
+ * Dialogs of the browser, such as the one that changes the primary password,
+ * have the system principal, and thus no origin.
+ */
+add_task(async function test_context_menu_in_chrome_document() {
+  await BrowserTestUtils.withNewTab(
+    {
+      gBrowser,
+      url: getRootDirectory(gTestPath) + "multiple_forms.html",
+    },
+    async function (browser) {
+      for (const selector of ["#test-password-1", "#test-username-3"]) {
+        await openPasswordContextMenu(browser, selector);
+        Assert.ok(gContextMenu, `The menu of ${selector} was set up`);
+        Assert.ok(POPUP_HEADER.hidden, `No logins offered in ${selector}`);
+        Assert.ok(
+          !document.getElementById("manage-saved-logins").hidden,
+          `The saved logins can be opened from ${selector}`
+        );
+        await closePopup(CONTEXT_MENU);
+      }
+    }
+  );
+});
+
+/**
  * A page can navigate while its context menu is open.
  */
 add_task(async function test_fill_login_of_other_origin() {

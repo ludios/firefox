@@ -1264,6 +1264,12 @@ export class nsContextMenu {
       }
       showManage = !lazy.VIEW_PASSWORDS_DISABLED;
 
+      let formOrigin = this.loginOrigin;
+      if (!formOrigin) {
+        // Dialogs of the browser itself have password fields too.
+        return;
+      }
+
       // Disable the fill option if the user hasn't unlocked with their primary password
       // or if the password field or target field are disabled.
       // XXX: Bug 1529025 to maybe respect signon.rememberSignons.
@@ -1285,7 +1291,6 @@ export class nsContextMenu {
         "main-context-menu-use-saved-password"
       );
 
-      let formOrigin = this.loginOrigin;
       let isGeneratedPasswordEnabled =
         lazy.LoginHelper.generationAvailable &&
         lazy.LoginHelper.generationEnabled;
