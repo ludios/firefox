@@ -20,7 +20,6 @@ async function forgeRequest(bc, { sharingScreen = false } = {}) {
         documentURI: content.document.documentURI,
         secure: true,
         isHandlingUserInput: true,
-        requestTypes: [sharing ? "Screen" : "Camera"],
         sharingScreen: sharing,
         sharingAudio: false,
         audioInputDevices: [],

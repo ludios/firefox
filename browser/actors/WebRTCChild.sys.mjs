@@ -349,18 +349,7 @@ function prompt(
     }
   }
 
-  let requestTypes = [];
-  if (videoInputDevices.length) {
-    requestTypes.push(sharingScreen ? "Screen" : "Camera");
-  }
-  if (audioInputDevices.length) {
-    requestTypes.push(sharingAudio ? "AudioCapture" : "Microphone");
-  }
-  if (audioOutputDevices.length) {
-    requestTypes.push("Speaker");
-  }
-
-  if (!requestTypes.length) {
+  if (!devices.length) {
     // Device enumeration is done ahead of handleGUMRequest, so we're not
     // responsible for handling the NotFoundError spec case.
     denyGUMRequest({ callID: aCallID });
@@ -387,7 +376,6 @@ function prompt(
     documentURI: aContentWindow.document.documentURI,
     secure: aSecure,
     isHandlingUserInput: aIsHandlingUserInput,
-    requestTypes,
     sharingScreen,
     sharingAudio,
     audioInputDevices,

@@ -105,7 +105,9 @@ export class WebRTCParent extends JSWindowActorParent {
 
         const topPrincipal = this.manager.topWindowContext.documentPrincipal;
         data.origin = topPrincipal.origin;
-        data.secure &&= topPrincipal.isOriginPotentiallyTrustworthy;
+        data.secure &&=
+          topPrincipal.isOriginPotentiallyTrustworthy &&
+          this.manager.documentPrincipal.isOriginPotentiallyTrustworthy;
 
         // Note that we basically do the permission delegate check in
         // nsIContentPermissionRequest, but because webrtc uses their own
@@ -554,9 +556,20 @@ function prompt(aActor, aBrowser, aRequest) {
     audioOutputDevices,
     sharingScreen,
     sharingAudio,
-    requestTypes,
     isHandlingUserInput,
   } = aRequest;
+
+  /** @type {"Screen" | "Camera" | null} */
+  let reqVideoInput = null;
+  if (videoInputDevices.length) {
+    reqVideoInput = sharingScreen ? "Screen" : "Camera";
+  }
+  /** @type {"AudioCapture" | "Microphone" | null} */
+  let reqAudioInput = null;
+  if (audioInputDevices.length) {
+    reqAudioInput = sharingAudio ? "AudioCapture" : "Microphone";
+  }
+  const reqAudioOutput = !!audioOutputDevices.length;
 
   let principal =
     Services.scriptSecurityManager.createContentPrincipalFromOrigin(
@@ -598,9 +611,12 @@ function prompt(aActor, aBrowser, aRequest) {
 
   // If the user has already denied access once in this tab,
   // deny again without even showing the notification icon.
-  for (const type of requestTypes) {
-    const permissionID =
-      type == "AudioCapture" ? "microphone" : type.toLowerCase();
+  const permissionIDs = [
+    reqVideoInput?.toLowerCase(),
+    reqAudioInput && "microphone",
+    reqAudioOutput && "speaker",
+  ].filter(Boolean);
+  for (const permissionID of permissionIDs) {
     if (
       lazy.SitePermissions.getForPrincipal(principal, permissionID, aBrowser)
         .state == lazy.SitePermissions.BLOCK
@@ -626,18 +642,6 @@ function prompt(aActor, aBrowser, aRequest) {
     ["browser/webrtcIndicator.ftl", "branding/brand.ftl"],
     true
   );
-
-  /** @type {"Screen" | "Camera" | null} */
-  let reqVideoInput = null;
-  if (videoInputDevices.length) {
-    reqVideoInput = sharingScreen ? "Screen" : "Camera";
-  }
-  /** @type {"AudioCapture" | "Microphone" | null} */
-  let reqAudioInput = null;
-  if (audioInputDevices.length) {
-    reqAudioInput = sharingAudio ? "AudioCapture" : "Microphone";
-  }
-  const reqAudioOutput = !!audioOutputDevices.length;
 
   const isFile = principal.schemeIs("file");
   const stringId = getPromptMessageId(
