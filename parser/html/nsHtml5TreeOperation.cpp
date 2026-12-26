@@ -1564,16 +1564,16 @@ nsresult nsHtml5TreeOperation::Perform(nsHtml5TreeOpExecutor* aBuilder,
         }
       }
 
-      nsIContent* host = *aOperation.mHost;
-
-      if (MOZ_UNLIKELY(!CanInsert(node, host))) {
+      PatchingLocation location =
+          ResolvePatchingLocation(*aOperation.mHost, mBuilder);
+      if (MOZ_UNLIKELY(!CanInsert(node, location.mParent))) {
         // "If it is not possible to insert element at the adjusted insertion
         // location, abort these steps."
         // But see https://github.com/whatwg/html/issues/12494
         return NS_OK;
       }
 
-      nsHtml5TreeOperation::Append(node, host, mBuilder);
+      nsHtml5TreeOperation::AppendAtLocation(node, location, mBuilder);
       return NS_OK;
     }
 

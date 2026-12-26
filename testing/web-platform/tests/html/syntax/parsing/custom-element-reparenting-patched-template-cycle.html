@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Declarative shadow root in a template for: the constructor of a customized template moves the patched element into the template's contents</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inhead">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/adoption-agency-reparenting.js"></script>
+<body>
+<script>
+// The declarative shadow root can't be attached, because its host would be the
+// content of the outer template. The parser would insert the inner template
+// into #target, which the outer one patches.
+promise_test(async t => {
+  const iframe = await parseInIframe(t, `<script>customElements.define('x-t', class extends HTMLTemplateElement { constructor() { super(); window.t = this; this.content.append(document.getElementById('target')) } }, {extends: 'template'})<\/script><body><div id=target><?marker name='m'></div><template for=m><template is="x-t" shadowrootmode=open>text</template></template>after`);
+  const w = iframe.contentWindow;
+  assert_equals(w.t.parentNode, null, "the template was dropped");
+  assert_equals(tree(w.t.content), `<div#target>"text"`, "#target stayed in the template's contents");
+  assert_equals(tree(iframe.contentDocument.body), `"after"`, "the parser went on after the templates");
+}, "Constructor of a customized template moves the patched element into the template's contents");
+</script>

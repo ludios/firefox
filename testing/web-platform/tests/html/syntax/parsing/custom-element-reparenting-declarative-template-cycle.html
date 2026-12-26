@@ -8,7 +8,7 @@
 <body>
 <script>
 // The constructor also gives the host a shadow root, so that the declarative one
-// can't be attached, and the parser inserts the template into the host instead.
+// can't be attached, and the parser would insert the template into the host.
 promise_test(async t => {
   const iframe = await parseInIframe(t, `<script>customElements.define('x-t', class extends HTMLTemplateElement { constructor() { super(); window.t = this; window.host = document.getElementById('host'); window.host.attachShadow({mode: 'open'}); this.content.append(window.host) } }, {extends: 'template'})<\/script><body><div id=host><template is="x-t" shadowrootmode=open>text</template></div>after`);
   const w = iframe.contentWindow;
