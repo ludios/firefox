@@ -689,6 +689,7 @@ nsresult nsZipArchive::BuildFileList(
     uint32_t readaheadLength = std::min(xtolong(startp), mFd->mLen);
     mozilla::PrefetchMemory(const_cast<uint8_t*>(startp), readaheadLength);
   } else {
+    centralOffset = 0;
     for (buf = endp - ZIPEND_SIZE; buf > startp; buf--) {
       if (xtolong(buf) == ENDSIG) {
         centralOffset = xtolong(((ZipEnd*)buf)->offset_central_dir);

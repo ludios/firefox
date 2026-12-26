@@ -80,6 +80,8 @@ run-if = [
 
 ["test_jarinput_stream_zipreader_reference.js"]
 
+["test_no_end_record.js"]
+
 ["test_not_found.js"]
 
 ["test_umlaute.js"]
