@@ -611,10 +611,9 @@ HRESULT MFMediaEngineParent::SetMediaInfo(const MediaInfoIPDL& aInfo,
   });
 
   // Create media source and set it to the media engine.
-  NS_ENSURE_TRUE(SUCCEEDED(MakeAndInitialize<MFMediaSource>(
-                     &mMediaSource, aInfo.audioInfo(), aInfo.videoInfo(),
-                     mManagerThread, aIsEncryptedCustomInit)),
-                 IPC_OK());
+  RETURN_IF_FAILED(MakeAndInitialize<MFMediaSource>(
+      &mMediaSource, aInfo.audioInfo(), aInfo.videoInfo(), mManagerThread,
+      aIsEncryptedCustomInit));
 
   const bool isEncrypted = mMediaSource->IsEncrypted();
   ENGINE_MARKER("MFMediaEngineParent,CreatedMediaSource");
