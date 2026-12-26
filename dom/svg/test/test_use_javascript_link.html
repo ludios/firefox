@@ -1,0 +1,51 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>javascript: links which svg:use cloned from another document</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <script src="/tests/SimpleTest/EventUtils.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<svg width="300" height="60">
+  <defs>
+    <a id="link" href="javascript:void clicked.push('internal')">
+      <rect width="50" height="50"/>
+    </a>
+  </defs>
+  <use id="external" href="use_javascript_link.svg#link"/>
+  <use id="external-page" href="use_javascript_link.svg#page" x="100"/>
+  <use id="internal" href="#link" x="200"/>
+</svg>
+<iframe name="frame"></iframe>
+<script>
+"use strict";
+
+let clicked = [];
+
+add_task(async function() {
+  await SimpleTest.promiseFocus();
+  for (const use of document.querySelectorAll("use")) {
+    while (!use.getBoundingClientRect().width) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+    }
+  }
+
+  const click = id => synthesizeMouseAtCenter(document.getElementById(id), {});
+
+  click("external");
+  click("internal");
+  await SimpleTest.promiseWaitForCondition(() => clicked.includes("internal"),
+                                           "The link of the same document works");
+  SimpleTest.isDeeply(clicked, ["internal"], "The link of the other document didn't run script");
+
+  const iframe = document.querySelector("iframe");
+  const loaded = new Promise(resolve => { iframe.onload = resolve; });
+  click("external-page");
+  await loaded;
+  ok(iframe.contentWindow.location.href.endsWith("use_javascript_link.svg"),
+     "Other links of the other document work");
+});
+</script>
+</body>
+</html>

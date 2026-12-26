@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <a id="link" href="javascript:void clicked.push('external')">
+    <rect width="50" height="50"/>
+  </a>
+  <a id="page" href="use_javascript_link.svg" target="frame">
+    <rect width="50" height="50"/>
+  </a>
+</svg>

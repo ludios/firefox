@@ -8,6 +8,7 @@
 #include "mozilla/FocusModel.h"
 #include "mozilla/dom/DocumentInlines.h"
 #include "mozilla/dom/SVGAElementBinding.h"
+#include "mozilla/dom/SVGUseElement.h"
 #include "nsCOMPtr.h"
 #include "nsContentUtils.h"
 #include "nsGkAtoms.h"
@@ -172,6 +173,13 @@ already_AddRefed<nsIURI> SVGAElement::GetHrefURI() const {
     nsCOMPtr<nsIURI> uri;
     nsContentUtils::NewURIWithDocumentCharset(getter_AddRefs(uri), str,
                                               OwnerDoc(), GetBaseURI());
+    if (uri && uri->SchemeIs("javascript")) {
+      // Don't let another document run script here through <svg:use>.
+      const SVGUseElement* use = GetContainingSVGUseShadowHost();
+      if (use && use->GetSourceDocument() != OwnerDoc()) {
+        return nullptr;
+      }
+    }
     return uri.forget();
   }
   return nullptr;
