@@ -103,4 +103,24 @@ testChange(
      <div style="writing-mode: vertical-rl">some words that wrap</div>
    </div>`,
   aGrid => aGrid.style.gridTemplateRows = "50px");
+
+for (const [from, to] of [["start", "stretch"], ["stretch", "start"]]) {
+  testChange(
+    `Orthogonal item with an aspect-ratio, when justify-items changes from ${from} to ${to}`,
+    `<div style="display: grid; grid-template-columns: minmax(0, 1fr);
+                 grid-template-rows: 100px; width: 100px;
+                 justify-items: ${from}">
+       <div style="writing-mode: vertical-rl; height: 100px; aspect-ratio: 1">
+         <div style="width: 150px; height: 10px"></div>
+       </div>
+     </div>`,
+    aGrid => aGrid.style.justifyItems = to);
+  testChange(
+    `Table with an aspect-ratio, when justify-items changes from ${from} to ${to}`,
+    `<div style="display: grid; grid-template-columns: 80px;
+                 justify-items: ${from}">
+       <div style="display: table; height: 100px; aspect-ratio: 1">a</div>
+     </div>`,
+    aGrid => aGrid.style.justifyItems = to);
+}
 </script>

@@ -360,6 +360,14 @@ class LastReflowInputs final {
         mComputedMaxSize(aRI.ComputedMaxSize()),
         mBorderPadding(aRI.ComputedLogicalBorderPadding(aRI.GetWritingMode())),
         mComputeSizeFlags(aRI.mComputeSizeFlags),
+        mBClampMarginBoxMinSize(aRI.mFrame->GetProperty(
+            nsIFrame::BClampMarginBoxMinSizeProperty())),
+        mUsedAlignSelf(
+            aRI.mStylePosition->UsedAlignSelf(aRI.mFrame->GetParent()->Style())
+                ._0),
+        mUsedJustifySelf(aRI.mStylePosition
+                             ->UsedJustifySelf(aRI.mFrame->GetParent()->Style())
+                             ._0),
         mShouldApplyTextBoxTrimStart(aRI.mFlags.mShouldApplyTextBoxTrimStart),
         mShouldApplyTextBoxTrimAtBlockEnd(
             aRI.mFlags.mShouldApplyTextBoxTrimAtBlockEnd),
@@ -407,12 +415,15 @@ class LastReflowInputs final {
   // too, and even if aRI isn't constrained, as for an orthogonal item), where
   // the layout also depends on the item's position and on frame properties and
   // flags that aren't recorded here. Nor do they for a subgrid, whose layout
-  // also depends on its parent's tracks.
+  // also depends on its parent's tracks, or in a masonry layout, which decides
+  // whether an item stretches.
   static bool DeterminesLayout(const ReflowInput& aRI) {
     const ReflowInput& gridRI = *aRI.mParentReflowInput;
     if (gridRI.IsInFragmentedContext() ||
         gridRI.mFlags.mIsInFragmentainerMeasuringReflow ||
-        aRI.mFrame->PresContext()->IsPaginated()) {
+        aRI.mFrame->PresContext()->IsPaginated() ||
+        aRI.mFrame->GetParent()->HasAnyStateBits(
+            NS_STATE_GRID_IS_ROW_MASONRY | NS_STATE_GRID_IS_COL_MASONRY)) {
       return false;
     }
     const nsGridContainerFrame* grid =
@@ -427,6 +438,10 @@ class LastReflowInputs final {
   LogicalSize mComputedMaxSize;
   LogicalMargin mBorderPadding;
   ComputeSizeFlags mComputeSizeFlags;
+  nscoord mBClampMarginBoxMinSize;
+  // These can come from the grid's style.
+  StyleAlignFlags mUsedAlignSelf;
+  StyleAlignFlags mUsedJustifySelf;
   // The inherited flags that can change without dirtying the item's subtree,
   // other than those that only fragmentation sets.
   bool mShouldApplyTextBoxTrimStart;
