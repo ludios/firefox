@@ -115,21 +115,38 @@ add_task(async function test_worker() {
     }
   };
 
+  const sendForm = (prefix, workerTargetForm) =>
+    receive({ type: "connected", forwardingPrefix: prefix, workerTargetForm });
+
+  const refusedPrefix = conn.allocID("workerDescriptor");
+  const onRefused = connectToWorker(conn, dbg, refusedPrefix, {});
+  sendForm(refusedPrefix, { consoleActor: "root" });
+  await Assert.rejects(
+    onRefused,
+    /Unexpected actor ID on target/,
+    "A form with the actor of another thread is refused"
+  );
+  equal(listeners.size, 0, "The connector no longer listens to the worker");
+
   const prefix = conn.allocID("workerDescriptor");
   const onConnected = connectToWorker(conn, dbg, prefix, {});
-  receive({
-    type: "connected",
-    forwardingPrefix: prefix,
-    workerTargetForm: { consoleActor: "root" },
-  });
-  const form = { consoleActor: `${prefix}/consoleActor1` };
-  receive({
-    type: "connected",
-    forwardingPrefix: prefix,
-    workerTargetForm: form,
+  sendForm(prefix, {
+    consoleActor: `${prefix}/consoleActor1`,
+    targetType: "frame",
+    url: "https://example.org/",
+    relatedDocumentInnerWindowId: 1,
   });
   const { workerTargetForm } = await onConnected;
-  Assert.deepEqual(workerTargetForm, form, "Only the last form is accepted");
+  Assert.deepEqual(
+    JSON.parse(JSON.stringify(workerTargetForm)),
+    {
+      consoleActor: `${prefix}/consoleActor1`,
+      targetType: "service_worker",
+      type: dbg.type,
+      url: dbg.url,
+    },
+    "The worker only defines its actors"
+  );
 
   checkForwardedPackets(sentPackets, prefix, message =>
     receive({ type: "message", id: prefix, message })

@@ -8,6 +8,7 @@ var DevToolsUtils = require("resource://devtools/shared/DevToolsUtils.js");
 var {
   assertFormActorIDs,
 } = require("resource://devtools/server/connectors/content-checks.js");
+var Targets = require("resource://devtools/server/actors/targets/index.js");
 
 loader.lazyRequireGetter(
   this,
@@ -15,6 +16,12 @@ loader.lazyRequireGetter(
   "resource://devtools/shared/transport/worker-transport.js",
   true
 );
+
+const TARGET_TYPES = {
+  [Ci.nsIWorkerDebugger.TYPE_DEDICATED]: Targets.TYPES.WORKER,
+  [Ci.nsIWorkerDebugger.TYPE_SHARED]: Targets.TYPES.SHARED_WORKER,
+  [Ci.nsIWorkerDebugger.TYPE_SERVICE]: Targets.TYPES.SERVICE_WORKER,
+};
 
 /**
  * Start a DevTools server in a worker and add it as a child server for a given active connection.
@@ -115,6 +122,18 @@ function connectToWorker(connection, dbg, forwardingPrefix, options) {
       ? new URL(dbg.url, dbg.window.location.href).href
       : dbg.url;
 
+    const identity = {
+      id: dbg.id,
+      name: dbg.name,
+      type: dbg.type,
+      // Shared and service workers have no single owning document.
+      relatedDocumentInnerWindowId:
+        dbg.type === Ci.nsIWorkerDebugger.TYPE_DEDICATED
+          ? dbg.windowIDs[0]
+          : undefined,
+      url: absoluteURL,
+    };
+
     // Step 2: Send a connect request to the worker debugger.
     dbg.postMessage(
       JSON.stringify({
@@ -122,15 +141,7 @@ function connectToWorker(connection, dbg, forwardingPrefix, options) {
         forwardingPrefix,
         options,
         workerDebuggerData: {
-          id: dbg.id,
-          name: dbg.name,
-          type: dbg.type,
-          // Shared and service workers have no single owning document.
-          relatedDocumentInnerWindowId:
-            dbg.type === Ci.nsIWorkerDebugger.TYPE_DEDICATED
-              ? dbg.windowIDs[0]
-              : undefined,
-          url: absoluteURL,
+          ...identity,
           // We don't have access to Services.prefs in Worker thread, so pass its value
           // from here.
           workerConsoleApiMessagesDispatchedToMainThread:
@@ -159,11 +170,16 @@ function connectToWorker(connection, dbg, forwardingPrefix, options) {
         ) {
           return;
         }
-        assertFormActorIDs(message.workerTargetForm, forwardingPrefix + "/");
-
         // The initial connection message has been received, don't
         // need to listen any longer
         dbg.removeListener(listener);
+
+        try {
+          assertFormActorIDs(message.workerTargetForm, forwardingPrefix + "/");
+        } catch (e) {
+          reject(e);
+          return;
+        }
 
         // Step 7: Create a transport for the connection to the worker.
         const transport = new MainThreadWorkerDebuggerTransport(
@@ -214,7 +230,13 @@ function connectToWorker(connection, dbg, forwardingPrefix, options) {
         connection.setForwarding(forwardingPrefix, transport);
 
         resolve({
-          workerTargetForm: message.workerTargetForm,
+          // The worker may run in a less privileged process, so only rely on it
+          // for its actors.
+          workerTargetForm: {
+            ...message.workerTargetForm,
+            ...identity,
+            targetType: TARGET_TYPES[dbg.type],
+          },
           transport,
         });
       },
