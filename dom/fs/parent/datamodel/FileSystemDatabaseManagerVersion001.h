@@ -195,6 +195,10 @@ Result<bool, QMResult> IsSame(const FileSystemConnection& aConnection,
                               const FileSystemChildMetadata& aNewHandle,
                               bool aIsFile);
 
+Result<bool, QMResult> IsAnyDescendantLocked(
+    const FileSystemConnection& aConnection,
+    const FileSystemDataManager& aDataManager, const EntryId& aEntryId);
+
 // Fails if the entry contains the destination or the other way round.
 nsresult EnsureDestinationIsUnrelated(
     const FileSystemConnection& aConnection, const EntryId& aEntryId,

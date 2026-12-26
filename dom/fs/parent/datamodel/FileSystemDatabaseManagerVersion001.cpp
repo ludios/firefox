@@ -453,6 +453,8 @@ void LogWithFilename(const FileSystemFileManager& aFileManager,
   LOG((aFormat, NS_ConvertUTF16toUTF8(localPath).get()));
 }
 
+}  // namespace
+
 Result<bool, QMResult> IsAnyDescendantLocked(
     const FileSystemConnection& aConnection,
     const FileSystemDataManager& aDataManager, const EntryId& aEntryId) {
@@ -474,7 +476,6 @@ Result<bool, QMResult> IsAnyDescendantLocked(
   QM_TRY_UNWRAP(bool moreResults, stmt.ExecuteStep());
 
   while (moreResults) {
-    // Works only for version 001
     QM_TRY_INSPECT(const EntryId& entryId,
                    stmt.GetEntryIdByColumn(/* Column */ 0u));
 
@@ -488,8 +489,6 @@ Result<bool, QMResult> IsAnyDescendantLocked(
 
   return false;
 }
-
-}  // namespace
 
 FileSystemDatabaseManagerVersion001::FileSystemDatabaseManagerVersion001(
     FileSystemDataManager* aDataManager, FileSystemConnection&& aConnection,

@@ -193,21 +193,32 @@ exported_symbols.moveDirectoryTest = async function () {
   const file = await subdir.getFileHandle("file", allowCreate);
   const other = await parent.getDirectoryHandle("other", allowCreate);
 
-  const handle = await file.createSyncAccessHandle();
-  for (const args of [["renamed"], [other], [other, "renamed"]]) {
-    try {
-      await dir.move(...args);
-      Assert.ok(false, "Moved a directory with an open sync access handle");
-    } catch (e) {
-      Assert.equal(e.name, "NoModificationAllowedError", "Threw right error");
+  async function checkMovesFail() {
+    for (const args of [["renamed"], [other], [other, "renamed"]]) {
+      try {
+        await dir.move(...args);
+        Assert.ok(false, "Moved a directory with an open file");
+      } catch (e) {
+        Assert.equal(e.name, "NoModificationAllowedError", "Threw right error");
+      }
     }
   }
+
+  const handle = await file.createSyncAccessHandle();
+  await checkMovesFail();
   handle.close();
 
   const writable = await file.createWritable();
+  await writable.write("data");
+  await checkMovesFail();
+  await writable.close();
+
   await dir.move(other, "renamed");
-  await writable.abort();
-  await other.getDirectoryHandle("renamed");
+  const movedSubdir = await dir.getDirectoryHandle("subdir");
+  const movedFile = await movedSubdir.getFileHandle("file");
+  const movedHandle = await movedFile.createSyncAccessHandle();
+  Assert.equal(movedHandle.getSize(), 4, "The written data was kept");
+  movedHandle.close();
 
   await root.removeEntry("moveParent", { recursive: true });
 };

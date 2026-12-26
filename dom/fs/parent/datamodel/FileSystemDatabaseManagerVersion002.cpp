@@ -598,15 +598,13 @@ nsresult FileSystemDatabaseManagerVersion002::GetFile(
 }
 
 Result<Ok, QMResult>
-FileSystemDatabaseManagerVersion002::EnsureNoExclusiveLocksUnderDirectory(
+FileSystemDatabaseManagerVersion002::EnsureNoLocksUnderDirectory(
     const EntryId& aEntryId) const {
-  QM_TRY_INSPECT(const auto& descendants,
-                 FindFileEntriesUnderDirectory(aEntryId));
-  for (const auto& entryFile : descendants) {
-    if (mDataManager->IsLockedExclusively(entryFile.first)) {
-      LOG(("Trying to move a directory with an in-use file"));
-      return Err(QMResult(NS_ERROR_DOM_NO_MODIFICATION_ALLOWED_ERR));
-    }
+  QM_TRY_UNWRAP(const bool isLocked,
+                IsAnyDescendantLocked(mConnection, *mDataManager, aEntryId));
+  if (isLocked) {
+    LOG(("Trying to move a directory with an in-use file"));
+    return Err(QMResult(NS_ERROR_DOM_NO_MODIFICATION_ALLOWED_ERR));
   }
 
   return Ok{};
@@ -674,7 +672,7 @@ Result<EntryId, QMResult> FileSystemDatabaseManagerVersion002::RenameEntry(
     QM_TRY(
         QM_TO_RESULT(RehashFile(mConnection, entryId, newDesignation, type)));
   } else {
-    QM_TRY(EnsureNoExclusiveLocksUnderDirectory(entryId));
+    QM_TRY(EnsureNoLocksUnderDirectory(entryId));
 
     QM_TRY(DeprecateSharedLocksForDirectory(newDesignation));
 
@@ -729,7 +727,7 @@ Result<EntryId, QMResult> FileSystemDatabaseManagerVersion002::MoveEntry(
     QM_TRY(
         QM_TO_RESULT(RehashFile(mConnection, entryId, aNewDesignation, type)));
   } else {
-    QM_TRY(EnsureNoExclusiveLocksUnderDirectory(entryId));
+    QM_TRY(EnsureNoLocksUnderDirectory(entryId));
 
     QM_TRY(DeprecateSharedLocksForDirectory(aNewDesignation));
 
