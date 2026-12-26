@@ -339,6 +339,102 @@ class nsGridContainerFrame::CachedBAxisMeasurement final {
   MeasuringReflowResult mResult;
 };
 
+// What a grid item's ReflowInput resolved to in the item's most recent reflow
+// by its grid container, if that ReflowInput and the item's subtree determine
+// its layout (see DeterminesLayout()). That ReflowInput carries all that the
+// grid gives the item: its grid area as available size and containing block,
+// the size flags (which tell a measuring reflow from a final one) and
+// clamping, baseline alignment as padding, and the flags it inherits from the
+// grid's ReflowInput.
+//
+// We store the cached value in the grid item's frame property table.
+class LastReflowInputs final {
+ public:
+  NS_DECLARE_FRAME_PROPERTY_DELETABLE(Prop, LastReflowInputs)
+
+  explicit LastReflowInputs(const ReflowInput& aRI)
+      : mAvailableSize(aRI.AvailableSize()),
+        mContainingBlockSize(aRI.mContainingBlockSize),
+        mComputedSize(aRI.ComputedSize()),
+        mComputedMinSize(aRI.ComputedMinSize()),
+        mComputedMaxSize(aRI.ComputedMaxSize()),
+        mBorderPadding(aRI.ComputedLogicalBorderPadding(aRI.GetWritingMode())),
+        mComputeSizeFlags(aRI.mComputeSizeFlags),
+        mShouldApplyTextBoxTrimStart(aRI.mFlags.mShouldApplyTextBoxTrimStart),
+        mShouldApplyTextBoxTrimAtBlockEnd(
+            aRI.mFlags.mShouldApplyTextBoxTrimAtBlockEnd),
+        mShouldApplyTextBoxTrimAtFragmentEnd(
+            aRI.mFlags.mShouldApplyTextBoxTrimAtFragmentEnd),
+        mDimensionsReadyForLineClamp(aRI.mFlags.mDimensionsReadyForLineClamp) {
+  }
+
+  bool operator==(const LastReflowInputs&) const = default;
+
+  // Records aRI as the inputs of aRI.mFrame's most recent reflow, which the
+  // caller has just done with aRI.
+  static void Update(const ReflowInput& aRI) {
+    if (DeterminesLayout(aRI)) {
+      aRI.mFrame->SetOrUpdateDeletableProperty(Prop(), aRI);
+    } else {
+      aRI.mFrame->RemoveProperty(Prop());
+    }
+  }
+
+  // Marks aRI as a block-axis resize, unless aRI.mFrame's most recent reflow
+  // had aRI's inputs: ReflowInput::InitResizeFlags() can't compare aRI to other
+  // inputs, such as a measuring reflow's. Returns whether it had them.
+  static bool SetResizeFlags(ReflowInput& aRI) {
+    const auto* last = aRI.mFrame->GetProperty(Prop());
+    if (last && DeterminesLayout(aRI) && *last == LastReflowInputs(aRI)) {
+      return true;
+    }
+    aRI.SetBResize(true);
+    aRI.SetBResizeForPercentages(true);
+    return false;
+  }
+
+  // Does SetResizeFlags(), and returns whether reflowing aRI.mFrame with aRI
+  // would leave it as it is, in which case the caller may skip that reflow.
+  static bool PrepareReflow(ReflowInput& aRI) {
+    const nsIFrame* item = aRI.mFrame;
+    return SetResizeFlags(aRI) && !item->IsSubtreeDirty() &&
+           !item->GetPrevInFlow() && !item->GetNextInFlow();
+  }
+
+ private:
+  // Returns whether aRI and the item's subtree determine its layout. They
+  // don't when the grid is fragmented (in a fragmentainer's measuring reflow
+  // too, and even if aRI isn't constrained, as for an orthogonal item), where
+  // the layout also depends on the item's position and on frame properties and
+  // flags that aren't recorded here. Nor do they for a subgrid, whose layout
+  // also depends on its parent's tracks.
+  static bool DeterminesLayout(const ReflowInput& aRI) {
+    const ReflowInput& gridRI = *aRI.mParentReflowInput;
+    if (gridRI.IsInFragmentedContext() ||
+        gridRI.mFlags.mIsInFragmentainerMeasuringReflow ||
+        aRI.mFrame->PresContext()->IsPaginated()) {
+      return false;
+    }
+    const nsGridContainerFrame* grid =
+        nsGridContainerFrame::GetGridContainerFrame(aRI.mFrame);
+    return !grid || !grid->IsSubgrid();
+  }
+
+  LogicalSize mAvailableSize;
+  LogicalSize mContainingBlockSize;
+  LogicalSize mComputedSize;
+  LogicalSize mComputedMinSize;
+  LogicalSize mComputedMaxSize;
+  LogicalMargin mBorderPadding;
+  ComputeSizeFlags mComputeSizeFlags;
+  // The inherited flags that can change without dirtying the item's subtree,
+  // other than those that only fragmentation sets.
+  bool mShouldApplyTextBoxTrimStart;
+  bool mShouldApplyTextBoxTrimAtBlockEnd;
+  bool mShouldApplyTextBoxTrimAtFragmentEnd;
+  bool mDimensionsReadyForLineClamp;
+};
+
 // The input sizes for calculating the number of repeat(auto-fill/fit) tracks.
 // https://drafts.csswg.org/css-grid-2/#auto-repeat
 struct RepeatTrackSizingInput {
@@ -5778,12 +5874,10 @@ static MeasuringReflowResult MeasuringReflow(
   ReflowInput childRI(pc, *rs, aChild, aAvailableSize, Some(aCBSize), {}, {},
                       csFlags);
 
-  // FIXME (perf): It would be faster to do this only if the previous reflow of
-  // the child was not a measuring reflow, and only if the child does some of
-  // the things that are affected by ComputeSizeFlag::IsGridMeasuringReflow.
-  childRI.SetBResize(true);
-  // Not 100% sure this is needed, but be conservative for now:
-  childRI.SetBResizeForPercentages(true);
+  // Unlike final reflows, measuring reflows aren't skipped with
+  // LastReflowInputs: GridItemCachedBAxisMeasurement above already skips them
+  // in all those cases, unless it was cleared.
+  LastReflowInputs::SetResizeFlags(childRI);
 
   ReflowOutput childSize(childRI);
   nsReflowStatus childStatus;
@@ -5795,6 +5889,7 @@ static MeasuringReflowResult MeasuringReflow(
                       nsSize(), flags, childStatus);
   nsContainerFrame::FinishReflowChild(aChild, pc, childSize, &childRI, wm,
                                       LogicalPoint(wm), nsSize(), flags);
+  LastReflowInputs::Update(childRI);
 #ifdef DEBUG
   parent->RemoveProperty(nsContainerFrame::DebugReflowingWithInfiniteISize());
 #endif
@@ -8250,12 +8345,6 @@ void nsGridContainerFrame::ReflowInFlowChild(
   childRI.mFlags.mIsTopOfPage =
       aFragmentainer ? aFragmentainer->mIsTopOfPage : false;
 
-  // FIXME (perf): It would be faster to do this only if the previous reflow of
-  // the child was a measuring reflow, and only if the child does some of the
-  // things that are affected by ComputeSizeFlag::IsGridMeasuringReflow.
-  childRI.SetBResize(true);
-  childRI.SetBResizeForPercentages(true);
-
   // If the child is stretching in its block axis, and we might be fragmenting
   // it in that axis, then setup a frame property to tell
   // nsBlockFrame::ComputeFinalSize the size.
@@ -8272,14 +8361,22 @@ void nsGridContainerFrame::ReflowInFlowChild(
     }
   }
 
+  const bool keepLastReflow =
+      isGridItem && LastReflowInputs::PrepareReflow(childRI);
+
   // We need the width of the child before we can correctly convert
   // the writing-mode of its origin, so we reflow at (0, 0) using a dummy
   // aContainerSize, and then pass the correct position to FinishReflowChild.
   ReflowOutput childSize(childRI);
   const nsSize dummyContainerSize;
 
-  ReflowChild(aChild, pc, childSize, childRI, childWM, LogicalPoint(childWM),
-              dummyContainerSize, ReflowChildFlags::Default, aStatus);
+  if (keepLastReflow) {
+    GRID_LOG("[perf] Kept the last reflow of child=%p", aChild);
+    childSize.SetSize(childWM, aChild->GetLogicalSize(childWM));
+  } else {
+    ReflowChild(aChild, pc, childSize, childRI, childWM, LogicalPoint(childWM),
+                dummyContainerSize, ReflowChildFlags::Default, aStatus);
+  }
 
   // childPos here initially represents the position that the child would have
   // (expressed as an istart,bstart corner *in its own writing-mode*) if it
@@ -8289,7 +8386,7 @@ void nsGridContainerFrame::ReflowInFlowChild(
 
   // Apply align-self and justify-self to compute the item's position.
   if (MOZ_LIKELY(isGridItem)) {
-    LogicalSize size = childSize.Size(childWM);  // from the ReflowChild()
+    LogicalSize size = childSize.Size(childWM);
     auto applyItemSelfAlignment = [&](LogicalAxis aAxis, nscoord aCBSize) {
       auto align =
           childRI.mStylePosition->UsedSelfAlignment(aAxis, containerSC);
@@ -8332,8 +8429,16 @@ void nsGridContainerFrame::ReflowInFlowChild(
     applyItemSelfAlignment(LogicalAxis::Inline, cb.ISize(wm));
   }  // else, AbsoluteContainingBlock.cpp will handle align/justify-self.
 
-  FinishReflowChild(aChild, pc, childSize, &childRI, childWM, childPos,
-                    aContainerSize, ReflowChildFlags::ApplyRelativePositioning);
+  if (keepLastReflow) {
+    aChild->SetNormalPosition(childWM, childPos, aContainerSize);
+  } else {
+    FinishReflowChild(aChild, pc, childSize, &childRI, childWM, childPos,
+                      aContainerSize,
+                      ReflowChildFlags::ApplyRelativePositioning);
+    if (isGridItem) {
+      LastReflowInputs::Update(childRI);
+    }
+  }
   ConsiderChildOverflow(aDesiredSize.mOverflowAreas, aChild);
 }
 

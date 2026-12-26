@@ -8828,8 +8828,11 @@ void nsIFrame::SetPosition(const nsPoint& aPt) {
 }
 
 void nsIFrame::MovePositionBy(const nsPoint& aTranslation) {
-  nsPoint position = GetNormalPosition() + aTranslation;
+  SetNormalPosition(GetNormalPosition() + aTranslation);
+}
 
+void nsIFrame::SetNormalPosition(const nsPoint& aNormalPosition) {
+  nsPoint position = aNormalPosition;
   const nsMargin* computedOffsets = nullptr;
   if (IsRelativelyOrStickyPositioned()) {
     computedOffsets = GetProperty(nsIFrame::ComputedOffsetProperty());

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Changing one grid item doesn't reflow the other items</title>
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2103803">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container { font: 10px/1 monospace; width: 300px; }
+</style>
+<div id="container"></div>
+<script>
+const utils = SpecialPowers.getDOMWindowUtils(window);
+const container = document.getElementById("container");
+
+function reflowCount() {
+  container.offsetHeight;
+  return utils.framesReflowed;
+}
+
+// Returns how many frames are reflowed when the text of the first of
+// aItemCount grid items changes without changing its size.
+function countChangeReflows({ gridStyle, itemStyle }, aItemCount) {
+  const item = `<div style="${itemStyle}">item</div>`;
+  container.innerHTML =
+    `<div style="display: grid; ${gridStyle}">${item.repeat(aItemCount)}</div>`;
+  const text = container.firstChild.firstChild.firstChild;
+  const before = reflowCount();
+  text.data = "meti";
+  return reflowCount() - before;
+}
+
+for (const [name, testCase] of Object.entries({
+  "fixed tracks": {
+    gridStyle: "grid-template-columns: repeat(3, 50px); grid-auto-rows: 20px",
+    itemStyle: "",
+  },
+  "auto tracks": {
+    gridStyle: "grid-template-columns: repeat(3, auto)",
+    itemStyle: "",
+  },
+  "flexible tracks and percentage padding": {
+    gridStyle: "grid-template-columns: repeat(3, 1fr)",
+    itemStyle: "padding: 10%",
+  },
+  "self-baseline alignment": {
+    gridStyle: "grid-template-columns: repeat(3, auto); align-items: baseline",
+    itemStyle: "",
+  },
+  "content-baseline alignment": {
+    gridStyle: "grid-template-columns: repeat(3, auto)",
+    itemStyle: "align-content: baseline",
+  },
+  "scrollable items": {
+    gridStyle: "grid-template-columns: repeat(3, auto)",
+    itemStyle: "overflow: auto",
+  },
+})) {
+  test(t => {
+    t.add_cleanup(() => { container.textContent = ""; });
+    const few = countChangeReflows(testCase, 2);
+    const many = countChangeReflows(testCase, 6);
+    assert_greater_than(few, 0, "the change reflows something");
+    assert_equals(many, few, "reflows don't grow with the number of items");
+  }, `Changing one grid item doesn't reflow the others, with ${name}`);
+}
+
+// Returns how many frames are reflowed when the text of a grid item with
+// aChildCount percentage block-size children changes without changing its size.
+function countChangeReflowsWithPercentageChildren(aChildCount) {
+  const child = `<div style="height: 10%">child</div>`;
+  container.innerHTML =
+    `<div style="display: grid; grid-template: 100px / 50px">` +
+    `<div>item${child.repeat(aChildCount)}</div></div>`;
+  const text = container.firstChild.firstChild.firstChild;
+  const before = reflowCount();
+  text.data = "meti";
+  return reflowCount() - before;
+}
+
+test(t => {
+  t.add_cleanup(() => { container.textContent = ""; });
+  const few = countChangeReflowsWithPercentageChildren(1);
+  const many = countChangeReflowsWithPercentageChildren(5);
+  assert_greater_than(few, 0, "the change reflows something");
+  assert_equals(many, few, "reflows don't grow with the number of children");
+}, "Changing a grid item without changing its size doesn't reflow its " +
+   "percentage block-size children");
+</script>

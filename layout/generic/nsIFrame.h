@@ -1308,6 +1308,20 @@ class nsIFrame : public nsQueryFrame {
   }
 
   /**
+   * Move the frame so that its position without relative positioning is
+   * aNormalPosition, and apply the relative positioning that a ReflowInput
+   * last computed for it. Use this to place a frame that keeps the size and
+   * layout of its last reflow instead of being reflowed again.
+   */
+  void SetNormalPosition(const nsPoint& aNormalPosition);
+  void SetNormalPosition(mozilla::WritingMode aWritingMode,
+                         const mozilla::LogicalPoint& aNormalPosition,
+                         const nsSize& aContainerSize) {
+    SetNormalPosition(aNormalPosition.GetPhysicalPoint(
+        aWritingMode, aContainerSize - mRect.Size()));
+  }
+
+  /**
    * Return frame's rect without relative positioning
    */
   nsRect GetNormalRect() const;

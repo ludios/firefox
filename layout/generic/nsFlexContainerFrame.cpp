@@ -6351,29 +6351,14 @@ void nsFlexContainerFrame::PopulateReflowOutput(
 void nsFlexContainerFrame::MoveFlexItemToFinalPosition(
     const FlexItem& aItem, const LogicalPoint& aFramePos,
     const nsSize& aContainerSize) {
-  const WritingMode outerWM = aItem.ContainingBlockWM();
-  const nsStyleDisplay* display = aItem.Frame()->StyleDisplay();
-  LogicalPoint pos(aFramePos);
-  if (display->IsRelativelyOrStickyPositionedStyle()) {
-    // If the item is relatively positioned, look up its offsets (cached from
-    // previous reflow). A sticky positioned item can pass a dummy
-    // logicalOffsets into ApplyRelativePositioning().
-    LogicalMargin logicalOffsets(outerWM);
-    if (display->IsRelativelyPositionedStyle()) {
-      nsMargin* cachedOffsets =
-          aItem.Frame()->GetProperty(nsIFrame::ComputedOffsetProperty());
-      MOZ_ASSERT(
-          cachedOffsets,
-          "relpos previously-reflowed frame should've cached its offsets");
-      logicalOffsets = LogicalMargin(outerWM, *cachedOffsets);
-    }
-    ReflowInput::ApplyRelativePositioning(aItem.Frame(), outerWM,
-                                          logicalOffsets, &pos, aContainerSize);
-  }
-
+  MOZ_ASSERT(
+      !aItem.Frame()->StyleDisplay()->IsRelativelyPositionedStyle() ||
+          aItem.Frame()->HasProperty(nsIFrame::ComputedOffsetProperty()),
+      "relpos previously-reflowed frame should've cached its offsets");
   FLEX_ITEM_LOG(aItem.Frame(), "Moving item to its desired position %s",
-                ToString(pos).c_str());
-  aItem.Frame()->SetPosition(outerWM, pos, aContainerSize);
+                ToString(aFramePos).c_str());
+  aItem.Frame()->SetNormalPosition(aItem.ContainingBlockWM(), aFramePos,
+                                   aContainerSize);
 }
 
 nsReflowStatus nsFlexContainerFrame::ReflowFlexItem(

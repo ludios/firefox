@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Test: Grid items whose layout inputs change through a sibling or their grid container</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#layout-algorithm">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2103803">
+<meta name="assert" content="A grid item that doesn't change itself is laid out again when a change to a sibling or to the grid container changes its padding, position or tracks.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container { font: 10px/1 monospace; width: 400px; }
+</style>
+<div id="container"></div>
+<script>
+const container = document.getElementById("container");
+
+function layoutOf(aGrid, aFilter = () => true) {
+  const origin = aGrid.getBoundingClientRect();
+  const elements = [aGrid, ...aGrid.querySelectorAll("*")];
+  return elements.filter(aElement => aFilter(aElement, aGrid)).map(aElement => {
+    const rect = aElement.getBoundingClientRect();
+    return [rect.left - origin.left, rect.top - origin.top, rect.width,
+            rect.height].join();
+  });
+}
+
+// Whether aElement is a descendant of aGrid outside of the element that a test
+// changes.
+function isUnchangedItemContent(aElement, aGrid) {
+  return aElement != aGrid && !aElement.closest(".changed");
+}
+
+function addGrid(aMarkup) {
+  const wrapper = document.createElement("div");
+  wrapper.innerHTML = aMarkup;
+  container.append(wrapper);
+  return wrapper.firstElementChild;
+}
+
+// Lays out a grid made from aMarkup, then applies aChange to it, and checks
+// that it ends up as a grid to which aChange was applied before layout.
+function testChange(aName, aMarkup, aChange) {
+  test(t => {
+    t.add_cleanup(() => { container.textContent = ""; });
+    const dynamic = addGrid(aMarkup);
+    const before = layoutOf(dynamic, isUnchangedItemContent);
+    aChange(dynamic);
+    const expected = addGrid(aMarkup);
+    aChange(expected);
+    assert_not_equals(layoutOf(expected, isUnchangedItemContent).join(" "),
+                      before.join(" "),
+                      "the change affects the layout of an unchanged item");
+    assert_array_equals(layoutOf(dynamic), layoutOf(expected));
+  }, aName);
+}
+
+testChange(
+  "Content-baseline item, when a sibling's baseline moves",
+  `<div style="display: grid; grid-template-columns: 100px 100px">
+     <div class="changed" style="align-content: baseline">a</div>
+     <div style="align-content: baseline"><span>b</span></div>
+   </div>`,
+  aGrid => aGrid.querySelector(".changed").style.fontSize = "30px");
+
+testChange(
+  "Self-baseline item, when a sibling's baseline moves",
+  `<div style="display: grid; grid-template-columns: 100px 100px;
+               align-items: baseline">
+     <div class="changed">a</div>
+     <div><span>b</span></div>
+   </div>`,
+  aGrid => aGrid.querySelector(".changed").style.fontSize = "30px");
+
+testChange(
+  "Relatively positioned item, when a sibling grows its row",
+  `<div style="display: grid; grid-template-columns: 100px">
+     <div class="changed">a</div>
+     <div style="position: relative; top: 10%; left: 10%; height: 50px">b</div>
+   </div>`,
+  aGrid => aGrid.querySelector(".changed").style.fontSize = "30px");
+
+testChange(
+  "Subgrid, when its parent's tracks change but its grid area doesn't",
+  `<div style="display: grid; grid-template-columns: 100px 100px">
+     <div style="display: grid; grid-template-columns: subgrid;
+                 grid-column: span 2">
+       <div>a</div>
+       <div>b</div>
+     </div>
+   </div>`,
+  aGrid => aGrid.style.gridTemplateColumns = "50px 150px");
+
+testChange(
+  "Item with percentage padding, when its grid container's width changes",
+  `<div style="display: grid; grid-template-columns: 1fr 1fr; width: 200px">
+     <div style="padding: 10%"><div>a</div></div>
+     <div>b</div>
+   </div>`,
+  aGrid => aGrid.style.width = "300px");
+
+testChange(
+  "Orthogonal item, when its row's size changes",
+  `<div style="display: grid; grid-template-rows: 100px">
+     <div style="writing-mode: vertical-rl">some words that wrap</div>
+   </div>`,
+  aGrid => aGrid.style.gridTemplateRows = "50px");
+</script>
