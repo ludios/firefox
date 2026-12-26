@@ -2562,7 +2562,16 @@ bool GMPServiceParent::IsNodeIdAllowed(dom::LoadedOriginSet& aLoadedOrigins,
   }
   nsCOMPtr<nsIPrincipal> principal =
       BasePrincipal::CreateContentPrincipal(origin);
-  return principal && aLoadedOrigins.ValidatePrincipal(principal);
+  // This is a null principal for a data: URL, for example.
+  if (!principal || !principal->GetIsContentPrincipal() ||
+      !aLoadedOrigins.ValidatePrincipal(principal)) {
+    return false;
+  }
+  const dom::RemoteType remoteType = aLoadedOrigins.GetRemoteType();
+  const OriginAttributes& attrs = principal->OriginAttributesRef();
+  return !remoteType.IsWeb() ||
+         (attrs.mUserContextId == remoteType.UserContextId() &&
+          attrs.mPrivateBrowsingId == remoteType.PrivateBrowsingId());
 }
 
 mozilla::ipc::IPCResult GMPServiceParent::RecvLaunchGMP(
@@ -2669,6 +2678,8 @@ mozilla::ipc::IPCResult GMPServiceParent::RecvGetGMPNodeId(
   if (!IsNodeIdAllowed(*mLoadedOrigins,
                        NodeIdParts{nsString(aOrigin), nsString(aTopLevelOrigin),
                                    nsString(aGMPName)})) {
+    GMP_LOG_WARNING("{}::{}: node ID not allowed for this process", __CLASS__,
+                    __FUNCTION__);
     aResolve(id);
     return IPC_OK();
   }

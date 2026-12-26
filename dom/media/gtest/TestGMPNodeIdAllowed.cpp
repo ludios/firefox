@@ -58,7 +58,37 @@ TEST(GMPNodeIdAllowed, IsolatedProcess)
   EXPECT_FALSE(
       IsOriginAllowed(set, u"file:///etc/hosts"_ns, u"file:///etc/hosts"_ns));
   EXPECT_FALSE(
+      IsOriginAllowed(set, u"data:text/html,"_ns, u"data:text/html,"_ns));
+  EXPECT_FALSE(
       IsOriginAllowed(set, u"[System Principal]"_ns, u"[System Principal]"_ns));
+}
+
+TEST(GMPNodeIdAllowed, OriginAttributes)
+{
+  const struct {
+    nsCString mRemoteType;
+    nsString mOrigin;
+  } processes[] = {
+      {"webIsolated=https://example.com"_ns, u"https://example.com"_ns},
+      {"webIsolated=https://example.com^userContextId=2"_ns,
+       u"https://example.com^userContextId=2"_ns},
+      {"webIsolated=https://example.com^privateBrowsingId=1"_ns,
+       u"https://example.com^privateBrowsingId=1"_ns},
+      // Without site isolation.
+      {"web"_ns, u"https://example.com"_ns},
+      {"web=^privateBrowsingId=1"_ns,
+       u"https://example.com^privateBrowsingId=1"_ns},
+  };
+  for (const auto& process : processes) {
+    RefPtr<LoadedOriginSet> set = ProcessThatLoaded(
+        process.mRemoteType, NS_ConvertUTF16toUTF8(process.mOrigin));
+    for (const auto& other : processes) {
+      EXPECT_EQ(IsOriginAllowed(set, other.mOrigin, other.mOrigin),
+                other.mOrigin == process.mOrigin)
+          << NS_ConvertUTF16toUTF8(other.mOrigin).get() << " in "
+          << process.mRemoteType.get();
+    }
+  }
 }
 
 TEST(GMPNodeIdAllowed, FileProcess)
@@ -67,6 +97,10 @@ TEST(GMPNodeIdAllowed, FileProcess)
       ProcessThatLoaded("file"_ns, "file:///tmp/video.html"_ns);
   EXPECT_TRUE(IsOriginAllowed(set, u"file:///tmp/video.html"_ns,
                               u"file:///tmp/video.html"_ns));
+  // Files of all containers and browsing modes share the process.
+  EXPECT_TRUE(
+      IsOriginAllowed(set, u"file:///tmp/video.html^privateBrowsingId=1"_ns,
+                      u"file:///tmp/video.html^privateBrowsingId=1"_ns));
 }
 
 TEST(GMPNodeIdAllowed, FinishedNodeId)

@@ -322,7 +322,8 @@ class GMPServiceParent final : public PGMPServiceParent {
                      dom::LoadedOriginSet* aLoadedOrigins);
 
   // Whether a content process that has loaded aLoadedOrigins may use a node ID.
-  // The top-level origin isn't checked: with site isolation, the process of a
+  // The origin has to be of the container and browsing mode of the process. The
+  // top-level origin isn't checked: with site isolation, the process of a
   // cross-site iframe has never loaded it.
   static bool IsNodeIdAllowed(dom::LoadedOriginSet& aLoadedOrigins,
                               const NodeIdVariant& aNodeIdVariant);
