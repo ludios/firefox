@@ -766,11 +766,6 @@ export class RemoteSettingsClient extends EventEmitter {
       lazy.console.debug(
         `${this.identifier} verify signature of local data on read`
       );
-      const allData = lazy.ObjectUtils.isEmpty(filters)
-        ? data
-        : await this.db.list();
-      const localRecords = allData.map(r => this._cleanLocalFields(r));
-      const timestamp = await this.db.getLastModified();
       let metadata = await this.db.getMetadata();
       if (syncIfEmpty && lazy.ObjectUtils.isEmpty(metadata)) {
         // No sync occured yet, may have records from dump but no metadata.
@@ -778,7 +773,13 @@ export class RemoteSettingsClient extends EventEmitter {
         // in "sync" callbacks. See Bug 1761953
         await this.sync({ loadDump: false, sendEvents: false });
         metadata = await this.db.getMetadata();
+        data = await this.db.list({ filters, order });
       }
+      const allData = lazy.ObjectUtils.isEmpty(filters)
+        ? data
+        : await this.db.list();
+      const localRecords = allData.map(r => this._cleanLocalFields(r));
+      const timestamp = await this.db.getLastModified();
       // Will throw MissingSignatureError if no metadata and `syncIfEmpty` is false.
       await this.validateCollectionSignature(localRecords, timestamp, metadata);
     }

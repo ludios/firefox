@@ -644,6 +644,30 @@ add_task(async function test_get_can_verify_signature_pulled() {
 });
 add_task(clear_state);
 
+add_task(async function test_get_reads_the_data_again_after_pulling_metadata() {
+  await client.db.importChanges(null, 42, [{ id: "old" }]);
+  client.verifySignature = true;
+  client._verifier = {
+    asyncVerifyContentSignature: async serialized =>
+      serialized ==
+      '{"collection":"main/password-fields","data":[{"id":"new"}],"last_modified":"43"}',
+  };
+  const metadata = {
+    signatures: [{ signature: "abc", x5u: "data:text/plain;base64,pem" }],
+  };
+  client.sync = () =>
+    client.db.importChanges(metadata, 43, [{ id: "new" }], { clear: true });
+
+  try {
+    Assert.deepEqual(await client.get({ verifySignature: true }), [
+      { id: "new" },
+    ]);
+  } finally {
+    delete client.sync;
+  }
+});
+add_task(clear_state);
+
 add_task(async function test_get_can_verify_signature() {
   // Populate the local DB (record and metadata)
   await client.maybeSync(2000);
