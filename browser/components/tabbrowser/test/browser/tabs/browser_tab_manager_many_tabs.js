@@ -36,9 +36,12 @@ async function checkRowsInView(message) {
     TAB_COUNT,
     `${message}: some rows have no contents yet`
   );
-  is(
-    new Set(rows().map(row => row.getBoundingClientRect().height)).size,
-    1,
+  let heights = rows().map(row => row.getBoundingClientRect().height);
+  // The coordinates are floats, so equal heights can differ slightly. Layout
+  // rounds to 1/60px.
+  Assert.less(
+    Math.max(...heights) - Math.min(...heights),
+    0.01,
     `${message}: all rows have the same height`
   );
 }
