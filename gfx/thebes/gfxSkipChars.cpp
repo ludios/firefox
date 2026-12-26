@@ -4,8 +4,8 @@
 
 #include "gfxSkipChars.h"
 
+#include "mozilla/Assertions.h"
 #include "mozilla/BinarySearch.h"
-#include "mozilla/gfx/Logging.h"
 
 struct SkippedRangeStartComparator {
   const uint32_t mOffset;

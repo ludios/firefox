@@ -170,14 +170,14 @@ class gfxSkipCharsIterator {
   /**
    * Set the iterator to aOriginalStringOffset in the original string.
    * This can efficiently move forward or backward from the current position.
-   * aOriginalStringOffset is clamped to [0,originalStringLength].
+   * aOriginalStringOffset must be in [0,originalStringLength].
    */
   void SetOriginalOffset(int32_t aOriginalStringOffset);
 
   /**
    * Set the iterator to aSkippedStringOffset in the skipped string.
    * This can efficiently move forward or backward from the current position.
-   * aSkippedStringOffset is clamped to [0,skippedStringLength].
+   * aSkippedStringOffset must be in [0,skippedStringLength].
    */
   void SetSkippedOffset(uint32_t aSkippedStringOffset);
 
