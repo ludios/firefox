@@ -1389,8 +1389,8 @@ class BrowsingContext : public nsILoadContext,
     return true;
   }
 
-  bool CanSet(FieldIndex<IDX_OpenerPolicy>,
-              nsILoadInfo::CrossOriginOpenerPolicy, ContentParent*);
+  CanSetResult CanSet(FieldIndex<IDX_OpenerPolicy>,
+                      nsILoadInfo::CrossOriginOpenerPolicy, ContentParent*);
 
   CanSetResult CanSet(FieldIndex<IDX_ForceEnableTrackingProtection>,
                       const bool& aValue, ContentParent* aSource);

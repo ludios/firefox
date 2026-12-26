@@ -3888,19 +3888,23 @@ void BrowsingContext::DidSet(FieldIndex<IDX_IsActiveBrowserWindowInternal>,
   });
 }
 
-bool BrowsingContext::CanSet(FieldIndex<IDX_OpenerPolicy>,
+auto BrowsingContext::CanSet(FieldIndex<IDX_OpenerPolicy>,
                              nsILoadInfo::CrossOriginOpenerPolicy aPolicy,
-                             ContentParent* /*aSource*/) {
+                             ContentParent* aSource) -> CanSetResult {
   // A potentially cross-origin isolated BC can't change opener policy, nor can
   // a BC become potentially cross-origin isolated. An unchanged policy is
   // always OK.
-  return GetOpenerPolicy() == aPolicy ||
-         (GetOpenerPolicy() !=
-              nsILoadInfo::
-                  OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP &&
-          aPolicy !=
-              nsILoadInfo::
-                  OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP);
+  if (GetOpenerPolicy() == aPolicy) {
+    return CanSetResult::Allow;
+  }
+  if (GetOpenerPolicy() ==
+          nsILoadInfo::OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP ||
+      aPolicy ==
+          nsILoadInfo::OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP) {
+    return CanSetResult::Deny;
+  }
+  // The document sets it, in its own process.
+  return LegacyRevertIfNotOwningOrParentProcess(aSource);
 }
 
 auto BrowsingContext::CanSet(FieldIndex<IDX_AllowContentRetargeting>,
