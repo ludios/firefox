@@ -23,3 +23,24 @@ add_task(async function test_address_dropdown() {
     }
   );
 });
+
+add_task(async function test_address_that_differs_in_a_line_break() {
+  await removeAllRecords();
+  await setStorage(TEST_ADDRESS_4, {
+    ...TEST_ADDRESS_4,
+    "street-address": TEST_ADDRESS_4["street-address"].replace("\n", " "),
+  });
+
+  await BrowserTestUtils.withNewTab(
+    { gBrowser, url: FORM_URL },
+    async function (browser) {
+      await openPopupOn(browser, "#street-address");
+      Assert.deepEqual(
+        getDisplayedPopupItems(browser).map(item => getACItemValue(item)),
+        ["32 Vassar Street MIT Room 32-G524", "Manage addresses"],
+        "two addresses that fill the same are only suggested once"
+      );
+      await closePopup(browser);
+    }
+  );
+});

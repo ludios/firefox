@@ -610,8 +610,10 @@ export class FormAutofillAddressSection extends FormAutofillSection {
     const getField = name => this.fieldDetails.find(f => f.fieldName == name);
 
     if (record["street-address"]) {
-      display["-moz-street-address-one-line"] =
-        FormAutofillUtils.toOneLineAddress(record["street-address"]);
+      display["street-address"] = FormAutofillUtils.toOneLineAddress(
+        record["street-address"]
+      );
+      display["-moz-street-address-one-line"] = display["street-address"];
 
       // A line also holds the lines after it that have no field of their own.
       let lines = [];
