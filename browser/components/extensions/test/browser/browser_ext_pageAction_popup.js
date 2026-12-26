@@ -275,8 +275,13 @@ add_task(async function test_openPopup_without_private_browsing_access() {
     },
     background() {
       browser.test.onMessage.addListener(() => {
-        browser.test.withHandlingUserInput(() => {
-          browser.pageAction.openPopup();
+        browser.test.withHandlingUserInput(async () => {
+          await browser.test.assertRejects(
+            browser.pageAction.openPopup(),
+            "No accessible window",
+            "The extension can't access the most recent window"
+          );
+          browser.test.sendMessage("done");
         });
       });
       browser.test.sendMessage("ready");
@@ -297,13 +302,15 @@ add_task(async function test_openPopup_without_private_browsing_access() {
       "https://example.com/"
     );
 
-    let panelShown = awaitExtensionPanel(extension);
     extension.sendMessage("open");
-    await panelShown;
-    ok(getPageActionPopup(extension), "The popup is in the accessible window");
+    await extension.awaitMessage("done");
+    ok(!getPageActionPopup(extension), "No popup in the window behind it");
+    ok(
+      !getPageActionPopup(extension, privateWindow),
+      "No popup in the private window"
+    );
 
     await BrowserTestUtils.closeWindow(privateWindow);
-    await closePageAction(extension);
   });
   await extension.unload();
 });

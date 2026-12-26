@@ -12,7 +12,7 @@ ChromeUtils.defineESModuleGetters(this, {
   isGloballyBlockingOpenPopup: "resource:///modules/ExtensionPopups.sys.mjs",
 });
 
-var { DefaultWeakMap } = ExtensionUtils;
+var { DefaultWeakMap, ExtensionError } = ExtensionUtils;
 
 var { ExtensionParent } = ChromeUtils.importESModule(
   "resource://gre/modules/ExtensionParent.sys.mjs"
@@ -404,8 +404,8 @@ this.pageAction = class extends ExtensionAPIPersistent {
         }).api(),
 
         openPopup: () => {
-          let window = windowTracker.getTopWindow(context);
-          if (!window) {
+          let window = windowTracker.topWindow;
+          if (!window || !context.canAccessWindow(window)) {
             throw new ExtensionError("No accessible window");
           }
           action.throwIfOpenPopupIsBlockedByAnyAction(window);
