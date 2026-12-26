@@ -2638,6 +2638,7 @@ void HTMLMediaElement::ShutdownDecoder() {
   mDecoder->Shutdown();
   DDUNLINKCHILD(mDecoder.get());
   mDecoder = nullptr;
+  mFragmentStart = mFragmentEnd = -1.0;
 }
 
 void HTMLMediaElement::AbortExistingLoads() {

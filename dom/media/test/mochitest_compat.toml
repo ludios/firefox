@@ -829,6 +829,8 @@ skip-if = [
 
 ["test_error_on_404.html"]
 
+["test_fragment_end_reset.html"]
+
 ["test_fragment_noplay.html"]
 
 ["test_fragment_play.html"]

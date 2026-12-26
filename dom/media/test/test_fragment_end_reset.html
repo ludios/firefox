@@ -1,0 +1,33 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test that the end of a media fragment doesn't outlive its resource</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<video id="v" muted></video>
+<canvas id="c"></canvas>
+<script>
+const FRAGMENT_END = 0.4;
+
+add_task(async function streamAfterFragment() {
+  v.src = `seek.webm#t=0,${FRAGMENT_END}`;
+  await new Promise(r => (v.onloadedmetadata = r));
+  is(v.mozFragmentEnd, FRAGMENT_END, "The fragment has an end");
+
+  const context = c.getContext("2d");
+  const interval = setInterval(() => context.fillRect(0, 0, 9, 9), 20);
+  v.srcObject = c.captureStream();
+  await v.play();
+  while (v.currentTime <= FRAGMENT_END) {
+    await new Promise(r => (v.ontimeupdate = r));
+  }
+  await new Promise(r => (v.ontimeupdate = r));
+  ok(!v.paused, "The stream plays past the end of the former fragment");
+  clearInterval(interval);
+  v.srcObject = null;
+});
+</script>
+</body>
+</html>
