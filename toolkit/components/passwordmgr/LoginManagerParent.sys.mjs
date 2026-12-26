@@ -605,7 +605,7 @@ export class LoginManagerParent extends JSWindowActorParent {
    * to the child process (LoginManagerChild).
    */
   async fillForm({ loginFormOrigin, login, inputElementIdentifier, style }) {
-    if (loginFormOrigin != this.origin) {
+    if (!this.origin || loginFormOrigin != this.origin) {
       lazy.log("fillForm: The login was chosen for a different origin.");
       return;
     }

@@ -8,6 +8,7 @@ const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
   GeckoViewAutocomplete: "resource://gre/modules/GeckoViewAutocomplete.sys.mjs",
+  LoginHelper: "resource://gre/modules/LoginHelper.sys.mjs",
   clearTimeout: "resource://gre/modules/Timer.sys.mjs",
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
 });
@@ -777,7 +778,6 @@ export class AutoCompleteParent extends JSWindowActorParent {
           dir,
           isDarkBackground,
           inputElementIdentifier,
-          formOrigin,
           selectedIndex,
         } = message.data;
         let results = this.#resolveResults(message.data.results);
@@ -786,7 +786,9 @@ export class AutoCompleteParent extends JSWindowActorParent {
             browsingContext: this.browsingContext,
             options: results,
             inputElementIdentifier,
-            formOrigin,
+            formOrigin: lazy.LoginHelper.getLoginOrigin(
+              this.manager.documentPrincipal.originNoSuffix
+            ),
           });
         } else {
           this.showPopupWithResults({

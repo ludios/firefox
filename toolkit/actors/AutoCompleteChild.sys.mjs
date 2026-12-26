@@ -8,7 +8,6 @@ const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
   ContentDOMReference: "resource://gre/modules/ContentDOMReference.sys.mjs",
-  LoginHelper: "resource://gre/modules/LoginHelper.sys.mjs",
 });
 
 const gFormFillController = Cc[
@@ -120,9 +119,6 @@ export class AutoCompleteChild extends JSWindowActorChild {
     let dir = window.getComputedStyle(element).direction;
     let isDarkBackground = ChromeUtils.isDarkBackground(element);
     let results = this.getResultsFromController(input);
-    let formOrigin = lazy.LoginHelper.getLoginOrigin(
-      element.ownerDocument.documentURI
-    );
     let inputElementIdentifier = lazy.ContentDOMReference.get(element);
     // If the input element isn't focused, we select the first item by default
     // for accessibility reason.
@@ -134,7 +130,6 @@ export class AutoCompleteChild extends JSWindowActorChild {
       dir,
       isDarkBackground,
       inputElementIdentifier,
-      formOrigin,
       selectedIndex,
     });
 
