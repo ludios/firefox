@@ -1,0 +1,9 @@
+<!doctype html>
+<style>
+  textarea { resize: none; width: 300px; font: 40px/1 system-ui; color: GrayText; overflow: hidden }
+</style>
+<textarea rows="1">&Eacute;g</textarea>
+<script>
+  let textarea = SpecialPowers.wrap(document.querySelector("textarea"));
+  textarea.autofillState = "autofill";
+</script>

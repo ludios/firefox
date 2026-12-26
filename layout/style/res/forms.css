@@ -171,12 +171,14 @@ button,
 }
 
 /* Fallback fonts for the previewed text must not change the scrollable size,
- * which the page can measure. The box may need to be taller than the line for
- * descenders. */
+ * which the page can measure. With layout containment, glyphs that are taller
+ * than the line only cause ink overflow. */
 textarea::-moz-text-control-preview {
   line-height: 1lh;
-  block-size: max(1lh, 1.25em);
-  overflow: clip;
+  block-size: 1lh;
+  vertical-align: top;
+  overflow-block: visible;
+  contain: layout;
 }
 
 ::placeholder {

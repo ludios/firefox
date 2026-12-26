@@ -6,10 +6,12 @@
 <style>
   select, textarea, input { font-size: 50px }
   textarea, input { height: 10px; padding: 0 }
+  textarea[rows] { height: auto; line-height: 1 }
 </style>
 <div id="content">
   <select><option>a</option></select>
   <textarea></textarea>
+  <textarea rows="1"></textarea>
   <input>
 </div>
 <script>
@@ -20,7 +22,8 @@ const formFillController = SpecialPowers.Cc["@mozilla.org/satchel/form-fill-cont
 function measure(text) {
   for (const control of controls) {
     control.previewValue = text;
-    control.autofillState = "preview";
+    // Without a preview, a select has another font.
+    control.autofillState = text || control.localName == "select" ? "preview" : "autofill";
   }
   return Array.from(document.querySelectorAll("#content > *"), e => {
     const { y, width, height } = e.getBoundingClientRect();
@@ -37,9 +40,9 @@ for (const control of controls) {
 // asks for.
 document.body.offsetTop;
 
-const expected = measure("a");
+const expected = measure("");
 // These need fallback fonts, some of them with much taller lines.
-for (const text of ["\u65e5\u672c", "\ud55c\uad6d", "\u0e17\u0e35\u0e48", "\u0f40\u0fb5", "\u0905", "\u{1f600}"]) {
+for (const text of ["a", "\u65e5\u672c", "\ud55c\uad6d", "\u0e17\u0e35\u0e48", "\u0f40\u0fb5", "\u0905", "\u{1f600}"]) {
   is(measure(text), expected, `Previewing ${text} should not change any size`);
 }
 </script>
