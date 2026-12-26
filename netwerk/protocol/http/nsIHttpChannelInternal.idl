@@ -101,7 +101,8 @@ interface nsIHttpChannelInternal : nsISupports
 
     /**
      * When set, these flags modify the algorithm used to decide whether to
-     * send 3rd party cookies for a given channel.
+     * send 3rd party cookies for a given channel. They can only be set in the
+     * parent process.
      */
     [must_use] attribute unsigned long thirdPartyFlags;
 

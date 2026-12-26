@@ -32,6 +32,7 @@ async function load(browser, options) {
       pretendURL,
       redirectFlags,
       readCache,
+      forceCookies,
     }) => {
       const { NetUtil } = ChromeUtils.importESModule(
         "resource://gre/modules/NetUtil.sys.mjs"
@@ -63,12 +64,23 @@ async function load(browser, options) {
       }
       const channel = NetUtil.newChannel({
         uri: url,
+        // Without a node, the request gets no cookies at all.
+        loadingNode: forceCookies ? content.document : null,
         loadingPrincipal,
         triggeringPrincipal,
         securityFlags,
         contentPolicyType,
       }).QueryInterface(Ci.nsIHttpChannel);
       channel.requestMethod = method;
+      if (forceCookies) {
+        try {
+          channel.QueryInterface(
+            Ci.nsIHttpChannelInternal
+          ).forceAllowThirdPartyCookie = true;
+        } catch (ex) {
+          is(ex.result, Cr.NS_ERROR_NOT_AVAILABLE, "Content can't set this");
+        }
+      }
       if (pretendURL) {
         const uri = Services.io.newURI(pretendURL);
         channel.originalURI = uri;
@@ -230,6 +242,52 @@ add_task(async function test_redirect_flags() {
       "A redirect can't make a navigation of a request"
     );
   });
+});
+
+add_task(async function test_force_cookies() {
+  const { host } = new URL(OTHER);
+  const { errorString } = Services.cookies.add(
+    host,
+    "/",
+    "strict",
+    "1",
+    true,
+    true,
+    true,
+    Date.now() + 86400000,
+    {},
+    Ci.nsICookie.SAMESITE_STRICT,
+    Ci.nsICookie.SCHEME_HTTPS
+  );
+  is(errorString, "", "The cookie is added");
+  const examineCookie = async () => {
+    const [channel] = await TestUtils.topicObserved(
+      "http-on-examine-response",
+      subject => subject.QueryInterface(Ci.nsIChannel).URI.host == host
+    );
+    try {
+      return channel
+        .QueryInterface(Ci.nsIHttpChannel)
+        .getRequestHeader("Cookie");
+    } catch {
+      return "";
+    }
+  };
+
+  await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+    const cookie = examineCookie();
+    await load(browser, {
+      url: OTHER,
+      securityFlags: NO_CORS | SEC_COOKIES_INCLUDE,
+      forceCookies: true,
+    });
+    is(await cookie, "", "A site can't send the strict cookies of another");
+  });
+
+  const cookie = examineCookie();
+  await BrowserTestUtils.withNewTab(`${OTHER}?page`, () => {});
+  is(await cookie, "strict=1", "The cookie is sent for its own site");
+  Services.cookies.remove(host, "strict", "/", {});
 });
 
 add_task(async function test_principal() {

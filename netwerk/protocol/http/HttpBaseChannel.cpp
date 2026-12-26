@@ -3919,6 +3919,7 @@ HttpBaseChannel::GetThirdPartyFlags(uint32_t* aFlags) {
 NS_IMETHODIMP
 HttpBaseChannel::SetThirdPartyFlags(uint32_t aFlags) {
   ENSURE_CALLED_BEFORE_ASYNC_OPEN();
+  NS_ENSURE_TRUE(!aFlags || XRE_IsParentProcess(), NS_ERROR_NOT_AVAILABLE);
 
   StoreThirdPartyFlags(aFlags);
   return NS_OK;
@@ -3934,6 +3935,7 @@ HttpBaseChannel::GetForceAllowThirdPartyCookie(bool* aForce) {
 NS_IMETHODIMP
 HttpBaseChannel::SetForceAllowThirdPartyCookie(bool aForce) {
   ENSURE_CALLED_BEFORE_ASYNC_OPEN();
+  NS_ENSURE_TRUE(!aForce || XRE_IsParentProcess(), NS_ERROR_NOT_AVAILABLE);
 
   if (aForce) {
     StoreThirdPartyFlags(LoadThirdPartyFlags() |

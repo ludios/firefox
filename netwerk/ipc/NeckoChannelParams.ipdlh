@@ -388,7 +388,6 @@ struct HttpChannelOpenArgs
   IPCStream?                  uploadStream;
   LoadInfoArgs                loadInfo;
   uint32_t                    loadFlags;
-  uint32_t                    thirdPartyFlags;
   uint32_t                    tlsFlags;
   uint32_t                    cacheKey;
   uint32_t                    initialRwin;
