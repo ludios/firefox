@@ -100,6 +100,27 @@ add_task(async function test_existing_front_by_id() {
   );
 });
 
+add_task(async function test_existing_front_of_another_type() {
+  const client = createClient();
+  const parent = createParentFront(client, "conn0.process6//console1");
+  const descriptor = types
+    .getType("workerDescriptor")
+    .read({ actor: "conn0.process6//workerDescriptor1", url: "a" }, parent);
+
+  Assert.throws(
+    () =>
+      types
+        .getType("longstring")
+        .read(
+          { actor: descriptor.actorID, initial: "b", length: 3, url: "b" },
+          parent
+        ),
+    /Unexpected 'workerDescriptor' front/,
+    "The form of another type is refused"
+  );
+  equal(descriptor.url, "a", "The front didn't change");
+});
+
 add_task(async function test_worker_descriptor_children() {
   const client = createClient();
   const root = createParentFront(client, "root");

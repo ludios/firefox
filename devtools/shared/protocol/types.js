@@ -353,6 +353,12 @@ types.addActorType = function (name) {
       } else {
         // Front.manage() does the same check, but it isn't called for existing fronts.
         parentFront.assertChildActorID(actorID);
+        // Otherwise the form of one type would be set on a front of another one.
+        if (front.typeName !== name) {
+          throw new Error(
+            `Unexpected '${front.typeName}' front for the '${name}' actor ${actorID}`
+          );
+        }
 
         if (form) {
           front.form(form, ctx);
