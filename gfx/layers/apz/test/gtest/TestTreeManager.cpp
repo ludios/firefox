@@ -6,6 +6,7 @@
 #include "APZTestCommon.h"
 #include "InputUtils.h"
 #include "Units.h"
+#include "apz/src/FocusState.h"
 #include "mozilla/BasicEvents.h"
 #include "mozilla/StaticPrefs_apz.h"
 
@@ -377,12 +378,25 @@ TEST_F(APZCTreeManagerTester,
 // The focus targets of two layer trees can refer to each other if a content
 // process is compromised. Updating them must not loop forever.
 TEST_F(APZCTreeManagerTester, FocusTargetsReferToEachOther) {
+  FocusState focusState;
   FocusTarget focusTarget;
   focusTarget.mSequenceNumber = 1;
+  focusTarget.mData = AsVariant(FocusTarget::NoFocusTarget());
+  focusState.Update(LayersId{1}, LayersId{1}, focusTarget);
+  EXPECT_TRUE(focusState.CanIgnoreKeyboardShortcutMisses());
+
   focusTarget.mData = AsVariant(LayersId{2});
-  manager->UpdateFocusState(LayersId{1}, LayersId{1}, focusTarget);
+  focusState.Update(LayersId{1}, LayersId{1}, focusTarget);
   focusTarget.mData = AsVariant(LayersId{1});
-  manager->UpdateFocusState(LayersId{1}, LayersId{2}, focusTarget);
+  focusState.Update(LayersId{1}, LayersId{2}, focusTarget);
+  EXPECT_FALSE(focusState.CanIgnoreKeyboardShortcutMisses());
+
+  focusTarget.mData = AsVariant(
+      FocusTarget::ScrollTargets{ScrollableLayerGuid::START_SCROLL_ID,
+                                 ScrollableLayerGuid::START_SCROLL_ID});
+  focusState.Update(LayersId{1}, LayersId{2}, focusTarget);
+  EXPECT_TRUE(focusState.CanIgnoreKeyboardShortcutMisses());
+  EXPECT_TRUE(focusState.GetVerticalTarget().isSome());
 }
 
 TEST_F(APZCTreeManagerGenericTesterMock,

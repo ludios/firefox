@@ -1433,6 +1433,8 @@ void WebRenderBridgeParent::UpdateAPZFocusState(const FocusTarget& aFocus) {
     if (!IsRootWebRenderBridgeParent() && focus.mData.is<LayersId>() &&
         !IsEmbeddedBy(focus.mData.as<LayersId>(), GetLayersId())) {
       focus.mData = AsVariant(FocusTarget::NoFocusTarget());
+      // We don't know what has the focus, so any key event may matter to it.
+      focus.mFocusHasKeyEventListeners = true;
     }
     apz->UpdateFocusState(rootLayersId, GetLayersId(), focus);
   }

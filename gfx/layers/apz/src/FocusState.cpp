@@ -98,7 +98,7 @@ void FocusState::Update(LayersId aRootLayerTreeId,
     // Match on the data stored in mData
     // The match functions return true or false depending on whether the
     // enclosing method, FocusState::Update, should return or continue to the
-    // next iteration of the while loop, respectively.
+    // next iteration of the loop, respectively.
     struct FocusTargetDataMatcher {
       FocusState& mFocusState;
       const uint64_t mSequenceNumber;
@@ -168,6 +168,8 @@ void FocusState::Update(LayersId aRootLayerTreeId,
   FS_LOG("Setting target to nil (bailing out of infinite loop, lt=%" PRIu64
          ")\n",
          mFocusLayersId.mId);
+  // We don't know what has the focus, so any key event may matter to it.
+  mFocusHasKeyEventListeners = true;
 }
 
 void FocusState::RemoveFocusTarget(LayersId aLayersId) {
