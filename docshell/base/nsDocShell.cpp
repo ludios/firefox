@@ -8560,8 +8560,11 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   if (win) {
     // Fire a hashchange event URIs differ, and only in their hashes.
     // If the fragment contains a directive, compare hasRef.
+    nsAutoCString currentHash(aState.mCurrentHash);
+    FragmentDirective::ParseAndRemoveFragmentDirectiveFromFragmentString(
+        currentHash);
     bool doHashchange = aState.mSameExceptHashes &&
-                        (!aState.mCurrentHash.Equals(aState.mNewHash) ||
+                        (!currentHash.Equals(aState.mNewHash) ||
                          (hasTextDirectives &&
                           aState.mCurrentURIHasRef != aState.mNewURIHasRef));
 

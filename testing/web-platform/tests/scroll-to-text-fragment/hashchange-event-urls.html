@@ -21,4 +21,21 @@ promise_test(async t => {
   assert_equals(event.oldURL, `${url}#a`);
   assert_equals(event.newURL, `${url}#b`);
 }, "The URLs of a hashchange event don't contain the fragment directive");
+
+promise_test(async t => {
+  assert_implements(document.fragmentDirective, 'Text directive not implemented');
+
+  const url = location.href.split('#')[0];
+  const watcher = new EventWatcher(t, window, 'hashchange');
+
+  location.hash = 'c:~:text=foo';
+  await watcher.wait_for('hashchange');
+
+  // Setting location.hash to the hash it already has doesn't navigate.
+  location.href = '#c';
+  location.href = '#d';
+  const event = await watcher.wait_for('hashchange');
+  assert_equals(event.oldURL, `${url}#c`);
+  assert_equals(event.newURL, `${url}#d`);
+}, "No hashchange event is fired if only the fragment directive goes away");
 </script>

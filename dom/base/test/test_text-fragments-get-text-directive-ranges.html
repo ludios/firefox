@@ -28,9 +28,12 @@
   <script>
     SimpleTest.waitForExplicitFinish();
 
+    let hashChanges = 0;
+
+    // There's no hashchange event if only the directive changes.
     async function changeHash(newHash) {
       let hashChange = new Promise(r => window.addEventListener('hashchange', r, { once: true }));
-      location.hash = newHash;
+      location.hash = newHash.replace('#', `#${++hashChanges}`);
       await hashChange;
     }
 
