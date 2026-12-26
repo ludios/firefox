@@ -13,6 +13,7 @@ import {
   MAX_ICO_IMAGE_SIZE,
   areValidFaviconSizes,
   blobAsDataURL,
+  sniffRasterImageType,
 } from "moz-src:///toolkit/modules/FaviconUtils.sys.mjs";
 
 const lazy = {};
@@ -382,28 +383,22 @@ class FaviconLoad {
       stream.readArrayBuffer(buffer.byteLength, buffer);
 
       let type = this.channel.contentType;
+      let isLabelledAsSVG = type == TYPE_SVG;
+      // Some servers send raster images with the type of SVG.
+      let rasterType = sniffRasterImageType(
+        new Uint8Array(buffer),
+        isLabelledAsSVG ? null : this.channel
+      );
       let images, dataURL;
-      if (type != "image/svg+xml") {
-        let octets = new Uint8Array(buffer);
-        let sniffer = Cc["@mozilla.org/image/loader;1"].createInstance(
-          Ci.nsIContentSniffer
-        );
-        type = sniffer.getMIMETypeFromContent(
-          this.channel,
-          octets,
-          octets.length
-        );
-
-        if (!type) {
-          throw Components.Exception(
-            `Favicon at "${this.icon.iconUri.spec}" did not match a known mimetype.`,
-            Cr.NS_ERROR_FAILURE
-          );
-        }
-
-        images = await convertImage(this.icon.iconUri.spec, type, buffer);
-      } else {
+      if (rasterType) {
+        images = await convertImage(this.icon.iconUri.spec, rasterType, buffer);
+      } else if (isLabelledAsSVG) {
         dataURL = await blobAsDataURL(new Blob([buffer], { type }));
+      } else {
+        throw Components.Exception(
+          `Favicon at "${this.icon.iconUri.spec}" did not match a known mimetype.`,
+          Cr.NS_ERROR_FAILURE
+        );
       }
 
       this._deferred.resolve({

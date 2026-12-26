@@ -63,12 +63,14 @@ support-files = [
   "file_favicon_empty.html",
 ]
 
-["browser_favicon_forged_svg.js"]
-
-["browser_favicon_forged_url.js"]
-
 ["browser_favicon_force_reload.js"]
 support-files = ["file_force_reload_page.html"]
+
+["browser_favicon_forged_svg.js"]
+support-files = ["blank.html"]
+
+["browser_favicon_forged_url.js"]
+support-files = ["blank.html"]
 
 ["browser_favicon_idle_starvation.js"]
 support-files = ["file_favicon_idle_starvation.html"]

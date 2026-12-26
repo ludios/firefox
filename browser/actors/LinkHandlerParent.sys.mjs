@@ -8,6 +8,7 @@ import {
   TRUSTED_FAVICON_SCHEMES,
   areValidFaviconSizes,
   blobAsDataURL,
+  sniffRasterImageType,
 } from "moz-src:///toolkit/modules/FaviconUtils.sys.mjs";
 
 const lazy = {};
@@ -87,21 +88,13 @@ function isSVGDataURL(url) {
   if (!url.startsWith(SVG_DATA_URI_PREFIX)) {
     return false;
   }
-  let data;
   try {
-    data = Uint8Array.fromBase64(url.slice(SVG_DATA_URI_PREFIX.length));
+    return !sniffRasterImageType(
+      Uint8Array.fromBase64(url.slice(SVG_DATA_URI_PREFIX.length))
+    );
   } catch (ex) {
     return false;
   }
-  try {
-    Cc["@mozilla.org/image/loader;1"]
-      .createInstance(Ci.nsIContentSniffer)
-      .getMIMETypeFromContent(null, data, data.length);
-  } catch (ex) {
-    // The sniffer only knows raster formats.
-    return true;
-  }
-  return false;
 }
 
 // Places keeps one icon for each icon URL, whatever the sites of the pages are
@@ -291,9 +284,7 @@ export class LinkHandlerParent extends JSWindowActorParent {
       !TRUSTED_FAVICON_SCHEMES.includes(iconURI.scheme) &&
       !isSVGDataURL(iconURL)
     ) {
-      console.error(
-        `Not allowed to set favicon "${iconURL}" with that scheme!`
-      );
+      console.error(`Not allowed to set favicon "${iconURL.slice(0, 100)}"!`);
       return;
     }
 

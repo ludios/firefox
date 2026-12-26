@@ -2,6 +2,12 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+const lazy = {};
+
+ChromeUtils.defineLazyGetter(lazy, "imageSniffer", () =>
+  Cc["@mozilla.org/image/loader;1"].getService(Ci.nsIContentSniffer)
+);
+
 const TYPE_ICO = "image/x-icon";
 const TYPE_SVG = "image/svg+xml";
 
@@ -60,6 +66,21 @@ export function areValidFaviconSizes(sizes, maxSize = MAX_ICON_SIZE) {
     area += width * height;
   }
   return area <= MAX_ICON_SIZE * MAX_ICON_SIZE;
+}
+
+/**
+ * Finds out the type of a raster image from its data, as the image loader does.
+ *
+ * @param {Uint8Array} data
+ * @param {nsIRequest} [request] The request that got the data.
+ * @returns {?string} The type, or null if the data isn't a known raster image.
+ */
+export function sniffRasterImageType(data, request = null) {
+  try {
+    return lazy.imageSniffer.getMIMETypeFromContent(request, data, data.length);
+  } catch {
+    return null;
+  }
 }
 
 /**

@@ -42,3 +42,18 @@ add_task(async function test_raster_image_labelled_as_svg() {
     }
   });
 });
+
+add_task(async function test_server_labels_raster_image_as_svg() {
+  let html = `<link rel="icon" href="${PREFIX + PNG}">`;
+  await BrowserTestUtils.withNewTab(
+    "https://example.com/document-builder.sjs?html=" + encodeURIComponent(html),
+    async browser => {
+      await TestUtils.waitForCondition(() => browser.mIconURL);
+      Assert.stringMatches(
+        browser.mIconURL,
+        /^data:image\/png;/,
+        "The tab has the decoded icon"
+      );
+    }
+  );
+});
