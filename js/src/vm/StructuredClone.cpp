@@ -4025,13 +4025,20 @@ bool JSStructuredCloneReader::readSavedFrameFields(Handle<SavedFrame*> frameObj,
     return false;
   }
 
-  // A back reference can name a frame whose own parent is still being read.
-  for (SavedFrame* f = parentFrame; f; f = f->getParent()) {
-    if (f == frameObj) {
-      JS_ReportErrorNumberASCII(context(), GetErrorMessage, nullptr,
-                                JSMSG_SC_BAD_SERIALIZED_DATA,
-                                "cyclic SavedFrame parents");
-      return false;
+  // If the parent is a back reference, |frameObj| is still on top of the stack.
+  // Below it are the frames that have it as an ancestor.
+  if (&objs.back().toObject() == frameObj.get()) {
+    for (size_t i = objs.length(); i > 0; i--) {
+      JSObject* frame = &objs[i - 1].toObject();
+      if (!frame->is<SavedFrame>()) {
+        break;
+      }
+      if (frame == parentFrame) {
+        JS_ReportErrorNumberASCII(context(), GetErrorMessage, nullptr,
+                                  JSMSG_SC_BAD_SERIALIZED_DATA,
+                                  "cyclic SavedFrame parents");
+        return false;
+      }
     }
   }
 

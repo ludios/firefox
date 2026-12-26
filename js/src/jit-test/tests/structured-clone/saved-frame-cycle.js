@@ -31,10 +31,13 @@ function assertCyclic(...data) {
   assertEq(ex?.message.includes("cyclic SavedFrame parents"), true);
 }
 
-// A frame that is its own parent, and two frames that are each other's parent.
+// A frame that is its own parent, two frames that are each other's parent, and
+// such a pair as the parent of a third frame.
 assertCyclic(...savedFrame, backReference(0), endOfKeys);
 assertCyclic(...savedFrame, ...savedFrame, backReference(0), endOfKeys,
              endOfKeys);
+assertCyclic(...savedFrame, ...savedFrame, ...savedFrame, backReference(1),
+             endOfKeys, endOfKeys, endOfKeys);
 
 // Two frames can have the same parent.
 const [a, b] = read(array,
