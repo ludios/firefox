@@ -2291,6 +2291,8 @@ void DrawTargetSkia::PushLayerWithBlend(bool aOpaque, Float aOpacity,
             << "Failed to create Skia clip shader for PushLayerWithBlend";
         aMask = nullptr;
       }
+    } else {
+      aMask = nullptr;
     }
   }
 
