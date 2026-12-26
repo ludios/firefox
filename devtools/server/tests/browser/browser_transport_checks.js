@@ -354,24 +354,10 @@ add_task(async function test_targets_of_other_tabs() {
     "https://example.net/document-builder.sjs?html=Other%20tab"
   );
   const context = otherTab.linkedBrowser.browsingContext;
-  const { domProcess, innerWindowId } = context.currentWindowGlobal;
-  const forwardingPrefix = getForwardingPrefix(topTarget).replace(
-    /process\d+/,
-    `process${domProcess.childID}`
-  );
-  const sendTarget = attributes =>
-    sendProcessActorMessage(context, "targetAvailable", {
-      watcherActorID: commands.watcherFront.actorID,
-      forwardingPrefix,
-      targetActorForm: {
-        actor: forwardingPrefix + "/fakeActorID",
-        traits: {},
-        ...attributes,
-      },
-    });
+  const { innerWindowId } = context.currentWindowGlobal;
 
   info("Send a target of a type which isn't watched");
-  await sendTarget({ targetType: "process" });
+  await sendTarget(commands, context, { targetType: "process" });
 
   info("Send targets which are related to the document of the other tab");
   for (const attributes of [
@@ -387,7 +373,7 @@ add_task(async function test_targets_of_other_tabs() {
     const onException = waitForParentProcessException(
       "isn't part of the debugged context"
     );
-    await sendTarget(attributes);
+    await sendTarget(commands, context, attributes);
     await onException;
   }
 
@@ -408,6 +394,31 @@ add_task(async function test_targets_of_other_tabs() {
   is(getTargets()[2].targetType, "worker", "Got the target of the worker");
 
   await commands.destroy();
+});
+
+add_task(async function test_worker_in_extension_toolbox() {
+  const extension = ExtensionTestUtils.loadExtension({
+    useAddonManager: "temporary",
+  });
+  await extension.startup();
+  const commands = await CommandsFactory.forAddon(extension.id);
+  const { targetCommand } = commands;
+  targetCommand.listenForWorkers = true;
+  await targetCommand.startListening();
+
+  const tab = await addTab(TEST_URI);
+  const context = tab.linkedBrowser.browsingContext;
+  const onException = waitForParentProcessException(
+    "isn't part of the debugged context"
+  );
+  await sendTarget(commands, context, {
+    targetType: "worker",
+    relatedDocumentInnerWindowId: context.currentWindowGlobal.innerWindowId,
+  });
+  await onException;
+
+  await commands.destroy();
+  await extension.unload();
 });
 
 async function openTestTab({ listenForWorkers = false, ...options } = {}) {
@@ -441,6 +452,23 @@ function sendProcessActorMessage(browsingContext, name, data) {
         .sendAsyncMessage(messageName, messageData);
     }
   );
+}
+
+// Send a new target from the process of the given document.
+function sendTarget(commands, browsingContext, attributes) {
+  const { childID } = browsingContext.currentWindowGlobal.domProcess;
+  const forwardingPrefix = getForwardingPrefix(
+    commands.targetCommand.targetFront
+  ).replace(/process\d+/, `process${childID}`);
+  return sendProcessActorMessage(browsingContext, "targetAvailable", {
+    watcherActorID: commands.watcherFront.actorID,
+    forwardingPrefix,
+    targetActorForm: {
+      actor: forwardingPrefix + "/fakeActorID",
+      traits: {},
+      ...attributes,
+    },
+  });
 }
 
 async function waitForParentProcessException(errorText) {

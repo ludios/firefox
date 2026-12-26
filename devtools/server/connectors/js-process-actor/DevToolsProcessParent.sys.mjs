@@ -335,8 +335,9 @@ export class DevToolsProcessParent extends JSProcessActorParent {
         `Only frame target can specify a innerWindowId or browsingContextID attribute`
       );
     }
-    // When debugging a tab, dedicated workers have to be spawned by one of its documents.
-    if (targetType == "worker" && sessionContext.type == "browser-element") {
+    // Unless debugging the whole browser, dedicated workers have to be spawned by one of
+    // the debugged documents.
+    if (targetType == "worker" && sessionContext.type != "all") {
       this.#getDebuggedWindowGlobal(
         relatedDocumentInnerWindowId,
         sessionContext,
