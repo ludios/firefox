@@ -1693,13 +1693,28 @@ bool ParamTraits<mozilla::dom::SessionHistoryInfo>::Read(
   // document is bound to. Content asks for new state explicitly, see
   // CanonicalBrowsingContext::CreateSharedState.
 
-  if (!ReadParam(aReader, &aResult->mSharedState.Get()->mLayoutHistoryState) ||
-      !ReadParam(aReader, &aResult->mSharedState.Get()->mCacheKey) ||
-      !ReadParam(aReader, &aResult->mSharedState.Get()->mIsFrameNavigation) ||
-      !ReadParam(aReader, &aResult->mSharedState.Get()->mSaveLayoutState) ||
+  nsCOMPtr<nsILayoutHistoryState> layoutHistoryState;
+  uint32_t cacheKey;
+  bool isFrameNavigation;
+  bool saveLayoutState;
+  if (!ReadParam(aReader, &layoutHistoryState) ||
+      !ReadParam(aReader, &cacheKey) ||
+      !ReadParam(aReader, &isFrameNavigation) ||
+      !ReadParam(aReader, &saveLayoutState) ||
       !ReadParam(aReader, &aResult->mNavigationAPIState)) {
     aReader->FatalError("Error reading fields for SessionHistoryInfo");
     return false;
+  }
+
+  // Content may not change state that the parent knows this way, as the entry
+  // can be one of another site. Messages such as SynchronizeLayoutHistoryState
+  // are for that.
+  if (!sharedState) {
+    aResult->mSharedState.Get()->mLayoutHistoryState =
+        layoutHistoryState.forget();
+    aResult->mSharedState.Get()->mCacheKey = cacheKey;
+    aResult->mSharedState.Get()->mIsFrameNavigation = isFrameNavigation;
+    aResult->mSharedState.Get()->mSaveLayoutState = saveLayoutState;
   }
 
   return true;

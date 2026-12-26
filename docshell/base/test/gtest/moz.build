@@ -4,6 +4,11 @@
 
 UNIFIED_SOURCES += [
     "TestFilterStatusForErrorPage.cpp",
+    "TestSessionHistoryInfo.cpp",
 ]
+
+LOCAL_INCLUDES += ["/ipc/gtest"]
+
+include("/ipc/chromium/chromium-config.mozbuild")
 
 FINAL_LIBRARY = "xul-gtest"
