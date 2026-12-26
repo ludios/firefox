@@ -43,7 +43,9 @@ class RangeConsumerView final : public webgl::ConsumerView<RangeConsumerView> {
 
     constexpr auto elemSize = sizeof(T);
     const auto byteSizeChecked = CheckedInt<size_t>(elemCount) * elemSize;
-    MOZ_RELEASE_ASSERT(byteSizeChecked.isValid());
+    if (!byteSizeChecked.isValid()) [[unlikely]] {
+      return {};
+    }
     const auto& byteSize = byteSizeChecked.value();
 
     const auto remaining = Remaining();

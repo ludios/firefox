@@ -204,10 +204,11 @@ struct QueueParamTraits<std::vector<U>> {
     size_t size;
     auto status = aConsumerView.ReadParam(&size);
     if (!status) return status;
-    aArg->resize(size);
 
-    for (auto& cur : *aArg) {
-      status = aConsumerView.ReadParam(&cur);
+    // The size can be wrong, so don't allocate that much up front.
+    aArg->clear();
+    for (size_t i = 0; i < size; i++) {
+      status = aConsumerView.ReadParam(&aArg->emplace_back());
       if (!status) return status;
     }
     return status;
