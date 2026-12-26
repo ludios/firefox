@@ -9,3 +9,12 @@ support-files = [
 skip-if = [
   "true", # bug 1776052
 ]
+
+["browser_import_from_other_site.js"]
+support-files = [
+  "file_import.xml",
+  "file_import_imported.xsl",
+  "file_import_imported.xsl^headers^",
+  "file_import_main.xsl",
+  "file_import_main.xsl^headers^",
+]

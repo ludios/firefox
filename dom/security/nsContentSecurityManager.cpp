@@ -1582,6 +1582,7 @@ bool nsContentSecurityManager::IsLoadForStyleSheet(nsILoadInfo* aLoadInfo) {
     case ExtContentPolicy::TYPE_FONT:
     case ExtContentPolicy::TYPE_UA_FONT:
     case ExtContentPolicy::TYPE_STYLESHEET:
+    case ExtContentPolicy::TYPE_XSLT:
       return true;
     default:
       return false;
