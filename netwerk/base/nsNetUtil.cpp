@@ -105,6 +105,7 @@
 #  include "nsIconURI.h"
 #endif
 #ifdef XP_UNIX
+#  include <errno.h>
 #  include <limits.h>
 #  include <stdlib.h>
 #endif
@@ -3440,7 +3441,9 @@ bool NS_IsProcFilePath(nsIFile* aFile) {
       // After a symlink, ".." is the parent of its target: /var/run/.. is /.
       char target[PATH_MAX];
       if (!realpath(resolved.get(), target)) {
-        return false;
+        // The kernel can open a file by way of a directory whose own path is
+        // too long. After other errors it can't.
+        return errno == ENAMETOOLONG;
       }
       resolved.Assign(target);
       resolved.Truncate(resolved.RFindChar('/'));

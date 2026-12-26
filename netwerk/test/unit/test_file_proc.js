@@ -119,6 +119,24 @@ add_task(async function test_symlink_followed_by_parent() {
   ]) {
     assertBlocked(spec, /NS_ERROR_FILE_ACCESS_DENIED/);
   }
+
+  // The path of the target is longer than PATH_MAX.
+  const half = "/" + Array(12).fill("d".repeat(200)).join("/");
+  await IOUtils.makeDirectory(tmpDir.path + half);
+  await ln(tmpDir.path + half, "to-half");
+  await IOUtils.makeDirectory(`${tmpDir.path}/to-half${half}`);
+  await ln(`${tmpDir.path}/to-half${half}`, "to-long");
+  try {
+    assertBlocked(
+      `${base}/to-long${"%2f..".repeat(50)}%2fproc/self/status`,
+      /NS_ERROR_FILE_ACCESS_DENIED/
+    );
+  } finally {
+    await IOUtils.remove(`${tmpDir.path}/to-half/${"d".repeat(200)}`, {
+      recursive: true,
+    });
+  }
+
   Assert.equal(await load(`${base}/to-dir%2f..%2ffile.txt`), "hello");
   Assert.equal(await load(`${base}/dir%2f..%2fdir/file.txt`), "hello");
 });
