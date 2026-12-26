@@ -95,7 +95,8 @@ function sanitizeResult(result) {
   return sanitized;
 }
 
-// Stores the actor that has the active popup, used by formfill
+// Stores the actor that has the active popup, or whose child process thinks so,
+// used by formfill
 let currentActor = null;
 
 let autoCompleteListeners = new Set();
@@ -112,10 +113,12 @@ function compareContext(message) {
   return true;
 }
 
-// These are two synchronous messages sent by the child.
+// These are synchronous messages sent by the child.
 // The browsingContext within the message data is either the one that has
 // the active autocomplete popup or the top-level of the one that has
 // the active autocomplete popup.
+Services.ppmm.addMessageListener("AutoComplete:GetPopupOpen", compareContext);
+
 Services.ppmm.addMessageListener("AutoComplete:GetSelectedIndex", message => {
   if (compareContext(message)) {
     let actor = currentActor;
@@ -370,6 +373,22 @@ export class AutoCompleteParent extends JSWindowActorParent {
   #searchCount = 0;
 
   /**
+   * Whether the child process gave the last results as ids of parent rows.
+   */
+  #hasParentRows = false;
+
+  /**
+   * The window whose keys this listens to while the child process thinks that
+   * the popup is open. It also thinks so if no parent row matches the typed
+   * text, since otherwise it could find out letter by letter what the records
+   * start with. It hears the truth once the user presses a key that depends on
+   * it.
+   *
+   * @type {?Window}
+   */
+  #keyWindow = null;
+
+  /**
    * The keys that the user pressed for the popup and that the child process
    * hasn't acted on yet.
    *
@@ -412,6 +431,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
       this.#dropdownCloseReason = "left_page";
       this.openedPopup.closePopup();
     }
+    this.#stopListeningToKeys();
     this.#clearPendingRemoval();
   }
 
@@ -451,7 +471,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
 
     switch (evt.type) {
       case "popupshowing": {
-        this.sendAsyncMessage("AutoComplete:PopupOpened", {});
+        this.#tellChildOpened();
         break;
       }
 
@@ -460,7 +480,6 @@ export class AutoCompleteParent extends JSWindowActorParent {
         // entry. However, we also need to clear the preview when a pop is closed.
         this.clearAutoCompletePreview();
 
-        this.sendAsyncMessage("AutoComplete:PopupClosed", {});
         AutoCompleteResultView.clearResults();
         // adjustHeight clears the height from the popup so that
         // we don't have a big shrink effect if we closed with a
@@ -488,15 +507,51 @@ export class AutoCompleteParent extends JSWindowActorParent {
 
         const win = this.openedPopup.documentGlobal;
         win?.removeEventListener("resize", this);
-        win?.removeEventListener("keydown", this, true);
         win?.windowRoot.removeEventListener("MozUpdateWindowPos", this);
         this.openedPopup = null;
-        currentActor = null;
+        if (!this.#closingForEmptyResults || !this.#hasParentRows) {
+          this.#tellChildClosed();
+        }
         evt.target.removeEventListener("popuphidden", this);
         evt.target.removeEventListener("popupshowing", this);
         break;
       }
     }
+  }
+
+  #tellChildOpened() {
+    if (this.#keyWindow) {
+      return;
+    }
+    currentActor = this;
+    this.#keyWindow = this.browsingContext.top.embedderElement.documentGlobal;
+    this.#keyWindow.addEventListener("keydown", this, true);
+    this.sendAsyncMessage("AutoComplete:PopupOpened", {});
+  }
+
+  #tellChildClosed() {
+    this.#stopListeningToKeys();
+    this.sendAsyncMessage("AutoComplete:PopupClosed", {});
+  }
+
+  #stopListeningToKeys() {
+    if (currentActor == this) {
+      currentActor = null;
+    }
+    this.#keyWindow?.removeEventListener("keydown", this, true);
+    this.#keyWindow = null;
+  }
+
+  #canShowPopup() {
+    if (!this.browsingContext.canOpenModalPicker) {
+      return false;
+    }
+
+    // Overly cautious check, because AsyncTabSwitcher might delay
+    // deactivating our browser.
+    const browser = this.browsingContext.top.embedderElement;
+    const tabbrowser = browser.getTabBrowser();
+    return !tabbrowser || tabbrowser.selectedBrowser == browser;
   }
 
   showPopupWithResults({
@@ -514,18 +569,11 @@ export class AutoCompleteParent extends JSWindowActorParent {
       return;
     }
 
-    if (!this.browsingContext.canOpenModalPicker) {
+    if (!this.#canShowPopup()) {
       return;
     }
 
     let browser = this.browsingContext.top.embedderElement;
-
-    let tabbrowser = browser.getTabBrowser();
-    if (tabbrowser && tabbrowser.selectedBrowser != browser) {
-      // Overly cautious check, because AsyncTabSwitcher might delay
-      // deactivating our browser.
-      return;
-    }
 
     // Non-empty result styles
     let resultStyles = new Set(results.map(r => r.style).filter(r => !!r));
@@ -568,7 +616,6 @@ export class AutoCompleteParent extends JSWindowActorParent {
     );
     const win = this.openedPopup.documentGlobal;
     win.addEventListener("resize", this);
-    win.addEventListener("keydown", this, true);
     win.windowRoot.addEventListener("MozUpdateWindowPos", this);
     this.openedPopup.invalidate();
     // Only the user selects a row that uses saved data.
@@ -853,6 +900,18 @@ export class AutoCompleteParent extends JSWindowActorParent {
           selectedIndex,
         } = message.data;
         let results = this.#resolveResults(message.data.results);
+        if (this.#hasParentRows && !AppConstants.MOZ_GECKOVIEW) {
+          // The child sends this for each new list of parent rows.
+          if (this.openedPopup) {
+            break;
+          }
+          if (this.#canShowPopup()) {
+            this.#tellChildOpened();
+          }
+          if (!results.length) {
+            break;
+          }
+        }
         if (AppConstants.MOZ_GECKOVIEW) {
           lazy.GeckoViewAutocomplete.delegateSelection({
             browsingContext: this.browsingContext,
@@ -891,6 +950,9 @@ export class AutoCompleteParent extends JSWindowActorParent {
           break;
         }
         this.closePopup();
+        if (this.#keyWindow) {
+          this.#tellChildClosed();
+        }
         break;
       }
 
@@ -987,6 +1049,13 @@ export class AutoCompleteParent extends JSWindowActorParent {
       return;
     }
 
+    if (!this.openedPopup) {
+      if (SELECT_KEYS.includes(event.key) || event.key == "Escape") {
+        this.#tellChildClosed();
+      }
+      return;
+    }
+
     // The other keys act on a selected row.
     if (
       SELECT_KEYS.includes(event.key) ||
@@ -1075,6 +1144,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
    * @returns {object[]}
    */
   #resolveResults(results) {
+    this.#hasParentRows = results.some(r => r.style == PARENT_ROW_STYLE);
     return results.flatMap(result =>
       result.style == PARENT_ROW_STYLE
         ? (this.#parentRows.get(result.comment) ?? [])

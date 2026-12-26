@@ -76,6 +76,91 @@ add_task(async function test_search_reveals_no_records() {
   );
 });
 
+add_task(async function test_popup_reveals_no_records() {
+  await BrowserTestUtils.withNewTab(
+    { gBrowser, url: CREDITCARD_FORM_URL },
+    async browser => {
+      await focusAndWaitForFieldsIdentified(browser, "#cc-name");
+      await closePopup(browser);
+
+      const popup = browser.autoCompletePopup;
+      const shown = [];
+      const seenByChild = [];
+      for (const typed of ["J", "x"]) {
+        const [{ rowIds }] = await search(browser, "#cc-name", typed);
+        await SpecialPowers.spawn(browser, [rowIds], ids => {
+          const input = content.document.querySelector("#cc-name");
+          content.windowGlobalChild
+            .getActor("AutoComplete")
+            .sendAsyncMessage("AutoComplete:MaybeOpenPopup", {
+              results: ids.map(comment => ({ style: "parentRow", comment })),
+              rect: content.windowUtils.getElementBoundingScreenRect(input),
+              dir: "ltr",
+              selectedIndex: -1,
+            });
+        });
+        await search(browser, "#cc-name", typed);
+        shown.push(popup.popupOpen);
+        seenByChild.push(
+          await SpecialPowers.spawn(browser, [], () => {
+            const { browsingContext } = content;
+            const actor = content.windowGlobalChild.getActor("AutoComplete");
+            const seen = [
+              actor._popupOpen,
+              ...["GetPopupOpen", "GetSelectedIndex"].map(
+                name =>
+                  Services.cpmm.sendSyncMessage(`AutoComplete:${name}`, {
+                    browsingContext,
+                  })[0]
+              ),
+            ];
+            actor.sendAsyncMessage("AutoComplete:ClosePopup");
+            return seen;
+          })
+        );
+        await search(browser, "#cc-name", "");
+      }
+      Assert.deepEqual(shown, [true, false], "only J matches a name");
+      Assert.deepEqual(
+        seenByChild,
+        Array(2).fill([true, true, -1]),
+        "the child process can't tell"
+      );
+    }
+  );
+});
+
+add_task(async function test_keys_when_no_record_matches() {
+  await BrowserTestUtils.withNewTab(
+    { gBrowser, url: CREDITCARD_FORM_URL },
+    async browser => {
+      await focusAndWaitForFieldsIdentified(browser, "#cc-name");
+      const popup = browser.autoCompletePopup;
+
+      EventUtils.sendString("J");
+      await TestUtils.waitForCondition(() => popup.popupOpen, "J matches");
+      EventUtils.sendString("x");
+      await TestUtils.waitForCondition(() => !popup.popupOpen, "Jx doesn't");
+      EventUtils.synthesizeKey("KEY_Backspace");
+      await TestUtils.waitForCondition(() => popup.popupOpen, "J again");
+      EventUtils.sendString("x");
+      await TestUtils.waitForCondition(() => !popup.popupOpen, "Jx again");
+
+      const keydown = SpecialPowers.spawn(browser, [], async () => {
+        const event = await ContentTaskUtils.waitForEvent(content, "keydown");
+        return [event.key, event.defaultPrevented];
+      });
+      await SpecialPowers.spawn(browser, [], () => {});
+      EventUtils.synthesizeKey("KEY_Escape");
+      Assert.deepEqual(
+        await keydown,
+        ["Escape", false],
+        "the page gets Escape, since no popup was open"
+      );
+    }
+  );
+});
+
 add_task(async function test_child_cannot_select_entry() {
   const [{ guid }] = await getCreditCards();
 

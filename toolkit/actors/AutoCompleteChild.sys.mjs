@@ -20,6 +20,7 @@ export class AutoCompleteChild extends JSWindowActorChild {
 
     this._input = null;
     this._popupOpen = false;
+    this._hasParentRows = false;
     this._secondaryActionFocused = false;
   }
 
@@ -106,11 +107,24 @@ export class AutoCompleteChild extends JSWindowActorChild {
   }
 
   get popupOpen() {
+    // The parent doesn't tell us that none of its rows match the typed text
+    // until the user presses a key that depends on it.
+    if (this._popupOpen && this._hasParentRows) {
+      this._popupOpen = Services.cpmm.sendSyncMessage(
+        "AutoComplete:GetPopupOpen",
+        { browsingContext: this.browsingContext }
+      )[0];
+    }
     return this._popupOpen;
   }
 
   openAutocompletePopup(input, element) {
-    if (this._popupOpen || !input || !element?.isConnected) {
+    // We may be wrong about a popup with rows of the parent, see popupOpen.
+    if (
+      (this._popupOpen && !this._hasParentRows) ||
+      !input ||
+      !element?.isConnected
+    ) {
       return;
     }
 
@@ -119,6 +133,7 @@ export class AutoCompleteChild extends JSWindowActorChild {
     let dir = window.getComputedStyle(element).direction;
     let isDarkBackground = ChromeUtils.isDarkBackground(element);
     let results = this.getResultsFromController(input);
+    this._hasParentRows = results.some(r => r.style == "parentRow");
     let inputElementIdentifier = lazy.ContentDOMReference.get(element);
     // If the input element isn't focused, we select the first item by default
     // for accessibility reason.
