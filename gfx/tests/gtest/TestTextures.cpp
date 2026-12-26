@@ -424,6 +424,30 @@ TEST(Layers, TextureYCbCrNoHDRMetadata)
                                       imageBridge);
 }
 
+TEST(Layers, TextureDestroyDuringLock)
+{
+  RefPtr<ImageBridgeChild> imageBridge = ImageBridgeChild::GetSingleton();
+  if (!imageBridge || !imageBridge->IPCOpen()) {
+    return;
+  }
+  RefPtr<TextureClient> client = TextureClient::CreateForYCbCr(
+      imageBridge, IntRect(0, 0, 8, 8), IntSize(8, 8), 8, IntSize(4, 4), 4,
+      StereoMode::MONO, ColorDepth::COLOR_8, YUVColorSpace::BT601,
+      ColorRange::LIMITED, TransferFunction::BT709,
+      ChromaSubsampling::HALF_WIDTH_AND_HEIGHT,
+      TextureFlags::DEALLOCATE_CLIENT);
+  ASSERT_TRUE(client);
+
+  ASSERT_TRUE(client->Lock(OpenMode::OPEN_READ_WRITE));
+  client->Destroy();
+  ASSERT_TRUE(client->IsValid());
+  client->Unlock();
+
+  client->Destroy();
+  EXPECT_FALSE(client->IsValid());
+  EXPECT_FALSE(client->Lock(OpenMode::OPEN_READ_WRITE));
+}
+
 TEST(Layers, TextureYCbCrRejectsDisplayRectExceedingYSize)
 {
   // The gtest harness sets XPCOM_DEBUG_BREAK=stack-and-abort, so the

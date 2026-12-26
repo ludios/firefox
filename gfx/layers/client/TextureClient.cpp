@@ -483,7 +483,6 @@ void DeallocateTextureClient(TextureDeallocParams& params) {
 void TextureClient::Destroy() {
   // Protect mActor and mActorDestroying with the same mutex used by
   // LockActor() and InitIPDLActor().
-  // This does not synchronize TextureData destruction with drawing operations.
   RefPtr<TextureChild> actor;
   bool actorLockAcquired = false;
   {
@@ -491,13 +490,17 @@ void TextureClient::Destroy() {
     if (mActorDestroying) {
       return;
     }
+    // ImageBridge shuts down on its own thread, while another thread may be
+    // drawing. The destructor destroys the data then, as it does after a loss
+    // of the connection.
+    if (mIsInUse && mAllocator && mAllocator->UsesImageBridge()) {
+      return;
+    }
     mActorDestroying = true;
     actor = std::move(mActor);
   }
   // Acquire the actor lock only for non-ImageBridge textures. For ImageBridge,
   // leave any LockActor()/UnlockActor() pair to the thread that acquired it.
-  // Concurrent drawing and Destroy(), or Destroy() during such a pair, are
-  // outside the synchronization provided here.
   if (actor && !actor->mUsesImageBridge) {
     actor->Lock();
     actorLockAcquired = true;
@@ -745,6 +748,14 @@ bool TextureClient::Lock(OpenMode aMode) {
     return mOpenMode == aMode;
   }
 
+  {
+    MutexAutoLock lock(mMutex);
+    if (mActorDestroying) {
+      return false;
+    }
+    mIsInUse = true;
+  }
+
   if ((aMode & OpenMode::OPEN_WRITE || !mInfo.canConcurrentlyReadLock) &&
       !TryReadLock()) {
     // Only warn if attempting to write. Attempting to read is acceptable usage.
@@ -752,6 +763,7 @@ bool TextureClient::Lock(OpenMode aMode) {
       NS_WARNING(
           "Attempt to Lock a texture that is being read by the compositor!");
     }
+    ClearInUse();
     return false;
   }
 
@@ -780,6 +792,7 @@ bool TextureClient::Lock(OpenMode aMode) {
   if (!mIsLocked) {
     UnlockActor();
     ReadUnlock();
+    ClearInUse();
   }
 
   return mIsLocked;
@@ -813,6 +826,12 @@ void TextureClient::Unlock() {
 
   UnlockActor();
   ReadUnlock();
+  ClearInUse();
+}
+
+void TextureClient::ClearInUse() {
+  MutexAutoLock lock(mMutex);
+  mIsInUse = false;
 }
 
 void TextureClient::EnableReadLock() {
@@ -898,6 +917,7 @@ bool TextureClient::OnForwardedToHost() {
 
 TextureClient::~TextureClient() {
   mReadLock = nullptr;
+  ClearInUse();
   Destroy();
 }
 

@@ -662,6 +662,7 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
  protected:
   void LockActor() const;
   void UnlockActor() const;
+  void ClearInUse();
 
   TextureData::Info mInfo;
   mutable Mutex mMutex;
@@ -684,6 +685,8 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
 
   OpenMode mOpenMode;
   bool mIsLocked;
+  // Set from the start of Lock() until the end of Unlock().
+  bool mIsInUse MOZ_GUARDED_BY(mMutex) = false;
   bool mIsReadLocked MOZ_GUARDED_BY(mMutex);
   bool mIsPendingForwardReadLocked MOZ_GUARDED_BY(mMutex) = false;
   // This member tracks that the texture was written into until the update
