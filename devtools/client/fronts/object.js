@@ -6,6 +6,7 @@
 
 const { objectSpec } = require("resource://devtools/shared/specs/object.js");
 const {
+  Front,
   FrontClassWithSpec,
   registerFront,
 } = require("resource://devtools/shared/protocol.js");
@@ -366,7 +367,7 @@ function getAdHocFrontOrPrimitiveGrip(packet, parentFront) {
   // - it's a highlightRegistryEntry (the preview.value properties can hold actors)
   // - or it is already a front (happens when we are using the legacy listeners in the ResourceCommand)
   const isPacketAnObject = packet && typeof packet === "object";
-  const isFront = !!packet?.typeName;
+  const isFront = packet instanceof Front;
   if (
     !isPacketAnObject ||
     packet.type == "symbol" ||

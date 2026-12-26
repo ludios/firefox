@@ -196,6 +196,11 @@ add_task(async function test_object_grips_with_existing_front() {
     /because of prefix mismatch/,
     "A grip can't update the root front"
   );
+  Assert.throws(
+    () => read({ actor: object.actorID, typeName: "obj" }, otherParent),
+    /because of prefix mismatch/,
+    "A grip can't pretend to be a front"
+  );
   equal(object.getGrip().class, "B", "The grip didn't change");
   equal(root.actorID, "root", "The root front didn't change");
 
