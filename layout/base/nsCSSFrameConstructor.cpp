@@ -7836,7 +7836,15 @@ bool nsCSSFrameConstructor::MaybeRecreateContainerForFrameRemoval(
   // Removing a block may move the inlines after it to the ::first-line.
   if (parent->IsBlockFrameOrSubclass() && !inFlowFrame->IsInlineOutside()) {
     nsIFrame* prevSibling = inFlowFrame->GetPrevSibling();
-    nsIFrame* nextSibling = inFlowFrame->LastContinuation()->GetNextSibling();
+    for (nsIFrame* f = parent; !prevSibling && (f = f->GetPrevInFlow());) {
+      prevSibling = f->PrincipalChildList().LastChild();
+    }
+    nsIFrame* lastContinuation = inFlowFrame->LastContinuation();
+    nsIFrame* nextSibling = lastContinuation->GetNextSibling();
+    for (nsIFrame* f = lastContinuation->GetParent();
+         !nextSibling && (f = f->GetNextInFlow());) {
+      nextSibling = f->PrincipalChildList().FirstChild();
+    }
     if (nextSibling && nextSibling->IsInlineOutside() &&
         (!prevSibling || prevSibling->IsLineFrame()) &&
         ShouldHaveFirstLineStyle(parent->GetContent(), parent->Style())) {

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Removing a block at the end of a column updates ::first-line</title>
+<link rel="help" href="https://drafts.csswg.org/css-pseudo-4/#first-line-pseudo">
+<link rel="match" href="first-line-remove-block-columns-ref.html">
+<style>
+section {
+  columns: 2;
+  column-fill: auto;
+  width: 400px;
+  height: 100px;
+  font: 16px/20px sans-serif;
+}
+.first-line::first-line { color: green; }
+</style>
+<section><div class="first-line">aaa<div style="height: 80px"></div>bbb</div></section>
+<section><div class="first-line"><div style="height: 100px"></div>ccc</div></section>
+<script>
+  document.body.offsetTop;
+  for (const block of document.querySelectorAll("div > div")) {
+    block.remove();
+  }
+</script>
