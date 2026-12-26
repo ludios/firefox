@@ -148,8 +148,8 @@ void XRInputSourceArray::DispatchInputSourceRemovedEvent(
 }
 
 void XRInputSourceArray::Clear(XRSession* aSession) {
-  DispatchInputSourceRemovedEvent(mInputSources, aSession);
-  mInputSources.Clear();
+  const nsTArray<RefPtr<XRInputSource>> inputs(std::move(mInputSources));
+  DispatchInputSourceRemovedEvent(inputs, aSession);
 }
 
 uint32_t XRInputSourceArray::Length() { return mInputSources.Length(); }

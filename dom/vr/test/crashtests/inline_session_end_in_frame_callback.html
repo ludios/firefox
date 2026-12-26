@@ -1,0 +1,36 @@
+<html class="reftest-wait">
+<head>
+<script>
+function done() {
+  document.documentElement.classList.remove("reftest-wait");
+}
+
+function setBaseLayer(session, gl) {
+  session.updateRenderState({ baseLayer: new XRWebGLLayer(session, gl) });
+}
+
+window.onload = async () => {
+  try {
+    const gl = document.querySelector("canvas").getContext("webgl", { xrCompatible: true });
+    const session = await navigator.xr.requestSession("inline");
+    setBaseLayer(session, gl);
+    session.requestAnimationFrame(() => {
+      session.requestAnimationFrame(() => {
+        SpecialPowers.forceGC();
+        SpecialPowers.forceCC();
+        session.end();
+        SpecialPowers.forceGC();
+        SpecialPowers.forceCC();
+        setTimeout(done, 0);
+      });
+    });
+  } catch (e) {
+    done();
+  }
+};
+</script>
+</head>
+<body>
+  <canvas width="64" height="64"></canvas>
+</body>
+</html>

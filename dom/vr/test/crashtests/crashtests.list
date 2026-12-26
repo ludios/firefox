@@ -1,1 +1,2 @@
 pref(dom.vr.enabled,true) pref(dom.vr.always_support_vr,true) load enumerate_vr_on_dying_window.html
+pref(dom.vr.webxr.enabled,true) load inline_session_end_in_frame_callback.html

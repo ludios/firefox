@@ -150,8 +150,9 @@ void VRDisplayClient::FireEvents() {
     FireGamepadEvents();
   }
   // Update controller states into XRInputSourceArray.
-  for (auto& session : mSessions) {
-    dom::XRInputSourceArray* inputs = session->InputSources();
+  const nsTArray<RefPtr<dom::XRSession>> sessions(mSessions.Clone());
+  for (const auto& session : sessions) {
+    RefPtr<dom::XRInputSourceArray> inputs = session->InputSources();
     if (inputs) {
       inputs->Update(session);
     }

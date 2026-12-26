@@ -312,7 +312,7 @@ void XRSession::StartFrame() {
   }
   ApplyPendingRenderState();
 
-  XRWebGLLayer* baseLayer = mActiveRenderState->GetBaseLayer();
+  RefPtr<XRWebGLLayer> baseLayer = mActiveRenderState->GetBaseLayer();
   if (!baseLayer) {
     return;
   }
