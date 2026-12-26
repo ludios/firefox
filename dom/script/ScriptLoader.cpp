@@ -616,10 +616,11 @@ nsresult ScriptLoader::CheckCORPPolicy(
   const net::nsHttpResponseHead* responseHead =
       aNetworkMetadata->GetResponseHead();
   dom::RequestMode requestMode = aNetworkMetadata->GetRequestMode();
-  // TODO Bug 2095687 - set requestIncludesCredentials from the request. Until
-  // then, a `credentialless` document fetches the script again if the response
-  // may depend on credentials.
-  bool requestIncludesCredentials = true;
+  // TODO Bug 2095687 - set requestIncludesCredentials from the request. It only
+  // matters to a `credentialless` document, which shares cache entries with
+  // others of its kind, see ScriptHashKey, and their requests don't include
+  // credentials.
+  bool requestIncludesCredentials = false;
   return net::HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader(
       aSecCheckLoadInfo, responseHead, requestMode, requestIncludesCredentials,
       [&aNetworkMetadata]() {

@@ -24,6 +24,7 @@
 #include "mozilla/UniquePtr.h"               // mozilla::UniquePtr
 #include "mozilla/WeakPtr.h"                 // SupportsWeakPtr
 #include "mozilla/dom/CacheExpirationTime.h"  // CacheExpirationTime
+#include "nsILoadInfo.h"        // nsILoadInfo::CrossOriginEmbedderPolicy
 #include "nsIMemoryReporter.h"  // nsIMemoryReporter, NS_DECL_NSIMEMORYREPORTER
 #include "nsIObserver.h"        // nsIObserver
 #include "nsIPrincipal.h"       // nsIPrincipal
@@ -49,6 +50,7 @@ class ScriptHashKey : public PLDHashEntryHdr {
         mKind(aKey.mKind),
         mCORSMode(aKey.mCORSMode),
         mReferrerPolicy(aKey.mReferrerPolicy),
+        mEmbedderPolicy(aKey.mEmbedderPolicy),
         mClassicScriptHintEncoding(aKey.mClassicScriptHintEncoding) {
     MOZ_COUNT_CTOR(ScriptHashKey);
   }
@@ -63,6 +65,7 @@ class ScriptHashKey : public PLDHashEntryHdr {
         mKind(std::move(aKey.mKind)),
         mCORSMode(std::move(aKey.mCORSMode)),
         mReferrerPolicy(std::move(aKey.mReferrerPolicy)),
+        mEmbedderPolicy(std::move(aKey.mEmbedderPolicy)),
         mClassicScriptHintEncoding(std::move(aKey.mClassicScriptHintEncoding)) {
     MOZ_COUNT_CTOR(ScriptHashKey);
   }
@@ -83,6 +86,7 @@ class ScriptHashKey : public PLDHashEntryHdr {
   ScriptHashKey(nsIURI* aURI, nsIPrincipal* aPartitionPrincipal,
                 JS::loader::ScriptKind aKind, CORSMode aCORSMode,
                 mozilla::dom::ReferrerPolicy aReferrerPolicy,
+                nsILoadInfo::CrossOriginEmbedderPolicy aEmbedderPolicy,
                 const mozilla::Encoding* aClassicScriptHintEncoding)
       : PLDHashEntryHdr(),
         mURI(aURI),
@@ -91,6 +95,7 @@ class ScriptHashKey : public PLDHashEntryHdr {
         mKind(aKind),
         mCORSMode(aCORSMode),
         mReferrerPolicy(aReferrerPolicy),
+        mEmbedderPolicy(aEmbedderPolicy),
         mClassicScriptHintEncoding(aClassicScriptHintEncoding) {
     MOZ_COUNT_CTOR(ScriptHashKey);
   }
@@ -145,6 +150,10 @@ class ScriptHashKey : public PLDHashEntryHdr {
   const JS::loader::ScriptKind mKind;
   const CORSMode mCORSMode;
   const mozilla::dom::ReferrerPolicy mReferrerPolicy;
+
+  // Whether a no-cors request has credentials depends on the embedder policy of
+  // the document.
+  const nsILoadInfo::CrossOriginEmbedderPolicy mEmbedderPolicy;
 
   // The charset attribute of the script element or the link element.
   // This can be nullptr if there's no charset attribute, or the charset

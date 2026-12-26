@@ -18,6 +18,7 @@
 #include "mozilla/TaskController.h"     // TaskController, Task
 #include "mozilla/dom/ContentChild.h"   // dom::ContentChild
 #include "mozilla/dom/ContentParent.h"  // dom::ContentParent
+#include "mozilla/dom/Document.h"       // dom::Document
 #include "mozilla/glean/DomMetrics.h"   // mozilla::glean::dom::*
 #include "nsIMemoryReporter.h"  // nsIMemoryReporter, MOZ_DEFINE_MALLOC_SIZE_OF, RegisterWeakMemoryReporter, UnregisterWeakMemoryReporter, MOZ_COLLECT_REPORT, KIND_HEAP, UNITS_BYTES
 #include "nsIPrefBranch.h"   // nsIPrefBranch, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID
@@ -40,7 +41,8 @@ ScriptHashKey::ScriptHashKey(
       mLoaderPrincipal(aLoader->LoaderPrincipal()),
       mKind(aRequest->mKind),
       mCORSMode(aFetchOptions->mCORSMode),
-      mReferrerPolicy(aReferrerPolicy) {
+      mReferrerPolicy(aReferrerPolicy),
+      mEmbedderPolicy(aLoader->GetDocument()->GetEmbedderPolicyForLoads()) {
   if (mKind == JS::loader::ScriptKind::eClassic) {
     mClassicScriptHintEncoding = aRequest->mClassicScriptHintEncoding;
   }
@@ -75,6 +77,10 @@ bool ScriptHashKey::KeyEquals(const ScriptHashKey& aKey) const {
   }
 
   if (mReferrerPolicy != aKey.mReferrerPolicy) {
+    return false;
+  }
+
+  if (mEmbedderPolicy != aKey.mEmbedderPolicy) {
     return false;
   }
 
@@ -156,6 +162,18 @@ void ScriptHashKey::ToStringForLookup(nsACString& aResult) {
       break;
   }
 
+  switch (mEmbedderPolicy) {
+    case nsILoadInfo::EMBEDDER_POLICY_NULL:
+      aResult.Append('_');
+      break;
+    case nsILoadInfo::EMBEDDER_POLICY_REQUIRE_CORP:
+      aResult.Append('r');
+      break;
+    case nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS:
+      aResult.Append('c');
+      break;
+  }
+
   if (mClassicScriptHintEncoding) {
     nsAutoCString name;
     mClassicScriptHintEncoding->Name(name);
@@ -171,7 +189,7 @@ void ScriptHashKey::ToStringForLookup(nsACString& aResult) {
 /* static */
 Maybe<ScriptHashKey> ScriptHashKey::FromStringsForLookup(
     const nsACString& aKey, const nsACString& aURI) {
-  if (aKey.Length() < 22) {
+  if (aKey.Length() < 23) {
     return Nothing();
   }
 
@@ -231,7 +249,19 @@ Maybe<ScriptHashKey> ScriptHashKey::FromStringsForLookup(
     return Nothing();
   }
 
-  static constexpr int32_t EncodingStartPos = 21;
+  nsILoadInfo::CrossOriginEmbedderPolicy embedderPolicy;
+  char embedderPolicyChar = aKey[21];
+  if (embedderPolicyChar == '_') {
+    embedderPolicy = nsILoadInfo::EMBEDDER_POLICY_NULL;
+  } else if (embedderPolicyChar == 'r') {
+    embedderPolicy = nsILoadInfo::EMBEDDER_POLICY_REQUIRE_CORP;
+  } else if (embedderPolicyChar == 'c') {
+    embedderPolicy = nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS;
+  } else {
+    return Nothing();
+  }
+
+  static constexpr int32_t EncodingStartPos = 22;
 
   int32_t sep = aKey.FindChar(KeyEncodingSeparator, EncodingStartPos);
   if (sep == kNotFound) {
@@ -258,7 +288,8 @@ Maybe<ScriptHashKey> ScriptHashKey::FromStringsForLookup(
   }
 
   return Some(ScriptHashKey(uri, partitionPrincipal, kind, corsMode,
-                            referrerPolicy, classicScriptHintEncoding));
+                            referrerPolicy, embedderPolicy,
+                            classicScriptHintEncoding));
 }
 
 NS_IMPL_ISUPPORTS(ScriptLoadData, nsISupports)

@@ -40,11 +40,17 @@ promise_test(async t => {
           { mode: "no-cors", credentials: "include" }));
 
   const src = `${REMOTE_ORIGIN}/html/cross-origin-embedder-policy/credentialless/resources/` +
-              `cookie-reporting-script.py?token=${token()}`;
+              `cookie-reporting-script.py?token=`;
   const plain = await createFrame(t, "unsafe-none");
-  assert_true(await requestHadCookie(plain, src), "unsafe-none");
   const credentialless = await createFrame(t, "credentialless");
-  assert_false(await requestHadCookie(credentialless, src), "credentialless");
-}, "A credentialless document doesn't get the credentialed response from a cache");
+  for (const corp of ["", "&pipe=header(Cross-Origin-Resource-Policy,cross-origin)"]) {
+    let script = src + token() + corp;
+    assert_true(await requestHadCookie(plain, script), `unsafe-none first${corp}`);
+    assert_false(await requestHadCookie(credentialless, script), `credentialless second${corp}`);
+    script = src + token() + corp;
+    assert_false(await requestHadCookie(credentialless, script), `credentialless first${corp}`);
+    assert_true(await requestHadCookie(plain, script), `unsafe-none second${corp}`);
+  }
+}, "Credentialless documents and others don't share the response from a cache");
 </script>
 </body>
