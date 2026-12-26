@@ -495,7 +495,7 @@ bool MutableBlobStorage::MaybeCreateTemporaryFile(
           MutexAutoLock lock(self->mMutex);
           self->MaybeCreateTemporaryFileOnMainThread(lock);
           if (!self->mActor) {
-            self->ErrorPropagated(NS_ERROR_FAILURE);
+            self->mErrorResult = NS_ERROR_FAILURE;
           }
         });
     EventTarget()->Dispatch(r.forget(), NS_DISPATCH_NORMAL);
