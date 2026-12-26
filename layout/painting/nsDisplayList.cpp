@@ -8036,9 +8036,13 @@ WebRenderCommandsResult nsDisplayText::CreateWebRenderCommandsForFrame(
 
   const bool canRetain = aBuilder.CanRetainText() && !isSelected &&
                          aVisIStartEdge == 0 && aVisIEndEdge == 0;
-  const wr::TextState textState{
-      boundsRelativeToSelf.x, boundsRelativeToSelf.y, appUnitsPerDevPixel,
-      aBuilder.GetInheritedOpacity(), gfx::ScaledFont::DeletionCounter()};
+  const wr::TextState textState{boundsRelativeToSelf.x,
+                                boundsRelativeToSelf.y,
+                                aFrame->GetContentOffset(),
+                                aFrame->GetContentEnd(),
+                                appUnitsPerDevPixel,
+                                aBuilder.GetInheritedOpacity(),
+                                gfx::ScaledFont::DeletionCounter()};
   if (canRetain && aFrame->IsTextRetained()) {
     auto rect = LayoutDeviceRect::FromAppUnits(bounds, appUnitsPerDevPixel);
     LayoutDeviceRect clip = rect;

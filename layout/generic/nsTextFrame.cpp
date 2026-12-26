@@ -4997,7 +4997,6 @@ void nsContinuingTextFrame::Init(nsIContent* aContent,
                    "between continuations");
 #endif
         nextContinuation->mContentOffset = mContentOffset;
-        nextContinuation->SetTextRetained(false);
         nextContinuation = nextContinuation->GetNextContinuation();
       }
     }
@@ -10928,7 +10927,6 @@ void nsTextFrame::SetLength(int32_t aLength, nsLineLayout* aLineLayout,
     }
 
     f->mContentOffset = end;
-    f->SetTextRetained(false);
     if (f->GetTextRun(nsTextFrame::eInflated) != mTextRun) {
       ClearTextRuns();
       f->ClearTextRuns();
@@ -10968,7 +10966,6 @@ void nsTextFrame::SetLength(int32_t aLength, nsLineLayout* aLineLayout,
       }
     }
     f->mContentOffset = end;
-    f->SetTextRetained(false);
     if (bidiLevelsChanged ||
         f->GetTextRun(nsTextFrame::eInflated) != mTextRun) {
       ClearTextRuns();
@@ -12414,7 +12411,6 @@ void nsTextFrame::AdjustOffsetsForBidi(int32_t aStart, int32_t aEnd) {
   }
 
   mContentOffset = aStart;
-  SetTextRetained(false);
   SetLength(aEnd - aStart, nullptr, 0);
 }
 

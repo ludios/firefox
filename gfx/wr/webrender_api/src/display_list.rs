@@ -1206,6 +1206,9 @@ pub struct TextState {
     /// The origin of the bounds, relative to the text, in app units.
     pub bounds_x: i32,
     pub bounds_y: i32,
+    /// The part of the text node that is drawn.
+    pub content_start: i32,
+    pub content_end: i32,
     pub app_units_per_dev_pixel: i32,
     pub opacity: f32,
     /// Changes when a font instance key may have become invalid.
@@ -5190,6 +5193,8 @@ mod text_interning_tests {
     const TEXT_STATE: TextState = TextState {
         bounds_x: 0,
         bounds_y: 0,
+        content_start: 0,
+        content_end: 1,
         app_units_per_dev_pixel: 60,
         opacity: 1.0,
         font_generation: 0,

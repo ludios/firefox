@@ -971,8 +971,8 @@ class nsTextFrame : public nsIFrame {
   // NS_FRAME_IS_DIRTY is also set.
   bool mReflowRequestedForCharDataChange = false;
 
-  // Whether the frame's text, style and size are still those of the text that
-  // wr::DisplayListBuilder::RetainText() remembered for it.
+  // Whether the text node's text and the frame's style and size are still those
+  // of the text that wr::DisplayListBuilder::RetainText() remembered for it.
   bool mIsTextRetained = false;
 
   /**
