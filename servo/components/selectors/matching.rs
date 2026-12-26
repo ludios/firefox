@@ -1400,6 +1400,19 @@ where
             {
                 return KleeneValue::False;
             }
+            // A link that matches both :link and :visited has to match their negations too.
+            if context.shared.in_negation()
+                && context.shared.visited_handling()
+                    == VisitedHandlingMode::AllLinksVisitedAndUnvisited
+                && pc.is_link_or_visited()
+                && element.is_link()
+            {
+                return if context.shared.matching_for_invalidation_comparison() == Some(true) {
+                    KleeneValue::Unknown
+                } else {
+                    KleeneValue::False
+                };
+            }
             element.match_non_ts_pseudo_class(pc, context.shared)
         },
         Component::Root => element.is_root(),

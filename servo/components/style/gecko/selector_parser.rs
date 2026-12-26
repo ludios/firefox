@@ -299,6 +299,11 @@ impl ::selectors::parser::NonTSPseudoClass for NonTSPseudoClass {
         matches!(*self, NonTSPseudoClass::Active | NonTSPseudoClass::Hover)
     }
 
+    #[inline]
+    fn is_link_or_visited(&self) -> bool {
+        matches!(*self, NonTSPseudoClass::Link | NonTSPseudoClass::Visited)
+    }
+
     /// We intentionally skip the link-related ones.
     #[inline]
     fn is_user_action_state(&self) -> bool {

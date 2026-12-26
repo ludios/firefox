@@ -423,6 +423,11 @@ impl ::selectors::parser::NonTSPseudoClass for NonTSPseudoClass {
     }
 
     #[inline]
+    fn is_link_or_visited(&self) -> bool {
+        matches!(*self, NonTSPseudoClass::Link | NonTSPseudoClass::Visited)
+    }
+
+    #[inline]
     fn is_user_action_state(&self) -> bool {
         matches!(
             *self,

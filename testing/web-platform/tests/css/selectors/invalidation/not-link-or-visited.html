@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Selectors Invalidation: compounds with :not(:visited) and :not(:link)</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#link">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="style"></style>
+<div id="container"></div>
+<script>
+const GREEN = "rgb(0, 128, 0)";
+const RED = "rgb(255, 0, 0)";
+
+let links = 0;
+function addMarkup(markup) {
+  container.innerHTML = markup;
+  for (const link of container.querySelectorAll("a")) {
+    link.href = `/never-visited-${links++}`;
+  }
+}
+
+function testChange(selector, markup, name, on, off) {
+  test(t => {
+    t.add_cleanup(() => container.replaceChildren());
+    style.textContent = `.subject { color: red } ${selector} { color: green !important }`;
+    addMarkup(markup);
+    const color = () =>
+      getComputedStyle(container.querySelector(".subject")).color;
+    assert_equals(color(), RED, "before");
+    on();
+    assert_equals(color(), GREEN, "after");
+    off();
+    assert_equals(color(), RED, "after undoing the change");
+  }, `${selector}: ${name}`);
+}
+
+function testClass(selector, markup) {
+  const changed = () => container.querySelector(".changed");
+  testChange(selector, markup, "class added and removed",
+             () => changed().classList.add("on"),
+             () => changed().classList.remove("on"));
+}
+
+testClass("a.on:not(:visited)", `<a class="changed subject"></a>`);
+testClass("a.on:not(:is(.x, :visited)) .subject",
+          `<a class="changed"><span class="subject"></span></a>`);
+testClass("a.on:not(:visited) + .subject",
+          `<a class="changed"></a><span class="subject"></span>`);
+testClass(".on a:not(:visited) .subject",
+          `<div class="changed"><a><span class="subject"></span></a></div>`);
+testClass(".subject:has(.on:not(:visited))",
+          `<div class="subject"><a class="changed"></a></div>`);
+testClass(".subject:has(.on:not(:visited) b)",
+          `<div class="subject"><a class="changed"><b></b></a></div>`);
+testClass("a.subject:not(:visited):has(.on)",
+          `<a class="subject"><b class="changed"></b></a>`);
+testClass("a:not(:visited) .subject:has(.on)",
+          `<a><span class="subject"><b class="changed"></b></span></a>`);
+
+let link;
+testChange(".subject:has(.on:not(:visited))", `<div class="subject"></div>`,
+           "link added and removed",
+           () => {
+             link = document.createElement("a");
+             link.className = "on";
+             link.href = `/never-visited-${links++}`;
+             container.querySelector(".subject").append(link);
+           },
+           () => link.remove());
+
+for (const selector of ["a:not(:link)", "a:not(:link) .subject",
+                        ".subject:has(a:not(:link))"]) {
+  const markup = selector.includes(":has")
+    ? `<div class="subject"><a></a></div>`
+    : selector.includes(" ") ? `<a><span class="subject"></span></a>`
+                             : `<a class="subject"></a>`;
+  const a = () => container.querySelector("a");
+  testChange(selector, markup, "href removed and added",
+             () => a().removeAttribute("href"),
+             () => { a().href = `/never-visited-${links++}`; });
+}
+</script>

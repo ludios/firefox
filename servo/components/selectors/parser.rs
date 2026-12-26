@@ -80,6 +80,9 @@ pub trait NonTSPseudoClass: Sized + ToCss {
     /// Whether this pseudo-class is :active or :hover.
     fn is_active_or_hover(&self) -> bool;
 
+    /// Whether this pseudo-class is :link or :visited.
+    fn is_link_or_visited(&self) -> bool;
+
     /// Whether this pseudo-class belongs to:
     ///
     /// https://drafts.csswg.org/selectors-4/#useraction-pseudos
@@ -3866,6 +3869,11 @@ pub mod tests {
         #[inline]
         fn is_active_or_hover(&self) -> bool {
             matches!(*self, PseudoClass::Active | PseudoClass::Hover)
+        }
+
+        #[inline]
+        fn is_link_or_visited(&self) -> bool {
+            false
         }
 
         #[inline]
