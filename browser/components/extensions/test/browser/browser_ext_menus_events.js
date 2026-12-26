@@ -788,6 +788,89 @@ add_task(async function test_show_hide_link_on_quarantined_page() {
   await SpecialPowers.popPrefEnv();
 });
 
+add_task(async function test_show_menu_in_frames_and_quarantined_pages() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["extensions.quarantinedDomains.enabled", true],
+      ["extensions.quarantinedDomains.list", "example.com"],
+    ],
+  });
+  let makeUrl = (host, html) =>
+    `https://${host}/document-builder.sjs?html=${encodeURIComponent(html)}`;
+  let frameUrl = makeUrl("example.org", "frame");
+  let article = makeUrl("example.com", `<p>${"text ".repeat(500)}`);
+
+  let extension = ExtensionTestUtils.loadExtension({
+    manifest: { permissions: ["menus", "activeTab", "*://example.org/*"] },
+    background() {
+      browser.menus.onShown.addListener(info =>
+        browser.test.sendMessage("shown", [
+          info.pageUrl ?? null,
+          info.frameUrl ?? null,
+        ])
+      );
+      browser.menus.create({ title: "item", contexts: ["all"] }, () =>
+        browser.test.sendMessage("ready")
+      );
+    },
+  });
+  await extension.startup();
+  await extension.awaitMessage("ready");
+
+  for (let [description, url, isFrame, expected] of [
+    [
+      "frame of another site in a quarantined page",
+      makeUrl("example.com", `<iframe src="${frameUrl}"></iframe>`),
+      true,
+      [null, frameUrl],
+    ],
+    [
+      "srcdoc frame in a quarantined page",
+      makeUrl("example.com", `<iframe srcdoc="text"></iframe>`),
+      true,
+      [null, null],
+    ],
+    [
+      "data: frame in a quarantined page",
+      makeUrl("example.com", `<iframe src="data:text/html,text"></iframe>`),
+      true,
+      [null, null],
+    ],
+    [
+      "reader view of a quarantined page",
+      `about:reader?url=${encodeURIComponent(article)}`,
+      false,
+      [null, null],
+    ],
+    [
+      "srcdoc frame in another page",
+      makeUrl("example.net", `<iframe srcdoc="text"></iframe>`),
+      true,
+      [
+        makeUrl("example.net", `<iframe srcdoc="text"></iframe>`),
+        "about:srcdoc",
+      ],
+    ],
+  ]) {
+    info(description);
+    await BrowserTestUtils.withNewTab(url, async () => {
+      WebExtensionPolicy.getByID(
+        extension.id
+      ).extension.tabManager.addActiveTabPermission(gBrowser.selectedTab);
+      await (isFrame ? openContextMenuInFrame() : openContextMenu("body"));
+      Assert.deepEqual(
+        await extension.awaitMessage("shown"),
+        expected,
+        description
+      );
+      await closeContextMenu();
+    });
+  }
+
+  await extension.unload();
+  await SpecialPowers.popPrefEnv();
+});
+
 add_task(async function test_show_hide_image_link() {
   await testShowHideEvent({
     menuCreateParams: {

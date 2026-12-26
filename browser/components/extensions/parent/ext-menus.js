@@ -9,6 +9,7 @@ ChromeUtils.defineESModuleGetters(this, {
   ExtensionMenus: "resource://gre/modules/ExtensionMenus.sys.mjs",
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+  ReaderMode: "moz-src:///toolkit/components/reader/ReaderMode.sys.mjs",
 });
 
 var { DefaultMap, ExtensionError, parseMatchPatterns } = ExtensionUtils;
@@ -587,18 +588,23 @@ var gMenuBuilder = {
   itemsToCleanUp: new Set(),
 };
 
-// Whether extensions, or this one, are kept away from the URL in spite of their
-// permissions.
-function isRestrictedUrl({ policy }, url) {
-  if (!url) {
-    return false;
-  }
-  let uri = Services.io.newURI(url);
-  return (
-    WebExtensionPolicy.isRestrictedURI(uri) ||
-    policy.quarantinedFromURI(uri) ||
-    !!policy.checkGuarded(uri)
-  );
+// Whether extensions, or this one, are kept away from the document in spite of
+// their permissions. For blob: and about: URLs, the origin tells.
+function isRestrictedDocument({ policy }, url, browsingContext) {
+  let principal = browsingContext?.currentWindowGlobal?.documentPrincipal;
+  principal = principal?.precursorPrincipal ?? principal;
+  return [
+    url && (ReaderMode.getOriginalUrl(url) ?? url),
+    principal?.isContentPrincipal && principal.spec,
+  ].some(spec => {
+    let uri = spec && URL.parse(spec)?.URI;
+    return (
+      !!uri &&
+      (WebExtensionPolicy.isRestrictedURI(uri) ||
+        policy.quarantinedFromURI(uri) ||
+        !!policy.checkGuarded(uri))
+    );
+  });
 }
 
 // Called from pageAction or browserAction popup.
@@ -1310,17 +1316,34 @@ this.menusInternal = class extends ExtensionAPIPersistent {
         // The menus.onShown event is fired before the user has consciously
         // interacted with an extension, so we require permissions before
         // exposing sensitive contextual data.
-        let contextUrl = contextData.inFrame
-          ? contextData.frameUrl
-          : contextData.pageUrl;
+        let isPageRestricted = isRestrictedDocument(
+          extension,
+          contextData.pageUrl,
+          nativeTab?.linkedBrowser.browsingContext
+        );
+        let contextUrl = contextData.pageUrl;
+        let isContextRestricted = isPageRestricted;
+        if (contextData.inFrame) {
+          contextUrl = contextData.frameUrl;
+          isContextRestricted = isRestrictedDocument(
+            extension,
+            contextUrl,
+            Cu.getGlobalForObject(Services).BrowsingContext.get(
+              contextData.frameId
+            )
+          );
+        }
         let includeSensitiveData =
-          !isRestrictedUrl(extension, contextUrl) &&
+          !isContextRestricted &&
           ((nativeTab &&
             extension.tabManager.hasActiveTabPermission(nativeTab) &&
-            !isRestrictedUrl(extension, contextData.pageUrl)) ||
+            !isPageRestricted) ||
             (contextUrl && extension.allowedOrigins.matches(contextUrl)));
 
         addMenuEventInfo(info, contextData, extension, includeSensitiveData);
+        if (isPageRestricted) {
+          delete info.pageUrl;
+        }
 
         let tab = nativeTab && extension.tabManager.convert(nativeTab);
         fire.sync(info, tab);
