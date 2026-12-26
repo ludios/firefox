@@ -278,6 +278,18 @@ TEST(TestBufferedInputStream, CloneAfterRead)
   };
 
   EXPECT_TRUE(readClone().EqualsLiteral("3456789"));
+
+  nsCOMPtr<nsIInputStream> clone;
+  ASSERT_EQ(NS_OK, bis->Clone(getter_AddRefs(clone)));
+  nsCOMPtr<nsISeekableStream> seekable = do_QueryInterface(clone);
+  int64_t position;
+  ASSERT_EQ(NS_OK, seekable->Tell(&position));
+  EXPECT_EQ(3, position);
+  ASSERT_EQ(NS_OK, seekable->Seek(nsISeekableStream::NS_SEEK_SET, 0));
+  nsCString all;
+  EXPECT_EQ(NS_OK, NS_ReadInputStreamToString(clone, all, -1));
+  EXPECT_TRUE(all.Equals(kData));
+
   ASSERT_EQ(NS_OK, bis->Seek(nsISeekableStream::NS_SEEK_SET, 0));
   EXPECT_TRUE(readClone().Equals(kData));
 

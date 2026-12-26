@@ -811,12 +811,15 @@ nsBufferedInputStream::Clone(nsIInputStream** aResult) {
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
-  nsCOMPtr<nsIBufferedInputStream> bis = new nsBufferedInputStream();
+  RefPtr<nsBufferedInputStream> bis = new nsBufferedInputStream();
   rv = bis->Init(clonedStream, mBufferSize);
   NS_ENSURE_SUCCESS(rv, rv);
+  {
+    RecursiveMutexAutoLock cloneLock(bis->mMutex);
+    bis->mBufferStartOffset = mCursor;
+  }
 
-  *aResult =
-      static_cast<nsBufferedInputStream*>(bis.get())->GetInputStream().take();
+  *aResult = bis->GetInputStream().take();
 
   return NS_OK;
 }
