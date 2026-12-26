@@ -34,6 +34,17 @@ const PARENT_ROW_STYLE = "parentRow";
 // their row by itself.
 const SAVED_DATA_MESSAGE_PREFIXES = ["FormAutofill:", "SmartFormFill:"];
 
+// Keys that move the selection. The left and right arrows do that in a vertical
+// text field.
+const SELECT_KEYS = [
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "PageUp",
+  "PageDown",
+];
+
 function usesSavedData(result) {
   try {
     const { fillMessageName } = JSON.parse(result.comment);
@@ -106,7 +117,7 @@ Services.ppmm.addMessageListener("AutoComplete:SelectBy", message => {
   if (compareContext(message)) {
     let actor = currentActor;
     if (actor && actor.openedPopup) {
-      actor.openedPopup.selectBy(message.data.reverse, message.data.page);
+      actor.selectBy(message.data.reverse, message.data.page);
     }
   }
 });
@@ -117,7 +128,7 @@ Services.ppmm.addMessageListener(
     if (compareContext(message)) {
       let actor = currentActor;
       if (actor && actor.openedPopup) {
-        return actor.openedPopup.navigateSecondaryAction(message.data.reverse);
+        return actor.navigateSecondaryAction(message.data.reverse);
       }
     }
 
@@ -131,7 +142,7 @@ Services.ppmm.addMessageListener(
     if (compareContext(message)) {
       let actor = currentActor;
       if (actor && actor.openedPopup) {
-        return actor.openedPopup.maybeActivateSecondaryAction();
+        return actor.maybeActivateSecondaryAction();
       }
     }
 
@@ -345,18 +356,19 @@ export class AutoCompleteParent extends JSWindowActorParent {
   #searchCount = 0;
 
   /**
-   * Whether the user pressed a key that moves the selection since the popup
-   * opened.
-   */
-  #userMovedSelection = false;
-
-  /**
-   * The comments of the rows that the user could mean with the last click on a
-   * row, or with the last Enter or Tab after moving the selection.
+   * The keys that the user pressed for the popup and that the child process
+   * hasn't acted on yet.
    *
    * @type {string[]}
    */
-  #userChoice = [];
+  #keyPresses = [];
+
+  /**
+   * The comment of the row that the user clicked on.
+   *
+   * @type {?string}
+   */
+  #clickedRow = null;
 
   /**
    * The entry whose provider was last asked for a preview, so that the
@@ -499,8 +511,8 @@ export class AutoCompleteParent extends JSWindowActorParent {
     // Non-empty result styles
     let resultStyles = new Set(results.map(r => r.style).filter(r => !!r));
     currentActor = this;
-    this.#userMovedSelection = false;
-    this.#userChoice = [];
+    this.#keyPresses = [];
+    this.#clickedRow = null;
     this.openedPopup = browser.autoCompletePopup;
     // the layout varies according to different result type
     this.openedPopup.setAttribute("resultstyles", [...resultStyles].join(" "));
@@ -769,7 +781,11 @@ export class AutoCompleteParent extends JSWindowActorParent {
 
       case "AutoComplete:SetSelectedIndex": {
         let { index } = message.data;
-        if (this.openedPopup) {
+        const result = AutoCompleteResultView.results[index];
+        if (
+          this.openedPopup &&
+          (!usesSavedData(result) || result.comment == this.#clickedRow)
+        ) {
           this.openedPopup.selectedIndex = index;
         }
         break;
@@ -895,7 +911,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
     if (this.openedPopup) {
       const result =
         AutoCompleteResultView.results[this.openedPopup.selectedIndex];
-      this.#userChoice = result ? [result.comment] : [];
+      this.#clickedRow = result?.comment ?? null;
       this.sendAsyncMessage("AutoComplete:HandleEnter", {
         selectedIndex: this.openedPopup.selectedIndex,
         isPopupSelection: aIsPopupSelection,
@@ -904,50 +920,77 @@ export class AutoCompleteParent extends JSWindowActorParent {
   }
 
   /**
-   * Keys go through the parent process on their way to the child, so a
-   * selection that the child reports without them isn't the user's.
+   * Keys go through the parent process on their way to the child, so that a
+   * selection which the child reports without them isn't the user's.
    *
    * @param {KeyboardEvent} event
    */
   #onKeyDown(event) {
-    if (event.isReplyEventFromRemoteContent) {
+    const browser = this.browsingContext.top.embedderElement;
+    if (
+      event.isReplyEventFromRemoteContent ||
+      (browser?.isRemoteBrowser && event.composedTarget != browser)
+    ) {
       return;
     }
 
-    switch (event.key) {
-      case "ArrowUp":
-      case "ArrowDown":
-      case "ArrowLeft":
-      case "ArrowRight":
-      case "PageUp":
-      case "PageDown":
-        this.#userMovedSelection = true;
-        break;
-      case "Enter":
-      case "Tab":
-        if (this.#didUserSelectRow()) {
-          this.#userChoice = AutoCompleteResultView.results.map(
-            result => result.comment
-          );
-        }
-        break;
+    // The other keys act on a selected row.
+    if (
+      SELECT_KEYS.includes(event.key) ||
+      (["Enter", "Tab", " "].includes(event.key) &&
+        (this.openedPopup.selectedIndex != -1 || this.#keyPresses.length))
+    ) {
+      this.#keyPresses.push(event.key);
     }
   }
 
-  #didUserSelectRow() {
-    return (
-      this.#userMovedSelection ||
-      this.openedPopup.richlistbox.hasAttribute("pointerselected")
+  /**
+   * Does what the child process asks for because the user pressed a key. If the
+   * popup has rows that use saved data, that takes one press of such a key.
+   *
+   * @param {string[]} keys
+   * @param {function(): boolean} action Returns whether it used the key press.
+   * @returns {boolean} Whether the action was done and used the key press.
+   */
+  #actOnKeyPress(keys, action) {
+    const press = this.#keyPresses.findIndex(key => keys.includes(key));
+    if (press == -1 && AutoCompleteResultView.results.some(usesSavedData)) {
+      return false;
+    }
+    const used = action();
+    if (used) {
+      this.#keyPresses.splice(0, press + 1);
+    }
+    return used;
+  }
+
+  selectBy(reverse, page) {
+    this.#actOnKeyPress(SELECT_KEYS, () => {
+      this.openedPopup.selectBy(reverse, page);
+      return true;
+    });
+  }
+
+  navigateSecondaryAction(reverse) {
+    return this.#actOnKeyPress(["Tab"], () =>
+      this.openedPopup.navigateSecondaryAction(reverse)
+    );
+  }
+
+  maybeActivateSecondaryAction() {
+    return this.#actOnKeyPress(["Enter", " "], () =>
+      this.openedPopup.maybeActivateSecondaryAction()
     );
   }
 
   #isUserChoice() {
-    const choice = this.#userChoice;
-    this.#userChoice = [];
-
     const result =
       AutoCompleteResultView.results[this.openedPopup.selectedIndex];
-    return !usesSavedData(result) || choice.includes(result.comment);
+    return (
+      !usesSavedData(result) ||
+      result.comment == this.#clickedRow ||
+      this.#actOnKeyPress(["Enter", "Tab"], () => true)
+    );
   }
 
   /**
@@ -1117,7 +1160,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
   previewAutoCompleteEntry() {
     const selectedIndex = this.openedPopup?.selectedIndex;
     const result = AutoCompleteResultView.results[selectedIndex];
-    if (!result || !this.#didUserSelectRow()) {
+    if (!result) {
       return;
     }
 

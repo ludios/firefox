@@ -35,6 +35,16 @@ function search(browser, selector, searchString) {
   );
 }
 
+function selectBy(browser) {
+  return SpecialPowers.spawn(browser, [], () => {
+    Services.cpmm.sendSyncMessage("AutoComplete:SelectBy", {
+      browsingContext: content.browsingContext,
+      reverse: false,
+      page: false,
+    });
+  });
+}
+
 add_task(async function test_search_reveals_no_records() {
   await BrowserTestUtils.withNewTab(
     { gBrowser, url: CREDITCARD_FORM_URL },
@@ -114,20 +124,31 @@ add_task(async function test_child_cannot_select_entry() {
       info("Select a real row without the user");
       await openPopupOn(browser, "#cc-number");
       preview.resetHistory();
+      const popup = browser.autoCompletePopup;
       await SpecialPowers.spawn(browser, [], async () => {
         const actor = content.windowGlobalChild.getActor("AutoComplete");
         actor.sendAsyncMessage("AutoComplete:SetSelectedIndex", { index: 0 });
         actor.sendAsyncMessage("AutoComplete:SelectEntry");
       });
-      await search(browser, "#cc-number", "");
-      Assert.equal(
-        browser.autoCompletePopup.selectedIndex,
-        0,
-        "the row is selected"
-      );
+      await selectBy(browser);
+      Assert.equal(popup.selectedIndex, -1, "no row is selected");
       Assert.ok(autofill.notCalled, "nothing is filled");
       Assert.ok(preview.notCalled, "nothing is previewed");
-      browser.autoCompletePopup.selectedIndex = -1;
+
+      info("Select it when a key is pressed elsewhere in the browser");
+      document.documentElement.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })
+      );
+      await selectBy(browser);
+      Assert.equal(popup.selectedIndex, -1, "still no row is selected");
+
+      info("Select more rows than the user");
+      EventUtils.synthesizeKey("KEY_ArrowDown");
+      await TestUtils.waitForCondition(() => popup.selectedIndex == 0);
+      await selectBy(browser);
+      Assert.equal(popup.selectedIndex, 0, "a key press counts once");
+      Assert.ok(preview.calledOnce, "only one row is previewed");
+      popup.selectedIndex = -1;
 
       info("Select it as the user");
       const filled = TestUtils.topicObserved("formautofill-autofill-complete");
