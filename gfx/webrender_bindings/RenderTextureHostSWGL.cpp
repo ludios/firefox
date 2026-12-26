@@ -29,13 +29,17 @@ static int64_t BytesPerPixel(GLenum aInternalFormat) {
 bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
   wr_swgl_make_current(mContext);
   size_t planeCount = GetPlaneCount();
-  bool texInit = false;
   if (mPlanes.size() < planeCount) {
     mPlanes.reserve(planeCount);
     while (mPlanes.size() < planeCount) {
-      mPlanes.push_back(PlaneInfo(wr_swgl_gen_texture(mContext)));
+      const auto texture = wr_swgl_gen_texture(mContext);
+      mPlanes.push_back(PlaneInfo(texture));
+      // Initialize the mip filters to linear by default.
+      wr_swgl_set_texture_parameter(
+          mContext, texture, LOCAL_GL_TEXTURE_MIN_FILTER, LOCAL_GL_LINEAR);
+      wr_swgl_set_texture_parameter(
+          mContext, texture, LOCAL_GL_TEXTURE_MAG_FILTER, LOCAL_GL_LINEAR);
     }
-    texInit = true;
   }
   gfx::SurfaceFormat format = GetFormat();
   gfx::ColorDepth colorDepth = GetColorDepth();
@@ -107,17 +111,6 @@ bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
     wr_swgl_set_texture_buffer(mContext, plane.mTexture, internalFormat,
                                plane.mSize.width, plane.mSize.height,
                                plane.mStride, plane.mData, 0, 0);
-  }
-  if (texInit) {
-    // Initialize the mip filters to linear by default.
-    for (const auto& plane : mPlanes) {
-      wr_swgl_set_texture_parameter(mContext, plane.mTexture,
-                                    LOCAL_GL_TEXTURE_MIN_FILTER,
-                                    LOCAL_GL_LINEAR);
-      wr_swgl_set_texture_parameter(mContext, plane.mTexture,
-                                    LOCAL_GL_TEXTURE_MAG_FILTER,
-                                    LOCAL_GL_LINEAR);
-    }
   }
   return true;
 }
