@@ -10,4 +10,10 @@ subsuite = "gpu"
 
 ["test_bug513439.html"]
 
+["test_font_sanitizer_limits.html"]
+support-files = [
+  "many-charstring-ops.otf",
+  "many-nested-components.ttf",
+]
+
 ["test_font_whitelist.html"]

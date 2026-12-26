@@ -17,6 +17,14 @@
 
 #define TABLE_NAME "glyf"
 
+namespace {
+
+// Composite glyphs can refer to each other, so that a small font can have an
+// exponential number of nested components. No real font has millions of them.
+const uint32_t kMaxNestedComponents = 1024 * 1024 * 16;
+
+}  // namespace
+
 namespace ots {
 
 bool OpenTypeGLYF::ParseFlagsForSimpleGlyph(Buffer &glyph,
@@ -668,17 +676,13 @@ bool OpenTypeGLYF::TraverseComponentsCountingPoints(
   }
 
   if (num_contours > 0) {
-    uint16_t num_points = 0;
-    for (int i = 0; i < num_contours; ++i) {
-      // Simple glyph, add contour points.
-      uint16_t tmp_index = 0;
-      if (!glyph.ReadU16(&tmp_index)) {
-        return Error("Can't read contour index %d", i);
-      }
-      num_points = tmp_index + 1;
+    // Simple glyph, add contour points.
+    uint16_t last_index = 0;
+    if (!glyph.Skip((num_contours - 1) * 2) || !glyph.ReadU16(&last_index)) {
+      return Error("Can't read last contour index");
     }
 
-    component_point_count->accumulated_component_points += num_points;
+    component_point_count->accumulated_component_points += last_index + 1u;
     return true;
   } else  {
     assert(num_contours == -1);
@@ -710,6 +714,9 @@ bool OpenTypeGLYF::TraverseComponentsCountingPoints(
         return Error("Invalid glyph id used in composite glyph: %d", gid);
       }
 
+      if (++this->num_nested_components > kMaxNestedComponents) {
+        return Error("Too many nested components");
+      }
       component_point_count->gid_stack.push_back({gid, level + 1u});
     } while (flags & MORE_COMPONENTS);
     return true;

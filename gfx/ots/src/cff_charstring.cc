@@ -25,10 +25,11 @@ const size_t kMaxCharStringLength = 65535;
 const size_t kMaxNumberOfStemHints = 96;
 const size_t kMaxSubrNesting = 10;
 
-// We reject the table if any charstring results in executing too many ops.
-// This should be more than enough for any realistic use case; only a malicious
-// font would run millions of ops for a single glyph.
-const uint32_t kMaxCharStringOps = 1024 * 1024 * 64;
+// We reject the table if all its charstrings together result in executing too
+// many ops, including those that push an operand. This should be more than
+// enough for any realistic use case: a CJK font with 65535 glyphs has about 26
+// million. Only a malicious font would run many times that number.
+const uint32_t kMaxCharStringOps = 1024 * 1024 * 128;
 
 // |dummy_result| should be a huge positive integer so callsubr and callgsubr
 // will fail with the dummy value.
@@ -886,17 +887,17 @@ bool ExecuteCharString(ots::OpenTypeCFF& cff,
       }
 #endif
 
+    if (++cs_ctx.num_ops > kMaxCharStringOps) {
+      ots::Font* font = cff.GetFont();
+      return OTS_FAILURE_MSG("charstrings execute too many ops");
+    }
+
     if (!is_operator) {
       argument_stack->push(operator_or_operand);
       if (ArgumentStackOverflows(argument_stack, cs_ctx.cff2)) {
         return OTS_FAILURE();
       }
       continue;
-    }
-
-    if (++cs_ctx.num_ops > kMaxCharStringOps) {
-      ots::Font* font = cff.GetFont();
-      return OTS_FAILURE_MSG("charstring executes too many ops");
     }
 
     // An operator is found. Execute it.
@@ -974,6 +975,7 @@ bool ValidateCFFCharStrings(
     return OTS_FAILURE();  // no charstring.
   }
 
+  uint32_t num_ops = 0;
   // For each glyph, validate the corresponding charstring.
   for (unsigned i = 1; i < char_strings_index.offsets.size(); ++i) {
     // Prepare a Buffer object, |char_string|, which contains the charstring
@@ -1009,6 +1011,7 @@ bool ValidateCFFCharStrings(
     // Context to store values that must persist across subrs, etc.
     CharStringContext cs_ctx;
     cs_ctx.cff2 = (cff.major == 2);
+    cs_ctx.num_ops = num_ops;
     // CFF2 CharString has no value for width, so we start with true here to
     // error out if width is found.
     cs_ctx.width_seen = cs_ctx.cff2;
@@ -1040,6 +1043,7 @@ bool ValidateCFFCharStrings(
     if (!cs_ctx.cff2 && !cs_ctx.endchar_seen) {
       return OTS_FAILURE();
     }
+    num_ops = cs_ctx.num_ops;
   }
   return true;
 }

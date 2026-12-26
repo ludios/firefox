@@ -1,0 +1,133 @@
+diff --git a/src/cff_charstring.cc b/src/cff_charstring.cc
+index 0d563060f1f2..15e77c0101d9 100644
+--- a/src/cff_charstring.cc
++++ b/src/cff_charstring.cc
+@@ -25,10 +25,11 @@ const size_t kMaxCharStringLength = 65535;
+ const size_t kMaxNumberOfStemHints = 96;
+ const size_t kMaxSubrNesting = 10;
+ 
+-// We reject the table if any charstring results in executing too many ops.
+-// This should be more than enough for any realistic use case; only a malicious
+-// font would run millions of ops for a single glyph.
+-const uint32_t kMaxCharStringOps = 1024 * 1024 * 64;
++// We reject the table if all its charstrings together result in executing too
++// many ops, including those that push an operand. This should be more than
++// enough for any realistic use case: a CJK font with 65535 glyphs has about 26
++// million. Only a malicious font would run many times that number.
++const uint32_t kMaxCharStringOps = 1024 * 1024 * 128;
+ 
+ // |dummy_result| should be a huge positive integer so callsubr and callgsubr
+ // will fail with the dummy value.
+@@ -886,6 +887,11 @@ bool ExecuteCharString(ots::OpenTypeCFF& cff,
+       }
+ #endif
+ 
++    if (++cs_ctx.num_ops > kMaxCharStringOps) {
++      ots::Font* font = cff.GetFont();
++      return OTS_FAILURE_MSG("charstrings execute too many ops");
++    }
++
+     if (!is_operator) {
+       argument_stack->push(operator_or_operand);
+       if (ArgumentStackOverflows(argument_stack, cs_ctx.cff2)) {
+@@ -894,11 +900,6 @@ bool ExecuteCharString(ots::OpenTypeCFF& cff,
+       continue;
+     }
+ 
+-    if (++cs_ctx.num_ops > kMaxCharStringOps) {
+-      ots::Font* font = cff.GetFont();
+-      return OTS_FAILURE_MSG("charstring executes too many ops");
+-    }
+-
+     // An operator is found. Execute it.
+     if (!ExecuteCharStringOperator(cff,
+                                    operator_or_operand,
+@@ -974,6 +975,7 @@ bool ValidateCFFCharStrings(
+     return OTS_FAILURE();  // no charstring.
+   }
+ 
++  uint32_t num_ops = 0;
+   // For each glyph, validate the corresponding charstring.
+   for (unsigned i = 1; i < char_strings_index.offsets.size(); ++i) {
+     // Prepare a Buffer object, |char_string|, which contains the charstring
+@@ -1009,6 +1011,7 @@ bool ValidateCFFCharStrings(
+     // Context to store values that must persist across subrs, etc.
+     CharStringContext cs_ctx;
+     cs_ctx.cff2 = (cff.major == 2);
++    cs_ctx.num_ops = num_ops;
+     // CFF2 CharString has no value for width, so we start with true here to
+     // error out if width is found.
+     cs_ctx.width_seen = cs_ctx.cff2;
+@@ -1040,6 +1043,7 @@ bool ValidateCFFCharStrings(
+     if (!cs_ctx.cff2 && !cs_ctx.endchar_seen) {
+       return OTS_FAILURE();
+     }
++    num_ops = cs_ctx.num_ops;
+   }
+   return true;
+ }
+diff --git a/src/glyf.cc b/src/glyf.cc
+index 2ef046edd72e..bb7fed813bdf 100644
+--- a/src/glyf.cc
++++ b/src/glyf.cc
+@@ -17,6 +17,14 @@
+ 
+ #define TABLE_NAME "glyf"
+ 
++namespace {
++
++// Composite glyphs can refer to each other, so that a small font can have an
++// exponential number of nested components. No real font has millions of them.
++const uint32_t kMaxNestedComponents = 1024 * 1024 * 16;
++
++}  // namespace
++
+ namespace ots {
+ 
+ bool OpenTypeGLYF::ParseFlagsForSimpleGlyph(Buffer &glyph,
+@@ -668,17 +676,13 @@ bool OpenTypeGLYF::TraverseComponentsCountingPoints(
+   }
+ 
+   if (num_contours > 0) {
+-    uint16_t num_points = 0;
+-    for (int i = 0; i < num_contours; ++i) {
+-      // Simple glyph, add contour points.
+-      uint16_t tmp_index = 0;
+-      if (!glyph.ReadU16(&tmp_index)) {
+-        return Error("Can't read contour index %d", i);
+-      }
+-      num_points = tmp_index + 1;
++    // Simple glyph, add contour points.
++    uint16_t last_index = 0;
++    if (!glyph.Skip((num_contours - 1) * 2) || !glyph.ReadU16(&last_index)) {
++      return Error("Can't read last contour index");
+     }
+ 
+-    component_point_count->accumulated_component_points += num_points;
++    component_point_count->accumulated_component_points += last_index + 1u;
+     return true;
+   } else  {
+     assert(num_contours == -1);
+@@ -710,6 +714,9 @@ bool OpenTypeGLYF::TraverseComponentsCountingPoints(
+         return Error("Invalid glyph id used in composite glyph: %d", gid);
+       }
+ 
++      if (++this->num_nested_components > kMaxNestedComponents) {
++        return Error("Too many nested components");
++      }
+       component_point_count->gid_stack.push_back({gid, level + 1u});
+     } while (flags & MORE_COMPONENTS);
+     return true;
+diff --git a/src/glyf.h b/src/glyf.h
+index d9d102d39527..e71e8f05ba69 100644
+--- a/src/glyf.h
++++ b/src/glyf.h
+@@ -77,6 +77,8 @@ class OpenTypeGLYF : public Table {
+ 
+   OpenTypeLOCA* loca;
+   OpenTypeMAXP* maxp;
++  // Components below the first level that were visited, for all glyphs.
++  uint32_t num_nested_components = 0;
+ 
+   std::vector<std::pair<const uint8_t*, size_t> > iov;
+ 

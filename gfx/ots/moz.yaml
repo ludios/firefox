@@ -41,4 +41,5 @@ vendoring:
       patches:
         - ots-lz4.patch
         - ots-rlbox.patch
+        - ots-total-work-limits.patch
         - ots-visibility.patch

@@ -77,6 +77,8 @@ class OpenTypeGLYF : public Table {
 
   OpenTypeLOCA* loca;
   OpenTypeMAXP* maxp;
+  // Components below the first level that were visited, for all glyphs.
+  uint32_t num_nested_components = 0;
 
   std::vector<std::pair<const uint8_t*, size_t> > iov;
 

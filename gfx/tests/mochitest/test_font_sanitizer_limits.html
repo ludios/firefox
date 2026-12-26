@@ -1,0 +1,19 @@
+<!DOCTYPE HTML>
+<title>Fonts that take long to sanitize are refused</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+<script>
+// Eight glyphs that each call the same subroutines tens of millions of times.
+add_task(async function charstring_ops() {
+  const face = new FontFace("ops", "url(many-charstring-ops.otf)");
+  await face.load().catch(() => {});
+  is(face.status, "error", "font with too many operators is refused");
+});
+
+// Four levels of glyphs that each have 100 components.
+add_task(async function nested_components() {
+  const face = new FontFace("components", "url(many-nested-components.ttf)");
+  await face.load().catch(() => {});
+  is(face.status, "error", "font with too many components is refused");
+});
+</script>
