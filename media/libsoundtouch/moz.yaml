@@ -83,5 +83,6 @@ vendoring:
           cwd: '{yaml_dir}'
     - name: patches
       patches:
+        - fifosamplebuffer.patch
         - moz-libsoundtouch.patch
         - ratetransposer.patch

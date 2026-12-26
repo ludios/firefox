@@ -460,4 +460,41 @@ TEST(AudioDecoderInputTrack, LimitsLargeRateTransposeOutput)
   ASSERT_GT(timeStretcherSamples, 0u);
   EXPECT_LT(timeStretcherSamples, maxDestLimit);
 }
+
+// SoundTouch keeps the input that one call doesn't transpose, so a large chunk
+// must not be given to it at once.
+TEST(AudioDecoderInputTrack, FillsTimeStretcherWithSlicesOfLargeChunk)
+{
+  constexpr TrackRate graphRate = 48000;
+  constexpr uint32_t inputFrames = 4 * 65536;
+  constexpr float playbackRate = 0.0625;
+
+  RefPtr<MockTestGraph> graph = MakeRefPtr<NiceMock<MockTestGraph>>(graphRate);
+  graph->Init(1);
+
+  AudioInfo info;
+  info.mRate = graphRate;
+  info.mChannels = 1;
+  RefPtr<AudioDecoderInputTrack> track =
+      CreateTrack(graph, NS_GetCurrentThread(), info, playbackRate, false);
+  RefPtr<AudioData> audio = CreateAudioDataFromInfo(inputFrames, info);
+  track->AppendData(audio, PRINCIPAL_HANDLE_NONE);
+
+  auto cleanup = MakeScopeExit([&] {
+    track->Close();
+    track->Destroy();
+    graph->Destroy();
+  });
+
+  // One slice is enough for the first frame.
+  track->ProcessInput(0, 1, kNoFlags);
+  EXPECT_LE(track->TimeStretcherSamplesForTesting(), 65536 / playbackRate);
+
+  // More than one slice, all from the same chunk.
+  const auto end = static_cast<GraphTime>(2.5 * 65536 / playbackRate);
+  track->ProcessInput(1, end, kNoFlags);
+  EXPECT_GT(track->TimeStretcherSamplesForTesting(), 0u);
+  EXPECT_LE(track->TimeStretcherSamplesForTesting(), 65536 / playbackRate);
+  EXPECT_EQ(track->GetEnd(), end);
+}
 #endif

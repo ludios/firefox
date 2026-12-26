@@ -442,56 +442,57 @@ TrackTime AudioDecoderInputTrack::FillDataToTimeStretcher(
   MOZ_ASSERT(aExpectedDuration >= 0);
   MOZ_ASSERT(mTimeStretcher);
 
+  // SoundTouch transposes a limited amount of data for each `putSamples` and
+  // keeps the rest, which would pile up with larger chunks at a low rate.
+  constexpr TrackTime kMaxFramesPerPut = 65536;
+
   TrackTime consumedDuration = 0;
   const uint32_t channels = GetChannelCountForTimeStretcher();
   mBufferedData.IterateOnChunks([&](AudioChunk* aChunk) {
     MOZ_ASSERT(aChunk);
-    if (aChunk->IsNull() && aChunk->GetDuration() == 0) {
-      // Skip this chunk and wait for next one.
-      return false;
-    }
-    CheckedInt<uint32_t> checkedBufferLength =
-        CheckedInt<uint32_t>(channels) * aChunk->GetDuration();
-    if (!checkedBufferLength.isValid()) {
-      LOG("Invalid interleave buffer length for channels={} duration={}",
-          channels, aChunk->GetDuration());
-      return true;
-    }
-    const uint32_t bufferLength = checkedBufferLength.value();
-    if (bufferLength > mInterleavedBuffer.Capacity()) {
-      mInterleavedBuffer.SetCapacity(bufferLength);
-    }
-    mInterleavedBuffer.SetLengthAndRetainStorage(bufferLength);
-    if (aChunk->IsNull()) {
-      MOZ_ASSERT(aChunk->GetDuration(), "chunk with only silence");
-      memset(mInterleavedBuffer.Elements(), 0, mInterleavedBuffer.Length());
-    } else {
-      // Do the up-mix/down-mix first if necessary that forces to change the
-      // data's channel count to the time stretcher's channel count. Then
-      // perform a transformation from planar to interleaved.
-      switch (aChunk->mBufferFormat) {
-        case AUDIO_FORMAT_S16:
-          WriteChunk<int16_t>(*aChunk, channels, 1.0f,
+    const TrackTime duration = aChunk->GetDuration();
+    for (TrackTime start = 0; start < duration; start += kMaxFramesPerPut) {
+      AudioChunk slice = *aChunk;
+      slice.SliceTo(start, std::min(start + kMaxFramesPerPut, duration));
+      const uint32_t frames = slice.GetDuration();
+      const uint32_t bufferLength = channels * frames;
+      if (bufferLength > mInterleavedBuffer.Capacity()) {
+        mInterleavedBuffer.SetCapacity(bufferLength);
+      }
+      mInterleavedBuffer.SetLengthAndRetainStorage(bufferLength);
+      if (slice.IsNull()) {
+        memset(mInterleavedBuffer.Elements(), 0, mInterleavedBuffer.Length());
+      } else {
+        // Do the up-mix/down-mix first if necessary that forces to change the
+        // data's channel count to the time stretcher's channel count. Then
+        // perform a transformation from planar to interleaved.
+        switch (slice.mBufferFormat) {
+          case AUDIO_FORMAT_S16:
+            WriteChunk<int16_t>(slice, channels, 1.0f,
+                                mInterleavedBuffer.Elements());
+            break;
+          case AUDIO_FORMAT_FLOAT32:
+            WriteChunk<float>(slice, channels, 1.0f,
                               mInterleavedBuffer.Elements());
-          break;
-        case AUDIO_FORMAT_FLOAT32:
-          WriteChunk<float>(*aChunk, channels, 1.0f,
-                            mInterleavedBuffer.Elements());
-          break;
-        default:
-          MOZ_ASSERT_UNREACHABLE("Not expected format");
+            break;
+          default:
+            MOZ_ASSERT_UNREACHABLE("Not expected format");
+        }
+      }
+      mTimeStretcher->putSamples(mInterleavedBuffer.Elements(), frames);
+      consumedDuration += frames;
+      const bool filled = mTimeStretcher->numSamples().copy_and_verify(
+          [&aExpectedDuration](auto numSamples) {
+            // Attacker controlled soundtouch can return a bogus numSamples to
+            // return early or force additional iterations. This is safe
+            // as long as all the writes in the lambda are checked.
+            return numSamples >= aExpectedDuration;
+          });
+      if (filled) {
+        return true;
       }
     }
-    mTimeStretcher->putSamples(mInterleavedBuffer.Elements(),
-                               aChunk->GetDuration());
-    consumedDuration += aChunk->GetDuration();
-    return mTimeStretcher->numSamples().copy_and_verify(
-        [&aExpectedDuration](auto numSamples) {
-          // Attacker controlled soundtouch can return a bogus numSamples to
-          // return early or force additional iterations. This is safe
-          // as long as all the writes in the lambda are checked.
-          return numSamples >= aExpectedDuration;
-        });
+    return false;
   });
   mBufferedData.RemoveLeading(consumedDuration);
   return consumedDuration;

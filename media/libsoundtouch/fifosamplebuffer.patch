@@ -1,0 +1,24 @@
+diff -u /src/FIFOSampleBuffer.cpp /src/FIFOSampleBuffer.cpp
+--- /src/FIFOSampleBuffer.cpp
++++ /src/FIFOSampleBuffer.cpp
+@@ -36,6 +36,7 @@
+ //
+ ////////////////////////////////////////////////////////////////////////////////
+ 
++#include <limits.h>
+ #include <stdlib.h>
+ #include <memory.h>
+ #include <string.h>
+@@ -159,6 +160,12 @@ void FIFOSampleBuffer::ensureCapacity(uint capacityRequirement)
+ 
+     if (capacityRequirement > getCapacity())
+     {
++        // the size in bytes must not wrap, the buffer would be too small
++        if (capacityRequirement > (UINT_MAX - 4095) / (channels * sizeof(SAMPLETYPE)))
++        {
++            abort();
++        }
++
+         // enlarge the buffer in 4kbyte steps (round up to next 4k boundary)
+         sizeInBytes = (capacityRequirement * channels * sizeof(SAMPLETYPE) + 4095) & (uint)-4096;
+         assert(sizeInBytes % 2 == 0);
