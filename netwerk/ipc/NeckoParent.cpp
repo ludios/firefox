@@ -177,10 +177,15 @@ bool NeckoParent::MayLoadWithSystemPrincipal(PContentParent* aContent,
           {dom::ValidatePrincipalOptions::AllowSystemIfLoaded})) {
     return true;
   }
+  // Reader mode loads an article of the process' site before a page of it.
+  EnumSet<dom::ValidatePrincipalOptions> options;
+  const dom::RemoteType& remoteType = contentParent->GetRemoteType();
+  if (remoteType.IsWeb() || remoteType.IsPrivilegedMozilla()) {
+    options += dom::ValidatePrincipalOptions::AllowNotLoadedOrigin;
+  }
   nsCOMPtr<nsIPrincipal> principal =
       BasePrincipal::CreateContentPrincipal(aURI, OriginAttributes());
-  return contentParent->ValidatePrincipal(
-      principal, {dom::ValidatePrincipalOptions::AllowNotLoadedOrigin});
+  return contentParent->ValidatePrincipal(principal, options);
 }
 
 /* static */

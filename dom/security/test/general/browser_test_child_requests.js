@@ -267,6 +267,19 @@ add_task(async function test_principal() {
   });
 });
 
+add_task(async function test_system_principal_in_file_process() {
+  const url = PathUtils.toFileURI(PathUtils.profileDir);
+  await BrowserTestUtils.withNewTab(url, async browser => {
+    is(browser.remoteType, "file", "The page has the process for files");
+    const { status } = await load(browser, {
+      url: OWN,
+      securityFlags: NO_CORS,
+      isSystem: true,
+    });
+    is(status, Cr.NS_ERROR_CONTENT_BLOCKED, "Can't load a site as the system");
+  });
+});
+
 // Sheets of the user and of extensions have the system principal, and may load
 // images, fonts and other sheets from any site.
 add_task(async function test_user_style_sheet() {
