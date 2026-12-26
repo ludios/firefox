@@ -36,9 +36,9 @@ add_task(async function () {
     );
     await SpecialPowers.spawn(browser, [], () => {
       content.positions = 0;
-      content.geolocationService = Cc[
-        "@mozilla.org/geolocation;1"
-      ].getService(Ci.nsISupports);
+      content.geolocationService = Cc["@mozilla.org/geolocation;1"].getService(
+        Ci.nsISupports
+      );
       content.watchID = content.geolocationService.watchPosition(() => {
         content.positions++;
       });
@@ -57,6 +57,28 @@ add_task(async function () {
       }),
       0,
       "No position without an allowed window"
+    );
+
+    Assert.deepEqual(
+      await SpecialPowers.spawn(browser, [], async () => {
+        let errors = [];
+        let timeout = 1000;
+        await new Promise(resolve =>
+          content.geolocationService.getCurrentPosition(
+            resolve,
+            error => {
+              errors.push(error.code);
+              resolve();
+            },
+            { timeout }
+          )
+        );
+        // The timer of the request, if there still was one, would run first.
+        await new Promise(resolve => content.setTimeout(resolve, timeout));
+        return errors;
+      }),
+      [2],
+      "The position is unavailable, which is reported once"
     );
 
     await SpecialPowers.spawn(browser, [], async () => {

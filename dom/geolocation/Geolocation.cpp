@@ -575,11 +575,6 @@ void nsGeolocationRequest::SendLocation(nsIDOMGeoPosition* aPosition) {
     }
   }
 
-  if (!wrapped) {
-    NotifyError(GeolocationPositionError_Binding::POSITION_UNAVAILABLE);
-    return;
-  }
-
   if (mIsWatchPositionRequest) {
     // The initial signal for watch request is observed, after this we do not
     // set a timer as the geolocation device is free to not send extra position
@@ -594,6 +589,11 @@ void nsGeolocationRequest::SendLocation(nsIDOMGeoPosition* aPosition) {
     // Cancel timer and position updates in case the position
     // callback spins the event loop
     Shutdown();
+  }
+
+  if (!wrapped) {
+    NotifyError(GeolocationPositionError_Binding::POSITION_UNAVAILABLE);
+    return;
   }
 
   nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
@@ -618,7 +618,7 @@ void nsGeolocationRequest::SendLocation(nsIDOMGeoPosition* aPosition) {
 
 NS_IMETHODIMP
 nsGeolocationRequest::Update(nsIDOMGeoPosition* aPosition) {
-  if (!mSeenAnySignal) {
+  if (aPosition && !mSeenAnySignal) {
     mSeenAnySignal = true;
     glean::geolocation::request_result
         .EnumGet(glean::geolocation::RequestResultLabel::eSuccess)
