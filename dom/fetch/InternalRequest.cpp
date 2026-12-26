@@ -80,6 +80,7 @@ SafeRefPtr<InternalRequest> InternalRequest::Clone() {
   }
 
   clone->mBodyStream.swap(clonedBody);
+  clone->mBodyLength = mBodyLength;
   if (replacementBody) {
     mBodyStream.swap(replacementBody);
   }
