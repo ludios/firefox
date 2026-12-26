@@ -355,7 +355,7 @@ export class DevToolsProcessParent extends JSProcessActorParent {
 
   /**
    * Retrieve a WindowGlobal by its ID, and throw if it doesn't run in the JSActor's
-   * content process, or if it isn't part of the debugged context.
+   * content process, or if it isn't currently part of the debugged context.
    */
   #getDebuggedWindowGlobal(
     innerWindowId,
@@ -371,6 +371,12 @@ export class DevToolsProcessParent extends JSProcessActorParent {
     if (windowGlobal.domProcess != this.manager && !acceptOtherProcess) {
       throw new Error(
         `The target's window global  ${innerWindowId}' ${windowGlobal.domProcess.osPid} doesn't relate to this process ${this.manager.osPid}`
+      );
+    }
+    // Documents in the bfcache still have the browserId of their tab.
+    if (!windowGlobal.isCurrentGlobal) {
+      throw new Error(
+        `The target's window global ${innerWindowId} is no longer the current one`
       );
     }
     // The content process does the same check, with one or none of these two options.

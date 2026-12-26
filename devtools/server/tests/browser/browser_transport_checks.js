@@ -396,6 +396,38 @@ add_task(async function test_targets_of_other_tabs() {
   await commands.destroy();
 });
 
+add_task(async function test_target_of_document_in_bfcache() {
+  const { commands, topTarget, topContext } = await openTestTab();
+  const { targetCommand } = commands;
+  const { innerWindowId } = topTarget;
+
+  info("Navigate the debugged tab to another site");
+  const onSwitched = targetCommand.once("switched-target");
+  BrowserTestUtils.startLoadingURIString(
+    gBrowser.selectedBrowser,
+    "https://example.net/document-builder.sjs?html=Next%20page"
+  );
+  await onSwitched;
+  const newTarget = targetCommand.targetFront;
+  isnot(newTarget, topTarget, "Got the target of the next page");
+  ok(topContext.isInBFCache, "The first document is in the bfcache");
+
+  info("Send a target of the first document");
+  const onException = waitForParentProcessException(
+    "is no longer the current one"
+  );
+  await sendTarget(commands, topContext, {
+    targetType: "frame",
+    innerWindowId,
+    browsingContextID: topContext.id,
+    isTopLevelTarget: true,
+  });
+  await onException;
+  is(targetCommand.targetFront, newTarget, "The top level target is the same");
+
+  await commands.destroy();
+});
+
 add_task(async function test_worker_in_extension_toolbox() {
   const extension = ExtensionTestUtils.loadExtension({
     useAddonManager: "temporary",
