@@ -207,6 +207,40 @@ class MissingSignatureError extends InvalidSignatureError {
 }
 
 /**
+ * A certificate of the signature is expired or not valid yet, which doesn't tell
+ * whether the signature matches the data.
+ */
+class OutdatedCertError extends InvalidSignatureError {
+  constructor(cid, x5u, signerName) {
+    super(cid, x5u, signerName);
+    this.message += " (certificate expired or not valid yet)";
+    this.name = "OutdatedCertError";
+  }
+}
+
+/**
+ * @param {string} certChain Certificates in PEM format.
+ * @returns {boolean} Whether one of them is expired or not valid yet.
+ */
+function isCertChainOutdated(certChain) {
+  const certDB = Cc["@mozilla.org/security/x509certdb;1"].getService(
+    Ci.nsIX509CertDB
+  );
+  const now = Date.now() * 1000;
+  const certs = certChain.matchAll(/-----BEGIN CERTIFICATE-----([^-]+)/g);
+  return certs.some(([, base64]) => {
+    try {
+      const { validity } = certDB.constructX509FromBase64(
+        base64.replace(/\s/g, "")
+      );
+      return now < validity.notBefore || now > validity.notAfter;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
  * Local data does not match its signature.
  */
 class CorruptedDataError extends InvalidSignatureError {
@@ -1263,14 +1297,19 @@ export class RemoteSettingsClient extends EventEmitter {
       lazy.console.debug(
         `${this.identifier}, signature verification failed. Try next.`
       );
-      thrownErrors.push(
-        new InvalidSignatureError(this.identifier, x5u, this.signerName)
-      );
+      const ErrorType = isCertChainOutdated(certChain)
+        ? OutdatedCertError
+        : InvalidSignatureError;
+      thrownErrors.push(new ErrorType(this.identifier, x5u, this.signerName));
     }
 
     // We know that the list of signatures is not empty, so if we are here
     // it means that none was valid, or that none was usable at all.
-    throw thrownErrors[0] ?? new MissingSignatureError(this.identifier);
+    throw (
+      thrownErrors.find(e => !(e instanceof OutdatedCertError)) ??
+      thrownErrors[0] ??
+      new MissingSignatureError(this.identifier)
+    );
   }
 
   async _fetchCertChain(x5u) {
@@ -1330,8 +1369,8 @@ export class RemoteSettingsClient extends EventEmitter {
     const since = retry || !hasLocalData ? undefined : localTimestamp;
 
     // Whether the local data doesn't match its signature. If that can't be told
-    // (eg. the signature is missing, or its cert chain could not be fetched),
-    // the local data gets the benefit of the doubt.
+    // (eg. the signature is missing, or its cert chain is expired or could not be
+    // fetched), the local data gets the benefit of the doubt.
     const isLocalDataCorrupted = async () => {
       lazy.console.debug(`${this.identifier} verify local data`);
       try {
@@ -1344,7 +1383,8 @@ export class RemoteSettingsClient extends EventEmitter {
       } catch (e) {
         if (
           e instanceof InvalidSignatureError &&
-          !(e instanceof MissingSignatureError)
+          !(e instanceof MissingSignatureError) &&
+          !(e instanceof OutdatedCertError)
         ) {
           return true;
         }
