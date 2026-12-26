@@ -95,7 +95,8 @@ class gfxDWriteFont final : public gfxFont {
   RefPtr<IDWriteFontFace1> mFontFace1;  // may be unavailable on older DWrite
 
   // cache of glyph widths in 16.16 fixed-point pixels
-  mozilla::UniquePtr<nsTHashMap<nsUint32HashKey, int32_t>> mGlyphWidths;
+  mozilla::UniquePtr<nsTHashMap<nsUint32HashKey, int32_t>> mGlyphWidths
+      MOZ_GUARDED_BY(mLock);
 
   bool mUseSubpixelPositions;
   bool mAllowManualShowGlyphs;

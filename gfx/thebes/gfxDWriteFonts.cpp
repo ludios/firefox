@@ -319,7 +319,10 @@ bool gfxDWriteFont::GetFakeMetricsForArialBlack(
 bool gfxDWriteFont::InitMetricsFromPlatform() {
   // Ensure we don't have any stale cached widths, as this may be re-run
   // from InitMetrics during font-size-adjust processing.
-  mGlyphWidths.reset(nullptr);
+  {
+    AutoWriteLock lock(mLock);
+    mGlyphWidths = nullptr;
+  }
 
   DWRITE_FONT_METRICS fontMetrics;
   if (!(mFontEntry->Weight().Min() == FontWeight::FromInt(900) &&
@@ -636,12 +639,23 @@ bool gfxDWriteFont::ProvidesGlyphWidths() const {
 }
 
 int32_t gfxDWriteFont::GetGlyphWidth(uint16_t aGID) {
+  {
+    AutoReadLock lock(mLock);
+    if (mGlyphWidths) {
+      if (auto width = mGlyphWidths->Lookup(aGID)) {
+        return width.Data();
+      }
+    }
+  }
+
+  int32_t width = NS_lround(MeasureGlyphWidth(aGID) * 65536.0);
+
+  AutoWriteLock lock(mLock);
   if (!mGlyphWidths) {
     mGlyphWidths = std::make_unique<nsTHashMap<nsUint32HashKey, int32_t>>(128);
   }
-
-  return mGlyphWidths->LookupOrInsertWith(
-      aGID, [&] { return NS_lround(MeasureGlyphWidth(aGID) * 65536.0); });
+  mGlyphWidths->InsertOrUpdate(aGID, width);
+  return width;
 }
 
 bool gfxDWriteFont::GetForceGDIClassic() const {
@@ -742,6 +756,7 @@ bool gfxDWriteFont::GetGlyphBounds(uint16_t aGID, gfxRect* aBounds,
 void gfxDWriteFont::AddSizeOfExcludingThis(MallocSizeOf aMallocSizeOf,
                                            FontCacheSizes* aSizes) const {
   gfxFont::AddSizeOfExcludingThis(aMallocSizeOf, aSizes);
+  AutoReadLock lock(mLock);
   if (mGlyphWidths) {
     aSizes->mFontInstances +=
         mGlyphWidths->ShallowSizeOfIncludingThis(aMallocSizeOf);
