@@ -140,14 +140,7 @@ static bool IsExternalDrop(GdkDragContext* aContext) {
   return widget::GdkIsX11Display() ? !nsWindow::GetWindow(window) : !window;
 }
 
-// aText is text/x-moz-url data, where a title can follow after a newline.
-static bool GetURLText(nsITransferable* aItem, nsAString& aText) {
-  nsCOMPtr<nsISupports> data;
-  (void)aItem->GetTransferData(kURLMime, getter_AddRefs(data));
-  nsCOMPtr<nsISupportsString> string = do_QueryInterface(data);
-  return string && NS_SUCCEEDED(string->GetData(aText));
-}
-
+// Checks the first URL of aText.
 static bool CanExportURL(nsITransferable* aItem, const nsAString& aText) {
   // Like SourceDataGetUriList, which ends the URL here.
   NS_ConvertUTF16toUTF8 url(
@@ -177,6 +170,30 @@ static bool CanExportURL(nsITransferable* aItem, const nsAString& aText) {
       LOGDRAGSERVICESTATIC("rejected file URL from a page\n");
       return false;
     }
+  }
+  return true;
+}
+
+// Gets the part of a text/x-moz-url, text/x-moz-url-data or text/x-moz-url-priv
+// item that another program may have: the first URL and, in text/x-moz-url, the
+// title after it. Returns false if that URL must not leave the browser.
+static bool GetExportableURL(nsITransferable* aItem, const char* aFlavor,
+                             nsAString& aText) {
+  nsCOMPtr<nsISupports> data;
+  (void)aItem->GetTransferData(aFlavor, getter_AddRefs(data));
+  nsCOMPtr<nsISupportsString> string = do_QueryInterface(data);
+  if (!string || NS_FAILED(string->GetData(aText)) ||
+      !CanExportURL(aItem, aText)) {
+    return false;
+  }
+  // Only the first URL was checked.
+  aText.ReplaceChar(u'\r', u'\n');
+  int32_t end = aText.FindChar(u'\n');
+  if (end >= 0 && !strcmp(aFlavor, kURLMime)) {
+    end = aText.FindChar(u'\n', end + 1);
+  }
+  if (end >= 0) {
+    aText.Truncate(end);
   }
   return true;
 }
@@ -736,7 +753,7 @@ GtkTargetList* nsDragSessionSource::GetSourceList(void) {
           TargetArrayAddTarget(targetArray, gSTRINGType);
         } else if (requestedFlavor == sURLMimeAtom) {
           nsAutoString text;
-          if (GetURLText(currItem, text) && CanExportURL(currItem, text)) {
+          if (GetExportableURL(currItem, kURLMime, text)) {
             TargetArrayAddTarget(targetArray, gMozUrlType);
           }
         } else if (requestedFlavor == sFilePromiseURLMimeAtom) {
@@ -1205,21 +1222,33 @@ void nsDragSessionSource::SourceDataGet(GtkWidget* aWidget,
     }
     return;
   } else if (requestedFlavor == sMozUrlTypeAtom) {
-    if (SourceDataGetText(item, nsDependentCString(kURLMime),
-                          /* aNeedToDoConversionToPlainText */ true,
-                          aSelectionData)) {
+    nsAutoString text;
+    if (!GetExportableURL(item, kURLMime, text)) {
       LOGDRAGSERVICE("  Failed to send kURLMime data!");
       return;
     }
-  } else if (requestedFlavor == sURLMimeAtom && IsExternalDrop(aContext)) {
-    // Our own windows need this format for every URL, so it's always offered.
-    nsAutoString text;
-    if (!GetURLText(item, text) || !CanExportURL(item, text)) {
-      return;
-    }
+    NS_ConvertUTF16toUTF8 url(text);
+    gtk_selection_data_set(aSelectionData, requestedFlavor, 8,
+                           (const guchar*)url.get(), url.Length());
+    return;
   }
 
   GUniquePtr<gchar> flavorName(gdk_atom_name(requestedFlavor));
+
+  if ((!strcmp(flavorName.get(), kURLMime) ||
+       !strcmp(flavorName.get(), kURLDataMime) ||
+       !strcmp(flavorName.get(), kURLPrivateMime)) &&
+      IsExternalDrop(aContext)) {
+    // Our own windows need these formats for every URL, so they're always
+    // offered.
+    nsAutoString text;
+    if (GetExportableURL(item, flavorName.get(), text)) {
+      gtk_selection_data_set(aSelectionData, requestedFlavor, 8,
+                             (const guchar*)text.get(),
+                             text.Length() * sizeof(char16_t));
+    }
+    return;
+  }
 
   if (nsDependentCString(flavorName.get()).EqualsLiteral(kHTMLMime)) {
     nsCOMPtr<nsISupports> data;
