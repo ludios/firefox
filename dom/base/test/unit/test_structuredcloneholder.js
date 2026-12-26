@@ -205,6 +205,21 @@ add_task(function test_structuredCloneHolder_discard_then_collect() {
   Cu.forceGC();
 });
 
+add_task(function test_structuredCloneHolder_discard() {
+  const data = "x".repeat(1024 * 1024);
+  let holder = new StructuredCloneHolder("", "", data);
+  Assert.greater(holder.dataSize, 0, "The holder starts with serialized data");
+
+  holder.discard();
+  Assert.equal(holder.dataSize, 0, "Discarding frees the data");
+  holder.discard();
+  Assert.throws(
+    () => holder.deserialize(global),
+    /NS_ERROR_NOT_INITIALIZED/,
+    "A discarded holder cannot be deserialized"
+  );
+});
+
 add_task(function test_structuredCloneHolder_shareLongAtoms() {
   const string = "x".repeat(1000);
   const atom = Object.keys({ [string]: null })[0];

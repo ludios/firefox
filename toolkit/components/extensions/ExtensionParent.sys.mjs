@@ -1339,6 +1339,8 @@ ParentAPIManager = {
             );
 
             reply({ result: holder });
+            // Release the memory now instead of waiting for GC.
+            holder.discard();
           },
           error => {
             error = context.normalizeError(error);
