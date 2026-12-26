@@ -285,10 +285,12 @@ bool RenderDXGITextureHost::MapPlane(RenderCompositor* aCompositor,
   aPlaneInfo.mData = mMappedSubresource.pData;
 
   // If this is the second plane, then offset the data pointer by the
-  // size of the first plane.
+  // size of the first plane, which can be higher than the image.
   if (aChannelIndex == 1) {
+    D3D11_TEXTURE2D_DESC desc = {0};
+    mCpuTexture->GetDesc(&desc);
     aPlaneInfo.mData =
-        (uint8_t*)aPlaneInfo.mData + aPlaneInfo.mStride * GetSize(0).height;
+        (uint8_t*)aPlaneInfo.mData + aPlaneInfo.mStride * desc.Height;
   }
   return true;
 }
