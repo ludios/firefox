@@ -39,11 +39,11 @@ function search(browser, selector, searchString) {
   );
 }
 
-function selectBy(browser) {
-  return SpecialPowers.spawn(browser, [], () => {
+function selectBy(browser, reverse = false) {
+  return SpecialPowers.spawn(browser, [reverse], isReverse => {
     Services.cpmm.sendSyncMessage("AutoComplete:SelectBy", {
       browsingContext: content.browsingContext,
-      reverse: false,
+      reverse: isReverse,
       page: false,
     });
   });
@@ -234,6 +234,21 @@ add_task(async function test_child_cannot_select_entry() {
       await selectBy(browser);
       Assert.equal(popup.selectedIndex, 0, "a key press counts once");
       Assert.ok(preview.calledOnce, "only one row is previewed");
+      popup.selectedIndex = -1;
+
+      info("Select another row than the user");
+      await SpecialPowers.spawn(browser, [], () => {
+        const actor = content.windowGlobalChild.getActor("AutoComplete");
+        actor.selectBy = () => {};
+      });
+      EventUtils.synthesizeKey("KEY_ArrowDown");
+      await selectBy(browser, true);
+      Assert.equal(popup.selectedIndex, -1, "the arrow key doesn't go up");
+      await selectBy(browser);
+      Assert.equal(popup.selectedIndex, 0, "it goes down");
+      await SpecialPowers.spawn(browser, [], () => {
+        delete content.windowGlobalChild.getActor("AutoComplete").selectBy;
+      });
       popup.selectedIndex = -1;
 
       info("Select it as the user");

@@ -1087,7 +1087,10 @@ export class AutoCompleteParent extends JSWindowActorParent {
   }
 
   selectBy(reverse, page) {
-    this.#actOnKeyPress(SELECT_KEYS, () => {
+    const keys = page
+      ? [reverse ? "PageUp" : "PageDown"]
+      : [reverse ? "ArrowUp" : "ArrowDown", "ArrowLeft", "ArrowRight"];
+    this.#actOnKeyPress(keys, () => {
       this.openedPopup.selectBy(reverse, page);
       return true;
     });
