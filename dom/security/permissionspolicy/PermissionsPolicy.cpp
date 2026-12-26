@@ -156,7 +156,11 @@ void PermissionsPolicy::InheritPolicy(
 
   for (const auto& featureName :
        aContainerPermissionsPolicyInfo.mAttributeEnabledFeatureNames) {
-    permissionsPolicy->MaybeSetAllowedPolicy(featureName);
+    // In the parent process, the names come from a content process.
+    if (PermissionsPolicyUtils::IsSupportedFeature(featureName) ||
+        PermissionsPolicyUtils::IsExperimentalFeature(featureName)) {
+      permissionsPolicy->MaybeSetAllowedPolicy(featureName);
+    }
   }
 
   InheritPolicy(permissionsPolicy);
