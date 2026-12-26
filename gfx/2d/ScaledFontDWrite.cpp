@@ -300,10 +300,17 @@ bool UnscaledFontDWrite::ValidateFontDescriptor(const uint8_t* aData,
                                                 size_t aDataLength) {
   const auto* path = reinterpret_cast<const WCHAR*>(aData);
   size_t pathLen = aDataLength / sizeof(WCHAR);
-  return aDataLength % sizeof(WCHAR) == 0 && pathLen > 4 &&
-         std::find(path, path + pathLen, L'\0') == path + pathLen - 1 &&
-         IsAsciiAlpha(path[0]) && path[1] == L':' &&
-         (path[2] == L'\\' || path[2] == L'/');
+  if (aDataLength % sizeof(WCHAR) != 0 || pathLen <= 4 ||
+      std::find(path, path + pathLen, L'\0') != path + pathLen - 1 ||
+      !IsAsciiAlpha(path[0]) || path[1] != L':' ||
+      (path[2] != L'\\' && path[2] != L'/')) {
+    return false;
+  }
+  // Names like COM1 stand for a device in any directory. Windows expands them
+  // to \\.\COM1, and other paths don't get longer.
+  std::vector<WCHAR> fullPath(pathLen);
+  DWORD fullLen = ::GetFullPathNameW(path, pathLen, fullPath.data(), nullptr);
+  return fullLen > 0 && fullLen < pathLen && fullPath[1] == L':';
 }
 
 ScaledFontDWrite::InstanceData::InstanceData(
