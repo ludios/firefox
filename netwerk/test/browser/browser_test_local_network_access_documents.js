@@ -1,4 +1,5 @@
 "use strict";
+/* global browser */
 
 // The Local Network Access checks have to use the address space of the document
 // that makes a request, whatever its browsing context has loaded or tried to
@@ -118,6 +119,50 @@ add_task(async function test_inheriting_documents() {
       ok(!(await canFetchFromLocalServer(frame)), `${frame.name} is blocked`);
     }
   });
+});
+
+add_task(async function test_frames_loaded_by_a_content_script() {
+  const extension = ExtensionTestUtils.loadExtension({
+    manifest: {
+      content_scripts: [{ matches: [PUBLIC_PAGE], js: ["script.js"] }],
+    },
+    files: {
+      "script.js": async () => {
+        const load = async (name, start) => {
+          const frame = document.createElement("iframe");
+          frame.name = name;
+          document.body.append(frame);
+          await new Promise(resolve => {
+            frame.onload = resolve;
+            start(frame);
+          });
+        };
+        const page = new Blob([""], { type: "text/html" });
+        await load("blank", frame => {
+          frame.src = "about:blank";
+        });
+        await load("data", frame => {
+          frame.src = "data:text/html,<p>data";
+        });
+        await load("blob", frame => {
+          frame.src = URL.createObjectURL(page);
+        });
+        await load("location", frame => {
+          frame.contentWindow.location = "about:blank";
+        });
+        browser.test.sendMessage("loaded");
+      },
+    },
+  });
+  await extension.startup();
+  await withPublicPage(async browser => {
+    await extension.awaitMessage("loaded");
+    is(browser.browsingContext.children.length, 4, "All frames are there");
+    for (const frame of browser.browsingContext.children) {
+      ok(!(await canFetchFromLocalServer(frame)), `${frame.name} is blocked`);
+    }
+  });
+  await extension.unload();
 });
 
 add_task(async function test_frame_that_stays_on_its_document() {
@@ -256,6 +301,27 @@ add_task(async function test_documents_from_the_cache() {
       ok(fromCache, "The document is from the cache");
       ok(!(await canFetchFromLocalServer(frame)), "The document is blocked");
     }
+  });
+});
+
+add_task(async function test_reader_view() {
+  await withPublicPage(async browser => {
+    const url = `about:reader?url=${encodeURIComponent(PUBLIC_PAGE)}`;
+    const loaded = BrowserTestUtils.browserLoaded(browser, { wantLoad: url });
+    BrowserTestUtils.startLoadingURIString(browser, url);
+    await loaded;
+    const image = `${LOCAL_SERVER}/?reader`;
+    const status = requestStatus(image);
+    await SpecialPowers.spawn(browser, [image], src => {
+      const img = content.document.createElement("img");
+      img.src = src;
+      content.document.body.append(img);
+    });
+    is(
+      await status,
+      Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+      "An image in Reader View of the page is blocked"
+    );
   });
 });
 

@@ -235,6 +235,7 @@
 #include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/PopoverData.h"
 #include "mozilla/dom/PostMessageEvent.h"
+#include "mozilla/dom/ProcessIsolation.h"
 #include "mozilla/dom/ProcessingInstruction.h"
 #include "mozilla/dom/Promise.h"
 #include "mozilla/dom/PromiseNativeHandler.h"
@@ -4071,6 +4072,13 @@ nsresult Document::InitPolicyContainer(nsIChannel* aChannel) {
   // documents that inherit the container, use the address space it came from.
   nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
   nsILoadInfo::IPAddressSpace ipAddressSpace = loadInfo->GetIpAddressSpace();
+  if (ipAddressSpace == nsILoadInfo::Unknown &&
+      mPolicyContainer->GetIPAddressSpace() == nsILoadInfo::Unknown &&
+      (shouldInherit || nsCOMPtr<nsIURI>(GetAboutReaderURL(mDocumentURI)))) {
+    // A content script that loads about:blank has no address space to inherit.
+    // Reader View shows the content of the document that it replaces.
+    ipAddressSpace = loadInfo->GetParentIpAddressSpace();
+  }
   if (ipAddressSpace != nsILoadInfo::Unknown) {
     mPolicyContainer->SetIPAddressSpace(ipAddressSpace);
   }
