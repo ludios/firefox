@@ -52,6 +52,7 @@ SafeRefPtr<InternalRequest> InternalRequest::GetRequestConstructorCopy(
   copy->mCacheMode = mCacheMode;
   copy->mRedirectMode = mRedirectMode;
   copy->mPriorityMode = mPriorityMode;
+  copy->mKeepalive = mKeepalive;
   copy->mHasStreamBody = mHasStreamBody;
   copy->mContentPolicyTypeOverridden = mContentPolicyTypeOverridden;
 

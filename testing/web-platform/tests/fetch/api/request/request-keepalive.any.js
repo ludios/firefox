@@ -15,3 +15,22 @@ test(() => {
   const init = {method: 'POST', keepalive: true, body: new ReadableStream()};
   assert_throws_js(TypeError, () => {new Request('/', init)});
 }, 'keepalive flag with stream body');
+
+test(() => {
+  const keepaliveRequest = new Request('/', {keepalive: true});
+  const defaultRequest = new Request('/');
+  assert_true(new Request(keepaliveRequest).keepalive, 'copied true');
+  assert_false(new Request(defaultRequest).keepalive, 'copied false');
+  assert_false(
+      new Request(keepaliveRequest, {keepalive: false}).keepalive,
+      'init overrides true');
+  assert_true(
+      new Request(defaultRequest, {keepalive: true}).keepalive,
+      'init overrides false');
+}, 'keepalive flag copied from a Request input');
+
+test(() => {
+  const input = new Request('/', {method: 'POST', keepalive: true});
+  const init = {body: new ReadableStream(), duplex: 'half'};
+  assert_throws_js(TypeError, () => {new Request(input, init)});
+}, 'keepalive flag from a Request input with stream body');
