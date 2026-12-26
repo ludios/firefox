@@ -224,6 +224,11 @@ bool IsReasonableHeaderValue(const nsACString& s) {
   return true;
 }
 
+bool IsValidCrossOriginResourcePolicy(const nsACString& s) {
+  return s.EqualsLiteral("same-origin") || s.EqualsLiteral("same-site") ||
+         s.EqualsLiteral("cross-origin");
+}
+
 const char* FindToken(const char* input, const char* token, const char* seps) {
   if (!input) return nullptr;
 

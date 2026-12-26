@@ -2783,6 +2783,10 @@ nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader(
   nsAutoCString content;
   (void)aResponseHead->GetHeader(nsHttp::Cross_Origin_Resource_Policy, content);
 
+  if (!nsHttp::IsValidCrossOriginResourcePolicy(content)) {
+    content.Truncate();
+  }
+
   if (StaticPrefs::browser_tabs_remote_useCrossOriginEmbedderPolicy()) {
     if (content.IsEmpty()) {
       if (aLoadInfo->GetLoadingEmbedderPolicy() ==
@@ -2796,9 +2800,7 @@ nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader(
       } else if (aLoadInfo->GetLoadingEmbedderPolicy() ==
                  nsILoadInfo::EMBEDDER_POLICY_REQUIRE_CORP) {
         // COEP 3.2.1.6 If policy is null, and embedder policy is
-        // "require-corp", set policy to "same-origin". Note that we treat
-        // invalid value as "cross-origin", which spec indicates. We might want
-        // to make that stricter.
+        // "require-corp", set policy to "same-origin".
         content = "same-origin"_ns;
       }
     }

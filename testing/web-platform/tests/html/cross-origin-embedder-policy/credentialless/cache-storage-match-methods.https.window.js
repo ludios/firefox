@@ -29,6 +29,10 @@ const include_corp = {
   credentials: "include",
   headers: "|header(cross-origin-resource-policy,cross-origin)",
 };
+const include_invalid_corp = {
+  credentials: "include",
+  headers: "|header(cross-origin-resource-policy,invalid)",
+};
 
 const matchTest = (description, storer, retriever, resources, method, expectation) => {
   promise_test_parallel(async test => {
@@ -76,12 +80,16 @@ for (const method of methods) {
             [include], method, "TypeError");
   matchTest("unsafe-none => require-corp + CORP", context_none, context_require_corp,
             [include_corp], method, "opaque");
+  matchTest("unsafe-none => require-corp + invalid CORP", context_none, context_require_corp,
+            [include_invalid_corp], method, "TypeError");
   matchTest("unsafe-none => credentialless", context_none, context_credentialless,
             [include], method, "TypeError");
   matchTest("unsafe-none => credentialless (omit)", context_none, context_credentialless,
             [omit], method, "opaque");
   matchTest("unsafe-none => credentialless + CORP", context_none, context_credentialless,
             [omit, include_corp], method, types(2));
+  matchTest("unsafe-none => credentialless + invalid CORP", context_none, context_credentialless,
+            [include_invalid_corp], method, "TypeError");
   matchTest("credentialless => credentialless", context_credentialless_2, context_credentialless,
             [include], method, "opaque");
   if (!method.startsWith("caches.match(url, {")) {

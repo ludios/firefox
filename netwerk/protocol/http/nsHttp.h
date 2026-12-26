@@ -226,6 +226,10 @@ void TrimHTTPWhitespace(const nsACString& aSource, nsACString& aDest);
 // currently as it would require full parsing of the value.
 bool IsReasonableHeaderValue(const nsACString& s);
 
+// Whether s is a value of Cross-Origin-Resource-Policy that has a meaning.
+// Others count as a missing header.
+bool IsValidCrossOriginResourcePolicy(const nsACString& s);
+
 // find the first instance (case-insensitive comparison) of the given
 // |token| in the |input| string.  the |token| is bounded by elements of
 // |separators| and may appear at the beginning or end of the |input|

@@ -13,6 +13,7 @@
 #include "mozilla/dom/cache/SavedTypes.h"
 #include "mozilla/ipc/IPCStreamUtils.h"
 #include "mozilla/ipc/InputStreamUtils.h"
+#include "nsHttp.h"
 
 namespace mozilla::dom::cache {
 
@@ -261,7 +262,7 @@ void CacheOpParent::ProcessCrossOriginResourcePolicyHeader(
     if (std::none_of(headers.cbegin(), headers.cend(), [](const auto& header) {
           return header.name().EqualsIgnoreCase(
                      "Cross-Origin-Resource-Policy") &&
-                 !header.value().IsEmpty();
+                 net::nsHttp::IsValidCrossOriginResourcePolicy(header.value());
         })) {
       aRv.ThrowTypeError("Response is expected with CORP header.");
       return;

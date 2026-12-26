@@ -34,8 +34,8 @@ function importingStyleUrl(importedUrl) {
 function imageUrl(corp) {
   const url = new URL(RESOURCES + "corp-image.py", get_host_info().HTTPS_REMOTE_ORIGIN);
   url.searchParams.set("token", token());
-  if (corp == "cross-origin") {
-    url.searchParams.set("corp-cross-origin", "1");
+  if (corp) {
+    url.searchParams.set("pipe", `header(Cross-Origin-Resource-Policy,${corp})`);
   }
   return url;
 }
@@ -84,7 +84,7 @@ const KINDS = {
 
 for (const [kind, { load, url }] of Object.entries(KINDS)) {
   for (const coep of ["unsafe-none", "require-corp", "credentialless"]) {
-    for (const corp of [undefined, "cross-origin"]) {
+    for (const corp of [undefined, "cross-origin", "invalid"]) {
       const expected = coep != "require-corp" || corp == "cross-origin";
       promise_test(async t => {
         const src = url(corp).href;
