@@ -919,6 +919,7 @@ void ChannelMediaResource::UpdatePrincipal() {
   } else if (redirectsChanged) {
     // Taint the captured tracks, but don't treat this as a change of origin,
     // which would stop the load.
+    LOG("Another origin redirected the load, tainting the captured tracks");
     for (auto* r : mSharedInfo->mResources) {
       if (MediaDecoderOwner* owner = r->mCallback->GetMediaOwner()) {
         owner->NotifyDecoderPrincipalChanged();
