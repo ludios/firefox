@@ -33,6 +33,7 @@ const include_corp = {
 const matchTest = (description, storer, retriever, resources, method, expectation) => {
   promise_test_parallel(async test => {
     const name = token();
+    test.add_cleanup(() => { caches.delete(name); });
     const requests = resources.map(({ credentials, headers }) => ({
       url: `${get_host_info().HTTPS_REMOTE_ORIGIN}/common/square.png?pipe=${headers}&${token()}`,
       credentials,

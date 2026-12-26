@@ -442,6 +442,7 @@ add_task(async function test_window_opened_by_a_service_worker() {
     "@mozilla.org/alerts-service;1",
     alertsService
   );
+  registerCleanupFunction(() => MockRegistrar.unregister(cid));
   await SpecialPowers.pushPermissions([
     {
       type: "desktop-notification",
@@ -489,5 +490,4 @@ add_task(async function test_window_opened_by_a_service_worker() {
     );
   });
   await SpecialPowers.popPermissions();
-  MockRegistrar.unregister(cid);
 });

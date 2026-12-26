@@ -7,13 +7,6 @@ const name = location.search.slice(1).split("&")[0];
 const channel = new BroadcastChannel(name);
 const windows = [];
 
-channel.onmessage = event => {
-  if (event.data === "close") {
-    windows.forEach(w => w.close());
-    window.close();
-  }
-};
-
 function openWindow(opener, ...args) {
   const w = opener.open(...args);
   if (w) {
@@ -29,6 +22,7 @@ function networkDocument(load) {
   const replies = new BroadcastChannel(reply);
   return new Promise(resolve => {
     replies.onmessage = event => {
+      replies.postMessage("close");
       replies.close();
       resolve(event.data);
     };
@@ -76,6 +70,10 @@ onload = async () => {
   result["network document in a popup"] =
       await networkDocument(url => openWindow(window, url));
 
+  windows.forEach(w => w.close());
   channel.postMessage(result);
+  if (window === top) {
+    window.close();
+  }
 };
 </script>

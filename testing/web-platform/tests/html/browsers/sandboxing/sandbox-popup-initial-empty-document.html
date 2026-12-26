@@ -13,10 +13,7 @@ const OPENER = "resources/sandbox-popup-initial-empty-document-opener.html";
 // submitted in the windows that can be reached from there.
 async function submittable(test, openOpener) {
   const channel = new BroadcastChannel(token());
-  test.add_cleanup(() => {
-    channel.postMessage("close");
-    channel.close();
-  });
+  test.add_cleanup(() => channel.close());
   const result = new Promise(resolve => {
     channel.onmessage = event => resolve(event.data);
   });

@@ -14,19 +14,25 @@
   ["popup-about-blank", "a popup that its opener navigates to about:blank"],
   ["popup-javascript", "a popup that its opener navigates to a javascript: URL"],
   ["srcdoc-popup", "the initial about:blank of a popup of a srcdoc frame"],
-].forEach(([variant, description]) => {
+].flatMap(variant => [
+  [...variant, ""],
+  [...variant, "|header(Cross-Origin-Opener-Policy,same-origin)"],
+]).forEach(([variant, description, headers]) => {
   promise_test(async t => {
     const id = token();
     const channel = new BroadcastChannel(id);
-    t.add_cleanup(() => channel.close());
+    t.add_cleanup(() => {
+      channel.postMessage("close");
+      channel.close();
+    });
     const result = new Promise(resolve => {
       channel.onmessage = ({ data }) => resolve(data);
     });
-    window.open(`resources/open-top-level-local-document.html?id=${id}&variant=${variant}`);
+    window.open(`resources/open-top-level-local-document.html?id=${id}&variant=${variant}&pipe=${headers}`);
     const data = await result;
     assert_equals(data.origin, location.origin);
     assert_true(data.sameOriginNoCORPSuccess, "Same-origin without CORP did not succeed");
     assert_true(data.crossOriginNoCORPFailure, "Cross-origin without CORP did not fail");
-  }, `Cross-Origin-Embedder-Policy and ${description}`);
+  }, `Cross-Origin-Embedder-Policy and ${description}${headers && " (isolated)"}`);
 });
 </script>

@@ -22,7 +22,7 @@ function runTestIn(win) {
 }
 
 async function openPopup() {
-  const popup = window.open("?variant=ready");
+  const popup = window.open(`?variant=ready&pipe=${params.get("pipe")}`);
   await new Promise(resolve => window.onmessage = resolve);
   return popup;
 }

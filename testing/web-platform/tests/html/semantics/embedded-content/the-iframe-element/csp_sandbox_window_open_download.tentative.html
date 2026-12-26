@@ -23,11 +23,13 @@ function download_test(sandbox, target, features, allowed) {
     iframe.onload = t.step_func(() => {
       const url = new URL(`support/download_stash.py?token=${download_token}` +
                           `&finish-delay=${StreamDownloadFinishDelay()}`, location);
-      iframe.contentWindow.open(url, target, features);
+      const popup = iframe.contentWindow.open(url, target, features);
+      t.add_cleanup(() => popup?.close());
       const verify = allowed ? AssertDownloadSuccess : AssertDownloadFailure;
       verify(t, download_token, StreamDownloadFinishDelay() + DownloadVerifyDelay());
     });
     document.body.append(iframe);
+    t.add_cleanup(() => iframe.remove());
   }, `window.open(download, "${target}", "${features}") with "${sandbox}" is ` +
      (allowed ? "allowed." : "blocked."));
 }
