@@ -2130,11 +2130,13 @@ void MediaTransportImplNicer::OnCandidateFound(NrIceMediaStream* aStream,
   NrIceCandidate defaultRtpCandidate;
   NrIceCandidate defaultRtcpCandidate;
   // Candidates from the pool are complete before they are trickled one by one,
-  // so the default candidate may be a host candidate without a name yet.
+  // so the default candidate may be a host candidate without a name yet. Once
+  // we are connected, it may be a prflx candidate, see ToRTCIceCandidateStats.
   const auto isHidden = [this](const NrIceCandidate& aCandidate) {
     return !aCandidate.domain_name.empty() ||
-           (mObfuscateHostAddresses &&
-            aCandidate.type == NrIceCandidate::ICE_HOST);
+           ((mObfuscateHostAddresses || mForceNoHost) &&
+            (aCandidate.type == NrIceCandidate::ICE_HOST ||
+             aCandidate.type == NrIceCandidate::ICE_PEER_REFLEXIVE));
   };
   nsresult rv = aStream->GetDefaultCandidate(1, &defaultRtpCandidate);
   if (NS_SUCCEEDED(rv)) {
