@@ -26,6 +26,7 @@ function readWith({
   change,
   reads,
   mixed = false,
+  sameZone = true,
 }) {
   const browser = Services.appShell.createWindowlessBrowser(false);
   const principal =
@@ -36,7 +37,7 @@ function readWith({
   document.body.innerHTML = `<div id="d"></div><object id="o"></object><form id="f"></form>`;
   const sandbox = Cu.Sandbox(["http://example.com/", uri], {
     sandboxPrototype: window,
-    sameZoneAs: window,
+    ...(sameZone && { sameZoneAs: window }),
     wantXrays: true,
     isWebExtensionContentScript: true,
   });
@@ -135,6 +136,21 @@ const CASES = [
     expr: "x.foo()",
     setup: "window.Element.prototype.foo = () => 1",
     script: "window.Element.prototype.foo = () => 2",
+    expected: "2",
+  },
+  {
+    name: "function with a symbol as its key replaced in an expando",
+    expr: "x[key]()",
+    setup: "var key = Symbol(); window.Element.prototype[key] = () => 1",
+    script: "window.Element.prototype[key] = () => 2",
+    expected: "2",
+  },
+  {
+    name: "function with a symbol of another zone as its key replaced",
+    expr: "x[key]()",
+    setup: "var key = Symbol(); window.Element.prototype[key] = () => 1",
+    script: "window.Element.prototype[key] = () => 2",
+    sameZone: false,
     expected: "2",
   },
   {

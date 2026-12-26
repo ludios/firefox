@@ -1598,7 +1598,15 @@ static NativeObject* GetXrayExpando(JSObject* xray) {
 // gets another value, so stubs must not cache such a value.
 static bool IsXrayExpandoProperty(JSObject* xray, jsid id) {
   NativeObject* expando = GetXrayExpando(xray);
-  return expando && expando->containsPure(id);
+  if (!expando) {
+    return false;
+  }
+  if (id.isSymbol() && id.toSymbol()->isLocal() &&
+      expando->zone() != xray->zone()) {
+    // The expando can have it as the JS::Symbol of its own zone.
+    return true;
+  }
+  return expando->containsPure(id);
 }
 
 // Another xray's expando can have the same shape, but no custom prototype.
