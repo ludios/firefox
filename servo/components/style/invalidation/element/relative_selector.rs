@@ -195,20 +195,6 @@ impl<'a, E: TElement> OptimizationContext<'a, E> {
             },
             Some(s) => s,
         };
-        {
-            // Run through the affected compund.
-            let iter = dependency.selector.iter_from(dependency.selector_offset);
-            for c in iter {
-                if c.has_indexed_selector_in_subject() {
-                    // We do not calculate indices during invalidation as they're wasteful - as a side effect,
-                    // such selectors always return true, breaking this optimization. Note that we only check
-                    // this compound only because the check to skip compares against this element's sibling.
-                    // i.e. Given `:has(:nth-child(2) .foo)`, we'd try to find `.foo`'s sibling, which
-                    // shares `:nth-child` up the selector.
-                    return false;
-                }
-            }
-        }
         let dependency_is_rightmost = dependency.selector_offset == 0;
         if !dependency_is_rightmost {
             let combinator = dependency
@@ -223,6 +209,21 @@ impl<'a, E: TElement> OptimizationContext<'a, E> {
                 // If we're at the top of the DOM tree being mutated, we can ignore it if the
                 // operation is append - we know we'll cover all the later siblings and their descendants.
                 return true;
+            }
+        }
+
+        {
+            // Run through the affected compund.
+            let iter = dependency.selector.iter_from(dependency.selector_offset);
+            for c in iter {
+                if c.has_indexed_selector_in_subject() {
+                    // We do not calculate indices during invalidation as they're wasteful - as a side effect,
+                    // such selectors always return true, breaking this optimization. Note that we only check
+                    // this compound only because the check to skip compares against this element's sibling.
+                    // i.e. Given `:has(:nth-child(2) .foo)`, we'd try to find `.foo`'s sibling, which
+                    // shares `:nth-child` up the selector.
+                    return false;
+                }
             }
         }
 
