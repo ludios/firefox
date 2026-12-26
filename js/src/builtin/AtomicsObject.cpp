@@ -1753,7 +1753,10 @@ FutexThread::WaitResult js::FutexThread::wait(
       cookie = (*cx->runtime()->beforeWaitCallback)(clientMemory);
     }
 
-    if (isTimed) {
+    if (cx->hasPendingInterrupt(InterruptReason::CallbackUrgent)) {
+      // requestInterrupt only wakes a thread that is already blocked.
+      state_ = WaitingNotifiedForInterrupt;
+    } else if (isTimed) {
       (void)cond_->wait_until(locked, *sliceEnd);
     } else {
       cond_->wait(locked);
