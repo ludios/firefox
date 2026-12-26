@@ -19,8 +19,11 @@ class FakeTextureHostSWGL final : public RenderTextureHostSWGL {
   static constexpr int32_t kHeight = 4;
 
   FakeTextureHostSWGL(gfx::SurfaceFormat aFormat, gfx::ColorDepth aColorDepth,
-                      const std::vector<int32_t>& aStrides)
-      : mFormat(aFormat), mColorDepth(aColorDepth), mStrides(aStrides) {}
+                      const std::vector<int32_t>& aStrides, int32_t aWidth)
+      : mFormat(aFormat),
+        mColorDepth(aColorDepth),
+        mStrides(aStrides),
+        mWidth(aWidth) {}
 
   size_t Bytes() override { return sizeof(mData); }
   size_t GetPlaneCount() const override { return mStrides.size(); }
@@ -33,7 +36,7 @@ class FakeTextureHostSWGL final : public RenderTextureHostSWGL {
     aPlaneInfo.mData = mData;
     aPlaneInfo.mStride = mStrides[aChannelIndex];
     aPlaneInfo.mSize =
-        gfx::IntSize(aChannelIndex ? kWidth / 2 : kWidth, kHeight);
+        gfx::IntSize(aChannelIndex ? mWidth / 2 : mWidth, kHeight);
     return true;
   }
 
@@ -45,10 +48,11 @@ class FakeTextureHostSWGL final : public RenderTextureHostSWGL {
   const gfx::SurfaceFormat mFormat;
   const gfx::ColorDepth mColorDepth;
   const std::vector<int32_t> mStrides;
+  const int32_t mWidth;
   uint32_t mData[kWidth * kHeight] = {};
 };
 
-static void TestShortStrides() {
+static void TestStrides() {
   const struct {
     gfx::SurfaceFormat mFormat;
     gfx::ColorDepth mColorDepth;
@@ -66,10 +70,12 @@ static void TestShortStrides() {
 
   void* context = wr_swgl_create_context();
 
-  const auto canLock = [&](const auto& aCase,
-                           const std::vector<int32_t>& aStrides) {
-    RefPtr host = MakeRefPtr<FakeTextureHostSWGL>(aCase.mFormat,
-                                                  aCase.mColorDepth, aStrides);
+  const auto canLock = [&](gfx::SurfaceFormat aFormat,
+                           gfx::ColorDepth aColorDepth,
+                           const std::vector<int32_t>& aStrides,
+                           int32_t aWidth = FakeTextureHostSWGL::kWidth) {
+    RefPtr host =
+        MakeRefPtr<FakeTextureHostSWGL>(aFormat, aColorDepth, aStrides, aWidth);
     SWGLCompositeSurfaceInfo info{};
     const bool locked = host->LockSWGLCompositeSurface(context, &info);
     EXPECT_EQ(host->mMapped, locked);
@@ -82,12 +88,27 @@ static void TestShortStrides() {
 
   for (const auto& test : kCases) {
     SCOPED_TRACE(testing::Message() << "format " << int(test.mFormat));
-    EXPECT_TRUE(canLock(test, test.mMinStrides));
+    EXPECT_TRUE(canLock(test.mFormat, test.mColorDepth, test.mMinStrides));
     for (size_t i = 0; i < test.mMinStrides.size(); i++) {
       auto strides = test.mMinStrides;
       strides[i]--;
-      EXPECT_FALSE(canLock(test, strides));
+      EXPECT_FALSE(canLock(test.mFormat, test.mColorDepth, strides));
     }
+  }
+
+  // Rows must consist of whole samples, or pairs of pixels for YUY2.
+  using gfx::ColorDepth;
+  using gfx::SurfaceFormat;
+  EXPECT_FALSE(canLock(SurfaceFormat::B8G8R8A8, ColorDepth::COLOR_8, {66}));
+  EXPECT_FALSE(canLock(SurfaceFormat::NV12, ColorDepth::COLOR_8, {16, 17}));
+  EXPECT_TRUE(canLock(SurfaceFormat::NV12, ColorDepth::COLOR_8, {17, 16}));
+  EXPECT_FALSE(canLock(SurfaceFormat::YUY2, ColorDepth::COLOR_8, {34}));
+  EXPECT_FALSE(canLock(SurfaceFormat::YUY2, ColorDepth::COLOR_8, {30}, 15));
+  EXPECT_TRUE(canLock(SurfaceFormat::YUY2, ColorDepth::COLOR_8, {32}, 15));
+
+  for (const int32_t width : {0, -16}) {
+    EXPECT_FALSE(
+        canLock(SurfaceFormat::B8G8R8A8, ColorDepth::COLOR_8, {64}, width));
   }
 
   wr_swgl_destroy_context(context);
@@ -95,7 +116,7 @@ static void TestShortStrides() {
 
 // SWGL reads whole rows, so a stride must not be smaller than a row. Strides
 // come from other processes for some kinds of surfaces.
-TEST(RenderTextureHostSWGL, RejectsShortStrides)
+TEST(RenderTextureHostSWGL, RejectsBadStrides)
 {
   gfxPlatform::GetPlatform();
   if (!RenderThread::Get()) {
@@ -103,9 +124,10 @@ TEST(RenderTextureHostSWGL, RejectsShortStrides)
   }
   // Texture hosts can only be destroyed on the render thread.
   nsCOMPtr<nsIThread> thread = RenderThread::GetRenderThread();
-  SyncRunnable::DispatchToThread(
-      thread, NS_NewRunnableFunction("RejectsShortStrides",
-                                     [] { TestShortStrides(); }));
+  EXPECT_EQ(SyncRunnable::DispatchToThread(
+                thread, NS_NewRunnableFunction("RejectsBadStrides",
+                                               [] { TestStrides(); })),
+            NS_OK);
 }
 
 }  // namespace mozilla::wr

@@ -100,11 +100,15 @@ bool RenderTextureHostSWGL::UpdatePlanes(RenderCompositor* aCompositor) {
         MOZ_RELEASE_ASSERT(false, "Unhandled external image format");
         break;
     }
-    // The planes of a surface from another process can have any stride, and
-    // SWGL only asserts that rows are long enough.
-    if (NS_WARN_IF(!plane.mData ||
-                   plane.mStride <
-                       plane.mSize.width * BytesPerPixel(internalFormat))) {
+    // The planes of a surface from another process can have any size and
+    // stride, and SWGL only asserts that rows are long enough and that they
+    // consist of whole samples. It reads YUY2 in pairs of pixels.
+    const int64_t bytesPerPixel = BytesPerPixel(internalFormat);
+    const int64_t alignment =
+        format == gfx::SurfaceFormat::YUY2 ? 4 : bytesPerPixel;
+    if (NS_WARN_IF(!plane.mData || plane.mSize.IsEmpty() ||
+                   plane.mStride < plane.mSize.width * bytesPerPixel ||
+                   plane.mStride % alignment != 0)) {
       UnmapPlanes();
       return false;
     }
@@ -147,8 +151,9 @@ wr::WrExternalImage RenderTextureHostSWGL::LockSWGL(
       layers::TextureHost::BackendNativeTexturePolicy(
           layers::WebRenderBackend::SOFTWARE, plane.mSize);
   return policy == layers::TextureHost::NativeTexturePolicy::FORBID
-             ? RawDataToWrExternalImage((uint8_t*)plane.mData,
-                                        plane.mStride * plane.mSize.height)
+             ? RawDataToWrExternalImage(
+                   (uint8_t*)plane.mData,
+                   size_t(plane.mStride) * plane.mSize.height)
              : NativeTextureToWrExternalImage(
                    plane.mTexture, 0.0, 0.0,
                    static_cast<float>(plane.mSize.width),
