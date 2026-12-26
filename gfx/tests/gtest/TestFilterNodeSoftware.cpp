@@ -112,6 +112,15 @@ TEST(Moz2D, FilterGraphHasNoCycles)
                       uint32_t(COMPOSITE_OPERATOR_OVER));
 }
 
+static already_AddRefed<DataSourceSurface> CreateSolidSurface(
+    const DeviceColor& aColor) {
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
+  dt->FillRect(Rect(0, 0, 4, 4), ColorPattern(aColor));
+  RefPtr<SourceSurface> snapshot = dt->Snapshot();
+  return snapshot->GetDataSurface();
+}
+
 static uint32_t LastPixel(DrawTarget* aDT) {
   RefPtr<SourceSurface> snapshot = aDT->Snapshot();
   RefPtr<DataSourceSurface> data = snapshot->GetDataSurface();
@@ -140,54 +149,92 @@ TEST(Moz2D, FloodCanBecomeAnInputLate)
   }
 }
 
-TEST(Moz2D, DeepestFilterChainFitsOnTheStack)
+// Each filter uses the previous one twice, so there are 2^60 paths.
+TEST(Moz2D, FilterGraphWithManyPaths)
 {
-  RefPtr<DataSourceSurface> surface = Factory::CreateDataSourceSurface(
-      IntSize(4, 4), SurfaceFormat::B8G8R8A8, true);
-  ASSERT_TRUE(surface);
   RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
       BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
-  ASSERT_TRUE(dt);
+  RefPtr<FilterNode> source = FilterNodeSoftware::Create(FilterType::TRANSFORM);
+  RefPtr<FilterNode> last = source;
+  for (int i = 0; i < 60; i++) {
+    RefPtr<FilterNode> node = FilterNodeSoftware::Create(FilterType::COMPOSITE);
+    node->SetInput(IN_COMPOSITE_IN_START, last.get());
+    node->SetInput(IN_COMPOSITE_IN_START + 1, last.get());
+    last = std::move(node);
+  }
 
-  // This is the kind of filter that needs the most stack.
-  const auto createNode = [] {
-    RefPtr<FilterNode> node =
-        FilterNodeSoftware::Create(FilterType::TABLE_TRANSFER);
-    const Float invert[] = {1.0f, 0.0f};
-    node->SetAttribute(ATT_TABLE_TRANSFER_DISABLE_R, false);
-    node->SetAttribute(ATT_TABLE_TRANSFER_TABLE_R, invert, 2);
-    const Float opaque[] = {1.0f, 1.0f};
-    node->SetAttribute(ATT_TABLE_TRANSFER_DISABLE_A, false);
-    node->SetAttribute(ATT_TABLE_TRANSFER_TABLE_A, opaque, 2);
-    return node;
-  };
-  RefPtr<FilterNode> last = createNode();
-  last->SetInput(IN_TABLE_TRANSFER_IN, surface.get());
+  const IntRect rect(0, 0, 4, 4);
+  EXPECT_TRUE(last->MapRectToSource(rect, IntRect(-10, -10, 20, 20), source)
+                  .Contains(rect));
+  for (const auto& [color, pixel] :
+       {std::pair(DeviceColor(1, 0, 0, 1), 0xffff0000),
+        std::pair(DeviceColor(0, 1, 0, 1), 0xff00ff00)}) {
+    RefPtr<DataSourceSurface> surface = CreateSolidSurface(color);
+    source->SetInput(IN_TRANSFORM_IN, surface.get());
+    dt->DrawFilter(last, Rect(rect), Point());
+    EXPECT_EQ(LastPixel(dt), pixel);
+  }
+}
+
+static void TestDeepestFilterChain(already_AddRefed<FilterNode> (*aCreate)(),
+                                   uint32_t aExpectedPixel) {
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
+  RefPtr<DataSourceSurface> surface =
+      CreateSolidSurface(DeviceColor(0, 0, 1, 1));
+  RefPtr<FilterNode> first = aCreate();
+  first->SetInput(0, surface.get());
+  RefPtr<FilterNode> last = first;
   for (uint32_t i = 0; i < CompositeTestNode::kMaxDepth; i++) {
-    RefPtr<FilterNode> node = createNode();
-    node->SetInput(IN_TABLE_TRANSFER_IN, last.get());
+    RefPtr<FilterNode> node = aCreate();
+    node->SetInput(0, last.get());
     last = std::move(node);
   }
   RefPtr<CompositeTestNode> tooDeep = MakeRefPtr<CompositeTestNode>();
   tooDeep->SetInput(IN_COMPOSITE_IN_START, last.get());
   EXPECT_FALSE(tooDeep->mInputFilters[0]);
 
-  // The threads that rasterize blob images have the smallest stack.
+  // DOM workers have a stack of 2 MB, and JS can use half of it.
   nsCOMPtr<nsIThread> thread;
   ASSERT_EQ(NS_NewNamedThread("FilterStack", getter_AddRefs(thread), nullptr,
-                              {.stackSize = 2 * 1024 * 1024}),
+                              {.stackSize = 1024 * 1024}),
             NS_OK);
   SyncRunnable::DispatchToThread(
-      thread, NS_NewRunnableFunction("DeepestFilterChainFitsOnTheStack", [&] {
-        dt->DrawFilter(last, Rect(0, 0, 4, 4), Point());
+      thread, NS_NewRunnableFunction("TestDeepestFilterChain", [&] {
+        const IntRect rect(0, 0, 4, 4);
+        last->MapRectToSource(rect, rect, first);
+        dt->DrawFilter(last, Rect(rect), Point());
+        // This invalidates all filters.
+        first->SetInput(0, surface.get());
+        last = nullptr;
       }));
   thread->Shutdown();
+  EXPECT_EQ(LastPixel(dt), aExpectedPixel);
+}
 
-  RefPtr<SourceSurface> snapshot = dt->Snapshot();
-  RefPtr<DataSourceSurface> data = snapshot->GetDataSurface();
-  DataSourceSurface::ScopedMap map(data, DataSourceSurface::READ);
-  ASSERT_TRUE(map.IsMapped());
-  EXPECT_EQ(*reinterpret_cast<const uint32_t*>(map.GetData()), 0xffff0000);
+TEST(Moz2D, DeepestFilterChainFitsOnTheStack)
+{
+  TestDeepestFilterChain(
+      [] {
+        RefPtr<FilterNode> node =
+            FilterNodeSoftware::Create(FilterType::TABLE_TRANSFER);
+        const Float invert[] = {1.0f, 0.0f};
+        node->SetAttribute(ATT_TABLE_TRANSFER_DISABLE_R, false);
+        node->SetAttribute(ATT_TABLE_TRANSFER_TABLE_R, invert, 2);
+        return node.forget();
+      },
+      0xffff00ff);
+}
+
+TEST(Moz2D, DeepestChainOfTilesFitsOnTheStack)
+{
+  TestDeepestFilterChain(
+      [] {
+        RefPtr<FilterNode> node = FilterNodeSoftware::Create(FilterType::TILE);
+        node->SetAttribute(ATT_TILE_SOURCE_RECT, IntRect(1, 1, 2, 2));
+        return node.forget();
+      },
+      0xff0000ff);
 }
 
 TEST(Moz2D, CompositeInputsAreSetInOrder)

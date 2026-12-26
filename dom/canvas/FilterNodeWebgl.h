@@ -77,7 +77,7 @@ class FilterNodeWebgl : public FilterNode {
   virtual void ResolveInputs(DrawTargetWebgl* aDT, bool aAccel,
                              FilterNodeWebgl* aParent = nullptr) {}
 
-  // Recursively resolve all inputs in the filter chain.
+  // Resolve all inputs of all filters that this one depends on.
   void ResolveAllInputs(DrawTargetWebgl* aDT, FilterNodeWebgl* aParent);
 
  protected:

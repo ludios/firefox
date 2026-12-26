@@ -7,6 +7,8 @@
 #include <cmath>
 #include <map>
 #include <numeric>
+#include <unordered_set>
+#include <utility>
 
 #include "2D.h"
 #include "Blur.h"
@@ -15,6 +17,7 @@
 #include "Logging.h"
 #include "Tools.h"
 #include "mozilla/PodOperations.h"
+#include "mozilla/ReverseIterator.h"
 
 // #define DEBUG_DUMP_SURFACES
 
@@ -614,50 +617,61 @@ already_AddRefed<DataSourceSurface> FilterNodeSoftware::GetOutput(
     return nullptr;
   }
 
-  IntRect cachedRect;
-  IntRect requestedRect;
-  RefPtr<DataSourceSurface> cachedOutput;
-
-  // Retrieve a cached surface if we have one and it can
-  // satisfy this request, or else request a rect we will compute and cache
   if (!mCachedRect.Contains(aRect)) {
-    RequestRect(aRect);
-    requestedRect = mRequestedRect;
-  } else {
-    MOZ_ASSERT(mCachedOutput, "cached rect but no cached output?");
-    cachedRect = mCachedRect;
-    cachedOutput = mCachedOutput;
+    RenderWithInputs(aRect);
   }
-
-  if (!cachedOutput) {
-    // Compute the output
-    cachedOutput = Render(requestedRect);
-
-    // Update the cache for future requests
-    mCachedOutput = cachedOutput;
-    if (!mCachedOutput) {
-      mCachedRect = IntRect();
-      mRequestedRect = IntRect();
-      return nullptr;
-    }
-    mCachedRect = requestedRect;
-    mRequestedRect = IntRect();
-
-    cachedRect = mCachedRect;
+  if (!mCachedOutput) {
+    return nullptr;
   }
-
-  return GetDataSurfaceInRect(cachedOutput, cachedRect, aRect, EDGE_MODE_NONE);
+  return GetDataSurfaceInRect(mCachedOutput, mCachedRect, aRect,
+                              EDGE_MODE_NONE);
 }
 
-void FilterNodeSoftware::RequestRect(const IntRect& aRect) {
-  if (mRequestedRect.Contains(aRect)) {
-    // Bail out now. Otherwise pathological filters can spend time exponential
-    // in the number of primitives, e.g. if each primitive takes the
-    // previous primitive as its two inputs.
-    return;
-  }
+void FilterNodeSoftware::RenderWithInputs(const IntRect& aRect) {
+  std::vector<FilterNodeSoftware*> filters = InputsFirst();
   mRequestedRect = mRequestedRect.Union(aRect);
-  RequestFromInputsForRect(aRect);
+  for (FilterNodeSoftware* filter : Reversed(filters)) {
+    if (!filter->mCachedRect.Contains(filter->mRequestedRect)) {
+      filter->RequestFromInputsForRect(filter->mRequestedRect);
+    }
+  }
+  for (FilterNodeSoftware* filter : filters) {
+    if (filter->mInputFilters.empty() && filter != this) {
+      // GetOutput can do that when it's needed. Floods don't cache.
+      continue;
+    }
+    if (!filter->mCachedRect.Contains(filter->mRequestedRect)) {
+      filter->mCachedOutput = filter->Render(filter->mRequestedRect);
+      // If that failed, don't try it again for each filter that depends on it.
+      filter->mCachedRect = filter->mRequestedRect;
+    }
+    filter->mRequestedRect = IntRect();
+  }
+  for (FilterNodeSoftware* filter : filters) {
+    if (!filter->mCachedOutput) {
+      filter->mCachedRect = IntRect();
+    }
+  }
+}
+
+std::vector<FilterNodeSoftware*> FilterNodeSoftware::InputsFirst() {
+  std::vector<FilterNodeSoftware*> sorted;
+  std::unordered_set<FilterNodeSoftware*> seen{this};
+  std::vector<std::pair<FilterNodeSoftware*, size_t>> path{{this, 0}};
+  while (!path.empty()) {
+    auto& [filter, nextInput] = path.back();
+    if (nextInput < filter->mInputFilters.size()) {
+      FilterNodeSoftware* input = filter->mInputFilters[nextInput++];
+      if (input && seen.insert(input).second) {
+        path.emplace_back(input, 0);
+      }
+    } else {
+      filter->mWasUsed = true;
+      sorted.push_back(filter);
+      path.pop_back();
+    }
+  }
+  return sorted;
 }
 
 IntRect FilterNodeSoftware::MapInputRectToSource(uint32_t aInputEnumIndex,
@@ -676,7 +690,9 @@ IntRect FilterNodeSoftware::MapInputRectToSource(uint32_t aInputEnumIndex,
     // otherwise we can assume an input surface will be used
     // and just return aRect.
     if (filter) {
-      return filter->MapRectToSource(aRect, aMax, aSourceNode);
+      return filter->CanQueryRects()
+                 ? filter->MapRectToSource(aRect, aMax, aSourceNode)
+                 : aMax;
     }
   }
   // We have an input surface instead of a filter
@@ -704,7 +720,8 @@ void FilterNodeSoftware::RequestInputRect(uint32_t aInputEnumIndex,
   }
   RefPtr<FilterNodeSoftware> filter = mInputFilters[inputIndex];
   if (filter) {
-    filter->RequestRect(filter->GetOutputRectInRect(aRect));
+    filter->mRequestedRect =
+        filter->mRequestedRect.Union(filter->GetOutputRectInRect(aRect));
   }
 }
 
@@ -759,6 +776,11 @@ FilterNodeSoftware::GetInputDataSourceSurface(
     printf("getting input from input filter %s...\n", filter->GetName());
 #endif
     IntRect inputFilterOutput = filter->GetOutputRectInRect(aRect);
+    if (!filter->mCachedRect.Contains(inputFilterOutput) &&
+        filter->mDepth > kMaxRecursiveRenderDepth) {
+      gfxWarning() << "Filter input wasn't rendered";
+      return nullptr;
+    }
     if (!inputFilterOutput.IsEmpty()) {
       surface = filter->GetOutput(inputFilterOutput);
     }
@@ -864,7 +886,8 @@ IntRect FilterNodeSoftware::GetInputRectInRect(uint32_t aInputEnumIndex,
   if (!filter) {
     return IntRect();
   }
-  return filter->GetOutputRectInRect(aInRect);
+  return filter->CanQueryRects() ? filter->GetOutputRectInRect(aInRect)
+                                 : aInRect;
 }
 
 size_t FilterNodeSoftware::NumberOfSetInputs() {
@@ -892,6 +915,10 @@ void FilterNodeSoftware::FilterInvalidated(FilterNodeSoftware* aFilter) {
 void FilterNodeSoftware::Invalidate() {
   mCachedOutput = nullptr;
   mCachedRect = IntRect();
+  if (!mWasUsed) {
+    return;
+  }
+  mWasUsed = false;
   std::ranges::for_each(
       mInvalidationListeners,
       [&](FilterInvalidationListener* i) { i->FilterInvalidated(this); });
@@ -953,6 +980,9 @@ void FilterNodeSoftware::SetInput(uint32_t aInputEnumIndex,
   if (aFilter) {
     aFilter->AddInvalidationListener(this);
     mDepth = std::max(mDepth, aFilter->mDepth + 1);
+    if (CanQueryRects() && aFilter->CanQueryRects()) {
+      mRectQueryCost += aFilter->mRectQueryCost;
+    }
   }
   mInputFilters[inputIndex] = aFilter;
   if (!aSurface && !aFilter && (size_t)inputIndex == NumberOfSetInputs()) {
@@ -1746,6 +1776,11 @@ void FilterNodeTileSoftware::RequestFromInputsForRect(const IntRect& aRect) {
   // Source rects for the tile filter can be discontinuous with large gaps
   // between them. Requesting those from our input filter might cause it to
   // render the whole bounding box of all of them, which would be wasteful.
+  if (mDepth > kMaxRecursiveRenderDepth) {
+    // That would be too deep for Render, though.
+    RequestInputRect(IN_TILE_IN,
+                     mSourceRect.Contains(aRect) ? aRect : mSourceRect);
+  }
 }
 
 IntRect FilterNodeTileSoftware::GetOutputRectInRect(const IntRect& aRect) {

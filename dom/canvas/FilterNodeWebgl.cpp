@@ -5,6 +5,8 @@
 #include "FilterNodeWebgl.h"
 
 #include <limits>
+#include <unordered_set>
+#include <utility>
 
 #include "DrawTargetWebglInternal.h"
 #include "SourceSurfaceWebgl.h"
@@ -271,6 +273,10 @@ IntRect FilterNodeWebgl::MapInputRectToSource(uint32_t aInputEnumIndex,
   }
   if ((uint32_t)inputIndex < NumberOfSetInputs()) {
     if (RefPtr<FilterNodeWebgl> filter = mInputFilters[inputIndex]) {
+      if (filter->mSoftwareFilter &&
+          !filter->mSoftwareFilter->CanQueryRects()) {
+        return aMax;
+      }
       return filter->MapRectToSource(aRect, aMax, aSourceNode);
     }
   }
@@ -282,10 +288,17 @@ IntRect FilterNodeWebgl::MapInputRectToSource(uint32_t aInputEnumIndex,
 
 void FilterNodeWebgl::ResolveAllInputs(DrawTargetWebgl* aDT,
                                        FilterNodeWebgl* aParent) {
-  ResolveInputs(aDT, false, aParent);
-  for (const auto& filter : mInputFilters) {
-    if (filter) {
-      filter->ResolveAllInputs(aDT, this);
+  std::unordered_set<FilterNodeWebgl*> seen{this};
+  std::vector<std::pair<FilterNodeWebgl*, FilterNodeWebgl*>> pending{
+      {this, aParent}};
+  while (!pending.empty()) {
+    auto [filter, parent] = pending.back();
+    pending.pop_back();
+    filter->ResolveInputs(aDT, false, parent);
+    for (const auto& input : filter->mInputFilters) {
+      if (input && seen.insert(input).second) {
+        pending.emplace_back(input, filter);
+      }
     }
   }
 }

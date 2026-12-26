@@ -87,8 +87,24 @@ TEST_F(DrawTargetWebglTester, FilterGraphHasNoCycles) {
   first->SetInput(IN_COMPOSITE_IN_START, second);
   first->SetInput(IN_COMPOSITE_IN_START, first);
 
-  // This walks through all inputs recursively.
+  // This walks through all inputs.
   mDT->DrawFilter(second, Rect(0, 0, 64, 64), Point());
+}
+
+// Each filter uses the previous one twice, so there are 2^60 paths.
+TEST_F(DrawTargetWebglTester, FilterGraphWithManyPaths) {
+  RefPtr<FilterNode> source = mDT->CreateFilter(FilterType::FLOOD);
+  ASSERT_TRUE(source);
+  source->SetAttribute(ATT_FLOOD_COLOR, DeviceColor(1.0f, 0.0f, 0.0f, 1.0f));
+  RefPtr<FilterNode> last = source;
+  for (int i = 0; i < 60; i++) {
+    RefPtr<FilterNode> node = mDT->CreateFilter(FilterType::COMPOSITE);
+    node->SetInput(IN_COMPOSITE_IN_START, last);
+    node->SetInput(IN_COMPOSITE_IN_START + 1, last);
+    last = std::move(node);
+  }
+  mDT->DrawFilter(last, Rect(0, 0, mSize.width, mSize.height), Point());
+  EXPECT_EQ(CountPixelsOtherThan(0xffff0000), 0u);
 }
 
 TEST_F(DrawTargetWebglTester, TableTransferWithThreeValues) {

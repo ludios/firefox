@@ -71,9 +71,16 @@ class FilterNodeSoftware : public FilterNode,
   /**
    * Returns whether aFilter can become an input of this filter. A filter that
    * is an input itself only accepts filters without inputs, so that there can't
-   * be cycles. The depth is limited because filters are evaluated recursively.
+   * be cycles. The depth is limited because invalidating and destroying filters
+   * is recursive.
    */
   bool AcceptsInput(FilterNodeSoftware* aFilter);
+
+  /**
+   * Returns whether it's cheap enough to ask this filter's inputs, and their
+   * inputs, about rects. If it isn't, assume that its output is unconstrained.
+   */
+  bool CanQueryRects() const { return mRectQueryCost <= kMaxRectQueryCost; }
 
  protected:
   // The following methods are intended to be overriden by subclasses.
@@ -99,8 +106,8 @@ class FilterNodeSoftware : public FilterNode,
   virtual already_AddRefed<DataSourceSurface> Render(const IntRect& aRect) = 0;
 
   /**
-   * Call RequestRect (see below) on any input filters with the desired input
-   * rect, so that the input filter knows what to cache the next time it
+   * Call RequestInputRect (see below) for any input filters with the desired
+   * input rect, so that the input filter knows what to cache the next time it
    * renders.
    */
   virtual void RequestFromInputsForRect(const IntRect& aRect) {}
@@ -150,12 +157,12 @@ class FilterNodeSoftware : public FilterNode,
 
   /**
    * Returns the intersection of the input filter's or surface's output rect
-   * with aInRect.
+   * with aInRect, or aInRect if finding that out would take too long.
    */
   IntRect GetInputRectInRect(uint32_t aInputEnumIndex, const IntRect& aInRect);
 
   /**
-   * Calls RequestRect on the specified input, if it's a filter.
+   * Adds aRect to what the specified input renders next, if it's a filter.
    */
   void RequestInputRect(uint32_t aInputEnumIndex, const IntRect& aRect);
 
@@ -179,11 +186,17 @@ class FilterNodeSoftware : public FilterNode,
   void Invalidate();
 
   /**
-   * Called in order to let this filter know what to cache during the next
-   * GetOutput call. Expected to call RequestRect on this filter's input
-   * filters.
+   * Renders this filter so that mCachedRect contains aRect, after rendering
+   * everything that it needs from other filters. Without that, Render would
+   * recurse through all of them, and large graphs don't fit on the stack.
    */
-  void RequestRect(const IntRect& aRect);
+  void RenderWithInputs(const IntRect& aRect);
+
+  /**
+   * Returns this filter and all filters that it depends on, each after its
+   * inputs.
+   */
+  std::vector<FilterNodeSoftware*> InputsFirst();
 
   /**
    * Set input filter and clear input surface for this input index, or set
@@ -206,8 +219,18 @@ class FilterNodeSoftware : public FilterNode,
    * counting this one. Inputs that were replaced still count.
    */
   uint32_t mDepth = 0;
-  // Each filter needs up to 2.2 KB of stack, and there are threads with 2 MB.
-  static constexpr uint32_t kMaxDepth = 500;
+  // An SVG filter can have 256 primitives, which need up to 10 filters each.
+  static constexpr uint32_t kMaxDepth = 4096;
+  // Rendering a filter from the Render method of another one, because it wasn't
+  // rendered before, is only possible up to this depth.
+  static constexpr uint32_t kMaxRecursiveRenderDepth = 100;
+
+  /**
+   * How many filters GetOutputRectInRect and MapRectToSource visit. They visit
+   * a filter once for each path to it.
+   */
+  uint32_t mRectQueryCost = 1;
+  static constexpr uint32_t kMaxRectQueryCost = 256;
 
   /**
    * Weak pointers to our invalidation listeners, i.e. to those filters who
@@ -218,8 +241,14 @@ class FilterNodeSoftware : public FilterNode,
   std::vector<FilterInvalidationListener*> mInvalidationListeners;
 
   /**
+   * Whether this filter was rendered, or a filter that depends on it, since the
+   * last call to Invalidate.
+   */
+  bool mWasUsed = false;
+
+  /**
    * Stores the rect which we want to render and cache on the next call to
-   * GetOutput.
+   * RenderWithInputs.
    */
   IntRect mRequestedRect;
 

@@ -10,12 +10,34 @@
 <script>
 SimpleTest.waitForExplicitFinish();
 
-function draw(length, accelerated) {
+const SVG = "http://www.w3.org/2000/svg";
+
+// Each of these also needs filters that convert between color spaces.
+function addFilterWithManyPrimitives() {
+  const filter = document.createElementNS(SVG, "filter");
+  filter.id = "many";
+  for (let i = 0; i < 256; i++) {
+    const primitive = document.createElementNS(SVG, "feComponentTransfer");
+    primitive.style.colorInterpolationFilters = i % 2 ? "sRGB" : "linearRGB";
+    for (const channel of ["R", "G", "B"]) {
+      const transfer = document.createElementNS(SVG, `feFunc${channel}`);
+      transfer.setAttribute("type", "table");
+      transfer.setAttribute("tableValues", "1 0");
+      primitive.append(transfer);
+    }
+    filter.append(primitive);
+  }
+  const svg = document.createElementNS(SVG, "svg");
+  svg.append(filter);
+  document.body.append(svg);
+}
+
+function draw(filter, accelerated) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const ctx = canvas.getContext("2d", { willReadFrequently: !accelerated });
   ctx.fillStyle = "lime";
-  ctx.filter = "invert(1) ".repeat(length);
+  ctx.filter = filter;
   ctx.fillRect(0, 0, 256, 256);
   return [...ctx.getImageData(128, 128, 1, 1).data].join();
 }
@@ -25,10 +47,14 @@ async function runTest() {
     ["gfx.canvas.accelerated", true],
     ["gfx.canvas.accelerated.force-enabled", true],
   ] });
+  addFilterWithManyPrimitives();
+  const invert = "invert(1) ";
   for (const accelerated of [false, true]) {
-    is(draw(20, accelerated), "0,255,0,255", "a chain that can be drawn");
-    draw(20000, accelerated);
-    is(draw(20, accelerated), "0,255,0,255", "drawing still works");
+    is(draw(invert.repeat(600), accelerated), "0,255,0,255", "a long chain");
+    is(draw("url(#many)", accelerated), "0,255,0,255", "many primitives");
+    draw(invert.repeat(20000), accelerated);
+    is(draw(invert.repeat(20), accelerated), "0,255,0,255",
+       "drawing still works");
   }
   SimpleTest.finish();
 }
