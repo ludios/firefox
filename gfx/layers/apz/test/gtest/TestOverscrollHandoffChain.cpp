@@ -419,7 +419,7 @@ INSTANTIATE_TEST_SUITE_P(ReachableChainStates, APZFindScrollTargetTableTester,
 
 // Runs the statement in a child process, so that an endless loop fails the test
 // instead of hanging the whole test run.
-#ifdef XP_UNIX
+#if defined(XP_UNIX) && !defined(ANDROID)
 #  define ASSERT_TERMINATES(aStatement) \
     ASSERT_EXIT(                        \
         {                               \
