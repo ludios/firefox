@@ -876,7 +876,10 @@ export class FormAutofillChild extends JSWindowActorChild {
         // since the filling could trigger a form change and fields removal
         const handler = this.#getHandlerByElementId(focusedId);
         const result = this.fillFields(focusedId, ids, profile);
-        this.prepareFillingFieldsOnFormChange(handler, focusedId);
+        // The other frames of the section get no focusedId.
+        if (handler) {
+          this.prepareFillingFieldsOnFormChange(handler, focusedId);
+        }
 
         // Return the autofilled result to the parent. The result
         // is used by both tests and telemetry.

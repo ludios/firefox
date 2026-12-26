@@ -1436,6 +1436,17 @@ async function verifyAutofillResult(browser, section, expectedSection) {
         `element ${obj.selector} value is the same ${element.value}`
       );
     });
+
+    if (expected && context.parent) {
+      const actor =
+        browser.browsingContext.currentWindowGlobal.getActor("FormAutofill");
+      const filled = actor.filledResult.get(fieldDetails[i].elementId);
+      Assert.equal(
+        filled?.filledState,
+        "autofill",
+        `the parent process knows that ${selector} was filled`
+      );
+    }
   }
 }
 
