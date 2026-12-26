@@ -230,6 +230,7 @@ void BufferSurface::ReleaseTextures() {
   LOGDMABUF("BufferSurface::ReleaseTextures() UID %d", mUID);
 
   if (!HoldsTexture()) {
+    mGL = nullptr;
     return;
   }
 
