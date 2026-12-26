@@ -167,12 +167,6 @@ TEST_F(TestFileSystemUsageTracking, LockAfterUncleanCloseShouldRecoverUsage) {
   EntryId testFileId;
   ASSERT_NO_FATAL_FAILURE(CreateNewEmptyFile(testFileId));
 
-  quota::UsageInfo usageNow;
-  ASSERT_NO_FATAL_FAILURE(GetDatabaseUsage(usageNow));
-
-  uint64_t initialDbUsage;
-  ASSERT_NO_FATAL_FAILURE(GetUsageValue(usageNow, initialDbUsage));
-
   ASSERT_NO_FATAL_FAILURE(LockExclusive(testFileId));
 
   const nsCString& testData = GetTestData();
@@ -185,8 +179,13 @@ TEST_F(TestFileSystemUsageTracking, LockAfterUncleanCloseShouldRecoverUsage) {
   ASSERT_NO_FATAL_FAILURE(ReleaseDataManager());
   ASSERT_NO_FATAL_FAILURE(EnsureDataManager());
 
+  // Measured only now, because closing the connection copied the WAL into the
+  // database.
+  quota::UsageInfo usageNow;
   ASSERT_NO_FATAL_FAILURE(GetDatabaseUsage(usageNow));
-  ASSERT_NO_FATAL_FAILURE(CheckUsageEqualTo(usageNow, initialDbUsage));
+
+  uint64_t initialDbUsage;
+  ASSERT_NO_FATAL_FAILURE(GetUsageValue(usageNow, initialDbUsage));
 
   ASSERT_NO_FATAL_FAILURE(LockExclusive(testFileId));
 
