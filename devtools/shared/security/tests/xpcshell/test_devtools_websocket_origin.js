@@ -15,6 +15,8 @@ add_setup(() => {
     Services.prefs.clearUserPref("devtools.debugger.force-local");
   });
   initTestDevToolsServer();
+  // Without this, the server stops listening once its last client is gone.
+  DevToolsServer.keepAlive = true;
 });
 
 add_task(async function test_handshakes() {
