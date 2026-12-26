@@ -31,7 +31,14 @@ export const NetworkLocalMode = {
       overrideChannelIntoCustomCode(channel, 400, "400 Bad request");
       return;
     }
-    const path = decodeURI(channel.URI.filePath).replace(/^\//, "");
+    let path;
+    try {
+      path = decodeURI(channel.URI.filePath).replace(/^\//, "");
+    } catch (e) {
+      // The path isn't valid UTF-8, or has a '%' without two hex digits.
+      overrideChannelInto404(channel);
+      return;
+    }
 
     // On Windows, replace all URI's '/' path separators with '\'
     let systemPath = path;

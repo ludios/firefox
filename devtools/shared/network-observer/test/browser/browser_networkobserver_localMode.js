@@ -17,6 +17,8 @@ const TEST_404_URL = `${TEST_URL}404`;
 const TEST_URL_INVALID_PATH = `https://${TEST_ORIGIN}//`;
 // %00 path will be invalid when trying to lookup the filesystem
 const TEST_URL_INVALID_PATH_2 = `${TEST_URL}%00`;
+// %FF isn't valid UTF-8
+const TEST_URL_INVALID_UTF8 = `${TEST_URL}%FF`;
 const TEST_UNICODE_PERCENT_ENCODED_URL = `${TEST_URL}%10`;
 const TEST_MATCHING_PERCENT_ENCODED_URL = `${TEST_URL}%25`;
 
@@ -275,6 +277,23 @@ add_task(async function testLocalMode() {
       );
     }
   );
+
+  await loadURL(gBrowser.selectedBrowser, TEST_URL_INVALID_UTF8);
+  info("Assert that a path which isn't valid UTF-8 doesn't reach the server");
+  await SpecialPowers.spawn(gBrowser.selectedBrowser, [], () => {
+    is(
+      content.browsingContext.docShell.currentDocumentChannel.QueryInterface(
+        Ci.nsIHttpChannel
+      ).responseStatus,
+      404,
+      "The page has a 404 HTTP Response code"
+    );
+    is(
+      content.document.querySelector("p").textContent,
+      "No local file for: /%FF",
+      "The content of the HTML is the 404 error page"
+    );
+  });
 
   await loadURL(gBrowser.selectedBrowser, TEST_UNICODE_PERCENT_ENCODED_URL);
   info(
