@@ -1462,10 +1462,7 @@ impl SwCompositor {
                                 ),
                                 _ => return,
                             },
-                            _ => {
-                                warn!("unsupported number of YUV planes: {}", info.yuv_planes);
-                                return;
-                            }
+                            _ => return,
                         },
                         None => return,
                     }
@@ -1530,11 +1527,16 @@ impl SwCompositor {
                     color_depth: ColorDepth::Color8,
                     size: DeviceIntSize::zero(),
                 };
+                tile.valid_rect = DeviceIntRect::zero();
                 if self.compositor.lock_composite_surface(self.gl.into(), external_image, &mut info) {
-                    tile.valid_rect = DeviceIntRect::from_size(info.size);
-                    self.composite_surfaces.insert(external_image, info);
-                } else {
-                    tile.valid_rect = DeviceIntRect::zero();
+                    if matches!(info.yuv_planes, 0 | 3) {
+                        tile.valid_rect = DeviceIntRect::from_size(info.size);
+                        self.composite_surfaces.insert(external_image, info);
+                    } else {
+                        // With an empty valid rect, nothing waits for this surface.
+                        warn!("unsupported number of YUV planes: {}", info.yuv_planes);
+                        self.compositor.unlock_composite_surface(self.gl.into(), external_image);
+                    }
                 }
             }
         }
