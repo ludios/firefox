@@ -369,12 +369,6 @@ void CookieStoreParent::GetRequestOnMainThread(
     return;
   }
 
-  ContentProcessCookieAccess access = CheckContentProcessSecurity(
-      aParent, baseDomain, aCookieURI, aOriginAttributes);
-  if (access == ContentProcessCookieAccess::eNone) {
-    return;
-  }
-
   if (aPartitionedOriginAttributes &&
       !aOriginAttributes.EqualsIgnoringPartitionKey(
           *aPartitionedOriginAttributes)) {
@@ -404,6 +398,12 @@ void CookieStoreParent::GetRequestOnMainThread(
   [[maybe_unused]] int64_t currentTimeInMSec = PR_Now() / PR_USEC_PER_MSEC;
 
   for (const OriginAttributes& attrs : attrsList) {
+    ContentProcessCookieAccess access =
+        CheckContentProcessSecurity(aParent, baseDomain, aCookieURI, attrs);
+    if (access == ContentProcessCookieAccess::eNone) {
+      continue;
+    }
+
     nsTArray<RefPtr<Cookie>> cookies;
     service->GetCookiesFromHost(baseDomain, attrs, cookies);
     list.SetCapacity(list.Length() + cookies.Length());

@@ -185,21 +185,26 @@ void CookieServiceParent::TrackCookieLoad(nsIChannel* aChannel) {
   bool isUnpartitioned =
       !result.contains(ThirdPartyAnalysis::IsForeign) ||
       result.contains(ThirdPartyAnalysis::IsStorageAccessPermissionGranted);
-  if (isCHIPS && isUnpartitioned) {
-    // Assert that the storage originAttributes is empty. In other words,
-    // it's unpartitioned.
-    MOZ_ASSERT(storageOriginAttributes.mPartitionKey.IsEmpty());
-    // Add the partitioned principal to principals
+  if (isCHIPS) {
     OriginAttributes partitionedOriginAttributes;
     StoragePrincipalHelper::GetOriginAttributes(
         aChannel, partitionedOriginAttributes,
         StoragePrincipalHelper::ePartitionedPrincipal);
-    // Only append the partitioned originAttributes if the partitionKey is set.
+    // Only use the partitioned originAttributes if the partitionKey is set.
     // The partitionKey could be empty for partitionKey in partitioned
     // originAttributes if the channel is for privilege request, such as
     // extension's requests.
     if (!partitionedOriginAttributes.mPartitionKey.IsEmpty()) {
-      originAttributesList.AppendElement(partitionedOriginAttributes);
+      // A foreign document may use both jars without the storage access
+      // permission, depending on the cookie behavior.
+      UpdateCookieInContentList(uri, partitionedOriginAttributes);
+      if (isUnpartitioned) {
+        // Assert that the storage originAttributes is empty. In other words,
+        // it's unpartitioned.
+        MOZ_ASSERT(storageOriginAttributes.mPartitionKey.IsEmpty());
+        // Add the partitioned principal to principals
+        originAttributesList.AppendElement(partitionedOriginAttributes);
+      }
     }
   }
 

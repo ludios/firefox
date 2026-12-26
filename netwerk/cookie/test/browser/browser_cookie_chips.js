@@ -187,6 +187,12 @@ add_task(
 
               content.document.cookie = partitioned;
               content.document.cookie = unpartitioned;
+
+              await ContentTaskUtils.waitForCondition(
+                async () =>
+                  (await content.cookieStore.getAll("cookie")).length == 2,
+                "cookieStore should have the cookies of both jars"
+              );
             }
           );
         }
