@@ -956,6 +956,10 @@ bool TexUnpackSurface::BlitSd(
   // -
 
   if (needsRespec) {
+    // Forget the old image, in case we fail after reallocating it. On success,
+    // our caller describes the new one.
+    tex->ImageInfoAt(target, level) = {};
+    tex->InvalidateCaches();
     *out_error =
         DoTexOrSubImage(isSubImage, gl, target, level, dui, xOffset, yOffset,
                         zOffset, size.x, size.y, size.z, nullptr);

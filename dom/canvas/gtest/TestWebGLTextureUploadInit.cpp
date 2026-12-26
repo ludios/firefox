@@ -129,14 +129,15 @@ class WebGLTextureUploadInit : public ::testing::Test {
   }
 
   void TexSubImageFromUnmappableSurface(GLenum aImageTarget,
-                                        const uvec3& aOffset, uint32_t aSize) {
+                                        const uvec3& aOffset, uint32_t aSize,
+                                        GLenum aRespecFormat = 0) {
     webgl::TexUnpackBlobDesc sub = {aImageTarget, {aSize, aSize, 1}};
     sub.sourceSurf = new UnmappableSourceSurface(aSize);
     sub.structuredSrcSize = Some(uvec2{aSize, aSize});
     sub.unpacking.alignmentInTypeElems = 1;
     sub.unpacking.rowLength = aSize;
     sub.unpacking.imageHeight = aSize;
-    mWebgl->TexImage(0, 0, aOffset, kPI, sub);
+    mWebgl->TexImage(0, aRespecFormat, aOffset, kPI, sub);
   }
 
   void CompressedSubImageFromBytes(const uvec3& aOffset, const uvec3& aSize) {
@@ -169,6 +170,19 @@ TEST_F(WebGLTextureUploadInit, FullUploadFailLeavesSliceMarkedUninitialized) {
   EXPECT_TRUE((*imageInfo.mUninitializedSlices)[0])
       << "Full texture upload failure should block marking slices as "
          "initialized.";
+}
+
+TEST_F(WebGLTextureUploadInit, FailedUploadOfNewSizeKeepsOldImage) {
+  BindAndAllocUninitialized(LOCAL_GL_TEXTURE_2D);
+  ExpectNoError("Texture allocation should not error.");
+
+  TexSubImageFromUnmappableSurface(LOCAL_GL_TEXTURE_2D, {0, 0, 0}, kSubSize,
+                                   LOCAL_GL_RGBA);
+
+  ExpectError(LOCAL_GL_OUT_OF_MEMORY,
+              "Upload should have failed while mapping the source surface.");
+  EXPECT_EQ(mTex->ImageInfoAt(LOCAL_GL_TEXTURE_2D, 0).mWidth, kTexSize)
+      << "The driver still has the old image.";
 }
 
 TEST_F(WebGLTextureUploadInit, DescriptorTo3DTextureFails) {
