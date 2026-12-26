@@ -140,7 +140,7 @@ class FetchService final : public nsIObserver {
     nsID mActorID;
     bool mIsThirdPartyContext{false};
     bool mUpgradeInsecureRequests{false};
-    uint32_t mHttpsOnlyStatus{0};
+    bool mIsHttpsOnlyExempt{false};
   };
 
   struct UnknownArgs {};

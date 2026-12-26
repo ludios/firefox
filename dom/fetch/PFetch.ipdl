@@ -32,7 +32,7 @@ struct FetchOpArgs {
   bool isWorkerRequest;
   bool isOn3PCBExceptionList;
   bool upgradeInsecureRequests;
-  uint32_t httpsOnlyStatus;
+  bool isHttpsOnlyExempt;
 };
 
 protocol PFetch {

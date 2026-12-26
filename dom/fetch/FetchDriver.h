@@ -165,9 +165,9 @@ class FetchDriver final : public nsIChannelEventSink,
 
   // For fetches of a document in another process.
   void SetDocumentUpgradeStatus(bool aUpgradeInsecureRequests,
-                                uint32_t aHttpsOnlyStatus) {
+                                bool aIsHttpsOnlyExempt) {
     mUpgradeInsecureRequests = aUpgradeInsecureRequests;
-    mHttpsOnlyStatus = aHttpsOnlyStatus;
+    mIsHttpsOnlyExempt = aIsHttpsOnlyExempt;
   }
 
   // The response goes to a content process, unfiltered.
@@ -219,7 +219,7 @@ class FetchDriver final : public nsIChannelEventSink,
   bool mIsOn3PCBExceptionList;
 
   bool mUpgradeInsecureRequests = false;
-  uint32_t mHttpsOnlyStatus = 0;
+  bool mIsHttpsOnlyExempt = false;
 
   bool mIsForChild = false;
 

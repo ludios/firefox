@@ -741,7 +741,7 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
         isThirdPartyContext, /* isWorkerRequest */ false,
         /* isOn3PCBExceptionList */ false,
         doc && doc->GetUpgradeInsecureRequests(false),
-        doc ? doc->HttpsOnlyStatus() : 0);
+        doc && (doc->HttpsOnlyStatus() & nsILoadInfo::HTTPS_ONLY_EXEMPT));
     internalRequest->ToIPCInternalRequest(&(ipcArgs.request()),
                                           backgroundChild);
 
@@ -823,7 +823,7 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
           /* needOnDataAvailable */ false, hasCSPEventListener,
           worker->AssociatedBrowsingContextID(), worker->IsThirdPartyContext(),
           /* isWorkerRequest */ true, worker->IsOn3PCBExceptionList(),
-          /* upgradeInsecureRequests */ false, /* httpsOnlyStatus */ 0);
+          /* upgradeInsecureRequests */ false, /* isHttpsOnlyExempt */ false);
       internalRequest->ToIPCInternalRequest(&(ipcArgs.request()),
                                             backgroundChild);
 

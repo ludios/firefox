@@ -32,7 +32,6 @@
 #include "mozilla/dom/ServiceWorkerInterceptController.h"
 #include "mozilla/dom/UserActivation.h"
 #include "mozilla/dom/WorkerCommon.h"
-#include "mozilla/dom/nsHTTPSOnlyUtils.h"
 #include "mozilla/net/ChannelClassifierUtils.h"
 #include "mozilla/net/ContentRange.h"
 #include "mozilla/net/HttpBaseChannel.h"
@@ -628,9 +627,10 @@ nsresult FetchDriver::HttpFetch(
     nsCOMPtr<nsILoadInfo> loadInfo = chan->LoadInfo();
     static_cast<net::LoadInfo*>(loadInfo.get())
         ->SetUpgradeInsecureRequests(mUpgradeInsecureRequests);
-    loadInfo->SetHttpsOnlyStatus(
-        loadInfo->GetHttpsOnlyStatus() |
-        nsHTTPSOnlyUtils::GetStatusForSubresourceLoad(mHttpsOnlyStatus));
+    if (mIsHttpsOnlyExempt) {
+      loadInfo->SetHttpsOnlyStatus(loadInfo->GetHttpsOnlyStatus() |
+                                   nsILoadInfo::HTTPS_ONLY_EXEMPT);
+    }
   } else {
     nsCOMPtr<nsIPrincipal> principal = mPrincipal;
     if (principal->IsSystemPrincipal() &&
