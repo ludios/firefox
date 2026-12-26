@@ -4345,10 +4345,7 @@ void HTMLMediaElement::UpdateOutputTrackSources() {
     if (mDecoder) {
       track = mTracksCaptured.Ref()->mTrack->Graph()->CreateForwardedInputTrack(
           type);
-      RefPtr<nsIPrincipal> principal = GetCurrentPrincipal();
-      if (!principal || IsCORSSameOrigin()) {
-        principal = NodePrincipal();
-      }
+      RefPtr<nsIPrincipal> principal = GetOutputTracksPrincipal();
       source = MakeAndAddRef<MediaElementTrackSource>(
           this, track, principal, OutputTracksMuted(),
           type == MediaSegment::VIDEO
@@ -6825,11 +6822,14 @@ bool HTMLMediaElement::ShouldCheckAllowOrigin() {
 }
 
 bool HTMLMediaElement::IsCORSSameOrigin() {
+  if (ShouldCheckAllowOrigin()) {
+    return true;
+  }
   bool subsumes;
   RefPtr<nsIPrincipal> principal = GetCurrentPrincipal();
-  return (NS_SUCCEEDED(NodePrincipal()->Subsumes(principal, &subsumes)) &&
-          subsumes) ||
-         ShouldCheckAllowOrigin();
+  return !HadCrossOriginRedirects() &&
+         NS_SUCCEEDED(NodePrincipal()->Subsumes(principal, &subsumes)) &&
+         subsumes;
 }
 
 void HTMLMediaElement::UpdateReadyState() {
@@ -7518,14 +7518,22 @@ already_AddRefed<nsIPrincipal> HTMLMediaElement::GetCurrentVideoPrincipal() {
   return nullptr;
 }
 
-void HTMLMediaElement::NotifyDecoderPrincipalChanged() {
+already_AddRefed<nsIPrincipal> HTMLMediaElement::GetOutputTracksPrincipal() {
   RefPtr<nsIPrincipal> principal = GetCurrentPrincipal();
-  bool isSameOrigin = !principal || IsCORSSameOrigin();
-  mDecoder->UpdateSameOriginStatus(isSameOrigin);
-
-  if (isSameOrigin) {
-    principal = NodePrincipal();
+  if (!principal || IsCORSSameOrigin()) {
+    return do_AddRef(NodePrincipal());
   }
+  if (HadCrossOriginRedirects()) {
+    // The resource itself can be same-origin. Use the principal that
+    // CombineResourcePrincipals() uses for data that no page may read.
+    return do_AddRef(nsContentUtils::GetSystemPrincipal());
+  }
+  return principal.forget();
+}
+
+void HTMLMediaElement::NotifyDecoderPrincipalChanged() {
+  RefPtr<nsIPrincipal> principal = GetOutputTracksPrincipal();
+  mDecoder->UpdateSameOriginStatus(principal == NodePrincipal());
   for (const auto& entry : mOutputTrackSources.Values()) {
     entry->SetPrincipal(principal);
   }

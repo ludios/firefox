@@ -895,16 +895,39 @@ void ChannelMediaResource::UpdatePrincipal() {
   nsCOMPtr<nsIPrincipal> principal;
   secMan->GetChannelResultPrincipalIfNotSandboxed(mChannel,
                                                   getter_AddRefs(principal));
+  // ChannelMediaResource can recreate the channel. When this happens, we don't
+  // want to overwrite mHadCrossOriginRedirects because the new channel could
+  // skip intermediate redirects.
+  bool redirectsChanged = false;
+  if (!mSharedInfo->mHadCrossOriginRedirects) {
+    nsCOMPtr<nsITimedChannel> timedChannel = do_QueryInterface(mChannel);
+    if (timedChannel) {
+      bool allRedirectsSameOrigin = false;
+      mSharedInfo->mHadCrossOriginRedirects =
+          NS_SUCCEEDED(timedChannel->GetAllRedirectsSameOriginIgnoringInternal(
+              &allRedirectsSameOrigin)) &&
+          !allRedirectsSameOrigin;
+      redirectsChanged = mSharedInfo->mHadCrossOriginRedirects;
+    }
+  }
+  nsCOMPtr<nsIChannel> originalChannel = mChannel;
   if (nsContentUtils::CombineResourcePrincipals(&mSharedInfo->mPrincipal,
                                                 principal)) {
-    nsCOMPtr<nsIChannel> originalChannel = mChannel;
     for (auto* r : mSharedInfo->mResources) {
       r->CacheClientNotifyPrincipalChanged();
     }
-    // Sometimes cleared or replaced during CacheClientNotifyPrincipalChanged().
-    if (mChannel != originalChannel) {
-      return;
+  } else if (redirectsChanged) {
+    // Taint the captured tracks, but don't treat this as a change of origin,
+    // which would stop the load.
+    for (auto* r : mSharedInfo->mResources) {
+      if (MediaDecoderOwner* owner = r->mCallback->GetMediaOwner()) {
+        owner->NotifyDecoderPrincipalChanged();
+      }
     }
+  }
+  // Sometimes cleared or replaced during these notifications.
+  if (mChannel != originalChannel) {
+    return;
   }
   nsCOMPtr<nsILoadInfo> loadInfo = mChannel->LoadInfo();
   auto mode = loadInfo->GetSecurityMode();
@@ -951,19 +974,6 @@ void ChannelMediaResource::UpdatePrincipal() {
       // Our caller, OnStartRequest() will CloseChannel() on discovering the
       // error, so no data will be read from the channel.
       return;
-    }
-  }
-  // ChannelMediaResource can recreate the channel. When this happens, we don't
-  // want to overwrite mHadCrossOriginRedirects because the new channel could
-  // skip intermediate redirects.
-  if (!mSharedInfo->mHadCrossOriginRedirects) {
-    nsCOMPtr<nsITimedChannel> timedChannel = do_QueryInterface(mChannel);
-    if (timedChannel) {
-      bool allRedirectsSameOrigin = false;
-      mSharedInfo->mHadCrossOriginRedirects =
-          NS_SUCCEEDED(timedChannel->GetAllRedirectsSameOriginIgnoringInternal(
-              &allRedirectsSameOrigin)) &&
-          !allRedirectsSameOrigin;
     }
   }
 }

@@ -1,0 +1,86 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test media that another origin redirected to</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<script>
+const VIDEO = "vp9.webm";
+// This fails after the metadata was loaded, because it's played without MSE.
+const ENCRYPTED = "sintel-short-clearkey-subsample-encrypted-video.webm";
+
+function redirect(domain, file) {
+  return `redirect.sjs?domain=${domain}&file=${encodeURIComponent(file)}`;
+}
+
+function sameOrigin(file) {
+  return redirect("mochi.test:8888", file);
+}
+
+function viaOtherOrigin(file) {
+  return redirect("example.org", redirect("mochi.test:8888", file));
+}
+
+function addVideo(props) {
+  const video = document.createElement("video");
+  video.muted = true;
+  Object.assign(video, props);
+  document.body.append(video);
+  return video;
+}
+
+async function captureAndRead(src) {
+  const input = addVideo({ src });
+  const output = addVideo({ srcObject: input.mozCaptureStreamUntilEnded() });
+  const ended = new Promise(r => (output.onended = r));
+  await Promise.all([input.play(), output.play()]);
+  await ended;
+  is(input.error, null, "The video plays to its end");
+
+  const context = document.createElement("canvas").getContext("2d");
+  context.drawImage(output, 0, 0);
+  input.remove();
+  output.remove();
+
+  let readable = true;
+  try {
+    context.getImageData(0, 0, 1, 1);
+  } catch (e) {
+    is(e.name, "SecurityError", "Reading the canvas fails as expected");
+    readable = false;
+  }
+  return readable;
+}
+
+async function getErrorMessage(src) {
+  const video = addVideo({ src });
+  await new Promise(r => (video.onerror = r));
+  is(video.error.code, MediaError.MEDIA_ERR_DECODE, "Decoding fails");
+  video.remove();
+  return video.error.message;
+}
+
+add_task(async function redirectWithinOrigin() {
+  const readable = await captureAndRead(sameOrigin(VIDEO));
+  ok(readable, "The captured stream is readable");
+  const message = await getErrorMessage(sameOrigin(ENCRYPTED));
+  ok(message.includes("MSE"), `The error has details: ${message}`);
+});
+
+add_task(async function redirectThroughOtherOrigin() {
+  const readable = await captureAndRead(viaOtherOrigin(VIDEO));
+  ok(!readable, "The captured stream is tainted");
+  const message = await getErrorMessage(viaOtherOrigin(ENCRYPTED));
+  is(message, "Failed to decode media", "The error has no details");
+});
+
+add_task(async function redirectThroughOtherOriginDuringTheLoad() {
+  const readable = await captureAndRead(
+    `midflight-redirect.sjs?resource=${VIDEO}&type=video/webm&bounce`);
+  ok(!readable, "The captured stream is tainted");
+});
+</script>
+</body>
+</html>

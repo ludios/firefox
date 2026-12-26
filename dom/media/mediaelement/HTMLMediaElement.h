@@ -390,6 +390,9 @@ class HTMLMediaElement : public nsGenericHTMLElement,
   // redirects.
   bool HadCrossOriginRedirects();
 
+  // Principal for the tracks captured from the decoder.
+  already_AddRefed<nsIPrincipal> GetOutputTracksPrincipal();
+
   bool ShouldResistFingerprinting(RFPTarget aTarget) const override;
 
   // Principal of the currently playing video resource. Anything accessing the

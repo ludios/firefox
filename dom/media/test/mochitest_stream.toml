@@ -704,6 +704,8 @@ prefs = [
 
 ["test_streams_capture_origin.html"]
 
+["test_streams_capture_redirect_origin.html"]
+
 ["test_streams_element_capture.html"]
 
 ["test_streams_element_capture_mediatrack.html"]

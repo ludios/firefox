@@ -29,7 +29,7 @@ function handleRequest(request, response) {
       domain +
       "/tests/dom/media/test/" +
       (allowed ? "allowed.sjs?" : "") +
-      file
+      decodeURIComponent(file)
   );
   response.setHeader("Content-Type", "text/html");
 }

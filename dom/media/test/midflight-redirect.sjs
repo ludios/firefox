@@ -13,12 +13,15 @@ function parseQuery(query, key) {
 // Return the first few bytes in a short byte range response. When Firefox
 // requests subsequent bytes in a second range request, respond with a
 // redirect. Requests after the first redirected are serviced as expected.
+// With "bounce", the other origin redirects back to mochi.test, which then
+// ignores the range: opaque response blocking would block a partial response.
 function handleRequest(request, response) {
   var query = request.queryString;
   var resource = parseQuery(query, "resource");
   var type = parseQuery(query, "type") || "application/octet-stream";
   var redirected = parseQuery(query, "redirected") || false;
   var useCors = parseQuery(query, "cors") || false;
+  var bounce = parseQuery(query, "bounce") || false;
 
   var file = Services.dirsvc.get("CurWorkD", Ci.nsIFile);
   var fis = Cc["@mozilla.org/network/file-input-stream;1"].createInstance(
@@ -42,7 +45,10 @@ function handleRequest(request, response) {
     .split("-")
     .map(s => parseInt(s));
 
-  if (!redirected && from > 0) {
+  if (
+    (!redirected && from > 0) ||
+    (bounce && redirected && request.host != "mochi.test")
+  ) {
     var origin =
       request.host == "mochi.test" ? "example.org" : "mochi.test:8888";
     response.setStatusLine(request.httpVersion, 303, "See Other");
@@ -65,6 +71,13 @@ function handleRequest(request, response) {
       parseInt(parseQuery(query, "redirectAt")) || Math.floor(bytes.length / 4);
   }
   to = Math.min(to, bytes.length - 1);
+
+  if (bounce && redirected) {
+    response.setHeader("Content-Type", type, false);
+    response.write(bytes, bytes.length);
+    bis.close();
+    return;
+  }
 
   // Note: 'to' is the first index *excluded*, so we need (to + 1)
   // in the substring end here.
