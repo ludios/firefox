@@ -186,6 +186,9 @@ Finally, apply the patches:
   adaptive playback.
 - bug1603271-videodsp-pointer-overflow.patch to avoid a UBSan pointer-overflow
   by combining a two-step pointer adjustment into a single positive-offset step.
+- av1dec-tile-group-end.patch to refuse AV1 tile groups that end after the last
+  tile of the frame (bug 2105917). Drop this patch when ffvpx picks up that
+  upstream change.
 - av1dec-tile-group-start.patch to refuse AV1 frames with missing or repeated
   tile groups. FFmpeg passes them to the hwaccel, and outputs the surface
   although parts of it were never written. Apply it after
