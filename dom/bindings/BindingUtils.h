@@ -2851,7 +2851,9 @@ inline size_t BindingJSObjectMallocBytes(void* aNativePtr) { return 0; }
 // been successfully completed it should call InitializationSucceeded().
 // The BindingJSObjectCreator object will root the JSObject until
 // InitializationSucceeded() is called on it. If the native object for the
-// binding is refcounted it will also hold a strong reference to it, that
+// binding is refcounted it will also hold a strong reference to it, from its
+// construction on, because the caller might only have a weak pointer and
+// creating the JSObject can GC (which can finish a cycle collection). That
 // reference is transferred to the JSObject (which holds the native in a slot)
 // when InitializationSucceeded() is called. If the BindingJSObjectCreator
 // object is destroyed and InitializationSucceeded() was never called on it then
@@ -2860,7 +2862,8 @@ inline size_t BindingJSObjectMallocBytes(void* aNativePtr) { return 0; }
 template <class T>
 class MOZ_STACK_CLASS BindingJSObjectCreator {
  public:
-  explicit BindingJSObjectCreator(JSContext* aCx) : mReflector(aCx) {}
+  BindingJSObjectCreator(JSContext* aCx, T* aNative)
+      : mReflector(aCx), mNative(aNative) {}
 
   ~BindingJSObjectCreator() {
     if (mReflector) {
@@ -2885,7 +2888,6 @@ class MOZ_STACK_CLASS BindingJSObjectCreator {
     if (aReflector) {
       js::SetProxyReservedSlot(aReflector, DOM_OBJECT_SLOT,
                                JS::PrivateValue(aNative));
-      mNative = aNative;
       mReflector = aReflector;
 
       if (size_t mallocBytes = BindingJSObjectMallocBytes(aNative)) {
@@ -2903,7 +2905,6 @@ class MOZ_STACK_CLASS BindingJSObjectCreator {
     if (aReflector) {
       JS::SetReservedSlot(aReflector, DOM_OBJECT_SLOT,
                           JS::PrivateValue(aNative));
-      mNative = aNative;
       mReflector = aReflector;
 
       if (size_t mallocBytes = BindingJSObjectMallocBytes(aNative)) {
@@ -2927,10 +2928,7 @@ class MOZ_STACK_CLASS BindingJSObjectCreator {
                   "Non-refcounted objects with DOM bindings should inherit "
                   "from NonRefcountedDOMObject.");
 
-    OwnedNative& operator=(T* aNative) {
-      mNative = aNative;
-      return *this;
-    }
+    explicit OwnedNative(T* aNative) : mNative(aNative) {}
 
     // This signature sucks, but it's the only one that will make a nsRefPtr
     // just forget about its pointer without warning.

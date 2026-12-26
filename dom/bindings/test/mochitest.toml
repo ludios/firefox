@@ -226,3 +226,5 @@ run-if = ["debug"]
 run-if = ["debug"]
 
 ["test_worker_UnwrapArg.html"]
+
+["test_wrap_weak_parent_during_gc.html"]

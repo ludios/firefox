@@ -4379,8 +4379,6 @@ class CGDeserializer(CGAbstractMethod):
 
 
 def CreateBindingJSObject(descriptor):
-    objDecl = "BindingJSObjectCreator<%s> creator(aCx);\n" % descriptor.nativeType
-
     # We don't always need to root obj, but there are a variety
     # of cases where we do, so for simplicity, just always root it.
     if descriptor.proxy:
@@ -4417,16 +4415,12 @@ def CreateBindingJSObject(descriptor):
             creator.CreateObject(aCx, sClass.ToJSClass(), proto, aObject, aReflector);
             """
         )
-    return (
-        objDecl
-        + create
-        + dedent(
-            """
+    return create + dedent(
+        """
         if (!aReflector) {
           return false;
         }
         """
-        )
     )
 
 
@@ -4729,6 +4723,8 @@ class CGWrapWithCacheMethod(CGAbstractMethod):
               MOZ_ASSERT(!aCache->GetWrapperMaybeDead());
             }
 
+            BindingJSObjectCreator<${nativeType}> creator(aCx, aObject);
+
             JS::Rooted<JSObject*> global(aCx, FindAssociatedGlobal(aCx, aObject->GetParentObject()));
             if (!global) {
               return false;
@@ -4864,6 +4860,8 @@ class CGWrapNonWrapperCacheMethod(CGAbstractMethod):
             $*{assertions}
             $*{assertGivenProto}
 
+            BindingJSObjectCreator<${nativeType}> creator(aCx, aObject);
+
             JS::Rooted<JSObject*> global(aCx, JS::CurrentGlobalOrNull(aCx));
             $*{declareProto}
 
@@ -4877,6 +4875,7 @@ class CGWrapNonWrapperCacheMethod(CGAbstractMethod):
             return true;
             """,
             assertions=AssertInheritanceChain(self.descriptor),
+            nativeType=self.descriptor.nativeType,
             assertGivenProto=assertGivenProto,
             declareProto=declareProto,
             createObject=CreateBindingJSObject(self.descriptor),

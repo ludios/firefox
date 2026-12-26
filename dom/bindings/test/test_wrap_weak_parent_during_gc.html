@@ -1,0 +1,54 @@
+<!DOCTYPE HTML>
+<title>Test wrapping an object whose parent object is only kept alive by garbage</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css"/>
+<script>
+// The rules have only weak pointers to their sheets, documents and <style>
+// elements, which are garbage after this.
+function createRules() {
+  return Array.from({ length: 5 }, () => {
+    const doc = document.implementation.createDocument("http://www.w3.org/1999/xhtml", "style");
+    doc.documentElement.textContent = "x";
+    doc.documentElement.textContent = "";
+    const sheet = doc.styleSheets[0];
+    sheet.insertRule("a {}");
+    return sheet.cssRules[0];
+  });
+}
+
+// Creating the buffer makes the next allocation collect garbage, if its size is
+// right. That's the one of the document, the outermost parent object.
+function getSheet(rule, megabytes) {
+  let buffer = new ArrayBuffer(megabytes << 20);
+  const sheet = rule.parentStyleSheet;
+  buffer = null;
+  return sheet;
+}
+
+add_task(async function() {
+  // Without a nursery, each allocation can collect garbage.
+  await SpecialPowers.pushPrefEnv({
+    set: [["javascript.options.mem.gc_generational", false]],
+  });
+
+  for (const megabytes of [40, 60, 80, 100, 200]) {
+    const rules = createRules();
+    // Something keeps the documents alive until the end of this task.
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    SpecialPowers.Cu.forceGC();
+    // Start an incremental cycle collection, which a garbage collection then
+    // finishes.
+    SpecialPowers.Cu.ccSlice(1);
+    const sheet = getSheet(rules[0], megabytes);
+    if (!sheet) {
+      info(`${megabytes} MB: the garbage was collected before the getter`);
+      continue;
+    }
+    const owner = sheet.ownerNode;
+    is(owner.ownerDocument.documentElement, owner,
+       `${megabytes} MB: the parent objects are alive`);
+    is(owner.sheet, sheet, `${megabytes} MB: the sheet is in its document`);
+  }
+});
+</script>
