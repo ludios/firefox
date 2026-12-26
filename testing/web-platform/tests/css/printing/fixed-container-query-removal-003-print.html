@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Hiding an element with a container query hides the fixed-position descendant of its absolutely positioned child on all pages</title>
+<link rel="help" href="https://drafts.csswg.org/css-position-3/#fixed-position-containing-block">
+<link rel="help" href="https://drafts.csswg.org/css-contain-3/#container-queries">
+<link rel="match" href="fixed-container-query-removal-print-ref.html">
+<style>
+@page { size: 360px 420px; margin: 15px; }
+#box { container: box / inline-size; width: 220px; }
+.fixed { position: fixed; top: 0; left: 0; color: red; }
+@container box (min-width: 100px) {
+  #target { display: none; }
+}
+.spacer { height: 500px; }
+</style>
+<div id="box"><div id="target"><div style="position: absolute"><div class="fixed">FAIL</div></div></div></div>
+<div class="spacer">hello</div>
+<div class="spacer">hello</div>

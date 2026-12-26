@@ -9604,16 +9604,16 @@ bool nsIFrame::ContainsReplicatedFixedPosPlaceholders() const {
   if (!ancestorPageContent || !IsFragmentedPageContent(ancestorPageContent)) {
     return false;
   }
-  for (auto* f : ancestorPageContent->GetChildList(ChildListID::Absolute)) {
-    if (!IsReplicatedFixedPos(f)) {
-      continue;
-    }
-    auto* ph = f->GetPlaceholderFrame();
-    if (NS_WARN_IF(!ph)) {
-      continue;
-    }
-    if (nsLayoutUtils::IsProperAncestorFrame(this, ph)) {
-      return true;
+  // The frames can be on other pages than their placeholders. Compare contents,
+  // since a placeholder can be in a continuation of this frame, or in an
+  // out-of-flow descendant.
+  for (nsIFrame* page = ancestorPageContent->FirstInFlow(); page;
+       page = page->GetNextInFlow()) {
+    for (auto* f : page->GetChildList(ChildListID::Absolute)) {
+      if (IsReplicatedFixedPos(f) &&
+          f->GetContent()->IsInclusiveFlatTreeDescendantOf(GetContent())) {
+        return true;
+      }
     }
   }
   return false;
