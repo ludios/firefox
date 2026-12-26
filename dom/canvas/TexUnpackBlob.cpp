@@ -736,7 +736,7 @@ const char* BlitPreventReason(
     GLenum target, int32_t level, const ivec3& offset, GLenum internalFormat,
     const webgl::PackingInfo& pi, const TexUnpackBlobDesc& desc,
     OptionalRenderableFormatBits optionalRenderableFormatBits,
-    bool sameColorSpace, bool allowConversion, bool allowSRGB, bool allow3D) {
+    bool sameColorSpace, bool allowConversion, bool allowSRGB) {
   const auto& size = desc.size;
   const auto& unpacking = desc.unpacking;
 
@@ -856,11 +856,9 @@ const char* BlitPreventReason(
   // then the framebuffer attachment required to blit the descriptor may
   // be determined incomplete. Avoid this for now by restricting to 2D
   // targets.
-  if (!allow3D) {
-    bool is2D = ImageToTexTarget(target) == target && !IsTexTarget3D(target);
-    if (!is2D) {
-      return "texture is not 2D";
-    }
+  bool is2D = ImageToTexTarget(target) == target && !IsTexTarget3D(target);
+  if (!is2D) {
+    return "texture is not 2D";
   }
 
   return nullptr;
@@ -872,16 +870,16 @@ bool TexUnpackSurface::AllowBlitSd(WebGLContext* const webgl,
                                    const GLenum internalFormat,
                                    const webgl::PackingInfo& pi,
                                    bool allowConversion, bool allowSRGB,
-                                   bool allow3D, bool warn) const {
+                                   bool warn) const {
   dom::PredefinedColorSpace srcColorSpace = dom::PredefinedColorSpace::Srgb;
   dom::PredefinedColorSpace dstColorSpace =
       webgl->mUnpackColorSpace ? *webgl->mUnpackColorSpace
                                : dom::PredefinedColorSpace::Srgb;
   bool sameColorSpace = srcColorSpace == dstColorSpace;
-  if (const char* reason = BlitPreventReason(
-          target, level, offset, internalFormat, pi, mDesc,
-          webgl->mOptionalRenderableFormatBits, sameColorSpace, allowConversion,
-          allowSRGB, allow3D)) {
+  if (const char* reason =
+          BlitPreventReason(target, level, offset, internalFormat, pi, mDesc,
+                            webgl->mOptionalRenderableFormatBits,
+                            sameColorSpace, allowConversion, allowSRGB)) {
     if (warn) {
       webgl->GeneratePerfWarning(
           "Failed to hit GPU-copy fast-path."
@@ -982,7 +980,11 @@ bool TexUnpackSurface::BlitSd(
       if (err) {
         gfxCriticalNote
             << "BlitSd failed attaching texture to framebuffer, error: " << err;
-        return false;
+        if (allowFallback) {
+          return false;
+        }
+        *out_error = err;
+        return true;
       }
     }
 
@@ -990,7 +992,11 @@ bool TexUnpackSurface::BlitSd(
     if (status != LOCAL_GL_FRAMEBUFFER_COMPLETE) {
       gfxCriticalNote << "BlitSd framebuffer is not complete, status: "
                       << status;
-      return false;
+      if (allowFallback) {
+        return false;
+      }
+      *out_error = LOCAL_GL_INVALID_FRAMEBUFFER_OPERATION;
+      return true;
     }
 
     const auto dstOrigin =
@@ -1110,7 +1116,7 @@ bool TexUnpackSurface::TexOrSubImage(bool isSubImage, bool needsRespec,
       // targets.
       bool allowBlit = AllowBlitSd(
           webgl, mDesc.imageTarget, level, {xOffset, yOffset, zOffset},
-          dui->internalFormat, dstPI, true, false, false, false);
+          dui->internalFormat, dstPI, true, false, false);
       if (RefPtr<gfx::SourceSurface> data =
               gfx::CanvasManagerParent::TryResolveCanvasSurface(
                   webgl->GetContentId(), managerId, canvasId, surfaceId,
@@ -1206,7 +1212,7 @@ bool TexUnpackSurface::TexOrSubImage(bool isSubImage, bool needsRespec,
 
       if (!AllowBlitSd(webgl, mDesc.imageTarget, level,
                        {xOffset, yOffset, zOffset}, dui->internalFormat, dstPI,
-                       false, true, true, true)) {
+                       false, true, true)) {
         MOZ_ASSERT_UNREACHABLE("unexpected to be called");
         return false;
       }
@@ -1221,7 +1227,7 @@ bool TexUnpackSurface::TexOrSubImage(bool isSubImage, bool needsRespec,
     } else if (webgl->IsUploadableSdType(sd) &&
                AllowBlitSd(webgl, mDesc.imageTarget, level,
                            {xOffset, yOffset, zOffset}, dui->internalFormat,
-                           dstPI, false, true, true, true) &&
+                           dstPI, false, true, true) &&
                BlitSd(sd, isSubImage, needsRespec, tex, level, dui, xOffset,
                       yOffset, zOffset, dstPI, out_error, false)) {
       // The SD wasn't an RGBA shmem, but were able to blit the SD directly to

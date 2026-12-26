@@ -171,6 +171,21 @@ TEST_F(WebGLTextureUploadInit, FullUploadFailLeavesSliceMarkedUninitialized) {
          "initialized.";
 }
 
+TEST_F(WebGLTextureUploadInit, DescriptorTo3DTextureFails) {
+  mWebgl->BindTexture(LOCAL_GL_TEXTURE_3D, mTex);
+
+  webgl::TexUnpackBlobDesc desc = {LOCAL_GL_TEXTURE_3D,
+                                   {kTexSize, kTexSize, 1}};
+  desc.sd = Some(layers::SurfaceDescriptor(null_t()));
+  desc.structuredSrcSize = Some(uvec2{kTexSize, kTexSize});
+  desc.unpacking.rowLength = kTexSize;
+  desc.unpacking.imageHeight = kTexSize;
+  mWebgl->TexImage(0, LOCAL_GL_RGBA8, {0, 0, 0}, kPI, desc);
+
+  EXPECT_FALSE(mTex->ImageInfoAt(LOCAL_GL_TEXTURE_3D, 0).IsDefined())
+      << "An image without the data of its upload should not be defined.";
+}
+
 TEST_F(WebGLTextureUploadInit, FullUploadSuccessClearsSlice) {
   BindAndAllocUninitialized(LOCAL_GL_TEXTURE_2D);
 

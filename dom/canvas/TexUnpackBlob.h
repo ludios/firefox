@@ -45,7 +45,7 @@ const char* BlitPreventReason(GLenum target, int32_t level, const ivec3& offset,
                               const TexUnpackBlobDesc&,
                               OptionalRenderableFormatBits, bool sameColorSpace,
                               bool allowConversion = false,
-                              bool allowSRGB = false, bool allow3D = false);
+                              bool allowSRGB = false);
 
 class TexUnpackBlob {
  public:
@@ -126,8 +126,7 @@ class TexUnpackSurface final : public TexUnpackBlob {
   bool AllowBlitSd(WebGLContext* const webgl, const GLenum target,
                    const int32_t level, const ivec3& offset,
                    const GLenum internalFormat, const webgl::PackingInfo& pi,
-                   bool allowConversion, bool allowSRGB, bool allow3D,
-                   bool warn) const;
+                   bool allowConversion, bool allowSRGB, bool warn) const;
   bool BlitSd(const layers::SurfaceDescriptor& sd, bool isSubImage,
               bool needsRespec, WebGLTexture* tex, GLint level,
               const webgl::DriverUnpackInfo* dui, GLint xOffset, GLint yOffset,

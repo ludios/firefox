@@ -1139,6 +1139,10 @@ void WebGLTexture::TexImage(uint32_t level, GLenum respecFormat,
   GLenum glError = 0;
   if (!blob->TexOrSubImage(isSubImage, isRespec, this, level, driverUnpackInfo,
                            offset.x, offset.y, offset.z, pi, &glError)) {
+    // The driver may already have reallocated the image.
+    if (isRespec) {
+      Truncate();
+    }
     return;
   }
 
