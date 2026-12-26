@@ -7,6 +7,10 @@ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 const lazy = {};
 
 XPCOMUtils.defineLazyServiceGetters(lazy, {
+  chromeRegistry: [
+    "@mozilla.org/chrome/chrome-registry;1",
+    Ci.nsIChromeRegistry,
+  ],
   gHandlerService: [
     "@mozilla.org/uriloader/handler-service;1",
     Ci.nsIHandlerService,
@@ -1017,17 +1021,36 @@ export function clearBlockedAboutPages() {
 
 export function blockAboutPage(manager, feature) {
   addChromeURLBlocker();
-  gBlockedAboutPages.push(feature);
+  let aboutURI = Services.io.newURI(feature);
+  gBlockedAboutPages.push(aboutURI);
 
   try {
     let aboutModule = Cc[ABOUT_CONTRACT + feature.split(":")[1]].getService(
       Ci.nsIAboutModule
     );
-    let chromeURL = aboutModule.getChromeURI(Services.io.newURI(feature)).spec;
-    gBlockedAboutPages.push(chromeURL);
+    gBlockedAboutPages.push(aboutModule.getChromeURI(aboutURI));
   } catch (e) {
     // Some about pages don't have chrome URLS (compat)
   }
+}
+
+/**
+ * Many chrome: URLs can lead to the same page, e.g. with escaped letters or a
+ * user name, so this returns the URL of the file that the page is read from.
+ *
+ * @param {nsIURI} uri
+ *   A chrome: or about: URI.
+ * @returns {string}
+ */
+function getPageForComparison(uri) {
+  if (uri.schemeIs("chrome")) {
+    try {
+      uri = lazy.chromeRegistry.convertChromeURL(uri);
+    } catch (e) {
+      // There is no such package, so nothing can load.
+    }
+  }
+  return uri.spec.toLowerCase().replace(/\/{2,}/g, "/");
 }
 
 let ChromeURLBlockPolicy = {
@@ -1041,10 +1064,10 @@ let ChromeURLBlockPolicy = {
     ) {
       return Ci.nsIContentPolicy.ACCEPT;
     }
-    let contentLocationSpec = contentLocation.spec.toLowerCase();
+    let page = getPageForComparison(contentLocation);
     if (
-      gBlockedAboutPages.some(function (aboutPage) {
-        return contentLocationSpec.startsWith(aboutPage.toLowerCase());
+      gBlockedAboutPages.some(function (blockedPage) {
+        return page.startsWith(getPageForComparison(blockedPage));
       })
     ) {
       return Ci.nsIContentPolicy.REJECT_POLICY;

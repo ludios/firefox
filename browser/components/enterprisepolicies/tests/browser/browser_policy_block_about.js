@@ -48,3 +48,38 @@ add_task(async function testAboutTask() {
     }
   }
 });
+
+add_task(async function testOtherSpellingsOfChromeURL() {
+  await EnterprisePolicyTesting.setupPolicyEngineWithJson({
+    policies: { BlockAboutConfig: true },
+  });
+  for (let url of [
+    "chrome://global/content/aboutconfig/%61boutconfig.html",
+    "chrome://global/content/aboutconfig/aboutconfig%2Ehtml",
+    "chrome://global/content/aboutconfig/aboutconfig.html%3Ffoo",
+    "chrome://global/%63ontent/aboutconfig/aboutconfig.html",
+    "chrome://user@global/content/aboutconfig/aboutconfig.html",
+    "chrome://global/content/aboutconfig//aboutconfig.html",
+  ]) {
+    await checkBlockedPage(url, true);
+  }
+
+  await BrowserTestUtils.withNewTab("about:mozilla", browser => {
+    Assert.equal(
+      browser.currentURI.spec,
+      "about:mozilla",
+      "Another about: page still opens"
+    );
+  });
+  await BrowserTestUtils.withNewTab(
+    "chrome://global/content/aboutProfiles.xhtml",
+    browser =>
+      SpecialPowers.spawn(browser, [], () => {
+        Assert.equal(
+          content.document.documentURI,
+          "chrome://global/content/aboutProfiles.xhtml",
+          "Another chrome: page still opens"
+        );
+      })
+  );
+});
