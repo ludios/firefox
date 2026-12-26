@@ -518,8 +518,17 @@ add_task(async function test_fetch_type() {
   await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
     is(await fetchOther(browser), "", "Can't read an opaque response");
 
-    const killed = TestUtils.topicObserved("ipc:content-shutdown", subject =>
-      subject.QueryInterface(Ci.nsIPropertyBag2).hasKey("abnormal")
+    // A refused message crashes the parent process too in debug builds.
+    if (AppConstants.DEBUG) {
+      return;
+    }
+
+    const { childID } = browser.browsingContext.currentWindowGlobal.domProcess;
+    const killed = TestUtils.topicObserved(
+      "ipc:content-shutdown",
+      (subject, data) =>
+        data == childID &&
+        subject.QueryInterface(Ci.nsIPropertyBag2).hasKey("abnormal")
     );
     // Opaque response blocking lets the responses for this type through.
     const type = Ci.nsIContentPolicy.TYPE_XMLHTTPREQUEST;
@@ -533,10 +542,10 @@ add_task(async function test_fetch_type() {
     const dumpID = subject.get("dumpID");
     if (dumpID) {
       await Services.crashmanager.ensureCrashIsPresent(dumpID);
-      for (const extension of ["dmp", "extra"]) {
-        const name = `${dumpID}.${extension}`;
+      // The parent process writes a dump of itself too.
+      for (const suffix of [".dmp", ".extra", "-browser.dmp"]) {
         await IOUtils.remove(
-          PathUtils.join(PathUtils.profileDir, "minidumps", name)
+          PathUtils.join(PathUtils.profileDir, "minidumps", dumpID + suffix)
         );
       }
     }
