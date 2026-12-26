@@ -73,11 +73,11 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 - WebRender: `FrameBuilder::build` 508 / 16036, `SceneBuilder::build_all` 1854 / 6562, `DlStores::apply` 3296
 - kernel without symbols: ntoskrnl 0x411D24 13703, 0x3F7D6A 6930, `ExpInterlockedPopEntrySList` 5419, 0x2BBDAF 4466, 0x411EA6 4388
 
-## Status (2026-12-25 22:40)
+## Status (2026-12-26 02:00)
 
-**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits), daa27a2484df..d0726c3dfd61 (batch 7, 31 commits), 2785c8d9dc67..dd63ff5069b3 (batch 8, 26 commits), 461d717010e3..2ee40ec4673c (batch 9, 22 commits), 993825a9e69e..e75cd65fa54e (6 commits), 210a748c4cd7..7a342d16cc7f (batch 10, 13 commits; being reviewed).
+**Landed on `prime`**: dfd1251aed97..969fcda45b37 (batches 1 and 2, 22 commits), b10716f20cb6..b0a57cdc70da (batches 3 and 4, 29 commits), ca14a9e3dc30..76d9de6353d1 (batch 6, 17 commits), daa27a2484df..d0726c3dfd61 (batch 7, 31 commits), 2785c8d9dc67..dd63ff5069b3 (batch 8, 26 commits), 461d717010e3..2ee40ec4673c (batch 9, 22 commits), 993825a9e69e..e75cd65fa54e (6 commits), 210a748c4cd7..7a342d16cc7f (batch 10, 13 commits), 09b06ac016e0..c9a252cb2f9a (batch 11, 13 commits; being reviewed).
 
-**Builds from dfd1251aed97 to dd63ff5069b3 have a use-after-free, fixed in 4649852fc018**: the Cache API removed its actors from a list inside of a `MOZ_DIAGNOSTIC_ASSERT` that only Release builds skip, so tabs could crash when a worker that had used `caches.open()` ended. No other assertion with a side effect depends on the release channel (checked twice, with different scripts). None of our test streams had run the Cache API's tests; since then, a build with AddressSanitizer (`mozconfig-asan`, copy `n9-asan` on guest1) runs a much wider set (`results/t/asant.sh` there).
+**Builds from dfd1251aed97 to dd63ff5069b3 have a use-after-free, fixed in 4649852fc018**: the Cache API removed its actors from a list inside of a `MOZ_DIAGNOSTIC_ASSERT` that only Release builds skip, so tabs could crash when a worker that had used `caches.open()` ended. No other assertion with a side effect depends on the release channel (checked twice, with different scripts). None of our test streams had run the Cache API's tests; since then, a build with AddressSanitizer (`mozconfig-asan`, copy `n9-asan` on guest1) runs a much wider set (`results/t/asant.sh` there): batch 9 passed 750,000 mochitest and 190,000 web platform checks without a report.
 
 - Batch 1: no Nightly diagnostics, profiling options or hang monitor (the user decided on 2026-12-25: like Release, without PHC); allocator settings of Release; SSE4.2 CRC-32C; dirty page modifier; pending input checks on Windows; Sync's favicon lookups, payload trimming and upload rate.
 - Batch 2: WebRender display list stores, ::before/::after, curly quotes, first font, cssText, selector lists, getPropertyPriority, mutation observers, TransformWhiteSpaces.
@@ -109,9 +109,19 @@ The address bar with 110,000 pages in the history: each search scans all of them
 - Clip chains: one hash table, and no allocation for a chain that exists already.
 - Not landed yet: partial updates of the display list for pages with CSS anchor positioning (GitHub's code view, ChatGPT's composer), 26-39% fewer instructions per frame. The first version painted an anchored element under others after it changed and scrolled; subagent `frames` fixes it.
 
+**Batch 11**: two corrections of batch 10 (kept text could appear in the wrong color or place after an offscreen picture was taken, as in a view transition, or after another line took over some of the text; so don't use a build of batch 10 without it), and the scenarios of the comparison with Chrome in which style and layout were several times slower. Milliseconds per change in a small and a ten times larger document:
+
+- A cell changes in a table: diff 0.69 -> 0.03 and 7.2 -> 0.09, fixed layout 0.25 -> 0.01 and 2.4 -> 0.03, automatic layout 0.35 -> 0.18 and 3.5 -> 1.7 (it measures all cells of the column again).
+- An item of a grid changes: 0.27 -> 0.06 and 2.6 -> 0.41 (Mayank Bansal's patches of bug 2103803, not landed upstream).
+- `:has()`: a class of the body that affects few elements 0.76 -> 0.06, a complex argument 265 -> 23; random class changes on MDN 47 -> 21 µs, adding and removing a div on ChatGPT 25 -> 6.5 µs. Fixes two bugs of upstream on the way: shadow hosts (bug 2049752), and anchors of the descendants of a changed element.
+- StyleBench -3.9%, Speedometer 3 and the saved pages no change; the 220 security fixes that landed between the batches cost nothing measurable in Speedometer 3 either.
+- Compared with fresh layouts and styles in random documents (`~/tmp/ffperf/ld/lfz`, `~/tmp/ffperf/sdiff`), and tested in a debug build.
+
 **A regression that was in `prime` from 993825a9e69e to 64ca703ffc54**: the slices that free old styles had a short timeout, so they ran between the tasks of a busy page and took the idle time in which the cycle collector prepares its work (Speedometer 3: +2 to +4%). Fixed in 7a342d16cc7f. Lesson: compare each batch with the one before in Speedometer 3 before landing it, `ab.mjs sp3` with the lock held for the whole comparison, because single runs differ by up to 10% while other jobs run.
 
-**Running** (each subagent has a working copy of the same name): `stylediff` and `layoutdiff`, the scenarios of the comparison with Chrome in which style, DOM, layout and text are several times slower (`node cmp.mjs out/a-f30.json out/a-c30.json --min 2.5` in `~/tmp/ffperf/chromediff` on aclank); a build with `-march=znver5` (`/tmp/znv.sh` there) to compare with haswell.
+**Builds with other options**, on aclank: `-march=znver5` instead of haswell makes StyleBench 2.4% faster, Speedometer 3 and the pages show no clear change, and such a build runs only on Zen 5; `RUSTC_OPT_LEVEL=3` instead of 2 changes nothing.
+
+**Found in upstream while testing batch 11, not fixed**: retained display lists leave a wrong picture in about 2% of random table documents (a removed cell can leave the row group's background behind); an incremental layout differs from a fresh one in about 6% of random documents; `:host(:has(.x))` misses changes in the light tree; `@scope (...) to (...)` misses invalidations; a `:has()` with `:is(.x, linearGradient):first-child` missed an update in quirks mode (seed 25 of `sdiff`, not reduced).
 
 The array spread and `Array.from` got faster in a patch of 180 lines, but nothing in the capture would gain from it: `~/tmp/ffperf/shelved/js-spread-at-once.patch` (bug 2069741). `toLowerCase`, `localeCompare`, `super()` and `Promise.all` are slower than in V8, but take nearly no time in the capture.
 
@@ -168,7 +178,6 @@ Measured and too small to bother with (at most 0.2% of the main thread on real p
 
 Still open:
 
-- `:has()` invalidation walks the subtree of the anchor on each append: 515 ms in a benchmark that appends many elements.
 - `privacy.timezone_override` (the fork's own) turns off JIT inlining of Date getters.
 - Control Flow Guard, stack cookies, and the Spectre mitigations in the parent and extension processes: security decisions, see the questions below.
 
@@ -191,6 +200,8 @@ Profile queries: `bench/pq.py FILE.data --self N --incl N --grep RE --callers RE
 
 ## Rejected or already fine
 
+- From the comparison with Chrome: reshaping only the changed part of a long paragraph (200+ lines, and shaping is 0.09% of the capture), a lighter path for margin collapsing (0-4%, `~/tmp/ffperf/ld/margin-light.patch`), a cache for `var()` across elements (nothing on saved pages), restyling descendants for an inherited color (at most 0.2% of the capture).
+- Mozilla's patches for bug 2099998 (`getBoundingClientRect` doesn't lay out unrelated scrollers, 20-24% less time in Speedometer 3's NewsSite): large and behind prefs of Nightly; wait until upstream turns them on.
 - A pref to keep Firefox on the cores that share one L3 cache: the user doesn't want it (2026-12-25), has Process Lasso and a 9950X3D2 (96 MB on both CCDs). On xclank (9950X3D, `lavd`, other jobs running), Speedometer 3 took 12% less time on the 96 MB CCD than on all cores, 6% less on the other one (`bench/topo.mjs`).
 - FontFaceSet work, line breaking (except for curly quotes), mutation receiver filtering: at most 0.2% on real pages.
 - From the reviews of the landed commits: Sync may show an outdated favicon for a background tab until it is used again; WebRender captures of older builds can't be replayed; comments and docs that say "Nightly" for the diagnostics are left alone, to avoid conflicts with upstream.
