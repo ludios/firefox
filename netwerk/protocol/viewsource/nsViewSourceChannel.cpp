@@ -342,7 +342,11 @@ nsViewSourceChannel::GetURI(nsIURI** aURI) {
 NS_IMETHODIMP
 nsViewSourceChannel::Open(nsIInputStream** aStream) {
   NS_ENSURE_TRUE(mChannel, NS_ERROR_FAILURE);
-  return Open(aStream);
+  nsresult rv = mChannel->Open(aStream);
+  if (NS_SUCCEEDED(rv)) {
+    mOpened = true;
+  }
+  return rv;
 }
 
 NS_IMETHODIMP
