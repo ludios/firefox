@@ -5,9 +5,13 @@
 #include "mozilla/gtest/MozAssertions.h"
 #include "nsCOMPtr.h"
 #include "nsComponentManagerUtils.h"
+#include "nsDirectoryServiceDefs.h"
+#include "nsDirectoryServiceUtils.h"
+#include "nsIFileStreams.h"
 #include "nsIInputStream.h"
 #include "nsIMultiplexInputStream.h"
 #include "nsIPipe.h"
+#include "nsNetUtil.h"
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "nsStringStream.h"
@@ -961,6 +965,86 @@ TEST(TestSlicedInputStream, CloneAfterRead)
       EXPECT_EQ(0u, count);
     }
   }
+}
+
+static already_AddRefed<nsIInputStream> NewFileStream(const nsACString& aData,
+                                                      int32_t aBehaviorFlags,
+                                                      nsIFile** aFile) {
+  nsCOMPtr<nsIFile> file;
+  MOZ_ALWAYS_SUCCEEDS(
+      NS_GetSpecialDirectory(NS_OS_TEMP_DIR, getter_AddRefs(file)));
+  MOZ_ALWAYS_SUCCEEDS(file->AppendNative("sliced-input-stream"_ns));
+  MOZ_ALWAYS_SUCCEEDS(file->CreateUnique(nsIFile::NORMAL_FILE_TYPE, 0600));
+  PRFileDesc* fd;
+  MOZ_ALWAYS_SUCCEEDS(file->OpenNSPRFileDesc(PR_WRONLY, 0600, &fd));
+  EXPECT_EQ((int32_t)aData.Length(),
+            PR_Write(fd, aData.BeginReading(), aData.Length()));
+  PR_Close(fd);
+
+  nsCOMPtr<nsIInputStream> stream;
+  MOZ_ALWAYS_SUCCEEDS(NS_NewLocalFileInputStream(getter_AddRefs(stream), file,
+                                                 -1, -1, aBehaviorFlags));
+  file.forget(aFile);
+  return stream.forget();
+}
+
+TEST(TestSlicedInputStream, CloneAfterRewind)
+{
+  constexpr auto kData = "0123456789"_ns;
+
+  nsCOMPtr<nsIFile> file;
+  nsCOMPtr<nsIInputStream> fileStream = NewFileStream(
+      kData, nsIFileInputStream::DEFER_OPEN, getter_AddRefs(file));
+
+  nsCOMPtr<nsIInputStream> string;
+  ASSERT_EQ(NS_OK, NS_NewCStringInputStream(getter_AddRefs(string), kData));
+
+  char buf[10];
+  uint32_t count;
+  RefPtr<SlicedInputStream> sis;
+  for (const nsCOMPtr<nsIInputStream>& source : {string, fileStream}) {
+    sis = new SlicedInputStream(do_AddRef(source), 2, 4, true);
+    ASSERT_EQ(NS_OK, sis->Read(buf, 2, &count));
+    ASSERT_EQ(2u, count);
+    ASSERT_EQ(NS_OK, sis->Seek(nsISeekableStream::NS_SEEK_SET, 0));
+
+    nsCOMPtr<nsIInputStream> clone;
+    ASSERT_EQ(NS_OK, sis->Clone(getter_AddRefs(clone)));
+    uint64_t available;
+    ASSERT_EQ(NS_OK, clone->Available(&available));
+    EXPECT_EQ(4u, available);
+    ASSERT_EQ(NS_OK, clone->Read(buf, sizeof(buf), &count));
+    EXPECT_TRUE(nsDependentCSubstring(buf, count).EqualsLiteral("2345"));
+  }
+
+  // The clone only opens the file when it's read.
+  ASSERT_EQ(NS_OK, file->Remove(false));
+  nsCOMPtr<nsIInputStream> clone;
+  ASSERT_EQ(NS_OK, sis->Clone(getter_AddRefs(clone)));
+  EXPECT_EQ(NS_ERROR_FILE_NOT_FOUND, clone->Read(buf, sizeof(buf), &count));
+}
+
+TEST(TestSlicedInputStream, CloneAfterEndOfFile)
+{
+  nsCOMPtr<nsIFile> file;
+  nsCOMPtr<nsIInputStream> source = NewFileStream(
+      "0123456789"_ns, nsIFileInputStream::CLOSE_ON_EOF, getter_AddRefs(file));
+  RefPtr<SlicedInputStream> sis =
+      new SlicedInputStream(source.forget(), 2, 100);
+
+  char buf[10];
+  uint32_t count;
+  ASSERT_EQ(NS_OK, sis->Read(buf, sizeof(buf), &count));
+  EXPECT_EQ(8u, count);
+  ASSERT_EQ(NS_OK, sis->Read(buf, sizeof(buf), &count));
+  EXPECT_EQ(0u, count);
+
+  nsCOMPtr<nsIInputStream> clone;
+  ASSERT_EQ(NS_OK, sis->Clone(getter_AddRefs(clone)));
+  ASSERT_EQ(NS_OK, clone->Read(buf, sizeof(buf), &count));
+  EXPECT_EQ(0u, count);
+
+  ASSERT_EQ(NS_OK, file->Remove(false));
 }
 
 TEST(TestSlicedInputStream, AsyncWaitStartInPieces)

@@ -319,27 +319,42 @@ SlicedInputStream::Clone(nsIInputStream** aResult) {
   NS_ENSURE_STATE(mWeakCloneableInputStream);
 
   nsCOMPtr<nsIInputStream> clonedStream;
-  nsresult rv = mWeakCloneableInputStream->Clone(getter_AddRefs(clonedStream));
-  if (NS_WARN_IF(NS_FAILED(rv))) {
-    return rv;
+  uint64_t curPos;
+  int64_t position;
+  nsresult rv;
+  {
+    MutexAutoLock lock(mMutex);
+    rv = mWeakCloneableInputStream->Clone(getter_AddRefs(clonedStream));
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
+    }
+    curPos = mCurPos;
+    position = curPos;
+    if (mWeakSeekableInputStream && curPos > mStart) {
+      rv = mWeakSeekableInputStream->Tell(&position);
+      // A file can close itself when it has been read to its end.
+      if (rv != NS_BASE_STREAM_CLOSED) {
+        NS_ENSURE_SUCCESS(rv, rv);
+      }
+    }
   }
 
   RefPtr<SlicedInputStream> sis = new SlicedInputStream(
       clonedStream.forget(), mStart, mLength, mExactLength);
 
-  uint64_t curPos;
-  {
-    MutexAutoLock lock(mMutex);
-    curPos = mCurPos;
-  }
   if (curPos) {
     // Not every seekable stream has the position of the original when cloned.
     if (mWeakSeekableInputStream && sis->mWeakSeekableInputStream) {
-      int64_t position;
-      rv = mWeakSeekableInputStream->Tell(&position);
-      NS_ENSURE_SUCCESS(rv, rv);
-      rv = sis->mWeakSeekableInputStream->Seek(NS_SEEK_SET, position);
-      NS_ENSURE_SUCCESS(rv, rv);
+      if (curPos > mStart) {
+        rv = sis->mWeakSeekableInputStream->Seek(NS_SEEK_SET, position);
+        NS_ENSURE_SUCCESS(rv, rv);
+      } else {
+        // Nothing has been read, so leave it to Read() to seek and thereby to
+        // open a file.
+        position = 0;
+        (void)sis->mWeakSeekableInputStream->Tell(&position);
+        curPos = position;
+      }
     }
     MutexAutoLock lock(sis->mMutex);
     sis->mCurPos = curPos;
