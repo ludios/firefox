@@ -14,6 +14,7 @@ import {
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
+  E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   OpenSearchManager:
     "moz-src:///browser/components/search/OpenSearchManager.sys.mjs",
@@ -156,11 +157,15 @@ export class LinkHandlerParent extends JSWindowActorParent {
         this.notifyTestListeners("LoadingIcon", aMsg.data);
         break;
 
-      case "Link:ExpireFavicons":
-        lazy.PlacesUtils.favicons
-          .expireFaviconsForPage(this.manager.documentURI)
-          .catch(console.error);
+      case "Link:ExpireFavicons": {
+        let { documentURI, remoteType } = this.manager;
+        if (lazy.E10SUtils.mayLoadInRemoteType(documentURI, remoteType)) {
+          lazy.PlacesUtils.favicons
+            .expireFaviconsForPage(documentURI)
+            .catch(console.error);
+        }
         break;
+      }
 
       case "Link:SetIcon":
         if (!gBrowser) {
@@ -310,16 +315,18 @@ export class LinkHandlerParent extends JSWindowActorParent {
     }
     if (canStoreIcon) {
       try {
-        let { documentURI } = this.manager;
-        lazy.PlacesUtils.favicons
-          .setFaviconForPage(
-            documentURI,
-            getURIForStorage(Services.io.newURI(originalURL), documentURI),
-            iconURI,
-            expiration && lazy.PlacesUtils.toPRTime(expiration),
-            isRichIcon
-          )
-          .catch(console.error);
+        let { documentURI, remoteType } = this.manager;
+        if (lazy.E10SUtils.mayLoadInRemoteType(documentURI, remoteType)) {
+          lazy.PlacesUtils.favicons
+            .setFaviconForPage(
+              documentURI,
+              getURIForStorage(Services.io.newURI(originalURL), documentURI),
+              iconURI,
+              expiration && lazy.PlacesUtils.toPRTime(expiration),
+              isRichIcon
+            )
+            .catch(console.error);
+        }
       } catch (ex) {
         console.error(ex);
       }
