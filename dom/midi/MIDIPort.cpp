@@ -185,7 +185,6 @@ void MIDIPort::FireStateChangeEvent() {
 
   StateChange();
 
-  // Settling a promise can run script during which the actor goes away.
   RefPtr<MIDIPortChild> port = Port();
   if (!port) {
     return;
@@ -205,6 +204,11 @@ void MIDIPort::FireStateChangeEvent() {
       mClosingPromise->MaybeResolve(this);
       mClosingPromise = nullptr;
     }
+  }
+
+  // Settling a promise can run script during which the actor goes away.
+  if (!Port()) {
+    return;
   }
 
   if (port->DeviceState() == MIDIPortDeviceState::Connected &&
