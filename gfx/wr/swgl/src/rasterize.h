@@ -342,8 +342,11 @@ static ALWAYS_INLINE bool check_depth(I32 src, DepthRun* zbuf, ZMask& outmask,
   return true;
 }
 
+// Clamp the value (NaN becomes 0), because anything that doesn't fit in 24 bits
+// would set the count of a flat sample, and turn it into a run.
 static ALWAYS_INLINE I32 packDepth() {
-  return cast(fragment_shader->gl_FragCoord.z * MAX_DEPTH_VALUE);
+  return cast(clamp(fragment_shader->gl_FragCoord.z, 0.0f, 1.0f) *
+              MAX_DEPTH_VALUE);
 }
 
 static ALWAYS_INLINE void discard_depth(I32 src, DepthRun* zbuf, I32 mask) {
@@ -1664,8 +1667,8 @@ static void draw_quad(int nump, Texture& colortex, Texture& depthtex) {
 
   // Since the quad is assumed 2D, Z is constant across the quad.
   float screenZ = (pos.z.x * w + 1) * 0.5f;
-  if (screenZ < 0 || screenZ > 1) {
-    // Z values would cross the near or far plane, so just bail.
+  if (!(screenZ >= 0 && screenZ <= 1)) {
+    // Z values would cross the near or far plane, or are NaN, so just bail.
     return;
   }
   // Since Z doesn't need to be interpolated, just set the fragment shader's

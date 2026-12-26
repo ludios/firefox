@@ -53,3 +53,4 @@ fuzzy(0-2,0-6229) random-if(Android) == 1912431-emoji-globalAlpha.html 1912431-e
 skip-if(!cocoaWidget) == 1964225-1.html 1964225-1-ref.html
 skip-if(useDrawSnapshot) == 2001073.html 2001073-ref.html
 != 1781159.html 1781159-ref.html
+!= matrix3d-overflow-depth.html about:blank # hung the software renderer
