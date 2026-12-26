@@ -31,8 +31,7 @@ class EncryptedBlock {
   explicit EncryptedBlock(const size_t aOverallSize) {
     MOZ_RELEASE_ASSERT(IsValidOverallSize(aOverallSize));
     // XXX Do we need this to be fallible? Then we need a factory/init function.
-    // But maybe that's not necessary as the block size is not user-provided and
-    // small.
+    // But maybe that's not necessary as the block size is small.
     mData.SetLength(aOverallSize);
 
     // Bug 1867394: Making sure to zero-initialize first block as there might
