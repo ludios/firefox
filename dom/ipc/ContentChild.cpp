@@ -3587,6 +3587,9 @@ mozilla::ipc::IPCResult ContentChild::RecvCrossProcessRedirect(
 
   if (nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(newChannel)) {
     rv = httpChannel->SetChannelId(aArgs.channelId());
+    if (NS_SUCCEEDED(rv) && aArgs.referrerInfo()) {
+      rv = httpChannel->SetReferrerInfo(aArgs.referrerInfo());
+    }
   }
   if (NS_FAILED(rv)) {
     return IPC_OK();
