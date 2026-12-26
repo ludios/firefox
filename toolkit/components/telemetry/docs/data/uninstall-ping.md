@@ -1,6 +1,8 @@
 # "uninstall" ping
 
-This opt-out ping is sent from the Windows uninstaller of Mozilla's builds when the uninstall finishes. This fork's uninstaller deletes the ping without sending it. Notably it includes `clientId`, `profileGroupId` and the {doc}`Telemetry Environment <environment>`. It follows the {doc}`common ping format <common-ping>`.
+This opt-out ping is sent from the Windows uninstaller of Mozilla's builds when the uninstall finishes. Notably it includes `clientId`, `profileGroupId` and the {doc}`Telemetry Environment <environment>`. It follows the {doc}`common ping format <common-ping>`.
+
+This fork's uninstaller deletes the ping without sending it.
 
 Structure:
 
@@ -31,4 +33,4 @@ On delayed Telemetry init (about 1 minute into each run of Firefox), if opt-out 
 
 The ping is removed if Firefox notices that opt-out telemetry has been disabled, either when the `datareporting.healthreport.uploadEnabled` pref goes false or when it is false on delayed init. Conversely, when opt-out telemetry is re-enabled, the ping is written as Telemetry is setting itself up again.
 
-The ping is sent by the uninstaller some arbitrary time after it is written to disk by Firefox, so it could be significantly out of date when it is submitted. There should be little impact from stale data, since analysis is likely to focus on clients that uninstalled soon after running Firefox, and this ping mostly changes when Firefox itself is updated.
+In Mozilla's builds, the ping is sent by the uninstaller some arbitrary time after it is written to disk by Firefox, so it could be significantly out of date when it is submitted. There should be little impact from stale data, since analysis is likely to focus on clients that uninstalled soon after running Firefox, and this ping mostly changes when Firefox itself is updated.
