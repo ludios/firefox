@@ -28,7 +28,7 @@ using namespace mozilla::layers;
 namespace mozilla {
 namespace gfx {
 
-void SourceSurfaceSharedDataWrapper::Init(
+bool SourceSurfaceSharedDataWrapper::Init(
     const IntSize& aSize, int32_t aStride, SurfaceFormat aFormat,
     ipc::ReadOnlySharedMemoryHandle aHandle, GeckoChildID aCreatorChildID) {
   MOZ_ASSERT(!mBuf);
@@ -37,10 +37,20 @@ void SourceSurfaceSharedDataWrapper::Init(
   mFormat = aFormat;
   mCreatorChildID = aCreatorChildID;
 
+  auto computedStride =
+      CheckedInt<int32_t>(mSize.width) * BytesPerPixel(mFormat);
+  auto computedLength = CheckedInt<int32_t>(mSize.height) * mStride;
+  if (mSize.width < 0 || mSize.height < 0 || mStride < 0 ||
+      !computedStride.isValid() || computedStride.value() <= 0 ||
+      mStride < computedStride.value() || !computedLength.isValid() ||
+      computedLength.value() <= 0 || !image::SurfaceCache::IsLegalSize(mSize)) {
+    return false;
+  }
+
   size_t len = GetAlignedDataLength();
   mBufHandle = std::move(aHandle);
-  if (!mBufHandle) {
-    MOZ_CRASH("Invalid shared memory handle!");
+  if (!mBufHandle || mBufHandle.Size() < len) {
+    return false;
   }
 
   bool mapped = EnsureMapped();
@@ -62,6 +72,7 @@ void SourceSurfaceSharedDataWrapper::Init(
   } else {
     mBufHandle = nullptr;
   }
+  return true;
 }
 
 void SourceSurfaceSharedDataWrapper::Init(SourceSurfaceSharedData* aSurface) {
@@ -76,17 +87,6 @@ void SourceSurfaceSharedDataWrapper::Init(SourceSurfaceSharedData* aSurface) {
 
 bool SourceSurfaceSharedDataWrapper::EnsureMapped() {
   MOZ_ASSERT(!GetData());
-
-  auto computedStride =
-      CheckedInt<int32_t>(mSize.width) * BytesPerPixel(mFormat);
-  auto computedLength = CheckedInt<int32_t>(mSize.height) * mStride;
-  if (mSize.width < 0 || mSize.height < 0 || mStride < 0 ||
-      !computedStride.isValid() || computedStride.value() <= 0 ||
-      mStride < computedStride.value() || !computedLength.isValid() ||
-      computedLength.value() <= 0 || !image::SurfaceCache::IsLegalSize(mSize) ||
-      mBufHandle.Size() < GetAlignedDataLength()) {
-    return false;
-  }
 
   auto mapping = mBufHandle.Map();
   while (!mapping) {

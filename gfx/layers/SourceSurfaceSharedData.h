@@ -39,7 +39,8 @@ class SourceSurfaceSharedDataWrapper final : public DataSourceSurface {
 
   SourceSurfaceSharedDataWrapper() = default;
 
-  void Init(const IntSize& aSize, int32_t aStride, SurfaceFormat aFormat,
+  // Returns false if the handle is too small for a surface with this layout.
+  bool Init(const IntSize& aSize, int32_t aStride, SurfaceFormat aFormat,
             mozilla::ipc::ReadOnlySharedMemoryHandle aHandle,
             GeckoChildID aCreatorChildID);
 

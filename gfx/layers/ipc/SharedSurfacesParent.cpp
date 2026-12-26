@@ -298,8 +298,11 @@ void SharedSurfacesParent::Add(const wr::ExternalImageId& aId,
   // second, to avoid deadlock.
   //
   // Note that the surface wrapper maps in the given handle as read only.
-  surface->Init(aDesc.size(), aDesc.stride(), aDesc.format(),
-                std::move(aDesc.handle()), aChildID);
+  if (!surface->Init(aDesc.size(), aDesc.stride(), aDesc.format(),
+                     std::move(aDesc.handle()), aChildID)) {
+    gfxCriticalNote << "SSP:Add " << wr::AsUint64(aId) << " invalid";
+    return;
+  }
 
   StaticMutexAutoLock lock(sMutex);
   if (!sInstance) {
