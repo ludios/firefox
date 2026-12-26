@@ -74,10 +74,13 @@ static std::optional<uint64_t> CalcSourceSize(VideoType type,
   const int32_t even_width = width + (width & 1);
   uint64_t row = 0;
   uint64_t rows = height;
+  bool planar = false;
   switch (type) {
     case VideoType::kI420:
     case VideoType::kIYUV:
     case VideoType::kYV12:
+      planar = true;
+      [[fallthrough]];
     case VideoType::kNV12:
     case VideoType::kNV21:
       row = even_width;
@@ -98,7 +101,9 @@ static std::optional<uint64_t> CalcSourceSize(VideoType type,
   if (stride < 0 || static_cast<uint64_t>(stride) < row) {
     return std::nullopt;
   }
-  return stride * rows;
+  // The last row needs no padding. In planar formats it has half of the stride.
+  const uint64_t padding = stride - row;
+  return stride * rows - (planar ? padding / 2 : padding);
 }
 
 // static

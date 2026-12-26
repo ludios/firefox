@@ -55,10 +55,13 @@ TEST(VideoCaptureTest, IncomingFrameChecksLengthWithStride)
                          VideoType::kNV21}) {
     EXPECT_TRUE(accepts(type, 32, 0, 32 * 24));
     EXPECT_TRUE(accepts(type, 32, 32, 32 * 24));
-    EXPECT_TRUE(accepts(type, 32, 64, 64 * 24));
+    // The last row needs no padding.
+    const size_t padding =
+        type == VideoType::kNV12 || type == VideoType::kNV21 ? 32 : 16;
+    EXPECT_TRUE(accepts(type, 32, 64, 64 * 24 - padding));
     EXPECT_FALSE(accepts(type, 32, 0, 32 * 24 - 1));
     EXPECT_FALSE(accepts(type, 32, 64, 32 * 24));
-    EXPECT_FALSE(accepts(type, 32, 64, 64 * 24 - 1));
+    EXPECT_FALSE(accepts(type, 32, 64, 64 * 24 - padding - 1));
     EXPECT_FALSE(accepts(type, 32, 30, 32 * 24));
     EXPECT_FALSE(accepts(type, 32, -32, 32 * 24));
     // The rows of an odd width are rounded up.
@@ -67,14 +70,14 @@ TEST(VideoCaptureTest, IncomingFrameChecksLengthWithStride)
   }
 
   EXPECT_TRUE(accepts(VideoType::kYUY2, 32, 0, 64 * 16));
-  EXPECT_TRUE(accepts(VideoType::kYUY2, 32, 128, 128 * 16));
-  EXPECT_FALSE(accepts(VideoType::kYUY2, 32, 128, 64 * 16));
+  EXPECT_TRUE(accepts(VideoType::kYUY2, 32, 128, 128 * 15 + 64));
+  EXPECT_FALSE(accepts(VideoType::kYUY2, 32, 128, 128 * 15 + 63));
   EXPECT_FALSE(accepts(VideoType::kYUY2, 32, 32, 64 * 16));
   EXPECT_FALSE(accepts(VideoType::kYUY2, 32, -64, 64 * 16));
 
   EXPECT_TRUE(accepts(VideoType::kRGB24, 31, 0, 93 * 16));
-  EXPECT_TRUE(accepts(VideoType::kRGB24, 31, 96, 96 * 16));
-  EXPECT_FALSE(accepts(VideoType::kRGB24, 31, 96, 93 * 16));
+  EXPECT_TRUE(accepts(VideoType::kRGB24, 31, 96, 96 * 15 + 93));
+  EXPECT_FALSE(accepts(VideoType::kRGB24, 31, 96, 96 * 15 + 92));
 
   capture->DeRegisterCaptureDataCallback();
 }
