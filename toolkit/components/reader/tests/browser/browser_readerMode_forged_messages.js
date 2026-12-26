@@ -71,6 +71,14 @@ add_task(async function test_forged_articles() {
     newURL: OTHER_URL,
     article: forgedArticle(OTHER_URL),
   });
+  await BrowserTestUtils.withNewTab(OTHER_URL, async otherBrowser => {
+    ok(
+      !(await forge(otherBrowser, "Reader:GetCachedArticle", {
+        url: OTHER_URL,
+      })),
+      "A redirect in one tab doesn't matter for another"
+    );
+  });
   is(
     await getReaderTitle(OTHER_URL),
     "Article title",

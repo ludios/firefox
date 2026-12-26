@@ -23,6 +23,10 @@ let gListeners = new Map();
 // parent while switching to it.
 let gCachedArticles = new Map();
 
+// The URL that each browser got redirected to, if the page was in the process
+// of another site and so couldn't get the article.
+let gCrossSiteRedirects = new WeakMap();
+
 export class AboutReaderParent extends JSWindowActorParent {
   didDestroy() {
     gAllActors.delete(this);
@@ -107,7 +111,13 @@ export class AboutReaderParent extends JSWindowActorParent {
         }
         let cachedArticle = gCachedArticles.get(message.data.url);
         gCachedArticles.delete(message.data.url);
-        return cachedArticle;
+        let browser = this.browsingContext.top.embedderElement;
+        let isCrossSiteRedirect =
+          gCrossSiteRedirects.get(browser) == message.data.url;
+        gCrossSiteRedirects.delete(browser);
+        return isCrossSiteRedirect && !cachedArticle
+          ? { isCrossSiteRedirect }
+          : cachedArticle;
       }
       case "Reader:FaviconRequest": {
         try {
@@ -150,10 +160,14 @@ export class AboutReaderParent extends JSWindowActorParent {
 
       case "RedirectTo": {
         let { newURL, article } = message.data;
-        gCachedArticles.set(
-          newURL,
-          this.#processMayLoad(newURL) ? article : { isCrossSiteRedirect: true }
-        );
+        if (this.#processMayLoad(newURL)) {
+          gCachedArticles.set(newURL, article);
+        } else {
+          gCrossSiteRedirects.set(
+            this.browsingContext.top.embedderElement,
+            newURL
+          );
+        }
         // This is setup as a query so we can navigate the page after we've
         // cached the relevant info in the parent.
         return true;
