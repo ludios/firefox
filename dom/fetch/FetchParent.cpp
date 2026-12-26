@@ -8,7 +8,6 @@
 #include "FetchService.h"
 #include "InternalRequest.h"
 #include "InternalResponse.h"
-#include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/ClientInfo.h"
 #include "mozilla/dom/ClientValidation.h"
 #include "mozilla/dom/FetchTypes.h"
@@ -120,18 +119,11 @@ IPCResult FetchParent::RecvFetchOp(FetchOpArgs&& aArgs) {
           this, "RecvFetchOp clientInfo principal not allowed for remote type");
     }
 
-    if (aArgs.request().contentPolicyType() ==
-            nsIContentPolicy::TYPE_INTERNAL_FORCE_ALLOWED_DTD &&
-        !StaticPrefs::dom_fetch_allow_force_allowed_dtd()) {
-      return IPC_FAIL(this,
-                      "RecvFetchOp FORCE_ALLOWED_DTD not allowed from content");
-    }
-
-    if (InternalRequest::IsNavigationContentPolicy(
-            aArgs.request().contentPolicyType())) {
-      return IPC_FAIL(this,
-                      "RecvFetchOp navigation content policy type not allowed "
-                      "from content");
+    // Opaque responses are filtered by this type, and content only sends the
+    // requests of fetch() here.
+    if (aArgs.request().contentPolicyType() != nsIContentPolicy::TYPE_FETCH) {
+      return IPC_FAIL(
+          this, "RecvFetchOp content policy type not allowed from content");
     }
   }
 

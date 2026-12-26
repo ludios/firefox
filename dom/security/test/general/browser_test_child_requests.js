@@ -436,3 +436,51 @@ add_task(async function test_websocket() {
     );
   });
 });
+
+// The parent process makes a fetch that has to outlive the page, and tells the
+// content process everything about the response.
+add_task(async function test_fetch_type() {
+  const fetchOther = (browser, contentPolicyType) =>
+    SpecialPowers.spawn(
+      browser,
+      [OTHER, contentPolicyType],
+      async (url, type) => {
+        const request = new content.Request(url, {
+          mode: "no-cors",
+          credentials: "include",
+        });
+        if (type) {
+          request.overrideContentPolicyType(type);
+        }
+        const response = await content.fetch(request, { keepalive: true });
+        return response.cloneUnfiltered().text();
+      }
+    );
+
+  await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+    is(await fetchOther(browser), "", "Can't read an opaque response");
+
+    const killed = TestUtils.topicObserved("ipc:content-shutdown", subject =>
+      subject.QueryInterface(Ci.nsIPropertyBag2).hasKey("abnormal")
+    );
+    // Opaque response blocking lets the responses for this type through.
+    const type = Ci.nsIContentPolicy.TYPE_XMLHTTPREQUEST;
+    const body = await Promise.race([
+      killed.then(() => null),
+      fetchOther(browser, type).catch(() => null),
+    ]);
+    is(body, null, "Can't read it with another type of request");
+
+    const [subject] = await killed;
+    const dumpID = subject.get("dumpID");
+    if (dumpID) {
+      await Services.crashmanager.ensureCrashIsPresent(dumpID);
+      for (const extension of ["dmp", "extra"]) {
+        const name = `${dumpID}.${extension}`;
+        await IOUtils.remove(
+          PathUtils.join(PathUtils.profileDir, "minidumps", name)
+        );
+      }
+    }
+  });
+});
