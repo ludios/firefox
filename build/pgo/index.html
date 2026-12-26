@@ -207,6 +207,9 @@
     } catch (e) {}
   }
 
+  // Without inline-style-cache-1 and link-style-cache-1 from
+  // perf-reftest-singletons: Dark Reader (see addons/) can run out of memory
+  // in them, and then training fails.
   var defaultItemUrls = [
     "blueprint/elements.html",
     "blueprint/forms.html",
