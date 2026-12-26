@@ -235,3 +235,49 @@ add_task(async function test() {
     gBrowser.removeCurrentTab();
   }
 });
+
+/*
+ * Ctrl+Tab and Ctrl+arrows start from the selected tab, also when the tab strip
+ * had keyboard focus before another tab was selected.
+ */
+add_task(async function test_keyboard_focus_follows_selection() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.ctrlTab.sortByRecentlyUsed", false]],
+  });
+
+  let tab1 = gBrowser.selectedTab;
+  let [tab2, tab3, tab4, tab5, tab6] = Array.from({ length: 5 }, () =>
+    BrowserTestUtils.addTab(gBrowser)
+  );
+  let { tabContainer } = gBrowser;
+
+  Services.focus.setFocus(tab1, Services.focus.FLAG_BYKEY);
+  is(tabContainer.ariaFocusedItem, tab1, "Tab1 has the keyboard focus");
+
+  info("Select another tab while the tab strip has the focus");
+  await BrowserTestUtils.switchTab(gBrowser, tab3);
+  is(document.activeElement, tab3, "The focus moved to tab3");
+  is(tabContainer.ariaFocusedItem, tab3, "Keyboard focus moved to tab3");
+  ok(
+    !tab1.hasAttribute("aria-activedescendant"),
+    "Tab1 no longer has an active descendant"
+  );
+  EventUtils.synthesizeKey("VK_TAB", { ctrlKey: true });
+  is(gBrowser.selectedTab, tab4, "Ctrl+Tab selected the tab after tab3");
+
+  await BrowserTestUtils.switchTab(gBrowser, tab5);
+  EventUtils.synthesizeKey("KEY_ArrowRight", { accelKey: true });
+  is(tabContainer.ariaFocusedItem, tab6, "Ctrl+arrow moved on from tab5");
+  is(gBrowser.selectedTab, tab5, "Tab5 is still selected");
+
+  info("Select another tab after the focus left the tab strip");
+  gBrowser.selectedBrowser.focus();
+  await BrowserTestUtils.switchTab(gBrowser, tab2);
+  is(tabContainer.ariaFocusedItem, null, "No tab has the keyboard focus");
+  EventUtils.synthesizeKey("VK_TAB", { ctrlKey: true });
+  is(gBrowser.selectedTab, tab3, "Ctrl+Tab selected the tab after tab2");
+
+  for (let tab of [tab2, tab3, tab4, tab5, tab6]) {
+    BrowserTestUtils.removeTab(tab);
+  }
+});

@@ -334,6 +334,18 @@ export class MozTabbrowserTabs extends MozElements.TabsBase {
     if (previousTab.group?.collapsed || newTab.group?.collapsed) {
       this._invalidateCachedVisibleTabs();
     }
+
+    // Ctrl+Tab and Ctrl+arrows start from the keyboard-focused tab, so it must
+    // not stay behind when the selection changes by other means.
+    if (isTab(this.ariaFocusedItem)) {
+      // The setter only removes this attribute from the selected tab.
+      previousTab.removeAttribute("aria-activedescendant");
+      this.ariaFocusedItem = null;
+      if (isTab(document.activeElement)) {
+        // The focus is still in the tab strip.
+        this.ariaFocusedItem = newTab;
+      }
+    }
     this._handleTabSelect();
   }
 
