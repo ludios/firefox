@@ -350,6 +350,7 @@ void WebRenderLayerManager::EndTransactionWithoutLayer(
     wr::PipelineId tmpPipeline = gfx::GetTemporaryWebRenderPipelineId(mainId);
     offscreenBuilder = std::make_unique<wr::DisplayListBuilder>(
         tmpPipeline, WrBridge()->GetWebRenderBackend());
+    offscreenBuilder->DisableRetainedText();
     diplayListBuilder = offscreenBuilder.get();
   }
 

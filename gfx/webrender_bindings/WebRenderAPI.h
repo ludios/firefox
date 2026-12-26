@@ -887,6 +887,10 @@ class DisplayListBuilder final {
                 mozilla::Range<const wr::GlyphInstance> aGlyphBuffer,
                 const wr::GlyphOptions* aGlyphOptions = nullptr);
 
+  // Makes RetainText() do nothing, for a builder that is used only once: a frame
+  // doesn't know which builder its retained text belongs to.
+  void DisableRetainedText() { mCanRetainText = false; }
+
   // Remembers the text pushed since Save() for aFrame, unless there was none or
   // something else was pushed too. Returns whether it did.
   bool RetainText(const nsIFrame* aFrame, const wr::TextState& aState);
@@ -1009,6 +1013,7 @@ class DisplayListBuilder final {
   layers::WebRenderBackend mBackend;
 
   float mInheritedOpacity = 1.0f;
+  bool mCanRetainText = true;
   const DisplayItemClipChain* mInheritedClipChain = nullptr;
 
   friend class WebRenderAPI;

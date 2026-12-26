@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>View transitions: text whose color changed right before the old state was captured has its new color</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/">
+<link rel="match" href="text-color-before-capture-ref.html">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+  :root {
+    view-transition-name: none;
+  }
+  #captured {
+    view-transition-name: captured;
+    width: 100px;
+    height: 100px;
+    background: blue;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+</style>
+<p id="text">This text should be green.</p>
+<div id="captured"></div>
+<script>
+async function runTest() {
+  await waitForAtLeastOneFrame();
+  await waitForAtLeastOneFrame();
+  text.style.color = "green";
+  await document.startViewTransition(() => {}).finished;
+  await waitForAtLeastOneFrame();
+  takeScreenshot();
+}
+onload = runTest;
+</script>
+</html>
