@@ -191,6 +191,24 @@ add_task(async function test_reader_button() {
   );
 });
 
+add_task(async function test_toggle_on_unparsable_page() {
+  await BrowserTestUtils.withNewTab(
+    TEST_PATH + "readerModeNonArticle.html",
+    async browser => {
+      let error = BrowserTestUtils.waitForContentEvent(
+        browser,
+        "AboutReaderContentError"
+      );
+      browser.sendMessageToActor("Reader:ToggleReaderMode", {}, "AboutReader");
+      await error;
+      ok(
+        browser.currentURI.spec.startsWith("about:reader?"),
+        "Reader view opened and shows the error"
+      );
+    }
+  );
+});
+
 add_task(async function test_getOriginalUrl() {
   let { ReaderMode } = ChromeUtils.importESModule(
     "moz-src:///toolkit/components/reader/ReaderMode.sys.mjs"

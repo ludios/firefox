@@ -96,10 +96,13 @@ export class AboutReaderParent extends JSWindowActorParent {
   async receiveMessage(message) {
     switch (message.name) {
       case "Reader:EnterReaderMode": {
-        if (this.#processMayLoad(message.data.url)) {
-          gCachedArticles.set(message.data.url, message.data);
+        // If the page couldn't be parsed, reader view tells the user so.
+        let article = message.data;
+        let url = article?.url ?? this.manager.documentURI.spec;
+        if (article && this.#processMayLoad(url)) {
+          gCachedArticles.set(url, article);
         }
-        this.enterReaderMode(message.data.url);
+        this.enterReaderMode(url);
         break;
       }
       case "Reader:LeaveReaderMode": {
