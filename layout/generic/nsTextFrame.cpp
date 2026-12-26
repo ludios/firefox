@@ -5986,6 +5986,15 @@ static gfxFloat ComputeDecorationLineOffset(
   return 0;
 }
 
+// Whether the start and end insets apply to each text frame with a decoration
+// from aDecFrame. A ::first-letter has a single text frame. The text after it
+// can be a continuation, but that isn't decorated.
+static bool HasInsetsInEachFragment(const nsIFrame* aDecFrame) {
+  return aDecFrame->IsLetterFrame() ||
+         aDecFrame->StyleBorder()->mBoxDecorationBreak ==
+             StyleBoxDecorationBreak::Clone;
+}
+
 // Per the spec resolution, if it's split (i.e. box-decoration-break:slice) we
 // count the sum width (or height) of the fragments, but if it is with clone,
 // each fragment is considered individually.
@@ -6002,8 +6011,7 @@ static nscoord TextDecorationInsetPercentageBasis(const nsTextFrame* aFrame,
     return wm.IsVertical() ? aFrame->GetRectRelativeToSelf().height
                            : aFrame->GetRectRelativeToSelf().width;
   };
-  if (aDecFrame->StyleBorder()->mBoxDecorationBreak ==
-      StyleBoxDecorationBreak::Clone) {
+  if (HasInsetsInEachFragment(aDecFrame)) {
     return getLength(aFrame);
   }
 
@@ -6176,14 +6184,13 @@ static bool ComputeDecorationInset(
     frameSize = frameRect.width;
   }
 
-  const bool cloneDecBreak = aDecFrame->StyleBorder()->mBoxDecorationBreak ==
-                             StyleBoxDecorationBreak::Clone;
+  const bool inEachFragment = HasInsetsInEachFragment(aDecFrame);
   // TODO alaskanemily: This will not correctly account for the case that the
   // continuations are bidi continuations.
-  bool applyLeft = cloneDecBreak || (!aFrame->GetPrevContinuation() &&
-                                     !aDecFrame->GetPrevContinuation());
-  bool applyRight = cloneDecBreak || (!aFrame->GetNextContinuation() &&
-                                      !aDecFrame->GetNextContinuation());
+  bool applyLeft = inEachFragment || (!aFrame->GetPrevContinuation() &&
+                                      !aDecFrame->GetPrevContinuation());
+  bool applyRight = inEachFragment || (!aFrame->GetNextContinuation() &&
+                                       !aDecFrame->GetNextContinuation());
   if (wm.IsInlineReversed()) {
     std::swap(insetLeft, insetRight);
     std::swap(applyLeft, applyRight);

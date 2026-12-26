@@ -5,6 +5,8 @@
 <style>
 p {
   font: 20px/1 Ahem;
+  height: 150px;
+  margin: 0;
   padding-inline-start: 50px;
 }
 span {
@@ -14,5 +16,18 @@ span {
   text-underline-offset: 30px;
   text-decoration-inset: 40px 0;
 }
+.end span {
+  text-decoration-inset: 0 40px;
+}
+.percentages span {
+  text-decoration-inset: 30px 10px;
+}
+.inline span {
+  float: none;
+  text-decoration-inset: 30px 10px;
+}
 </style>
 <p><span>X</span>X XX XX</p>
+<p class="end"><span>X</span>X XX XX</p>
+<p class="percentages"><span>X</span>X XX XX</p>
+<p class="inline"><span>X</span>X XX XX</p>
