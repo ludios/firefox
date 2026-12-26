@@ -43,8 +43,8 @@ const PROXY_FAILURES = new Set([
  * @returns {boolean}
  */
 function isProxyFailure(browsingContext) {
-  const { failedChannel } = browsingContext.currentWindowGlobal;
-  return PROXY_FAILURES.has(failedChannel?.status);
+  const failedChannel = browsingContext.currentWindowGlobal?.failedChannel;
+  return !!failedChannel && PROXY_FAILURES.has(failedChannel.status);
 }
 
 /**
