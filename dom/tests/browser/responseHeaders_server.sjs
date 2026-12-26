@@ -28,7 +28,8 @@ function handleRequest(request, response) {
   const vary = {
     vary: "Cookie",
     varyReferer: "Accept-Encoding, Referer",
-    varySame: "accept-encoding, Origin, Accept,, Sec-Fetch-Site",
+    varySame: "accept-encoding, Origin, Accept,, Sec-Fetch-Mode",
+    varySite: "Sec-Fetch-Site",
   }[request.queryString];
   if (vary) {
     response.setHeader("Vary", vary, false);

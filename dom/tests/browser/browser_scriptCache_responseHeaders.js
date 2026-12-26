@@ -88,6 +88,9 @@ add_task(async function test_varyInOtherDocument() {
     { query: "?varyReferer", expected: 1, clearDiskCache: false },
     // Without the disk cache, only the in-memory cache can avoid a request.
     { query: "?varySame", expected: 0, clearDiskCache: true },
+    // The disk cache avoids a request if the header is the same.
+    { query: "?varySite", expected: 0, clearDiskCache: false },
+    { query: "?varySite", expected: 1, clearDiskCache: true },
   ];
 
   for (const { query, expected, clearDiskCache } of tests) {

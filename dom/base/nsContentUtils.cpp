@@ -14317,23 +14317,13 @@ static bool IsSameForSubresourceCacheEntry(const nsACString& aName,
 
   // These depend on the kind of the cache and on the principal of the document
   // and the CORS mode, which are in the key. The access-control ones are only
-  // sent in preflights.
-  if (aName.EqualsIgnoreCase("accept") || aName.EqualsIgnoreCase("origin") ||
-      aName.EqualsIgnoreCase("sec-fetch-dest") ||
-      aName.EqualsIgnoreCase("sec-fetch-mode") ||
-      aName.EqualsIgnoreCase("access-control-request-headers") ||
-      aName.EqualsIgnoreCase("access-control-request-method")) {
-    return true;
-  }
-
-  // The triggering principal isn't in the key.
-  if (aName.EqualsIgnoreCase("sec-fetch-site")) {
-    nsIPrincipal* loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
-    return loadingPrincipal &&
-           loadingPrincipal->Equals(aLoadInfo->TriggeringPrincipal());
-  }
-
-  return false;
+  // sent in preflights. Sec-Fetch-Site isn't here since it also depends on the
+  // triggering principal, which isn't in the key.
+  return aName.EqualsIgnoreCase("accept") || aName.EqualsIgnoreCase("origin") ||
+         aName.EqualsIgnoreCase("sec-fetch-dest") ||
+         aName.EqualsIgnoreCase("sec-fetch-mode") ||
+         aName.EqualsIgnoreCase("access-control-request-headers") ||
+         aName.EqualsIgnoreCase("access-control-request-method");
 }
 
 /* static */
