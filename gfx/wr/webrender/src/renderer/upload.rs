@@ -160,6 +160,7 @@ pub fn upload_to_texture_cache(
                     &mut renderer.staging_texture_pool,
                     rect,
                     stride,
+                    offset as usize,
                     arc_data.unwrap(),
                     texture_id,
                     texture,
@@ -235,7 +236,8 @@ pub fn upload_to_texture_cache(
                 );
                 renderer.staging_texture_pool.return_temporary_buffer(bytes);
             }
-            StagingBufferKind::Image { bytes, stride } => {
+            StagingBufferKind::Image { bytes, stride, offset } => {
+                let bytes = &bytes[offset ..];
                 stats.bytes_uploaded += uploader.upload(
                     &mut renderer.device,
                     texture,
@@ -478,6 +480,7 @@ fn skip_staging_buffer<'a>(
     staging_texture_pool: &mut UploadTexturePool,
     update_rect: DeviceIntRect,
     stride: Option<i32>,
+    offset: usize,
     data: Arc<Vec<u8>>,
     dest_texture_id: CacheTextureId,
     texture: &Texture,
@@ -497,7 +500,7 @@ fn skip_staging_buffer<'a>(
     batch_upload_textures.push(staging_texture);
 
     buffers.push(BatchUploadBuffer {
-        staging_buffer: StagingBufferKind::Image { bytes: data, stride },
+        staging_buffer: StagingBufferKind::Image { bytes: data, stride, offset },
         texture_index,
         upload_rect: DeviceIntRect::from_size(update_rect.size())
     });
@@ -849,7 +852,7 @@ struct UploadStats {
 enum StagingBufferKind<'a> {
     TransferBuffer(UploadStagingBuffer<'a>),
     CpuBuffer { bytes: Vec<mem::MaybeUninit<u8>> },
-    Image { bytes: Arc<Vec<u8>>, stride: Option<i32> },
+    Image { bytes: Arc<Vec<u8>>, stride: Option<i32>, offset: usize },
 }
 #[derive(Debug)]
 struct BatchUploadBuffer<'a> {
