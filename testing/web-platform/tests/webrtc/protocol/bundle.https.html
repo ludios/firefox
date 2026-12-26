@@ -156,6 +156,10 @@ a=fmtp:100 max-fr=30;max-fs=3600
   const pc = new RTCPeerConnection();
   t.add_cleanup(() => pc.close());
   await pc.setRemoteDescription({ type: 'offer', sdp });
+  await pc.setLocalDescription(await pc.createAnswer());
+  const [audio, video] = pc.getReceivers();
+  assert_not_equals(audio.transport, null);
+  assert_equals(video.transport, audio.transport);
 }, 'sRD(offer) works with no transport attributes in a bundle-only m-section');
 }
 </script>

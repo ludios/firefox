@@ -1334,14 +1334,17 @@ nsresult JsepSessionImpl::MakeNegotiatedTransceiver(
   // scratch by SetLocalDescription() the next time around, so there's
   // nothing to update on this path.
 
-  // Ensure that this is finalized in case we need to copy it below
-  nsresult rv =
-      FinalizeTransport(remote.GetAttributeList(), answer.GetAttributeList(),
-                        &transceiver.mTransport);
-  NS_ENSURE_SUCCESS(rv, rv);
+  // Ensure that this is finalized in case we need to copy it below. A bundled
+  // m-section gets that copy, and may have no transport attributes of its own.
+  if (transceiver.HasOwnTransport()) {
+    nsresult rv =
+        FinalizeTransport(remote.GetAttributeList(), answer.GetAttributeList(),
+                          &transceiver.mTransport);
+    NS_ENSURE_SUCCESS(rv, rv);
+  }
 
   transceiver.mSendTrack.SetActive(sending);
-  rv = transceiver.mSendTrack.Negotiate(answer, remote, local);
+  nsresult rv = transceiver.mSendTrack.Negotiate(answer, remote, local);
   if (NS_FAILED(rv)) {
     JSEP_SET_ERROR("Answer had no codecs in common with offer in m-section "
                    << local.GetLevel());

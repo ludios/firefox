@@ -6303,6 +6303,40 @@ TEST_P(JsepSessionTest, TestMaxBundle) {
   EXPECT_EQ(1U, GetActiveTransportCount(*mSessionAns));
 }
 
+TEST_F(JsepSessionTest, BundleOnlyWithoutTransportAttributes) {
+  types.push_back(SdpMediaSection::kAudio);
+  types.push_back(SdpMediaSection::kVideo);
+  AddTracks(*mSessionOff);
+  AddTracks(*mSessionAns);
+
+  mSessionOff->SetBundlePolicy(kBundleMaxBundle);
+  std::string offer = CreateOffer();
+  SetLocalOffer(offer);
+
+  // Leave the transport attributes on the BUNDLE-tagged m-section only
+  UniquePtr<Sdp> parsed = Parse(offer);
+  ASSERT_TRUE(parsed.get());
+  SdpAttributeList& session = parsed->GetAttributeList();
+  SdpAttributeList& tagged = parsed->GetMediaSection(0).GetAttributeList();
+  SdpAttributeList& bundled = parsed->GetMediaSection(1).GetAttributeList();
+  ASSERT_TRUE(bundled.HasAttribute(SdpAttribute::kBundleOnlyAttribute));
+  tagged.SetAttribute(session.GetFingerprint().Clone());
+  session.RemoveAttribute(SdpAttribute::kFingerprintAttribute);
+  bundled.RemoveAttribute(SdpAttribute::kIceUfragAttribute);
+  bundled.RemoveAttribute(SdpAttribute::kIcePwdAttribute);
+  bundled.RemoveAttribute(SdpAttribute::kSetupAttribute);
+
+  SetRemoteOffer(parsed->ToString());
+  std::string answer = CreateAnswer();
+  SetLocalAnswer(answer);
+  SetRemoteAnswer(answer);
+
+  CheckTransceiversAreBundled(*mSessionOff, "Offerer transceivers");
+  CheckTransceiversAreBundled(*mSessionAns, "Answerer transceivers");
+  EXPECT_EQ(1U, GetActiveTransportCount(*mSessionOff));
+  EXPECT_EQ(1U, GetActiveTransportCount(*mSessionAns));
+}
+
 TEST_F(JsepSessionTest, TestNonDefaultProtocol) {
   AddTracks(*mSessionOff, "audio,video,datachannel");
   AddTracks(*mSessionAns, "audio,video,datachannel");
