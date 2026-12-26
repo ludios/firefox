@@ -112,6 +112,7 @@ TEST(IPCBlobUtils, BlobWithoutStreamIsEmpty)
   RefPtr<dom::BlobImpl> impl = dom::IPCBlobUtils::Deserialize(blob);
   ASSERT_TRUE(impl);
   IgnoredErrorResult rv;
+  EXPECT_EQ(impl->GetSize(rv), 0u);
   nsCOMPtr<nsIInputStream> stream;
   impl->CreateInputStream(getter_AddRefs(stream), rv);
   ASSERT_FALSE(rv.Failed());

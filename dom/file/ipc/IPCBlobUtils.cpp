@@ -46,7 +46,9 @@ already_AddRefed<BlobImpl> Deserialize(const IPCBlob& aIPCBlob) {
       break;
   }
 
+  uint64_t size = aIPCBlob.size();
   if (NS_WARN_IF(!inputStream)) {
+    size = 0;
     MOZ_ALWAYS_SUCCEEDS(
         NS_NewCStringInputStream(getter_AddRefs(inputStream), ""_ns));
   }
@@ -55,12 +57,12 @@ already_AddRefed<BlobImpl> Deserialize(const IPCBlob& aIPCBlob) {
 
   if (aIPCBlob.file().isNothing()) {
     blobImpl = StreamBlobImpl::Create(inputStream.forget(), aIPCBlob.type(),
-                                      aIPCBlob.size(), aIPCBlob.blobImplType());
+                                      size, aIPCBlob.blobImplType());
   } else {
     const IPCFile& file = aIPCBlob.file().ref();
     blobImpl = StreamBlobImpl::Create(inputStream.forget(), file.name(),
                                       aIPCBlob.type(), file.lastModified(),
-                                      aIPCBlob.size(), aIPCBlob.blobImplType());
+                                      size, aIPCBlob.blobImplType());
     blobImpl->SetDOMPath(file.DOMPath());
     blobImpl->SetFullPath(file.fullPath());
     blobImpl->SetIsDirectory(file.isDirectory());
