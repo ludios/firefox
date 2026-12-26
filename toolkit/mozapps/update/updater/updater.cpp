@@ -2921,9 +2921,12 @@ static bool WriteToFile(const NS_tchar* aFilename, const char* aStatus) {
     return false;
   }
 
-  if (fwrite(aStatus, strlen(aStatus), 1, statusFile) != 1 ||
-      !statusFile.close()) {
+  if (fwrite(aStatus, strlen(aStatus), 1, statusFile) != 1) {
     LOG(("WriteToFile failed to write to status file: %d", errno));
+    return false;
+  }
+  if (!statusFile.close()) {
+    LOG(("WriteToFile failed to close the status file"));
     return false;
   }
 
