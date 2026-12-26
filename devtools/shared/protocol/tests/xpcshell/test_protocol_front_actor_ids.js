@@ -121,6 +121,26 @@ add_task(async function test_existing_front_of_another_type() {
   equal(descriptor.url, "a", "The front didn't change");
 });
 
+add_task(async function test_existing_front_in_form() {
+  const client = createClient();
+  const parent = createParentFront(client, "conn0.process6//layout1");
+  const node = createParentFront(client, "conn0.process6//domnode1");
+  createParentFront(client, "conn0.process7//domnode1");
+
+  const flexbox = types
+    .getType("flexbox")
+    .read({ actor: "conn0.process6//flexbox1" }, parent);
+  equal(flexbox.containerNodeFront, null);
+  flexbox.form({ containerNodeActorID: node.actorID });
+  equal(flexbox.containerNodeFront, node, "The front is found");
+  flexbox.form({ containerNodeActorID: "conn0.process7//domnode1" });
+  Assert.throws(
+    () => flexbox.containerNodeFront,
+    /because of prefix mismatch/,
+    "The front of another process isn't available"
+  );
+});
+
 add_task(async function test_worker_descriptor_children() {
   const client = createClient();
   const root = createParentFront(client, "root");

@@ -153,6 +153,14 @@ class Front extends Pool {
     }
   }
 
+  /**
+   * Retrieve an existing front from an actor ID provided by the actor of this front.
+   */
+  getRelatedFrontByID(actorID) {
+    this.assertChildActorID(actorID);
+    return this.conn.getFrontByID(actorID);
+  }
+
   // This method isn't async, so that a failing check also throws for the callers
   // which ignore the returned promise.
   manage(front, form, ctx, type) {

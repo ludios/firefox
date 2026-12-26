@@ -32,7 +32,7 @@ class FlexboxFront extends FrontClassWithSpec(flexboxSpec) {
       return null;
     }
 
-    return this.conn.getFrontByID(this._form.containerNodeActorID);
+    return this.getRelatedFrontByID(this._form.containerNodeActorID);
   }
 
   /**
@@ -71,7 +71,7 @@ class FlexItemFront extends FrontClassWithSpec(flexItemSpec) {
       return null;
     }
 
-    return this.conn.getFrontByID(this._form.nodeActorID);
+    return this.getRelatedFrontByID(this._form.nodeActorID);
   }
 
   /**
@@ -110,7 +110,7 @@ class GridFront extends FrontClassWithSpec(gridSpec) {
       return null;
     }
 
-    return this.conn.getFrontByID(this._form.containerNodeActorID);
+    return this.getRelatedFrontByID(this._form.containerNodeActorID);
   }
 
   /**

@@ -35,7 +35,7 @@ class AnimationFront extends FrontClassWithSpec(animationSpec) {
       return null;
     }
 
-    return this.conn.getFrontByID(this._form.animationTargetNodeActorID);
+    return this.getRelatedFrontByID(this._form.animationTargetNodeActorID);
   }
 
   /**
