@@ -182,6 +182,13 @@ void WebGLContext::TexImage(uint32_t level, GLenum respecFormat, uvec3 offset,
   const WebGLContext::FuncScope funcScope(
       *this, bool(respecFormat) ? "texImage" : "texSubImage");
 
+  if (src.sd && !IsSdAllowedFromClient(*src.sd)) {
+    gfxCriticalNote << "TexImage refused a surface descriptor of type "
+                    << int(src.sd->type());
+    ErrorInvalidOperation("Unsupported source.");
+    return;
+  }
+
   const bool isUploadFromPbo = bool(src.pboOffset);
   const bool isPboBound = bool(mBoundPixelUnpackBuffer);
   if (isUploadFromPbo != isPboBound) {

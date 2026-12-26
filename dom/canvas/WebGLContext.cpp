@@ -663,7 +663,7 @@ RefPtr<WebGLContext> WebGLContext::Create(HostWebGLContext* host,
 
   out->options = webgl->mOptions;
   out->limits = *webgl->mLimits;
-  out->uploadableSdTypes = webgl->mUploadableSdTypes;
+  out->uploadableSdTypes = webgl->mClientSdTypes;
   out->vendor = webgl->gl->Vendor();
 #if defined(MOZ_AARCH64) && defined(XP_MACOSX)
   // Blit uploads can cause application freezes on the native GL driver on apple
@@ -799,16 +799,23 @@ void WebGLContext::InitUploadableSdTypes() {
   // block on the Compositor thread.
   types[layers::SurfaceDescriptor::TSurfaceDescriptorExternalImage] =
       offCompositorThread;
-  if (gl->IsANGLE()) {
-    types[layers::SurfaceDescriptor::TSurfaceDescriptorD3D10] = true;
-    types[layers::SurfaceDescriptor::TSurfaceDescriptorDXGIYCbCr] = true;
-  }
   if (kIsMacOS) {
     types[layers::SurfaceDescriptor::TSurfaceDescriptorMacIOSurface] = true;
   }
   if (kIsAndroid) {
-    types[layers::SurfaceDescriptor::TAndroidImageReaderImageDescriptor] = true;
     types[layers::SurfaceDescriptor::TSurfaceTextureDescriptor] = true;
+  }
+  mClientSdTypes = types;
+
+  // The client has no use for these types: its decoded frames are
+  // SurfaceDescriptorGPUVideo. Some of them name a texture by an ID that is
+  // easy to guess, so accept them only from our own lookups.
+  if (gl->IsANGLE()) {
+    types[layers::SurfaceDescriptor::TSurfaceDescriptorD3D10] = true;
+    types[layers::SurfaceDescriptor::TSurfaceDescriptorDXGIYCbCr] = true;
+  }
+  if (kIsAndroid) {
+    types[layers::SurfaceDescriptor::TAndroidImageReaderImageDescriptor] = true;
   }
   if (kIsLinux) {
     types[layers::SurfaceDescriptor::TSurfaceDescriptorDMABuf] = true;
@@ -822,6 +829,19 @@ bool WebGLContext::IsUploadableSdType(
   // If the WebGLContext is remote, then validate that the SD is an allowed
   // type.
   return !bool(mHost) || mUploadableSdTypes[sd.type()];
+}
+
+bool WebGLContext::IsSdAllowedFromClient(
+    const layers::SurfaceDescriptor& sd) const {
+  if (!mHost) {
+    return true;
+  }
+  if (sd.type() == layers::SurfaceDescriptor::TSurfaceDescriptorBuffer &&
+      sd.get_SurfaceDescriptorBuffer().data().type() !=
+          layers::MemoryOrShmem::TShmem) {
+    return false;
+  }
+  return mClientSdTypes[sd.type()];
 }
 
 void WebGLContext::SetCompositableHost(

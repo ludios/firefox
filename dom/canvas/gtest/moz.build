@@ -16,6 +16,7 @@ UNIFIED_SOURCES += [
     "TestOffscreenCanvas.cpp",
     "TestSanitizeRenderer.cpp",
     "TestWebGLReadPixelsPbo.cpp",
+    "TestWebGLTexImageDescriptors.cpp",
     "TestWebGLTextureMaxLevel.cpp",
     "TestWebGLTextureUploadInit.cpp",
 ]

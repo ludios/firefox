@@ -249,6 +249,8 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
   const uint32_t mPrincipalKey;
   Maybe<webgl::Limits> mLimits;
   webgl::EnumMask<layers::SurfaceDescriptor::Type> mUploadableSdTypes;
+  // The subset of mUploadableSdTypes that the client may send.
+  webgl::EnumMask<layers::SurfaceDescriptor::Type> mClientSdTypes;
   const uint32_t mMaxVertIdsPerDraw =
       StaticPrefs::webgl_max_vert_ids_per_draw();
 
@@ -961,6 +963,7 @@ class WebGLContext : public VRefCounted, public SupportsWeakPtr {
   bool IsFormatValidForFB(TexInternalFormat format) const;
 
   bool IsUploadableSdType(const layers::SurfaceDescriptor& sd) const;
+  bool IsSdAllowedFromClient(const layers::SurfaceDescriptor& sd) const;
 
  protected:
   // -------------------------------------------------------------------------
