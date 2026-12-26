@@ -556,9 +556,8 @@ class nsDocShellLoadState final {
   nsCOMPtr<nsIURI> mOriginalURI;
 
   // The URI to be set to loadInfo.resultPrincipalURI
-  // - When Nothing, there will be no change
-  // - When Some, the principal URI will overwrite even
-  //   with a null value.
+  // - When Nothing or null, there will be no change
+  // - Otherwise, the principal URI will overwrite.
   //
   // Valid only if mResultPrincipalURIIsSome is true (has the same meaning as
   // isSome() on mozilla::Maybe.)

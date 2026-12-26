@@ -2087,7 +2087,7 @@ void LoadInfo::UpdateParentAddressSpaceInfo() {
 
   RefPtr<WindowContext> window = WindowContext::GetById(mInnerWindowID);
   if (!window) {
-    // A top-level load: use the document that it replaces.
+    // Usually a top-level load: use the document that it replaces.
     RefPtr<BrowsingContext> bc = BrowsingContext::Get(mBrowsingContextID);
     window = bc ? bc->GetCurrentWindowContext() : nullptr;
   }

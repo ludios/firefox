@@ -587,7 +587,7 @@ class nsHttpTransaction final : public nsAHttpTransaction,
 
   uint64_t mBrowserId{0};
 
-  // IP address space of the browsing context that triggered this request
+  // IP address space of the document that triggered this request
   nsILoadInfo::IPAddressSpace mParentIPAddressSpace{
       nsILoadInfo::IPAddressSpace::Unknown};
   struct LNAPerms mLnaPermissionStatus{};
