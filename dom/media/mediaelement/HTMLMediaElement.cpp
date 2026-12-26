@@ -2626,6 +2626,14 @@ nsresult HTMLMediaElement::OnChannelRedirect(nsIChannel* aChannel,
          oldURI ? oldURI->GetSpecOrDefault().get() : "null",
          mLoadingSrcFinalURI ? mLoadingSrcFinalURI->GetSpecOrDefault().get()
                              : "null"));
+    nsCOMPtr<nsITimedChannel> timedChannel = do_QueryInterface(aNewChannel);
+    bool sameOrigin = true;
+    if (timedChannel &&
+        NS_SUCCEEDED(timedChannel->GetAllRedirectsSameOriginIgnoringInternal(
+            &sameOrigin)) &&
+        !sameOrigin) {
+      mLoadingSrcFinalURI = nullptr;
+    }
   }
   return mChannelLoader->Redirect(aChannel, aNewChannel, aFlags);
 }

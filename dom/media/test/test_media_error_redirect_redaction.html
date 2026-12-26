@@ -21,6 +21,12 @@ add_task(async function crossOriginViaRedirectIsRedacted() {
      "cross-origin reason phrase must not leak through a redirect");
 });
 
+add_task(async function sameOriginViaCrossOriginRedirectIsRedacted() {
+  const { message } = await loadError("redirect_media_error.sjs?redirect=bounce");
+  is(message, "Failed to open media",
+     "a same-origin resource that another origin redirected to must be redacted");
+});
+
 add_task(async function crossOriginDirectIsRedacted() {
   const { message, code } = await loadError(
     // eslint-disable-next-line sdl/no-insecure-url

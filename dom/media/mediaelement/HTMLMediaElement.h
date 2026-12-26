@@ -1662,8 +1662,8 @@ class HTMLMediaElement : public nsGenericHTMLElement,
 
   // The URI of the resource actually loaded. Starts equal to mLoadingSrc and
   // is updated to the post-redirect URI on each redirect. Used to decide
-  // cross-origin load-error redaction; null means we have no captured URI, and
-  // is treated as cross-origin.
+  // cross-origin load-error redaction; null means we have no captured URI, or
+  // that a redirect was cross-origin, and is treated as cross-origin.
   nsCOMPtr<nsIURI> mLoadingSrcFinalURI;
 
   // The triggering principal for the current source.

@@ -2,6 +2,7 @@
 //
 // ?redirect=same      : 302 to the error resource on the same origin.
 // ?redirect=<origin>  : 302 to the error resource on <origin>.
+// ?redirect=bounce    : 302 to example.org, which redirects back.
 // otherwise           : respond with an error status, a distinctive reason
 //                       phrase, and a media Content-Type so the response
 //                       reaches the media stack.
@@ -11,12 +12,18 @@ function handleRequest(request, response) {
   // 302-redirect the media load to the error resource on the requested origin.
   if (query.startsWith("redirect=")) {
     const origin = query.substring("redirect=".length);
-    const host = origin === "same" ? request.getHeader("Host") : origin;
+    const ownHost = request.getHeader("Host");
+    let host = origin === "same" ? ownHost : origin;
+    let nextQuery = "";
+    if (origin === "bounce") {
+      host = "example.org";
+      nextQuery = `?redirect=${ownHost}`;
+    }
     response.setStatusLine(request.httpVersion, 302, "Found");
     response.setHeader(
       "Location",
       // eslint-disable-next-line sdl/no-insecure-url
-      "http://" + host + "/tests/dom/media/test/redirect_media_error.sjs",
+      `http://${host}/tests/dom/media/test/redirect_media_error.sjs${nextQuery}`,
       false
     );
     response.setHeader("Content-Type", "text/html", false);
