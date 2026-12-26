@@ -147,6 +147,8 @@ IPCResult FetchParent::RecvFetchOp(FetchOpArgs&& aArgs) {
   mHasCSPEventListener = aArgs.hasCSPEventListener();
   mIsThirdPartyContext = aArgs.isThirdPartyContext();
   mIsOn3PCBExceptionList = aArgs.isOn3PCBExceptionList();
+  mUpgradeInsecureRequests = aArgs.upgradeInsecureRequests();
+  mHttpsOnlyStatus = aArgs.httpsOnlyStatus();
 
   if (mHasCSPEventListener) {
     mCSPEventListener =
@@ -237,6 +239,8 @@ IPCResult FetchParent::RecvFetchOp(FetchOpArgs&& aArgs) {
               self->mBackgroundEventTarget,
               self->mID,
               self->mIsThirdPartyContext,
+              self->mUpgradeInsecureRequests,
+              self->mHttpsOnlyStatus,
           })));
     }
 

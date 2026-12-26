@@ -139,6 +139,8 @@ class FetchService final : public nsIObserver {
     nsCOMPtr<nsISerialEventTarget> mEventTarget;
     nsID mActorID;
     bool mIsThirdPartyContext{false};
+    bool mUpgradeInsecureRequests{false};
+    uint32_t mHttpsOnlyStatus{0};
   };
 
   struct UnknownArgs {};

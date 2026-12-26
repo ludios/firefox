@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<title>upgrade-insecure-requests applies to keepalive fetches</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+const url = 'http://{{host}}:{{ports[https][0]}}/common/blank.html';
+for (const keepalive of [false, true]) {
+  promise_test(async () => {
+    const response = await fetch(url, {keepalive});
+    assert_equals(response.url, url.replace('http:', 'https:'));
+  }, `fetch() with keepalive: ${keepalive}`);
+}
+</script>

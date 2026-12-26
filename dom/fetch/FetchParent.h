@@ -100,6 +100,8 @@ class FetchParent final : public PFetchParent {
   bool mIsThirdPartyContext{true};
   bool mIsWorkerFetch{false};
   bool mIsOn3PCBExceptionList{false};
+  bool mUpgradeInsecureRequests{false};
+  uint32_t mHttpsOnlyStatus{0};
 
   Atomic<bool> mIsDone{false};
   Atomic<bool> mActorDestroyed{false};

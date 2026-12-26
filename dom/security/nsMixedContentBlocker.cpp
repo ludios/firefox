@@ -736,6 +736,11 @@ nsresult nsMixedContentBlocker::ShouldLoad(bool aHadInsecureImageRedirect,
   // blocking if the subresource load uses http: and the CSP directive
   // 'upgrade-insecure-requests' is present on the page.
 
+  if (isHttpScheme && aLoadInfo->GetUpgradeInsecureRequests()) {
+    *aDecision = ACCEPT;
+    return NS_OK;
+  }
+
   // Carve-out: if we're in the parent and we're loading media, e.g. through
   // webbrowserpersist, don't reject it if we can't find a docshell.
   if (XRE_IsParentProcess() && !requestingWindow &&
@@ -756,11 +761,6 @@ nsresult nsMixedContentBlocker::ShouldLoad(bool aHadInsecureImageRedirect,
 
   // Otherwise, we must have a window
   NS_ENSURE_TRUE(requestingWindow, NS_OK);
-
-  if (isHttpScheme && aLoadInfo->GetUpgradeInsecureRequests()) {
-    *aDecision = ACCEPT;
-    return NS_OK;
-  }
 
   // Allow http: mixed content if we are choosing to upgrade them when the
   // pref "security.mixed_content.upgrade_display_content" is true.

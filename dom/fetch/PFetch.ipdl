@@ -31,6 +31,8 @@ struct FetchOpArgs {
   bool isThirdPartyContext;
   bool isWorkerRequest;
   bool isOn3PCBExceptionList;
+  bool upgradeInsecureRequests;
+  uint32_t httpsOnlyStatus;
 };
 
 protocol PFetch {

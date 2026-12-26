@@ -13,6 +13,7 @@
 #include "InternalResponse.h"
 #include "js/Value.h"
 #include "mozilla/DebugOnly.h"
+#include "mozilla/LoadInfo.h"
 #include "mozilla/PreloaderBase.h"
 #include "mozilla/StaticPrefs_browser.h"
 #include "mozilla/StaticPrefs_javascript.h"
@@ -31,6 +32,7 @@
 #include "mozilla/dom/ServiceWorkerInterceptController.h"
 #include "mozilla/dom/UserActivation.h"
 #include "mozilla/dom/WorkerCommon.h"
+#include "mozilla/dom/nsHTTPSOnlyUtils.h"
 #include "mozilla/net/ChannelClassifierUtils.h"
 #include "mozilla/net/ContentRange.h"
 #include "mozilla/net/HttpBaseChannel.h"
@@ -621,6 +623,14 @@ nsresult FetchDriver::HttpFetch(
         secFlags, mRequest->ContentPolicyType(), mCookieJarSettings,
         mPerformanceStorage, mLoadGroup, nullptr, /* aCallbacks */
         loadFlags, ios, /* aSandboxFlags */ 0, mAssociatedBrowsingContextID);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    nsCOMPtr<nsILoadInfo> loadInfo = chan->LoadInfo();
+    static_cast<net::LoadInfo*>(loadInfo.get())
+        ->SetUpgradeInsecureRequests(mUpgradeInsecureRequests);
+    loadInfo->SetHttpsOnlyStatus(
+        loadInfo->GetHttpsOnlyStatus() |
+        nsHTTPSOnlyUtils::GetStatusForSubresourceLoad(mHttpsOnlyStatus));
   } else {
     nsCOMPtr<nsIPrincipal> principal = mPrincipal;
     if (principal->IsSystemPrincipal() &&

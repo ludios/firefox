@@ -277,6 +277,8 @@ RefPtr<FetchServicePromises> FetchService::FetchInstance::Fetch() {
     mFetchDriver->SetAssociatedBrowsingContextID(
         args.mAssociatedBrowsingContextID);
     mFetchDriver->SetIsThirdPartyContext(Some(args.mIsThirdPartyContext));
+    mFetchDriver->SetDocumentUpgradeStatus(args.mUpgradeInsecureRequests,
+                                           args.mHttpsOnlyStatus);
   }
 
   if (mArgsType != FetchArgsType::NavigationPreload) {

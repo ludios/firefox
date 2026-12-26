@@ -41,6 +41,9 @@ support-files = ["file_iframe_buttons.html"]
 ["browser_iframe_test.js"]
 support-files = ["file_iframe_test.sjs"]
 
+["browser_keepalive_fetch_exemption.js"]
+support-files = ["file_iframe_test.sjs"]
+
 ["browser_navigation.js"]
 support-files = ["file_redirect_to_insecure.sjs"]
 

@@ -163,6 +163,13 @@ class FetchDriver final : public nsIChannelEventSink,
     mIsOn3PCBExceptionList = aIsOn3PCBExceptionList;
   }
 
+  // For fetches of a document in another process.
+  void SetDocumentUpgradeStatus(bool aUpgradeInsecureRequests,
+                                uint32_t aHttpsOnlyStatus) {
+    mUpgradeInsecureRequests = aUpgradeInsecureRequests;
+    mHttpsOnlyStatus = aHttpsOnlyStatus;
+  }
+
   // The response goes to a content process, unfiltered.
   void SetIsForChild() { mIsForChild = true; }
 
@@ -210,6 +217,9 @@ class FetchDriver final : public nsIChannelEventSink,
 
   // Indicates whether the fetch request is on the 3PCB exception list.
   bool mIsOn3PCBExceptionList;
+
+  bool mUpgradeInsecureRequests = false;
+  uint32_t mHttpsOnlyStatus = 0;
 
   bool mIsForChild = false;
 

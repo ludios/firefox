@@ -726,7 +726,9 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
         std::move(cookieJarSettingsArgs), /* needOnDataAvailable */ false,
         /* hasCSPEventListener */ false, associatedBrowsingContextID,
         isThirdPartyContext, /* isWorkerRequest */ false,
-        /* isOn3PCBExceptionList */ false);
+        /* isOn3PCBExceptionList */ false,
+        doc && doc->GetUpgradeInsecureRequests(false),
+        doc ? doc->HttpsOnlyStatus() : 0);
     internalRequest->ToIPCInternalRequest(&(ipcArgs.request()),
                                           backgroundChild);
 
@@ -807,7 +809,8 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
           std::move(controller), std::move(cookieJarSettingsArgs),
           /* needOnDataAvailable */ false, hasCSPEventListener,
           worker->AssociatedBrowsingContextID(), worker->IsThirdPartyContext(),
-          /* isWorkerRequest */ true, worker->IsOn3PCBExceptionList());
+          /* isWorkerRequest */ true, worker->IsOn3PCBExceptionList(),
+          /* upgradeInsecureRequests */ false, /* httpsOnlyStatus */ 0);
       internalRequest->ToIPCInternalRequest(&(ipcArgs.request()),
                                             backgroundChild);
 
