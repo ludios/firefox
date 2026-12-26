@@ -43,6 +43,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "moz-src:///toolkit/components/formautofill/shared/CreditCardRecord.sys.mjs",
   AutocompleteRemoveRecord:
     "resource://gre/modules/AutocompleteRemoveRecord.sys.mjs",
+  clearTimeout: "resource://gre/modules/Timer.sys.mjs",
   FormAutofillML:
     "moz-src:///toolkit/components/formautofill/shared/FormAutofillML.sys.mjs",
   FormAutofillHeuristics:
@@ -59,6 +60,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "resource://autofill/ProfileAutoCompleteResult.sys.mjs",
   FirefoxRelay: "resource://gre/modules/FirefoxRelay.sys.mjs",
   LoginHelper: "resource://gre/modules/LoginHelper.sys.mjs",
+  setTimeout: "resource://gre/modules/Timer.sys.mjs",
 });
 
 // The primary password prompt is the one passwordmgr shows for the same NSS
@@ -345,12 +347,14 @@ export class FormAutofillParent extends JSWindowActorParent {
   static #mlFeature;
 
   /**
-   * What this frame was last filled with, for filling the fields that the form
-   * adds in response.
+   * The profile that this frame was just filled with, for filling the fields
+   * that the form adds in response.
    *
-   * @type {?{profile: object, time: number}}
+   * @type {?Record<string, any>}
    */
   #lastFill = null;
+
+  #lastFillTimer = null;
 
   constructor() {
     super();
@@ -388,6 +392,19 @@ export class FormAutofillParent extends JSWindowActorParent {
   get submittedData() {
     return this.topLevelCache.submittedData;
   }
+
+  didDestroy() {
+    lazy.clearTimeout(this.#lastFillTimer);
+  }
+
+  #rememberFill(profile) {
+    this.#lastFill = profile;
+    lazy.clearTimeout(this.#lastFillTimer);
+    this.#lastFillTimer = lazy.setTimeout(() => {
+      this.#lastFill = null;
+    }, FormAutofill.fillOnDynamicFormChangeTimeout + REFILL_GRACE_MS);
+  }
+
   /**
    * Handles the message coming from FormAutofillChild.
    *
@@ -442,15 +459,10 @@ export class FormAutofillParent extends JSWindowActorParent {
         break;
       }
       case "FormAutofill:FieldsUpdatedDuringAutofill": {
-        const fill = this.#lastFill;
-        if (
-          fill &&
-          Date.now() - fill.time <
-            FormAutofill.fillOnDynamicFormChangeTimeout + REFILL_GRACE_MS
-        ) {
+        if (this.#lastFill) {
           await this.onFieldsUpdatedDuringAutofill(
             data.elementId,
-            fill.profile
+            this.#lastFill
           );
         }
         break;
@@ -1612,7 +1624,7 @@ export class FormAutofillParent extends JSWindowActorParent {
             )
           );
         if (message == "FormAutofill:FillFields") {
-          actor.#lastFill = { profile: frameProfile, time: Date.now() };
+          actor.#rememberFill(frameProfile);
         }
         const ret = await actor.sendQuery(message, {
           focusedId: bc == this.manager.browsingContext ? focusedId : null,
