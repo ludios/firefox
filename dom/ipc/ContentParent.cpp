@@ -6718,15 +6718,22 @@ ContentParent::GetStorageAccessGrant(
     }
   }
 
+  uint32_t permission = aWindow->GetStorageAccessPermission(true);
   // With this pref, content processes don't ask, see
   // ContentPermissionRequestBase::CheckPromptPrefs.
   if ((Preferences::GetBool("dom.storage_access.prompt.testing") &&
        Preferences::GetBool("dom.storage_access.prompt.testing.allow", true)) ||
-      aWindow->GetStorageAccessPermission(true) ==
-          nsIPermissionManager::ALLOW_ACTION) {
+      permission == nsIPermissionManager::ALLOW_ACTION) {
     return Some(StorageAccessAPIHelper::eAllow);
   }
+  if (permission == nsIPermissionManager::DENY_ACTION) {
+    return Nothing();
+  }
+  nsCOMPtr<nsIChannel> channel = aWindow->GetDocumentChannel();
   if (StaticPrefs::privacy_antitracking_enableWebcompat() &&
+      !(StaticPrefs::
+            dom_storage_access_auto_grants_exclude_third_party_trackers() &&
+        AntiTrackingUtils::IsThirdPartyTrackingChannel(channel)) &&
       Document::AutomaticStorageAccessPermissionCanBeGranted(windowPrincipal)) {
     return Some(StorageAccessAPIHelper::eAllowAutoGrant);
   }
