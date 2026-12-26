@@ -27,7 +27,9 @@ add_setup(async () => {
  * @returns {Promise<Element>} The card, once it shows the page's image
  */
 async function openPreview(win, url) {
-  const panel = LinkPreview.initOrResetPreviewPanel(win, "linkpreview");
+  const panel =
+    win.document.getElementById(LinkPreview.linkPreviewPanelId) ??
+    LinkPreview.initOrResetPreviewPanel(win, "linkpreview");
   const shown = BrowserTestUtils.waitForEvent(panel, "popupshown");
   await LinkPreview.renderLinkPreviewPanel(win, url, "context");
   await shown;
@@ -148,5 +150,19 @@ add_task(async function test_container_tab() {
   );
 
   BrowserTestUtils.removeTab(newTab);
+  BrowserTestUtils.removeTab(tab);
+});
+
+add_task(async function test_same_link_in_another_container() {
+  let card = await openPreview(window, `${PAGE}?both`);
+  await closePreview(card);
+
+  const tab = BrowserTestUtils.addTab(gBrowser, "https://example.com/", {
+    userContextId: 1,
+  });
+  await BrowserTestUtils.switchTab(gBrowser, tab);
+  card = await openPreview(window, `${PAGE}?both`);
+  Assert.equal(card.userContextId, 1, "The card is for the tab's container");
+  await closePreview(card);
   BrowserTestUtils.removeTab(tab);
 });

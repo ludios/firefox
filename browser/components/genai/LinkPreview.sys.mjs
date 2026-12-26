@@ -1111,8 +1111,14 @@ export const LinkPreview = {
     // Get tab context value for telemetry
     const tabValue = this._getTabContextValue(win);
 
+    const { originAttributes } = win.gBrowser.selectedBrowser.browsingContext;
+    const { userContextId } = originAttributes;
+
     // Reuse or initialize panel.
-    if (panel && panel.previewUrl == url) {
+    if (
+      panel?.previewUrl == url &&
+      panel.previewUserContextId == userContextId
+    ) {
       if (panel.state == "closed") {
         panel.openPopupNearMouse();
         Glean.genaiLinkpreview.start.record({
@@ -1125,6 +1131,7 @@ export const LinkPreview = {
     }
     panel = this.initOrResetPreviewPanel(win, "linkpreview");
     panel.previewUrl = url;
+    panel.previewUserContextId = userContextId;
 
     Glean.genaiLinkpreview.start.record({
       cached: false,
@@ -1136,11 +1143,12 @@ export const LinkPreview = {
     // more responsive while we wait on fetching page data.
     const browsingContext = win.browsingContext;
     const actor = browsingContext.currentWindowGlobal.getActor("LinkPreview");
-    const { originAttributes } = win.gBrowser.selectedBrowser.browsingContext;
     const fetchTime = Date.now();
     const pageData = await actor.fetchPageData(url);
     // Skip updating content if we've moved on to showing something else.
-    const skipped = pageData.url != panel.previewUrl;
+    const skipped =
+      pageData.url != panel.previewUrl ||
+      userContextId != panel.previewUserContextId;
     Glean.genaiLinkpreview.fetch.record({
       description: !!pageData.meta.description,
       image: !!pageData.meta.imageUrl,
@@ -1158,7 +1166,7 @@ export const LinkPreview = {
     }
 
     const ogCard = this.createOGCard(doc, pageData);
-    ogCard.userContextId = originAttributes.userContextId;
+    ogCard.userContextId = userContextId;
     ogCard.imagePrincipal = Services.scriptSecurityManager.principalToJSON(
       Services.scriptSecurityManager.createNullPrincipal(originAttributes)
     );
