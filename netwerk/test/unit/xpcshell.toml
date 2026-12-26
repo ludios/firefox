@@ -998,6 +998,11 @@ requesttimeoutfactor = 2  # Slow on Android
 
 ["test_http2_output_queue_limit.js"]
 
+["test_http2_proxy_coalescing.js"]
+skip-if = [
+  "os == 'android'",
+]
+
 ["test_http2_proxy_concurrent_stream.js"]
 requesttimeoutfactor = 4  # Slow on Linux and Windows
 skip-if = [

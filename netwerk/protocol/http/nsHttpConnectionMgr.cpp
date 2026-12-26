@@ -869,6 +869,13 @@ HttpConnectionBase* nsHttpConnectionMgr::FindCoalescableConnection(
     LOG(("Don't coalesce a WebTransport conn "));
     return nullptr;
   }
+
+  // The connections in mCoalescingHash are direct ones.
+  if (ci->UsingProxy()) {
+    LOG(("Don't coalesce a proxied conn"));
+    return nullptr;
+  }
+
   // First try and look it up by origin frame
   HttpConnectionBase* conn = FindCoalescableConnectionByHashKey(
       ent, ent->OriginFrameHashKey(), justKidding, aNoHttp2, aNoHttp3);
