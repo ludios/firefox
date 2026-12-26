@@ -630,7 +630,7 @@ export class LoginManagerParent extends JSWindowActorParent {
   async sendLoginDataToChild(
     formOrigin,
     actionOrigin,
-    { guid, showPrimaryPassword }
+    { showPrimaryPassword }
   ) {
     const recipes = await this.#getRecipesForHost(formOrigin);
 
@@ -687,30 +687,24 @@ export class LoginManagerParent extends JSWindowActorParent {
     }
 
     // Autocomplete results do not need to match actionOrigin or exact origin.
-    let logins = null;
-    if (guid) {
-      const login = await this.#findOfferableLogin(formOrigin, guid);
-      logins = login ? [login] : [];
-    } else {
-      let relatedRealmsOrigins = [];
-      if (lazy.LoginHelper.relatedRealmsEnabled) {
-        relatedRealmsOrigins =
-          await lazy.LoginRelatedRealmsParent.findRelatedRealms(formOrigin);
-      }
-      logins = await LoginManagerParent.searchAndDedupeLogins(formOrigin, {
-        formActionOrigin: actionOrigin,
-        ignoreActionAndRealm: true,
-        acceptDifferentSubdomains:
-          lazy.LoginHelper.includeOtherSubdomainsInLookup,
-        relatedRealms: relatedRealmsOrigins,
-      });
+    let relatedRealmsOrigins = [];
+    if (lazy.LoginHelper.relatedRealmsEnabled) {
+      relatedRealmsOrigins =
+        await lazy.LoginRelatedRealmsParent.findRelatedRealms(formOrigin);
+    }
+    const logins = await LoginManagerParent.searchAndDedupeLogins(formOrigin, {
+      formActionOrigin: actionOrigin,
+      ignoreActionAndRealm: true,
+      acceptDifferentSubdomains:
+        lazy.LoginHelper.includeOtherSubdomainsInLookup,
+      relatedRealms: relatedRealmsOrigins,
+    });
 
-      if (lazy.LoginHelper.relatedRealmsEnabled) {
-        lazy.debug(
-          "Adding related logins on page load",
-          logins.map(l => l.origin)
-        );
-      }
+    if (lazy.LoginHelper.relatedRealmsEnabled) {
+      lazy.debug(
+        "Adding related logins on page load",
+        logins.map(l => l.origin)
+      );
     }
     lazy.log(`Deduped ${logins.length} logins.`);
     // Convert the array of nsILoginInfo to vanilla JS objects since nsILoginInfo

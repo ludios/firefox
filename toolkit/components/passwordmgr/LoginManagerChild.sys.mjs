@@ -1542,7 +1542,6 @@ export class LoginManagerChild extends JSWindowActorChild {
    *
    * @param {HTMLFormElement} form - form to get login data for
    * @param {object} options
-   * @param {boolean} options.guid - guid of a login to retrieve
    * @param {boolean} options.showPrimaryPassword - whether to show a primary password prompt
    */
   _getLoginDataFromParent(form, options) {
