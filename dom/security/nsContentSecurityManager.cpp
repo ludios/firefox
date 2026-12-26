@@ -1638,8 +1638,10 @@ bool nsContentSecurityManager::ChildMayReadResponse(nsIHttpChannel* aChannel) {
   }
 
   nsAutoCString allowOrigin;
-  (void)aChannel->GetResponseHeader("Access-Control-Allow-Origin"_ns,
-                                    allowOrigin);
+  if (NS_FAILED(aChannel->GetResponseHeader("Access-Control-Allow-Origin"_ns,
+                                            allowOrigin))) {
+    return false;
+  }
   nsLoadFlags loadFlags = nsIRequest::LOAD_NORMAL;
   aChannel->GetLoadFlags(&loadFlags);
   bool withCredentials = !(loadFlags & nsIRequest::LOAD_ANONYMOUS);
@@ -1650,8 +1652,9 @@ bool nsContentSecurityManager::ChildMayReadResponse(nsIHttpChannel* aChannel) {
   // After a redirect the origin may be null, for which a site can only allow
   // everyone.
   nsAutoCString origin;
-  principal->GetWebExposedOriginSerialization(origin);
-  if (!allowOrigin.Equals(origin) && !allowOrigin.EqualsLiteral("null")) {
+  if (NS_FAILED(nsCORSListenerProxy::GetOriginHeaderPrincipal(principal)
+                    ->GetWebExposedOriginSerialization(origin)) ||
+      (!allowOrigin.Equals(origin) && !allowOrigin.EqualsLiteral("null"))) {
     return false;
   }
   if (withCredentials) {

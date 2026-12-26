@@ -74,6 +74,10 @@ class nsCORSListenerProxy final : public nsIInterfaceRequestor,
                                     const nsACString& aCategory,
                                     bool aIsWarning = false);
 
+  // The principal whose origin belongs in the Origin header of a request that
+  // aPrincipal makes.
+  static nsIPrincipal* GetOriginHeaderPrincipal(nsIPrincipal* aPrincipal);
+
  private:
   // Only HttpChannelParent can call RemoveFromCorsPreflightCache
   friend class mozilla::net::HttpChannelParent;

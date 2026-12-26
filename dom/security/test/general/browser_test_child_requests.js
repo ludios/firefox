@@ -13,7 +13,7 @@ const OTHER = `https://example.org${PATH}`;
 const { SEC_REQUIRE_SAME_ORIGIN_DATA_IS_BLOCKED: SAME_ORIGIN } = Ci.nsILoadInfo;
 const { SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT: CORS } = Ci.nsILoadInfo;
 const { SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL: NO_CORS } = Ci.nsILoadInfo;
-const { SEC_COOKIES_INCLUDE } = Ci.nsILoadInfo;
+const { SEC_COOKIES_INCLUDE, SEC_COOKIES_OMIT } = Ci.nsILoadInfo;
 
 async function load(browser, options) {
   return SpecialPowers.spawn(
@@ -25,6 +25,7 @@ async function load(browser, options) {
       principalURL,
       isSystem,
       isTriggeredBySystem,
+      isExpanded,
       triggeringURL,
       method = "GET",
       contentPolicyType = Ci.nsIContentPolicy.TYPE_OTHER,
@@ -44,6 +45,10 @@ async function load(browser, options) {
             Services.io.newURI(principalURL),
             loadingPrincipal.originAttributes
           );
+      } else if (isExpanded) {
+        loadingPrincipal = Cu.getObjectPrincipal(
+          Cu.Sandbox([loadingPrincipal])
+        );
       }
       let triggeringPrincipal = loadingPrincipal;
       if (isTriggeredBySystem) {
@@ -153,6 +158,22 @@ add_task(async function test_http() {
       });
       is(result.body, `"secret"`, "Can read a response that allows CORS");
     }
+
+    // Developer tools load with such a principal.
+    result = await load(browser, {
+      url: `${OTHER}?${new URL(OWN).origin}`,
+      securityFlags: CORS,
+      isExpanded: true,
+    });
+    is(result.body, `"secret"`, "Can do so with an expanded principal");
+
+    result = await load(browser, {
+      url: OTHER,
+      securityFlags: CORS | SEC_COOKIES_OMIT,
+      isExpanded: true,
+      pretendURL: OWN,
+    });
+    is(result.body, "", "An expanded principal needs permission too");
 
     result = await load(browser, {
       url: `${OTHER}?*`,

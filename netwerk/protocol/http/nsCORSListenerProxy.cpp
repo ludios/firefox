@@ -554,6 +554,7 @@ void nsCORSListenerProxy::ClearPrivateBrowsingCache() {
   sPreflightCache->PurgePrivateBrowsingEntries();
 }
 
+/* static */
 // Usually, when using an expanded principal, there's no particularly good
 // origin to do the request with. However if the expanded principal only wraps
 // one principal, we can use that one instead.
@@ -562,7 +563,8 @@ void nsCORSListenerProxy::ClearPrivateBrowsingCache() {
 // DevTools uses a triggering principal expanding the node principal to bypass
 // CSP checks, see Element::CreateDevToolsPrincipal(), bug 1604562, and bug
 // 1391994).
-static nsIPrincipal* GetOriginHeaderPrincipal(nsIPrincipal* aPrincipal) {
+nsIPrincipal* nsCORSListenerProxy::GetOriginHeaderPrincipal(
+    nsIPrincipal* aPrincipal) {
   while (aPrincipal && aPrincipal->GetIsExpandedPrincipal()) {
     auto* ep = BasePrincipal::Cast(aPrincipal)->As<ExpandedPrincipal>();
     if (ep->AllowList().Length() != 1) {
