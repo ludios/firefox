@@ -5544,15 +5544,14 @@ void ClientWebGLContext::ReadPixels(GLint x, GLint y, GLsizei width,
                                             *uvec2::From(width, height),
                                             {format, type},
                                             state.mPixelPackState};
-    const auto readRange = DoReadPixels(desc, *range);
-    if (readRange) {
+    DoReadPixels(desc, *range, [&](const Span<uint8_t> aPixels) {
       CanvasUtils::ImageExtraction extraction =
           ImageExtractionResult(mCanvasElement, mOffscreenCanvas);
 
       RecordCanvasUsage(CanvasExtractionAPI::ReadPixels,
                         CSSIntSize(width, height));
       if (extraction == CanvasUtils::ImageExtraction::Placeholder) {
-        dom::GeneratePlaceholderCanvasData(range->size(), range->Elements());
+        dom::GeneratePlaceholderCanvasData(aPixels.size(), aPixels.data());
       } else if (extraction == CanvasUtils::ImageExtraction::Randomize) {
         const auto pii = webgl::PackingInfoInfo::For(desc.pi);
         // DoReadPixels() requres pii to be Some().
@@ -5570,19 +5569,20 @@ void ClientWebGLContext::ReadPixels(GLint x, GLint y, GLsizei width,
             format == LOCAL_GL_SRGB_ALPHA || format == LOCAL_GL_RGBA ||
             format == LOCAL_GL_BGRA || format == LOCAL_GL_LUMINANCE_ALPHA;
         nsRFPService::RandomizeElements(
-            GetCookieJarSettings(), readRange->data(), readRange->size_bytes(),
+            GetCookieJarSettings(), aPixels.data(), aPixels.size_bytes(),
             pii->elementsPerPixel, pii->bytesPerElement, alphaChannelOffset,
             hasAlphaChannel);
       }
-    }
+    });
   });
 }
 
-Maybe<Span<uint8_t>> ClientWebGLContext::DoReadPixels(
-    const webgl::ReadPixelsDesc& desc, const Span<uint8_t> dest) const {
+bool ClientWebGLContext::DoReadPixels(
+    const webgl::ReadPixelsDesc& desc, const Span<uint8_t> dest,
+    const FunctionRef<void(Span<uint8_t>)> filterPixels) const {
   RefPtr<webgl::NotLostData> notLost(mNotLost);
   if (!notLost) {
-    return {};
+    return false;
   }
   const auto& child = notLost->outOfProcess;
   child->FlushPendingCmds();
@@ -5590,21 +5590,21 @@ Maybe<Span<uint8_t>> ClientWebGLContext::DoReadPixels(
   if (!child->SendReadPixels(desc, dest.size(), &res)) {
     res = {};
   }
-  if (!res.byteStride || !res.shmem) return {};
+  if (!res.byteStride || !res.shmem) return false;
   const auto& byteStride = res.byteStride;
   const auto& subrect = res.subrect;
   const webgl::RaiiShmem shmem{child, res.shmem.ref()};
   if (!shmem) {
     EnqueueError(LOCAL_GL_OUT_OF_MEMORY, "Failed to map in back buffer.");
-    return {};
+    return false;
   }
 
-  const auto& shmemBytes = Span{shmem.ByteRange()};
+  const Span<uint8_t> shmemBytes = shmem.ByteRange();
 
   const auto pii = webgl::PackingInfoInfo::For(desc.pi);
   if (!pii) {
     gfxCriticalError() << "ReadPixels: Bad " << desc.pi;
-    return {};
+    return false;
   }
   const auto bpp = pii->BytesPerPixel();
 
@@ -5619,15 +5619,23 @@ Maybe<Span<uint8_t>> ClientWebGLContext::DoReadPixels(
   const auto srcSubrect = shmemBytes.subspan(byteOffset);
   const auto destSubrect = dest.subspan(byteOffset);
 
-  size_t readSize = 0;
-  for (const auto i : IntegerRange(subrect.height)) {
-    const auto srcRow = srcSubrect.subspan(i * byteStride, xByteSize);
-    const auto destRow = destSubrect.subspan(i * byteStride, xByteSize);
-    Memcpy(&destRow, srcRow);
-    readSize = i * byteStride + xByteSize;
+  size_t srcByteStride = byteStride;
+  if (filterPixels) {
+    for (const auto i : IntegerRange(subrect.height)) {
+      const auto srcRow = srcSubrect.subspan(i * byteStride, xByteSize);
+      memmove(srcSubrect.data() + i * xByteSize, srcRow.data(), xByteSize);
+    }
+    srcByteStride = xByteSize;
+    filterPixels(srcSubrect.subspan(0, subrect.height * srcByteStride));
   }
 
-  return Some(destSubrect.subspan(0, readSize));
+  for (const auto i : IntegerRange(subrect.height)) {
+    const auto srcRow = srcSubrect.subspan(i * srcByteStride, xByteSize);
+    const auto destRow = destSubrect.subspan(i * byteStride, xByteSize);
+    Memcpy(&destRow, srcRow);
+  }
+
+  return true;
 }
 
 RefPtr<dom::HTMLCanvasElement::SurfaceSnapshotPromise>

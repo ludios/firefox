@@ -17,6 +17,7 @@
 #include "WebGLStrongTypes.h"
 #include "WebGLTypes.h"
 #include "js/GCAPI.h"
+#include "mozilla/FunctionRef.h"
 #include "mozilla/Logging.h"
 #include "mozilla/MozPromise.h"
 #include "mozilla/Range.h"
@@ -1129,10 +1130,11 @@ class ClientWebGLContext final : public nsICanvasRenderingContextInternal,
 
  private:
   RefPtr<gfx::DataSourceSurface> BackBufferSnapshot();
-  // Returns the part of `dest` from the first to the last pixel that was read,
-  // or Nothing on failure.
-  [[nodiscard]] Maybe<Span<uint8_t>> DoReadPixels(const webgl::ReadPixelsDesc&,
-                                                  Span<uint8_t> dest) const;
+  // `filterPixels` can change the pixels, which are tightly packed then, before
+  // they are written to their places in `dest`.
+  bool DoReadPixels(
+      const webgl::ReadPixelsDesc&, Span<uint8_t> dest,
+      FunctionRef<void(Span<uint8_t>)> filterPixels = nullptr) const;
 
   RefPtr<dom::HTMLCanvasElement::SurfaceSnapshotPromise>
   BackBufferSnapshotAsync();

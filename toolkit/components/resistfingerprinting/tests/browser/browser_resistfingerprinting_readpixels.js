@@ -12,7 +12,7 @@ const emptyPage =
     "https://example.com"
   ) + "empty.html";
 
-const extractCanvas = async (extraViewBytes = 0) => {
+const extractCanvas = async ({ extraViewBytes = 0, readWidth = 64 } = {}) => {
   const canvas = new content.OffscreenCanvas(64, 64);
   const gl = canvas.getContext("webgl");
   if (!gl) {
@@ -124,19 +124,24 @@ const extractCanvas = async (extraViewBytes = 0) => {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   };
   // Read back from the page, as the checks apply to the calling script.
-  const readPixels = content.eval(`(gl, extraViewBytes) => {
-    const byteLength = gl.drawingBufferWidth * gl.drawingBufferHeight * 4;
-    const pixels = new Uint8Array(byteLength + extraViewBytes);
-    gl.readPixels(
-      1,
-      1,
-      gl.drawingBufferWidth,
-      gl.drawingBufferHeight,
-      gl.RGBA,
-      gl.UNSIGNED_BYTE,
-      pixels
-    );
-    return pixels.subarray(0, byteLength).join(",");
+  const readPixels = content.eval(`(gl, readWidth, extraViewBytes) => {
+    const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
+    const pixels = new Uint8Array(readWidth * height * 4 + extraViewBytes);
+    pixels.fill(7);
+    gl.readPixels(1, 1, readWidth, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+
+    // The canvas has one row and one column less than that from 1, 1 on.
+    const written = [];
+    for (let row = 0; row < height - 1; row++) {
+      const start = row * readWidth * 4;
+      const end = start + (width - 1) * 4;
+      written.push(...pixels.subarray(start, end));
+      pixels.fill(7, start, end);
+    }
+    return {
+      written: written.join(","),
+      restUntouched: pixels.every(v => v === 7),
+    };
   }`);
 
   const vertCoordArr1 = new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]);
@@ -145,7 +150,9 @@ const extractCanvas = async (extraViewBytes = 0) => {
   draw("vs", "fs1", vertCoordArr1);
   draw("vs", "fs2", vertCoordArr2);
 
-  return readPixels(gl, extraViewBytes);
+  const { written, restUntouched } = readPixels(gl, readWidth, extraViewBytes);
+  ok(restUntouched, "readPixels leaves the bytes outside of the canvas alone");
+  return written;
 };
 
 add_task(async function test_randomization() {
@@ -181,7 +188,12 @@ add_task(async function test_randomization() {
 
   const randomizedInBigView = await SpecialPowers.spawn(
     tab.linkedBrowser,
-    [2 ** 24],
+    [{ extraViewBytes: 2 ** 24 }],
+    extractCanvas
+  );
+  const randomizedInWideRows = await SpecialPowers.spawn(
+    tab.linkedBrowser,
+    [{ readWidth: 2 ** 14 }],
     extractCanvas
   );
 
@@ -211,6 +223,11 @@ add_task(async function test_randomization() {
     randomized,
     randomizedInBigView,
     "Randomization doesn't depend on the size of the view"
+  );
+  is(
+    randomized,
+    randomizedInWideRows,
+    "Randomization doesn't depend on the bytes between the rows"
   );
   // Randomization only flips the low two bits of color channels.
   const actual = randomized.split(",").map(Number);
