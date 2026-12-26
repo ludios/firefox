@@ -26,6 +26,13 @@ add_task(async function test_handshakes() {
   const { port } = listener;
 
   equal(await handshake(port, []), ACCEPTED, "A tool that isn't a browser");
+  for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+    equal(
+      await handshake(port, [`Origin: http://${host}:${port}`], host),
+      ACCEPTED,
+      `A tool that sends the address of the server as its origin: ${host}`
+    );
+  }
   equal(
     await handshake(port, ["Origin: null", "Sec-Fetch-Site: none"]),
     ACCEPTED,
@@ -36,11 +43,21 @@ add_task(async function test_handshakes() {
     ["Origin: https://example.com", "Sec-Fetch-Site: cross-site"],
     ["Origin: https://example.com"],
     [`Origin: http://localhost:${port}`, "Sec-Fetch-Site: same-origin"],
+    [`Origin: http://localhost:${port + 1}`],
     ["Origin: null", "Sec-Fetch-Site: cross-site"],
     ["Origin: null"],
   ]) {
     equal(await handshake(port, headers), REFUSED, headers.join(", "));
   }
+  equal(
+    await handshake(
+      port,
+      [`Origin: http://rebound.example:${port}`],
+      "rebound.example"
+    ),
+    REFUSED,
+    "A web page whose host name was rebound to the server"
+  );
 
   Services.prefs.setBoolPref("devtools.debugger.force-local", false);
   equal(
@@ -63,9 +80,10 @@ add_task(async function test_handshakes() {
  *
  * @param {number} port
  * @param {string[]} headers - Headers to send in addition to the required ones
+ * @param {string} host - The host name for the Host header
  * @returns {Promise<string>} The first line of the response
  */
-async function handshake(port, headers) {
+async function handshake(port, headers, host = "localhost") {
   const transport = Cc["@mozilla.org/network/socket-transport-service;1"]
     .getService(Ci.nsISocketTransportService)
     .createTransport([], "127.0.0.1", port, null, null);
@@ -77,7 +95,7 @@ async function handshake(port, headers) {
   const request =
     [
       "GET / HTTP/1.1",
-      `Host: localhost:${port}`,
+      `Host: ${host}:${port}`,
       "Upgrade: websocket",
       "Connection: Upgrade",
       "Sec-WebSocket-Version: 13",

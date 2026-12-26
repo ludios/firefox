@@ -131,22 +131,31 @@ function writeHttpResponse(output, response) {
   return writeString(output, responseString);
 }
 
+const LOOPBACK_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/;
+
 /**
  * Whether a web page sent the handshake. Every browser puts the page's origin into the
- * Origin header, and tools other than browsers don't send that header. DevTools' own
- * client sends "null", but so do sandboxed pages. Only for the former, Firefox adds
- * "Sec-Fetch-Site: none". It leaves out that header if the server is on another machine.
+ * Origin header. Other tools send no such header, or one with the server's own address,
+ * e.g. Python's websocket-client. No page has a loopback address of this server as its
+ * origin: the server has no pages, and these names can't be rebound to it.
+ *
+ * DevTools' own client sends "null", but so do sandboxed pages. Only for the former,
+ * Firefox adds "Sec-Fetch-Site: none". It leaves out that header if the server is on
+ * another machine.
  */
 function isFromWebPage(headers) {
   const origin = headers.get("origin");
+  const site = headers.get("sec-fetch-site");
   if (origin === undefined) {
     return false;
   }
   if (origin !== "null") {
-    return true;
+    const isOwnAddress =
+      LOOPBACK_ORIGIN.test(origin) &&
+      origin === `http://${headers.get("host")}`;
+    return !isOwnAddress || site !== undefined;
   }
 
-  const site = headers.get("sec-fetch-site");
   if (site === undefined) {
     return Services.prefs.getBoolPref("devtools.debugger.force-local");
   }
