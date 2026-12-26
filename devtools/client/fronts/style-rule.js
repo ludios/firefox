@@ -142,6 +142,7 @@ class StyleRuleFront extends FrontClassWithSpec(styleRuleSpec) {
   get parentStyleSheet() {
     const resourceCommand = this.targetFront.commands.resourceCommand;
     return resourceCommand.getResourceById(
+      this.targetFront,
       resourceCommand.TYPES.STYLESHEET,
       this._form.parentStyleSheet
     );

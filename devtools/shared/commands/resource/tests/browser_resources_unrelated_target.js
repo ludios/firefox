@@ -30,38 +30,57 @@ add_task(async function () {
   const stylesheet = getTopResource(STYLESHEET);
   const cookies = getTopResource(COOKIE);
   const { resourceId, ruleCount } = stylesheet;
-  const cookiesActorID = cookies.actorID;
+  const cookiesHosts = cookies.hosts;
+
+  // Emit one type at a time, as only the first one is handled synchronously.
+  const updateResource = (target, resourceType, resource) =>
+    target.emit("resources-updated-array", [[resourceType, [resource]]]);
 
   info("Update the resources of the document from the target of the iframe");
-  iframeTarget.emit("resources-updated-array", [
-    [STYLESHEET, [{ resourceId, resourceUpdates: { ruleCount: 1234 } }]],
-    [
-      COOKIE,
-      [
-        {
-          resourceId: cookies.resourceId,
-          resourceUpdates: { actorID: iframeTarget.actorID },
-        },
-      ],
-    ],
-    // The type in the resource shouldn't be used
-    [
-      CONSOLE_MESSAGE,
-      [
-        {
-          resourceType: STYLESHEET,
-          resourceId,
-          resourceUpdates: { ruleCount: 1234 },
-        },
-      ],
-    ],
-  ]);
+  updateResource(iframeTarget, STYLESHEET, {
+    resourceId,
+    resourceUpdates: { ruleCount: 1234 },
+  });
+  // The type in the resource shouldn't be used
+  updateResource(iframeTarget, CONSOLE_MESSAGE, {
+    resourceType: STYLESHEET,
+    resourceId,
+    resourceUpdates: { ruleCount: 1234 },
+  });
   is(stylesheet.ruleCount, ruleCount, "The stylesheet wasn't updated");
-  is(cookies.actorID, cookiesActorID, "The cookies front wasn't updated");
+
+  info("Update and destroy a resource of the watcher from both targets");
+  for (const target of [iframeTarget, topTarget]) {
+    updateResource(target, COOKIE, {
+      resourceId: cookies.resourceId,
+      resourceUpdates: { hosts: {} },
+    });
+    target.emit("resources-destroyed-array", [[COOKIE, [cookies.resourceId]]]);
+  }
+  is(cookies.hosts, cookiesHosts, "The cookies weren't updated");
+  is(getTopResource(COOKIE), cookies, "The cookies are still there");
 
   info("Destroy the resources of the document from the target of the iframe");
   iframeTarget.emit("resources-destroyed-array", [[STYLESHEET, [resourceId]]]);
   is(getTopResource(STYLESHEET), stylesheet, "The stylesheet is still there");
+
+  info(
+    "Add a stylesheet with the same resourceId from the target of the iframe"
+  );
+  iframeTarget.emit("resources-available-array", [
+    [STYLESHEET, [{ resourceId, ruleCount: 5678 }]],
+  ]);
+  is(
+    resourceCommand.getResourceById(topTarget, STYLESHEET, resourceId),
+    stylesheet,
+    "The stylesheet of the document wasn't replaced"
+  );
+  is(
+    resourceCommand.getResourceById(iframeTarget, STYLESHEET, resourceId)
+      .ruleCount,
+    5678,
+    "The iframe has its own stylesheet"
+  );
 
   info("Update the stylesheet from its own target");
   topTarget.emit("resources-updated-array", [
@@ -88,7 +107,7 @@ add_task(async function () {
   info("Destroy the stylesheet from its own target");
   topTarget.emit("resources-destroyed-array", [[STYLESHEET, [resourceId]]]);
   ok(
-    !resourceCommand.getResourceById(STYLESHEET, resourceId),
+    !resourceCommand.getResourceById(topTarget, STYLESHEET, resourceId),
     "The stylesheet was destroyed"
   );
 
@@ -117,9 +136,23 @@ add_task(async function () {
     "Targets can't add resources which only the watcher sends"
   );
   is(
-    resourceCommand.getResourceById(CONSOLE_MESSAGE, "bar").targetFront,
+    resourceCommand.getResourceById(iframeTarget, CONSOLE_MESSAGE, "bar")
+      .targetFront,
     iframeTarget,
     "The resource is related to the target it comes from"
+  );
+
+  info("Add a resource with an actor of another process");
+  await Assert.rejects(
+    resourceCommand._onResourceAvailableArray({ targetFront: iframeTarget }, [
+      [CONSOLE_MESSAGE, [{ actor: topTarget.actorID, resourceId: "baz" }]],
+    ]),
+    /because of prefix mismatch/,
+    "Targets can only expose their own actors"
+  );
+  ok(
+    !resourceCommand.getResourceById(iframeTarget, CONSOLE_MESSAGE, "baz"),
+    "The resource wasn't added"
   );
 
   targetCommand.destroy();

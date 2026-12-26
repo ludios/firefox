@@ -8,8 +8,17 @@ const { throttle } = require("resource://devtools/shared/throttle.js");
 
 let gLastResourceId = 0;
 
-function cacheKey(resourceType, resourceId) {
-  return `${resourceType}:${resourceId}`;
+/**
+ * Compute the key of a resource in the cache. This includes the front which emitted it,
+ * as resourceIds aren't always unique, and as targets must not change the resources of others.
+ *
+ * @param {Front} emitterFront
+ *        The Watcher or Target Front which emitted the resource.
+ * @param {string} resourceType
+ * @param {string} resourceId
+ */
+function cacheKey(emitterFront, resourceType, resourceId) {
+  return `${emitterFront.actorID}:${resourceType}:${resourceId}`;
 }
 
 loader.lazyGetter(this, "logger", function () {
@@ -87,12 +96,12 @@ class ResourceCommand {
     return this.targetCommand.watcherFront;
   }
 
-  addResourceToCache(resource) {
+  addResourceToCache(emitterFront, resource) {
     const { resourceId, resourceType } = resource;
     if (TRANSIENT_RESOURCE_TYPES.includes(resourceType)) {
       return;
     }
-    this._cache.set(cacheKey(resourceType, resourceId), resource);
+    this._cache.set(cacheKey(emitterFront, resourceType, resourceId), resource);
   }
 
   /**
@@ -142,12 +151,14 @@ class ResourceCommand {
   /**
    * Return the specified resource cached in this watcher.
    *
+   * @param {Front} emitterFront
+   *        The Watcher or Target Front which emitted the resource.
    * @param {string} resourceType
    * @param {string} resourceId
    * @return {object} resource cached in this watcher
    */
-  getResourceById(resourceType, resourceId) {
-    return this._cache.get(cacheKey(resourceType, resourceId));
+  getResourceById(emitterFront, resourceType, resourceId) {
+    return this._cache.get(cacheKey(emitterFront, resourceType, resourceId));
   }
 
   /**
@@ -653,7 +664,9 @@ class ResourceCommand {
     }
   }
 
+  // eslint-disable-next-line complexity
   async _onResourceAvailableArray({ targetFront, watcherFront }, array) {
+    const emitterFront = watcherFront || targetFront;
     let includesDocumentEventWillNavigate = false;
     let includesDocumentEventDomLoading = false;
     for (const [resourceType, resources] of array) {
@@ -693,6 +706,8 @@ class ResourceCommand {
           if (targetFront) {
             await targetFront.initialized;
           }
+        } else if (resource.actor) {
+          targetFront.assertChildActorID(resource.actor);
         }
 
         // Put the targetFront on the resource for easy retrieval.
@@ -751,7 +766,7 @@ class ResourceCommand {
         // We do that to prevent leaking this resource (and its target) on navigation.
         // We do clear the cache in _onWillNavigate, that we call a few lines before this.
         if (!isWillNavigate) {
-          this.addResourceToCache(resource);
+          this.addResourceToCache(emitterFront, resource);
         }
       }
 
@@ -817,7 +832,8 @@ class ResourceCommand {
    *            The id of resource to be updated.
    *          - resourceUpdates {Object}:
    *            If resourceUpdates is in the element, a cached resource specified by resourceType
-   *            and resourceId is updated by Object.assign(cachedResource, resourceUpdates).
+   *            and resourceId is updated by Object.assign(cachedResource, resourceUpdates),
+   *            except for IMMUTABLE_ATTRIBUTES.
    *          - nestedResourceUpdates {Object}:
    *            If `nestedResourceUpdates` is passed, update one nested attribute with a new value
    *            This allows updating one attribute of an object stored in a resource's attribute,
@@ -838,6 +854,7 @@ class ResourceCommand {
    *        }
    */
   async _onResourceUpdated({ targetFront, watcherFront }, updates) {
+    const emitterFront = watcherFront || targetFront;
     for (const update of updates) {
       const {
         resourceType,
@@ -878,18 +895,12 @@ class ResourceCommand {
         }
       }
 
-      const existingResource = this._cache.get(
-        cacheKey(resourceType, resourceId)
+      const existingResource = this.getResourceById(
+        emitterFront,
+        resourceType,
+        resourceId
       );
       if (!existingResource) {
-        continue;
-      }
-
-      // Targets can only update their own resources.
-      if (!watcherFront && existingResource.targetFront !== targetFront) {
-        logger.warn(
-          `Ignored update of ${resourceType} ${resourceId} from ${targetFront.actorID}`
-        );
         continue;
       }
 
@@ -934,28 +945,21 @@ class ResourceCommand {
    *        either JSON objects or Fronts, which describes the resource.
    */
   async _onResourceDestroyed({ targetFront, watcherFront }, resources) {
+    const emitterFront = watcherFront || targetFront;
     for (const resource of resources) {
       const { resourceType, resourceId } = resource;
       logger.debug(
         `Received resource destroyed from backend: type=${resourceType}, resourceId=${resourceId}`
       );
 
-      const key = cacheKey(resourceType, resourceId);
-      const existingResource = this._cache.get(key);
-
+      const isCached = this._cache.delete(
+        cacheKey(emitterFront, resourceType, resourceId)
+      );
       // Targets can only destroy their own resources.
-      if (
-        !watcherFront &&
-        existingResource &&
-        existingResource.targetFront !== targetFront
-      ) {
-        logger.warn(
-          `Ignored destruction of ${resourceType} ${resourceId} from ${targetFront.actorID}`
-        );
+      if (!isCached && !watcherFront) {
         continue;
       }
 
-      this._cache.delete(key);
       if (!resource.targetFront) {
         resource.targetFront = targetFront;
       }

@@ -56,7 +56,7 @@ module.exports = async function ({
   );
 
   inspectorFront.walker.on("root-destroyed", node =>
-    onDestroyedArray([[ResourceCommand.TYPES.ROOT_NODE, [node]]])
+    onDestroyedArray([[ResourceCommand.TYPES.ROOT_NODE, [node.resourceId]]])
   );
 
   await inspectorFront.walker.watchRootNode();
