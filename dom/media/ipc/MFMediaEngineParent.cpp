@@ -819,7 +819,6 @@ mozilla::ipc::IPCResult MFMediaEngineParent::RecvSetCDMProxyId(
   }
 #ifdef MOZ_WMF_CDM
   LOG("SetCDMProxy, Id={}", aProxyId);
-  mProxyId = Some(aProxyId);
   RefPtr<MFCDMParent> cdmParent = MFCDMParent::GetCDMById(aProxyId, mManager);
   if (!cdmParent) {
     LOG("No CDM found for Id={}", aProxyId);
@@ -827,6 +826,7 @@ mozilla::ipc::IPCResult MFMediaEngineParent::RecvSetCDMProxyId(
                                       "No CDM for proxy id"));
     return IPC_OK();
   }
+  mProxyId = Some(aProxyId);
   if (IsWMFClearKeySystemAndSupported(cdmParent->GetKeySystem())) {
     LOG("WMFClearKey CDM detected, enabling frame server mode");
     mIsFrameServerMode = true;
