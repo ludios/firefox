@@ -1070,26 +1070,30 @@ Loader::CreateSheet(nsIURI* aURI, nsIContent* aLinkingContent,
   }
 
   if (mSheets) {
-    auto lookup = [&](const SRIMetadata& aSRIMetadata) {
+    auto lookup = [&](StylePreloadKind aKind, const SRIMetadata& aSRIMetadata) {
       SheetLoadDataHashKey key(
           aURI, LoaderPrincipal(), PartitionedPrincipal(),
           GetFallbackEncoding(*this, aLinkingContent,
                               aPreloadOrParentDataEncoding),
           aCORSMode, aOrigin, CompatMode(aPreloadKind),
           mDocument && mDocument->IsBeingUsedAsImage(),
-          GetEmbedderPolicy(*this), GetImportPolicy(*this, aPreloadKind),
-          aPreloadKind, aSRIMetadata);
+          GetEmbedderPolicy(*this), GetImportPolicy(*this, aPreloadKind), aKind,
+          aSRIMetadata);
       return mSheets->Lookup(*this, key, aSyncLoad);
     };
-    auto cacheResult = lookup(sriMetadata);
-    if (cacheResult.mState == CachedSubResourceState::Pending &&
-        IsLinkRelPreloadOrEarlyHint(aPreloadKind) && !sriMetadata.IsEmpty()) {
-      // A preload also matches a pending load without integrity metadata. If
-      // there is one, the preload has to take it over, because a pending load
-      // can't start while one that it matches is in progress.
-      auto result = lookup(SRIMetadata());
-      if (result.mState == CachedSubResourceState::Pending) {
-        cacheResult = result;
+    auto cacheResult = lookup(aPreloadKind, sriMetadata);
+    if (IsLinkRelPreloadOrEarlyHint(aPreloadKind) && !sriMetadata.IsEmpty()) {
+      // A preload also matches sheets without integrity metadata.
+      if (cacheResult.mState == CachedSubResourceState::Miss) {
+        // An expired one can hide the sheet that the consumer would get.
+        cacheResult = lookup(StylePreloadKind::None, sriMetadata);
+      } else if (cacheResult.mState == CachedSubResourceState::Pending) {
+        // If one is pending, the preload has to take it over, because a pending
+        // load can't start while one that it matches is in progress.
+        auto result = lookup(aPreloadKind, SRIMetadata());
+        if (result.mState == CachedSubResourceState::Pending) {
+          cacheResult = result;
+        }
       }
     }
     if (cacheResult.mState != CachedSubResourceState::Miss) {

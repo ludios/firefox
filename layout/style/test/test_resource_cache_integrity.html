@@ -57,4 +57,20 @@ add_task(async function sharing() {
   }
   is(await requests(id), 3, "The same hash is loaded once, a pair of hashes too");
 });
+
+add_task(async function preload_matches_expired_and_fresh() {
+  // The hash of the URL decides which of two matching sheets is found first.
+  const ids = Array.from({ length: 16 }, (_, i) => `both${i}-${Date.now()}`);
+  for (const id of ids) {
+    await load(id, SHEET);
+    await load(id, { ...SHEET, integrity: BLUE });
+  }
+  await SpecialPowers.spawnChrome([], () => Services.cache2.clear());
+  const counts = [];
+  for (const id of ids) {
+    await load(id, { ...PRELOAD, integrity: BLUE });
+    counts.push(await requests(id));
+  }
+  is(counts.join(), ids.map(() => 2).join(), "The preloads don't load again");
+});
 </script>

@@ -573,13 +573,11 @@ void SharedSubResourceCache<Traits, Derived>::Insert(LoadingValue& aValue) {
   //  * We're explicitly bypassing the cache.
   //  * Our entry is a sync load that was completed after aValue started loading
   //    async.
-  for (const auto& entry : mComplete) {
-    if (key.KeyEquals(entry.GetKey())) {
-      MOZ_ASSERT(entry.GetData().Expired() ||
-                     aValue.Loader().ShouldBypassCache() ||
-                     (entry.GetData().mWasSyncLoad && !aValue.IsSyncLoad()),
-                 "Overriding existing complete entry?");
-    }
+  // Like Lookup(), only check the first of several matching entries.
+  if (auto entry = mComplete.Lookup(key)) {
+    MOZ_ASSERT(entry.Data().Expired() || aValue.Loader().ShouldBypassCache() ||
+                   (entry.Data().mWasSyncLoad && !aValue.IsSyncLoad()),
+               "Overriding existing complete entry?");
   }
 #endif
 
