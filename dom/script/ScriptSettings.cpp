@@ -543,8 +543,16 @@ void AutoJSAPI::ReportException() {
   JSAutoRealm ar(cx(), errorGlobal);
   JS::ExceptionStack exnStack(cx());
   JS::ErrorReportBuilder jsReport(cx());
+  bool isChrome =
+      mIsMainThread &&
+      nsContentUtils::ObjectPrincipal(errorGlobal)->IsSystemPrincipal();
+  // Callers that block scripts don't expect getters of the page to run either.
+  auto sniffingBehavior =
+      mIsMainThread && !isChrome && !nsContentUtils::IsSafeToRunScript()
+          ? JS::ErrorReportBuilder::NoSideEffects
+          : JS::ErrorReportBuilder::WithSideEffects;
   if (StealExceptionAndStack(&exnStack) &&
-      jsReport.init(cx(), exnStack, JS::ErrorReportBuilder::WithSideEffects)) {
+      jsReport.init(cx(), exnStack, sniffingBehavior)) {
     if (mIsMainThread) {
       RefPtr<xpc::ErrorReport> xpcReport = new xpc::ErrorReport();
 
@@ -563,8 +571,6 @@ void AutoJSAPI::ReportException() {
         innerWindowID = win->WindowID();
       }
 
-      bool isChrome =
-          nsContentUtils::ObjectPrincipal(errorGlobal)->IsSystemPrincipal();
       xpcReport->Init(jsReport.report(), jsReport.toStringResult().c_str(),
                       isChrome, innerWindowID);
       if (inner && jsReport.report()->errorNumber != JSMSG_OUT_OF_MEMORY) {
