@@ -74,17 +74,18 @@ add_task(async function () {
 });
 
 add_task(async function test_urls_not_used_by_about_debugging() {
-  await pushPref("devtools.allow-about-toolbox-url", false);
   // This would allow to debug tabs of this Firefox without any prompt
   await pushPref("devtools.aboutdebugging.local-tab-debugging", true);
   await pushPref("devtools.chrome.enabled", false);
 
   const thisFirefox = "this-firefox-this-firefox";
-  for (const params of [
+  for (const { allowAll = false, ...params } of [
     { type: "worker", id: "foo", host: "localhost", port: 1 },
     { type: "tab", id: 1, host: "localhost", port: 1, ws: 1 },
+    { type: "tab", id: 1, host: "localhost", port: 1, allowAll: true },
     { type: "extension", id: "foo", remoteId: thisFirefox },
   ]) {
+    await pushPref("devtools.allow-about-toolbox-url", allowAll);
     info(`Check that ${JSON.stringify(params)} shows the onboarding page`);
     const { document, tab } = await openAboutToolbox(params);
     ok(

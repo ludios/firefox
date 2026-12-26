@@ -212,7 +212,8 @@ async function initToolbox(url, host, bypassPrefCheck = false) {
     // Ignore these checks when bypassPrefCheck is set to true by the OnboardingPage
     // and the user explicitely allowed to open the toolbox.
     //
-    // about:debugging never opens a toolbox with a `port`, so always ask for these.
+    // about:debugging never opens a toolbox with a `port`, so always ask for these,
+    // even if the user allowed all URLs.
     const isAllowedLocalType =
       !port &&
       (type == "worker" ||
@@ -229,7 +230,11 @@ async function initToolbox(url, host, bypassPrefCheck = false) {
     if (
       !isAllowedLocalType &&
       !isRemoteRuntime &&
-      !Services.prefs.getBoolPref("devtools.allow-about-toolbox-url", false) &&
+      (port ||
+        !Services.prefs.getBoolPref(
+          "devtools.allow-about-toolbox-url",
+          false
+        )) &&
       !bypassPrefCheck
     ) {
       showOnboardingPage(host.contentDocument);
