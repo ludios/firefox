@@ -112,9 +112,11 @@ class gfxDWriteFontFileStream final : public IDWriteFontFileStream {
   IFACEMETHOD(QueryInterface)(IID const& iid, OUT void** ppObject) {
     if (iid == __uuidof(IDWriteFontFileStream)) {
       *ppObject = static_cast<IDWriteFontFileStream*>(this);
+      AddRef();
       return S_OK;
     } else if (iid == __uuidof(IUnknown)) {
       *ppObject = static_cast<IUnknown*>(this);
+      AddRef();
       return S_OK;
     } else {
       return E_NOINTERFACE;
