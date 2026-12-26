@@ -4427,7 +4427,11 @@ int NS_main(int argc, NS_tchar** argv) {
 
     if (isEnterprise) {
       LOG(("Enterprise policies detected"));
-      EnterprisePoliciesFlagFile::Add(gPatchDirPath);
+      // The user can write to the patch directory, so an elevated updater must
+      // not. The first one keeps the file open until the second one is done.
+      if (gInvocation == UpdaterInvocation::First) {
+        EnterprisePoliciesFlagFile::Add(gPatchDirPath);
+      }
     } else {
       LOG(("No enterprise policies detected"));
     }
