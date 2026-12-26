@@ -3575,7 +3575,10 @@ void nsGenericHTMLElement::QueuePopoverEventTask(
                                         ? PopoverVisibilityState::Showing
                                         : PopoverVisibilityState::Hidden;
   auto* data = GetPopoverData();
-  MOZ_ASSERT(data, "Should have popover data");
+  if (!data) {
+    // Script removed the popover attribute after it adopted the element.
+    return;
+  }
 
   if (auto* queuedToggleEventTask = data->GetToggleEventTask()) {
     aOldState = queuedToggleEventTask->GetOldState();

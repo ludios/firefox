@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<script>
+window.onload = () => {
+  const popover = document.querySelector("[popover]");
+  const otherDocument = document.implementation.createHTMLDocument();
+  popover.firstChild.onfocus = () => {
+    otherDocument.body.append(popover);
+    popover.removeAttribute("popover");
+  };
+  popover.showPopover();
+};
+</script>
+<div popover><input autofocus></div>
