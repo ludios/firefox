@@ -1178,7 +1178,10 @@ class ModalPrompter {
         returnedArgs = await actor.sendQuery("Prompt:Open", args);
       } else {
         // If we're in the parent process we already have the parent actor.
-        returnedArgs = await actor.openPrompt(args);
+        // Other applications can have one without openPrompt().
+        returnedArgs = await (actor.openPrompt
+          ? actor.openPrompt(args)
+          : actor.receiveMessage({ name: "Prompt:Open", data: args }));
       }
 
       if (returnedArgs?.promptAborted) {
