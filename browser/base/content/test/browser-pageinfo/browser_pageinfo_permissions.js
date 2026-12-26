@@ -520,7 +520,8 @@ add_task(async function test_install_permission_container() {
   await SpecialPowers.popPrefEnv();
 });
 
-// The page's process must not choose whose permissions are shown.
+// The page's process must not choose whose permissions are shown, nor claim that
+// they belong to another site.
 add_task(async function test_forged_principal() {
   await BrowserTestUtils.withNewTab(TEST_ORIGIN, async browser => {
     await SpecialPowers.spawn(browser, [], () => {
@@ -537,6 +538,11 @@ add_task(async function test_forged_principal() {
         return data;
       };
     });
+    Object.defineProperty(
+      browser.browsingContext.currentWindowGlobal,
+      "documentURI",
+      { value: Services.io.newURI("https://example.org/") }
+    );
 
     let pageInfo = BrowserCommands.pageInfo(TEST_ORIGIN, "permTab");
     await BrowserTestUtils.waitForEvent(pageInfo, "load");

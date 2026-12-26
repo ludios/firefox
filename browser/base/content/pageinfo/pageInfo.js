@@ -496,6 +496,10 @@ async function onNonMediaPageInfoLoad(windowGlobal, pageInfoData, imageInfo) {
   } = windowGlobal;
   let browser = browsingContext.top.embedderElement;
   const { docInfo, windowInfo } = pageInfoData;
+  if (principal.schemeIs("https") || principal.schemeIs("http")) {
+    // The page's process can report any documentURI.
+    uri = principal.URI;
+  }
   docInfo.principal = principal;
   gDocInfo = docInfo;
 
