@@ -70,3 +70,37 @@ add_task(async function test_save_jsonview() {
 
   MockFilePicker.cleanup();
 });
+
+add_task(async function test_save_jsonview_cookieJarSettings() {
+  let principal =
+    Services.scriptSecurityManager.createContentPrincipalFromOrigin(
+      "https://example.org"
+    );
+  Services.perms.addFromPrincipal(
+    principal,
+    "trackingprotection",
+    Services.perms.ALLOW_ACTION
+  );
+  let originalInternalSave = window.internalSave;
+  registerCleanupFunction(() => {
+    Services.perms.removeFromPrincipal(principal, "trackingprotection");
+    window.internalSave = originalInternalSave;
+  });
+
+  let cookieJarSettings = await BrowserTestUtils.withNewTab(
+    TEST_URL,
+    browser => {
+      let { promise, resolve } = Promise.withResolvers();
+      window.internalSave = (...args) => {
+        resolve(args.find(arg => arg instanceof Ci.nsICookieJarSettings));
+      };
+      saveBrowser(browser);
+      return promise;
+    }
+  );
+  Assert.equal(cookieJarSettings.partitionKey, "(https,example.org)");
+  Assert.ok(
+    cookieJarSettings.isOnContentBlockingAllowList,
+    "The exception of the site applies to the download too"
+  );
+});

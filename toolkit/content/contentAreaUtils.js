@@ -14,6 +14,7 @@ ChromeUtils.defineESModuleGetters(this, {
   DownloadLastDir: "resource://gre/modules/DownloadLastDir.sys.mjs",
   DownloadPaths: "resource://gre/modules/DownloadPaths.sys.mjs",
   Downloads: "resource://gre/modules/Downloads.sys.mjs",
+  E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   FileUtils: "resource://gre/modules/FileUtils.sys.mjs",
   NetUtil: "resource://gre/modules/NetUtil.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
@@ -137,9 +138,9 @@ function saveBrowser(aBrowser, aSkipPrompt, aBrowsingContext = null) {
           uri,
           document.principal.originAttributes
         );
-        cookieJarSettings = Cc[
-          "@mozilla.org/cookieJarSettings;1"
-        ].createInstance(Ci.nsICookieJarSettings);
+        cookieJarSettings = E10SUtils.deserializeCookieJarSettings(
+          E10SUtils.serializeCookieJarSettings(cookieJarSettings)
+        );
         cookieJarSettings.initWithURI(uri, document.isPrivate);
       }
 
