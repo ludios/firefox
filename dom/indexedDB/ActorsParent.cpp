@@ -11944,8 +11944,11 @@ bool Cursor<CursorType>::VerifyRequestParams(
             NS_AUUF_OR_WARN("Direction doesn't allow a primary key!");
             return false;
         }
+        break;
+      } else {
+        NS_AUUF_OR_WARN("Only index cursors have a separate primary key!");
+        return false;
       }
-      break;
     }
 
     case CursorRequestParams::TAdvanceParams:
