@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<title>Nonces are hidden in documents that inherit a policy from a header</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes">
+<script src="/resources/testharness.js" nonce="abc"></script>
+<script src="/resources/testharnessreport.js" nonce="abc"></script>
+<body>
+<script nonce="abc">
+const markup = `<!DOCTYPE html><script id="script" nonce="abc"><\/script>`;
+
+function testFrame(setSource, description) {
+  promise_test(async t => {
+    const frame = document.createElement("iframe");
+    t.add_cleanup(() => frame.remove());
+    const loaded = new Promise(resolve => { frame.onload = resolve; });
+    setSource(frame);
+    document.body.append(frame);
+    await loaded;
+    const childDocument = frame.contentDocument;
+    let script = childDocument.getElementById("script");
+    if (!script) {
+      script = childDocument.createElement("script");
+      script.setAttribute("nonce", "abc");
+      childDocument.body.append(script);
+    }
+    assert_equals(script.getAttribute("nonce"), "");
+    assert_equals(script.nonce, "abc");
+    assert_false(script.matches("[nonce=abc]"));
+  }, description);
+}
+
+testFrame(frame => { frame.srcdoc = markup; }, "srcdoc document");
+testFrame(() => {}, "about:blank document");
+testFrame(frame => {
+  frame.src = URL.createObjectURL(new Blob([markup], { type: "text/html" }));
+}, "blob: document");
+</script>

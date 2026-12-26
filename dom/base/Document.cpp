@@ -4086,12 +4086,25 @@ nsresult Document::InitPolicyContainer(nsIChannel* aChannel) {
   return NS_OK;
 }
 
+static bool HasPolicyDeliveredThroughHeader(nsIContentSecurityPolicy* aCSP) {
+  uint32_t count = 0;
+  aCSP->GetPolicyCount(&count);
+  for (uint32_t i = 0; i < count; ++i) {
+    const nsCSPPolicy* policy = aCSP->GetPolicy(i);
+    if (!policy->getDeliveredViaMetaTagFlag() && !policy->getReportOnlyFlag()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void Document::SetPolicyContainer(nsIPolicyContainer* aPolicyContainer) {
   mPolicyContainer = PolicyContainer::Cast(aPolicyContainer);
   nsIContentSecurityPolicy* csp = PolicyContainer::GetCSP(mPolicyContainer);
   mHasPolicyWithRequireTrustedTypesForDirective =
       csp && csp->GetRequireTrustedTypesForDirectiveState() !=
                  RequireTrustedTypesForDirectiveState::NONE;
+  mHasCSPDeliveredThroughHeader = csp && HasPolicyDeliveredThroughHeader(csp);
 }
 
 nsIPolicyContainer* Document::GetPolicyContainer() const {
@@ -4138,6 +4151,7 @@ nsresult Document::InitCSP(nsIChannel* aChannel) {
     mHasPolicyWithRequireTrustedTypesForDirective =
         csp->GetRequireTrustedTypesForDirectiveState() !=
         RequireTrustedTypesForDirectiveState::NONE;
+    mHasCSPDeliveredThroughHeader = HasPolicyDeliveredThroughHeader(csp);
   }
 
   // Always overwrite the requesting context of the CSP so that any new
