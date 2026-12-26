@@ -284,30 +284,33 @@ add_task(async function () {
 
 // Test that the text of a multipart request can't make cURL read files
 add_task(async function () {
-  const curlParams = parseCurl(
-    Curl.generateCommand({
+  for (const prefix of ["", "\x01", "\x7f\x01"]) {
+    const request = {
       url: "https://example.com/form/",
       method: "POST",
       headers: [{ name: "Content-Type", value: "text/plain" }],
       responseHeaders: [],
       httpVersion: "HTTP/2.0",
       postDataText: [
-        "@/etc/hosts: x",
+        `${prefix}@/etc/hosts: x`,
         "Content-Type: multipart/form-data; boundary=---a",
         "",
         "-----a--",
         "",
       ].join("\r\n"),
-    })
-  );
-  ok(!curlParams.some(p => p.includes("@")), "There is no reference to a file");
-  ok(
-    exactHeaderInParams(
-      curlParams,
-      "Content-Type: multipart/form-data; boundary=---a"
-    ),
-    "The other header is there"
-  );
+    };
+    for (const platform of ["Linux", "WINNT"]) {
+      const command = Curl.generateCommand(request, platform);
+      ok(!command.includes("@"), `No reference to a file on ${platform}`);
+    }
+    ok(
+      exactHeaderInParams(
+        parseCurl(Curl.generateCommand(request, "Linux")),
+        "Content-Type: multipart/form-data; boundary=---a"
+      ),
+      "The other header is there"
+    );
+  }
 });
 
 // Test `CurlUtils.removeBinaryDataFromMultipartText` removes binary data

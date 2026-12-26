@@ -151,8 +151,9 @@ const Curl = {
         continue;
       }
       // `-H @file` makes cURL read headers from a file. Real headers can't start with @,
-      // but the ones found in the text of a multipart request can.
-      if (header.name.startsWith("@")) {
+      // but the ones found in the text of a multipart request can. Skip any invalid name,
+      // as escapeStringWin removes the control characters in front of the @.
+      if (!/^[-!#$%&'*+.^_`|~0-9a-z]+$/i.test(header.name)) {
         continue;
       }
       commandParts.push(
