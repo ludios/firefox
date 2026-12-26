@@ -1420,6 +1420,10 @@ where
             if context.shared.needs_selector_flags() {
                 element.apply_selector_flags(ElementSelectorFlags::HAS_EMPTY_SELECTOR);
             }
+            if context.shared.matching_for_invalidation_comparison() == Some(true) {
+                // Matching has to set the flag above even if the element isn't empty now.
+                return KleeneValue::Unknown;
+            }
             element.is_empty()
         },
         Component::Host(ref selector) => {

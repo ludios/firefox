@@ -9,16 +9,20 @@
   #subject { color: red }
   #subject:has(:empty) { color: green }
   #subject:has(:not(:empty)) { color: blue }
+  .subject { color: red }
+  .subject:has(.item:empty) { color: green }
 </style>
 <div id="subject"></div>
+<div class="subject" id="insertSubject"></div>
+<div class="subject" id="classSubject"><div>Test</div></div>
 <script>
 const red = 'rgb(255, 0, 0)';
 const green = 'rgb(0, 128, 0)';
 const blue = 'rgb(0, 0, 255)';
 
-function testColor(test_name, color) {
+function testColor(test_name, color, element = subject) {
   test(function() {
-      assert_equals(getComputedStyle(subject).color, color);
+      assert_equals(getComputedStyle(element).color, color);
   }, test_name);
 }
 
@@ -42,4 +46,18 @@ testColor("Insert text into div.#child", blue);
 
 child.textContent = "";
 testColor("Remove text from div.#child", green);
+
+insertSubject.innerHTML = '<div class="item">Test</div>';
+testColor("Insert div.item with text to #insertSubject", red, insertSubject);
+
+insertSubject.firstChild.textContent = "";
+testColor("Remove text from div.item in #insertSubject", green, insertSubject);
+
+testColor("div with text in #classSubject", red, classSubject);
+
+classSubject.firstChild.className = "item";
+testColor("Add class to div with text in #classSubject", red, classSubject);
+
+classSubject.firstChild.textContent = "";
+testColor("Remove text from div.item in #classSubject", green, classSubject);
 </script>
