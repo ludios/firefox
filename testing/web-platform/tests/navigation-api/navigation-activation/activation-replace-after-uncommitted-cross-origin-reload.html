@@ -11,8 +11,10 @@
 promise_test(async t => {
   const url = new URL("resources/redirect-on-reload.py", document.baseURI);
   url.searchParams.set("key", token());
-  url.searchParams.set("location",
-    `${get_host_info().HTTP_REMOTE_ORIGIN}/common/blank.html?pipe=status(204)&secret`);
+  const countUrl = `${url}&count`;
+  const target = new URL(url.pathname, get_host_info().HTTP_REMOTE_ORIGIN);
+  target.search = `${url.search}&secret`;
+  url.searchParams.set("location", target);
 
   const frame = document.createElement("iframe");
   frame.src = url;
@@ -24,7 +26,8 @@ promise_test(async t => {
 
   frame.contentWindow.location.reload();
   // Nothing tells the page that the server answered with a 204.
-  await new Promise(resolve => t.step_timeout(resolve, 1000));
+  await t.step_wait(async () => await (await fetch(countUrl)).text() == "3");
+  await new Promise(resolve => t.step_timeout(resolve, 200));
   assert_equals(frame.contentDocument.URL, url.href);
 
   const loaded = new Promise(resolve => { frame.onload = resolve; });
