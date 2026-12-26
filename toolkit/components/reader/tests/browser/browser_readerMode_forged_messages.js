@@ -11,7 +11,10 @@ ChromeUtils.defineESModuleGetters(this, {
 
 const ARTICLE = "readerModeArticle.html";
 const PAGE = getRootDirectory(gTestPath) + ARTICLE;
-const OWN_URL = PAGE.replace("chrome://mochitests/content", "https://example.com");
+const OWN_URL = PAGE.replace(
+  "chrome://mochitests/content",
+  "https://example.com"
+);
 const OTHER_URL = PAGE.replace(
   "chrome://mochitests/content",
   "https://example.org"
@@ -21,7 +24,10 @@ const ICON =
   "EQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 
 async function getReaderTitle(url) {
-  let tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, "about:blank");
+  let tab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    "about:blank"
+  );
   let ready = BrowserTestUtils.waitForContentEvent(
     tab.linkedBrowser,
     "AboutReaderContentReady"
@@ -100,7 +106,7 @@ add_task(async function test_forged_articles() {
   is(
     await getReaderTitle(OTHER_URL),
     "Article title",
-    "A page can't enter the reader mode for another site"
+    "A page can't supply the article of another site"
   );
 
   BrowserTestUtils.removeTab(tab);

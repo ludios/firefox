@@ -5,6 +5,7 @@
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
+  E10SUtils: "resource://gre/modules/E10SUtils.sys.mjs",
   PageActions: "resource:///modules/PageActions.sys.mjs",
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   ReaderMode: "moz-src:///toolkit/components/reader/ReaderMode.sys.mjs",
@@ -45,10 +46,10 @@ export class AboutReaderParent extends JSWindowActorParent {
   // A compromised web process can name any URL. If it's isolated, only those of
   // its own site are allowed.
   #processMayLoad(url) {
-    let [, site] = (this.manager.remoteType ?? "").split(/[=^]/);
-    let getSite = spec =>
-      Services.eTLD.getSchemelessSite(Services.io.newURI(spec));
-    return !site || getSite(url) == getSite(site);
+    let uri = URL.parse(url)?.URI;
+    return (
+      !!uri && lazy.E10SUtils.mayLoadInRemoteType(uri, this.manager.remoteType)
+    );
   }
 
   static addMessageListener(name, listener) {

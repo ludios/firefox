@@ -53,6 +53,8 @@ support-files = ["test_DeferredTask_window/*"]
 
 ["test_E10SUtils_getRemoteTypeForURIObject.js"]
 
+["test_E10SUtils_mayLoadInRemoteType.js"]
+
 ["test_EventEmitter.js"]
 
 ["test_FileUtils.js"]

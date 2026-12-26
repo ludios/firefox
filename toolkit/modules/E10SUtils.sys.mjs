@@ -12,6 +12,12 @@ XPCOMUtils.defineLazyPreferenceGetter(
   "browser.tabs.remote.useCrossOriginOpenerPolicy",
   false
 );
+XPCOMUtils.defineLazyPreferenceGetter(
+  lazy,
+  "separateFileUriProcess",
+  "browser.tabs.remote.separateFileUriProcess",
+  false
+);
 XPCOMUtils.defineLazyServiceGetter(
   lazy,
   "serializationHelper",
@@ -435,6 +441,52 @@ export var E10SUtils = {
    */
   isWebRemoteType(aRemoteType) {
     return aRemoteType.startsWith(WEB_REMOTE_TYPE);
+  },
+
+  /**
+   * Whether a page with this URL could be loaded in a process of this type.
+   * Content processes choose the documentURI of their WindowGlobalParents, and
+   * only the principal is validated, so check it before relying on it.
+   */
+  mayLoadInRemoteType(aURI, aRemoteType) {
+    if (aRemoteType === NOT_REMOTE) {
+      return true;
+    }
+    let uri = aURI instanceof Ci.nsINestedURI ? aURI.innermostURI : aURI;
+    // For example "webIsolated=https://example.com^userContextId=1".
+    let [, type, site] = aRemoteType.match(/^([^=]*)=?([^^]*)/);
+    let isIsolated = Services.appinfo.fissionAutostart;
+    switch (uri.scheme) {
+      case "http":
+      case "https":
+        if (!isIsolated) {
+          return true;
+        }
+        if (!site) {
+          return [WEB_REMOTE_TYPE, PRIVILEGEDMOZILLA_REMOTE_TYPE].includes(
+            type
+          );
+        }
+        try {
+          let siteURI = Services.io.newURI(site);
+          return Services.eTLD.getSite(uri) == Services.eTLD.getSite(siteURI);
+        } catch {
+          return false;
+        }
+      case "file":
+        return type == FILE_REMOTE_TYPE || !lazy.separateFileUriProcess;
+      case "moz-extension":
+        return type == EXTENSION_REMOTE_TYPE || !isIsolated;
+      case "about":
+      case "blob":
+      case "chrome":
+      case "content":
+      case "data":
+      case "resource":
+        return true;
+      default:
+        return false;
+    }
   },
 };
 
