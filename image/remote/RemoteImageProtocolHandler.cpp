@@ -8,9 +8,11 @@
 #include "gfxContext.h"
 #include "gfxUtils.h"
 #include "imgITools.h"
+#include "mozilla/NullPrincipal.h"
 #include "mozilla/SVGImageContext.h"
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/ContentProcessManager.h"
+#include "mozilla/dom/Document.h"
 #include "mozilla/dom/ipc/IdType.h"
 #include "mozilla/gfx/2D.h"
 #include "nsContentUtils.h"
@@ -168,7 +170,7 @@ static nsresult ParseURI(nsIURI* aURI, nsIURI** aRemoteURI, ImageIntSize* aSize,
   nsAutoCString query;
   MOZ_TRY(aURI->GetQuery(query));
 
-  bool hasURL;
+  bool hasURL = false;
   int32_t width = 0;
   int32_t height = 0;
 
@@ -246,6 +248,19 @@ NS_IMETHODIMP RemoteImageProtocolHandler::NewChannel(nsIURI* aURI,
   nsCOMPtr<nsIPrincipal> principal;
   MOZ_TRY(ParseURI(aURI, getter_AddRefs(remoteURI), &size, &stretch,
                    contentParentId, &colorScheme, getter_AddRefs(principal)));
+
+  if (net::SchemeIsHttpOrHttps(remoteURI)) {
+    // The process that decodes the image may load from a site neither as the
+    // system nor as the site. Keep only the container and the private state.
+    OriginAttributes attrs;
+    if (principal) {
+      attrs = principal->OriginAttributesRef();
+    } else if (nsINode* node = aLoadInfo->LoadingNode()) {
+      attrs.SyncAttributesWithPrivateBrowsing(
+          node->OwnerDoc()->IsInPrivateBrowsing());
+    }
+    principal = NullPrincipal::Create(attrs);
+  }
 
   nsCOMPtr<nsIAsyncInputStream> pipeIn;
   nsCOMPtr<nsIAsyncOutputStream> pipeOut;

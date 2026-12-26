@@ -51,6 +51,9 @@ run-if = [
 https_first_disabled = true
 support-files = ["empty.html"]
 
+["browser_remote_image_private.js"]
+support-files = ["firebird_200x100.png"]
+
 ["browser_remote_image_size.js"]
 support-files = [
   "firebird_200x100.png",
