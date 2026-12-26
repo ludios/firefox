@@ -48,25 +48,18 @@ fn read_texture(ctx: &Context, texture: gl::GLuint, width: i32, height: i32) -> 
     ctx.read_pixels(0, 0, width, height, gl::BGRA, gl::UNSIGNED_BYTE)
 }
 
-#[test]
-fn mask_applies_to_whole_row() {
-    let ctx = Context::create();
-    ctx.make_current();
-    let texture = create_texture(&ctx, gl::BGRA, 7, 1, &[200; 7 * 4]);
-    let mask = create_texture(&ctx, gl::RED, 7, 1, &[0; 7]);
+fn mask_applies_to_whole_row(ctx: &Context) {
+    let texture = create_texture(ctx, gl::BGRA, 7, 1, &[200; 7 * 4]);
+    let mask = create_texture(ctx, gl::RED, 7, 1, &[0; 7]);
     ctx.lock_texture(texture)
         .unwrap()
         .apply_mask(&ctx.lock_texture(mask).unwrap());
-    assert_eq!(read_texture(&ctx, texture, 7, 1), [0; 7 * 4]);
-    ctx.destroy();
+    assert_eq!(read_texture(ctx, texture, 7, 1), [0; 7 * 4]);
 }
 
-#[test]
-fn scaled_linear_blit_away_from_origin() {
-    let ctx = Context::create();
-    ctx.make_current();
-    let src = create_texture(&ctx, gl::BGRA, 4, 4, &[200; 4 * 4 * 4]);
-    let dst = create_texture(&ctx, gl::BGRA, 32, 32, &[0; 32 * 32 * 4]);
+fn scaled_linear_blit_away_from_origin(ctx: &Context) {
+    let src = create_texture(ctx, gl::BGRA, 4, 4, &[200; 4 * 4 * 4]);
+    let dst = create_texture(ctx, gl::BGRA, 32, 32, &[0; 32 * 32 * 4]);
     let fbos = ctx.gen_framebuffers(2);
     for (target, fbo, texture) in [
         (gl::READ_FRAMEBUFFER, fbos[0], src),
@@ -77,11 +70,20 @@ fn scaled_linear_blit_away_from_origin() {
     }
     ctx.blit_framebuffer(0, 0, 4, 4, 4, 4, 12, 12, gl::COLOR_BUFFER_BIT, gl::LINEAR);
 
-    let pixels = read_texture(&ctx, dst, 32, 32);
+    let pixels = read_texture(ctx, dst, 32, 32);
     for (i, pixel) in pixels.chunks(4).enumerate() {
         let (x, y) = (i % 32, i / 32);
         let inside = (4..12).contains(&x) && (4..12).contains(&y);
         assert_eq!(pixel, [if inside { 200 } else { 0 }; 4], "at {x}, {y}");
     }
+}
+
+// This is a single test because all threads share the current context.
+#[test]
+fn composite() {
+    let ctx = Context::create();
+    ctx.make_current();
+    mask_applies_to_whole_row(&ctx);
+    scaled_linear_blit_away_from_origin(&ctx);
     ctx.destroy();
 }
