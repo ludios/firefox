@@ -8,7 +8,6 @@
 #include "mozilla/FocusModel.h"
 #include "mozilla/dom/DocumentInlines.h"
 #include "mozilla/dom/SVGAElementBinding.h"
-#include "mozilla/dom/SVGUseElement.h"
 #include "nsCOMPtr.h"
 #include "nsContentUtils.h"
 #include "nsGkAtoms.h"
@@ -68,6 +67,14 @@ nsresult SVGAElement::PostHandleEvent(EventChainPostVisitor& aVisitor) {
 }
 
 NS_IMPL_ELEMENT_CLONE_WITH_INIT(SVGAElement)
+
+nsresult SVGAElement::CopyInnerTo(SVGAElement* aDest) {
+  Document* destDoc = aDest->OwnerDoc();
+  aDest->mIsUseCloneOfOtherDocument =
+      mIsUseCloneOfOtherDocument ||
+      (destDoc->CloningForSVGUse() && destDoc != OwnerDoc());
+  return SVGAElementBase::CopyInnerTo(aDest);
+}
 
 //----------------------------------------------------------------------
 
@@ -173,12 +180,8 @@ already_AddRefed<nsIURI> SVGAElement::GetHrefURI() const {
     nsCOMPtr<nsIURI> uri;
     nsContentUtils::NewURIWithDocumentCharset(getter_AddRefs(uri), str,
                                               OwnerDoc(), GetBaseURI());
-    if (uri && uri->SchemeIs("javascript")) {
-      // Don't let another document run script here through <svg:use>.
-      const SVGUseElement* use = GetContainingSVGUseShadowHost();
-      if (use && use->GetSourceDocument() != OwnerDoc()) {
-        return nullptr;
-      }
+    if (mIsUseCloneOfOtherDocument && uri && uri->SchemeIs("javascript")) {
+      return nullptr;
     }
     return uri.forget();
   }

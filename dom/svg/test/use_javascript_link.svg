@@ -1,5 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
   <a id="link" href="javascript:void clicked.push('external')">
+    <rect width="50" height="50"/>
+  </a>
+  <a id="xlink" xlink:href="javascript:void clicked.push('external xlink')">
     <rect width="50" height="50"/>
   </a>
   <a id="page" href="use_javascript_link.svg" target="frame">

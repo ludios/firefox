@@ -42,6 +42,7 @@ class SVGAElement final : public SVGAElementBase, public Link {
   MOZ_CAN_RUN_SCRIPT
   nsresult PostHandleEvent(EventChainPostVisitor& aVisitor) override;
   nsresult Clone(dom::NodeInfo*, nsINode** aResult) const override;
+  nsresult CopyInnerTo(SVGAElement* aDest);
 
   // nsIContent
   nsresult BindToTree(BindContext&, nsINode& aParent) override;
@@ -98,6 +99,10 @@ class SVGAElement final : public SVGAElementBase, public Link {
   static StringInfo sStringInfo[3];
 
   RefPtr<nsDOMTokenList> mRelList;
+
+  // Whether <svg:use> cloned this from another document, which must not run
+  // script here with a javascript: link. The clone can outlive the shadow tree.
+  bool mIsUseCloneOfOtherDocument = false;
 };
 
 }  // namespace dom
