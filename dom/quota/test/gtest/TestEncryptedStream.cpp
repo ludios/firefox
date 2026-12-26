@@ -1060,6 +1060,51 @@ TEST_P(ParametrizedCorruptPayloadLengthTest, CorruptPayloadLengthBlock) {
   EXPECT_EQ(0u, bytesRead);
 }
 
+// The last block is valid, but it doesn't start at a multiple of the block
+// size.
+TEST_F(DOM_Quota_EncryptedStream, UnalignedEnd) {
+  using CipherStrategy = NSSCipherStrategy;
+  constexpr size_t kBlockSize = 4096;
+
+  auto keyOrErr = CipherStrategy::GenerateKey();
+  ASSERT_FALSE(keyOrErr.isErr());
+  const auto key = keyOrErr.unwrap();
+
+  CipherStrategy enc;
+  ASSERT_EQ(NS_OK,
+            enc.Init(CipherMode::Encrypt, CipherStrategy::SerializeKey(key)));
+
+  nsTArray<uint8_t> encrypted;
+  EncryptBlock(enc, 'A', kBlockSize, encrypted);
+  encrypted.InsertElementsAt(encrypted.Length(), 100, uint8_t(0));
+  EncryptBlock(enc, 'B', kBlockSize, encrypted);
+
+  const auto baseInputStream =
+      MakeRefPtr<ArrayBufferInputStream>(Span<const uint8_t>(encrypted));
+  RefPtr<DecryptingInputStream<CipherStrategy>> decrypting =
+      MakeAndAddRef<DecryptingInputStream<CipherStrategy>>(
+          WrapNotNull(nsCOMPtr<nsIInputStream>{baseInputStream}), kBlockSize,
+          key);
+
+  uint64_t available;
+  EXPECT_EQ(NS_ERROR_CORRUPTED_CONTENT, decrypting->Available(&available));
+
+  char buf[kBlockSize];
+  uint32_t bytesRead;
+  EXPECT_EQ(NS_OK, decrypting->Read(buf, MaxPayload(kBlockSize), &bytesRead));
+  EXPECT_EQ(MaxPayload(kBlockSize), bytesRead);
+  // The second read leaves the base stream in the middle of a block.
+  for (int i = 0; i < 2; i++) {
+    EXPECT_EQ(NS_ERROR_CORRUPTED_CONTENT,
+              decrypting->Read(buf, sizeof(buf), &bytesRead));
+  }
+
+  int64_t position;
+  EXPECT_EQ(NS_ERROR_CORRUPTED_CONTENT, decrypting->Tell(&position));
+  EXPECT_EQ(NS_ERROR_CORRUPTED_CONTENT,
+            decrypting->Seek(nsISeekableStream::NS_SEEK_SET, 0));
+}
+
 // Regression test for the second half of bug 2054736. No corrupted data is
 // involved at all: two entirely valid, full blocks are enough.
 // The sequence was Seek(EOF) -> Seek(last block before EOF) -> Read: this

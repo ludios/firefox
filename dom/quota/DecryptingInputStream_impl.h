@@ -405,7 +405,9 @@ nsresult DecryptingInputStream<CipherStrategy>::TellInternal(
     return NS_OK;
   }
 
-  MOZ_ASSERT(0 == basePosition % *mBlockSize);
+  if (NS_WARN_IF(basePosition % *mBlockSize)) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
 
   const auto fullBlocks = basePosition / *mBlockSize;
   MOZ_ASSERT(fullBlocks);
@@ -452,10 +454,11 @@ NS_IMETHODIMP DecryptingInputStream<CipherStrategy>::Seek(const int32_t aWhence,
     // with padding, according to the flush implementation of
     // EncryptedOutputStream. And baseCurrent always points to the end of the
     // current block in our buffer, according to ParseNextChunk and Seek. That
-    // means baseCurrent is always a multiple of mBlockSize.
-    MOZ_DIAGNOSTIC_ASSERT(
-        std::has_single_bit(*mBlockSize) &&
-        (0 == (static_cast<size_t>(baseCurrent) & (*mBlockSize - 1))));
+    // means baseCurrent is a multiple of mBlockSize, unless the stream ends in
+    // the middle of a block.
+    if (NS_WARN_IF(baseCurrent % *mBlockSize)) {
+      return NS_ERROR_CORRUPTED_CONTENT;
+    }
     // Thus, (baseCurrent / *mBlockSize - 1) gives the number of preceding
     // blocks. We multiply this by MaxPayloadLength() and add mNextByte to
     // arrive at the current logical position.
