@@ -163,7 +163,7 @@ class FetchDriver final : public nsIChannelEventSink,
     mIsOn3PCBExceptionList = aIsOn3PCBExceptionList;
   }
 
-  // For fetches of a document in another process.
+  // For fetches of a document that this driver doesn't have.
   void SetDocumentUpgradeStatus(bool aUpgradeInsecureRequests,
                                 bool aIsHttpsOnlyExempt) {
     mUpgradeInsecureRequests = aUpgradeInsecureRequests;

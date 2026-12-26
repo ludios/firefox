@@ -718,7 +718,8 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
       associatedBrowsingContextID = window->GetBrowsingContext()->Id();
     }
 
-    // The parent process only knows the URL that the document was loaded with.
+    // Without the document, FetchDriver would use the URL of the principal,
+    // which history.pushState() doesn't change.
     nsAutoCString referrer;
     internalRequest->GetReferrer(referrer);
     if (doc && referrer.EqualsLiteral(kFETCH_CLIENT_REFERRER_STR)) {
