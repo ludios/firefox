@@ -387,10 +387,8 @@ CanSetResult Transaction<Context>::ValidateOne(Index<I>, Context* aOwner,
     return AsCanSetResult(aOwner->CheckOnlyParentProcessCanSet(aSource) ||
                           aOwner->CheckOnlyEmbedderCanSet(aSource));
   } else if constexpr (info.mCanSet == CanSet::OwnerOnly) {
-    // NOTE: This member is only on WindowContext.
     return AsCanSetResult(aOwner->CheckOnlyOwningProcessCanSet(aSource));
   } else if constexpr (info.mCanSet == CanSet::OwnerOrParentOnly) {
-    // NOTE: This member is only on WindowContext.
     return AsCanSetResult(aOwner->CheckOnlyParentProcessCanSet(aSource) ||
                           aOwner->CheckOnlyOwningProcessCanSet(aSource));
   } else if constexpr (info.mCanSet == CanSet::Unrestricted) {

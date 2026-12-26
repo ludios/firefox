@@ -57,11 +57,9 @@ enum class CanSet {
   EmbedderOrParentOnly,
 
   // This field is exclusively mutated by the owner process.
-  // NOTE: Valid on WindowContext only.
   OwnerOnly,
 
   // This field is exclusively mutated by the owner or parent process.
-  // NOTE: Valid on WindowContext only.
   OwnerOrParentOnly,
 
   // This field is fully unrestricted, and can be mutated by any process with no

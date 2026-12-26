@@ -2802,8 +2802,8 @@ void DocumentLoadListener::TriggerRedirectToRealChannel(
 
     // Validate that the target process, if specified, would be allowed to load
     // this principal, and fail the navigation if it would not.
-    // NOTE: Keep the AllowSystem condition in sync with the similar check in
-    // BrowserParent::RecvNewWindowGlobal.
+    // NOTE: Keep the AllowSystem condition in sync with
+    // DocumentPrincipalOptions in BrowserParent.cpp.
     EnumSet<ValidatePrincipalOptions> validationOptions = {
         ValidatePrincipalOptions::AllowNotLoadedOrigin};
     if (StaticPrefs::
