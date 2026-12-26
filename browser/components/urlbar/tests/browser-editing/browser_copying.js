@@ -174,6 +174,52 @@ var trimHttpTests = [
     copyExpected: "com/ foo bar",
   },
 
+  // Test that the escapes kept in the displayed URL aren't encoded again
+  {
+    loadURL: "http://example.com/?q=%26%2F%20%C3%A9&n=1",
+    expectedURL: "example.com/?q=%26%2F \xe9&n=1",
+    copyExpected: "http://example.com/?q=%26%2F%20%C3%A9&n=1",
+  },
+  {
+    copyVal: "<example.com/?q=%26>%2F \xe9&n=1",
+    copyExpected: "http://example.com/?q=%26",
+  },
+  {
+    copyVal: "<example.com/?q=%26%2F \xe9>&n=1",
+    copyExpected: "http://example.com/?q=%26%2F%20%C3%A9",
+  },
+  {
+    copyVal: "example.com/?q=<%26%2F \xe9>&n=1",
+    copyExpected: "%26%2F \xe9",
+  },
+  {
+    loadURL: "http://example.com/?q=100%25&n=1",
+    expectedURL: "example.com/?q=100%25&n=1",
+    copyExpected: "http://example.com/?q=100%25&n=1",
+  },
+  {
+    copyVal: "<example.com/?q=100%25>&n=1",
+    copyExpected: "http://example.com/?q=100%25",
+  },
+  {
+    loadURL: "http://example.com/?q=%2F%252F%C3%A9&n=1",
+    expectedURL: "example.com/?q=%2F%252F%C3%A9&n=1",
+    copyExpected: "http://example.com/?q=%2F%252F%C3%A9&n=1",
+  },
+  {
+    copyVal: "<example.com/?q=%2F%252F%C3%A9>&n=1",
+    copyExpected: "http://example.com/?q=%2F%252F%C3%A9",
+  },
+  {
+    loadURL: "https://example.com/?q=%26%20a&n=1",
+    expectedURL: "https://example.com/?q=%26 a&n=1",
+    copyExpected: "https://example.com/?q=%26%20a&n=1",
+  },
+  {
+    copyVal: "<https://example.com/?q=%26 a>&n=1",
+    copyExpected: "https://example.com/?q=%26%20a",
+  },
+
   // Test that userPass is stripped out
   {
     loadURL: getUrl(
@@ -472,6 +518,17 @@ var trimHttpsTests = [
     copyVal: "example.<com/ foo bar> baz/",
     copyExpected: "com/ foo bar",
   },
+  // Test that the escapes kept in the displayed URL aren't encoded again
+  {
+    loadURL: "https://example.com/?q=%26%2F%25%20%C3%A9&n=1",
+    expectedURL: "example.com/?q=%26%2F%25 \xe9&n=1",
+    copyExpected: "https://example.com/?q=%26%2F%25%20%C3%A9&n=1",
+  },
+  {
+    copyVal: "<example.com/?q=%26%2F%25 \xe9>&n=1",
+    copyExpected: "https://example.com/?q=%26%2F%25%20%C3%A9",
+  },
+
   // Test escaping
   {
     loadURL: "https://example.com/()%28%29%C3%A9",

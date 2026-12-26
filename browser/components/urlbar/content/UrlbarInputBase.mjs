@@ -4475,7 +4475,12 @@ ${
         if (URL.canParse(selectedVal)) {
           // Use encodeURI instead of URL.href because we don't want
           // trailing slash.
-          selectedVal = encodeURI(selectedVal);
+          // The displayed text keeps some escapes, whose "%" encodeURI would
+          // encode a second time.
+          selectedVal = encodeURI(selectedVal).replace(
+            /%25(?=[0-9a-f]{2})/gi,
+            "%"
+          );
         }
       } catch (ex) {
         // URL is invalid. Return original selected value.
