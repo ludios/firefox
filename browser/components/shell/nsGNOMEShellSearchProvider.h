@@ -112,8 +112,7 @@ class nsGNOMEShellHistoryService {
 
 class nsGNOMEShellSearchProvider {
  public:
-  nsGNOMEShellSearchProvider()
-      : mConnection(nullptr), mSearchResultTimeStamp(0) {}
+  nsGNOMEShellSearchProvider() : mSearchResultTimeStamp(0) {}
   ~nsGNOMEShellSearchProvider() { Shutdown(); }
 
   nsresult Startup();
@@ -133,14 +132,11 @@ class nsGNOMEShellSearchProvider {
   void LaunchSearch(GVariant* aParameters, GDBusMethodInvocation* aInvocation);
 
   void OnBusAcquired(GDBusConnection* aConnection);
-  void OnNameAcquired(GDBusConnection* aConnection);
-  void OnNameLost(GDBusConnection* aConnection);
 
  private:
-  // The connection is owned by DBus library
   uint mDBusID = 0;
   uint mRegistrationId = 0;
-  GDBusConnection* mConnection = nullptr;
+  RefPtr<GDBusConnection> mConnection;
   RefPtr<GDBusNodeInfo> mIntrospectionData;
 
   RefPtr<nsGNOMEShellHistorySearchResult> mSearchResult;

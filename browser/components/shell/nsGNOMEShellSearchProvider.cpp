@@ -272,20 +272,10 @@ void nsGNOMEShellSearchProvider::OnBusAcquired(GDBusConnection* aConnection) {
         error->message);
     return;
   }
-}
 
-void nsGNOMEShellSearchProvider::OnNameAcquired(GDBusConnection* aConnection) {
+  // The object can receive calls from now on, whether or not we get the bus
+  // name, so keep the connection until Shutdown() unregisters it.
   mConnection = aConnection;
-}
-
-void nsGNOMEShellSearchProvider::OnNameLost(GDBusConnection* aConnection) {
-  mConnection = nullptr;
-  if (!mRegistrationId) {
-    return;
-  }
-  if (g_dbus_connection_unregister_object(aConnection, mRegistrationId)) {
-    mRegistrationId = 0;
-  }
 }
 
 nsresult nsGNOMEShellSearchProvider::Startup() {
@@ -301,16 +291,8 @@ nsresult nsGNOMEShellSearchProvider::Startup() {
         static_cast<nsGNOMEShellSearchProvider*>(aUserData)->OnBusAcquired(
             aConnection);
       },
-      [](GDBusConnection* aConnection, const gchar*,
-         gpointer aUserData) -> void {
-        static_cast<nsGNOMEShellSearchProvider*>(aUserData)->OnNameAcquired(
-            aConnection);
-      },
-      [](GDBusConnection* aConnection, const gchar*,
-         gpointer aUserData) -> void {
-        static_cast<nsGNOMEShellSearchProvider*>(aUserData)->OnNameLost(
-            aConnection);
-      },
+      nullptr, /* name_acquired_handler */
+      nullptr, /* name_lost_handler */
       this, nullptr);
 
   if (!mDBusID) {
@@ -323,7 +305,11 @@ nsresult nsGNOMEShellSearchProvider::Startup() {
 }
 
 void nsGNOMEShellSearchProvider::Shutdown() {
-  OnNameLost(mConnection);
+  if (mRegistrationId) {
+    g_dbus_connection_unregister_object(mConnection, mRegistrationId);
+    mRegistrationId = 0;
+  }
+  mConnection = nullptr;
   if (mDBusID) {
     g_bus_unown_name(mDBusID);
     mDBusID = 0;
