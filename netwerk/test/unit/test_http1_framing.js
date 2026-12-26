@@ -15,8 +15,9 @@ const OK = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK";
 // Requests in the order of arrival, as a server without tolerance for
 // ambiguous framing sees them: {connection, method, path, headers, body}.
 let requests = [];
-// Path to the response, which is a string or an array of strings to be sent
-// one after the other. Defaults to OK.
+// Path to the response, which is a string, an array of strings to be sent one
+// after the other, or a function that returns one of these for a request.
+// Defaults to OK.
 const responses = new Map();
 let serverSocket;
 let base;
@@ -56,8 +57,12 @@ function readRequest(data) {
   };
 }
 
-async function respond(output, path) {
-  for (const part of [responses.get(path) ?? OK].flat()) {
+async function respond(output, request) {
+  let response = responses.get(request.path) ?? OK;
+  if (typeof response == "function") {
+    response = response(request);
+  }
+  for (const part of [response].flat()) {
     output.write(part, part.length);
     // Let the client read this part before the next one arrives.
     await new Promise(resolve => do_timeout(100, resolve));
@@ -100,7 +105,7 @@ add_setup(function () {
           while ((request = readRequest(data))) {
             data = data.slice(request.size);
             requests.push({ connection, ...request });
-            respond(output, request.path);
+            respond(output, request);
           }
           input.asyncWait(callback, 0, 0, Services.tm.mainThread);
         },
@@ -327,6 +332,72 @@ add_task(async function test_reuse_after_excess_data() {
       "OK"
     ))
   );
+});
+
+// NTLM authenticates a connection, so all of its requests have to use the same
+// one, whatever the server sends in between.
+add_task(async function test_reuse_after_excess_data_during_authentication() {
+  const TYPE1 = "NTLM TlRMTVNTUAABAAAA";
+  const TYPE2 =
+    "NTLM TlRMTVNTUAACAAAADAAMADAAAAAVgongASNFZ4mrze8AAAAAAAAAAGIAYgA8AAAAR" +
+    "ABPAE0AQQBJAE4AAgAMAEQATwBNAEEASQBOAAEADABTAEUAUgBWAEUAUgAEABQAZABvAG0A" +
+    "YQBpAG4ALgBjAG8AbQADACIAcwBlAHIAdgBlAHIALgBkAG8AbQBhAGkAbgAuAGMAbwBtAAA" +
+    "AAAA=";
+  const TYPE3 = "NTLM TlRMTVNTUAADAAAA";
+  const unauthorized = challenge =>
+    "HTTP/1.1 401 Unauthorized\r\n" +
+    `WWW-Authenticate: ${challenge}\r\nContent-Length: 2\r\n\r\nno`;
+  const prompt = {
+    QueryInterface: ChromeUtils.generateQI(["nsIAuthPrompt2"]),
+    promptAuth(channel, level, authInfo) {
+      authInfo.username = "guest";
+      authInfo.password = "guest";
+      return true;
+    },
+    asyncPromptAuth() {
+      throw Components.Exception("", Cr.NS_ERROR_NOT_IMPLEMENTED);
+    },
+  };
+
+  const pref =
+    "network.auth.non-web-content-triggered-resources-http-auth-allow";
+  Services.prefs.setBoolPref(pref, true);
+  registerCleanupFunction(() => Services.prefs.clearUserPref(pref));
+
+  for (const excess of ["", "HTTP/1.1 200 OK\r\n"]) {
+    requests = [];
+    Cc["@mozilla.org/network/http-auth-manager;1"]
+      .getService(Ci.nsIHttpAuthManager)
+      .clearAll();
+    responses.set("/ntlm", ({ headers }) => {
+      const authorization = headers.get("authorization");
+      if (!authorization) {
+        return unauthorized("NTLM");
+      }
+      return authorization.startsWith(TYPE1)
+        ? unauthorized(TYPE2) + excess
+        : OK;
+    });
+    const channel = makeChannel(`${base}/ntlm`);
+    channel.notificationCallbacks = {
+      QueryInterface: ChromeUtils.generateQI(["nsIInterfaceRequestor"]),
+      getInterface(iid) {
+        if (iid.equals(Ci.nsIAuthPrompt2)) {
+          return prompt;
+        }
+        throw Components.Exception("", Cr.NS_ERROR_NO_INTERFACE);
+      },
+    };
+    Assert.equal(await load(channel), "OK");
+    Assert.equal(await load(makeChannel(`${base}/next`)), "OK");
+
+    const [type1, type3, next] = requests.slice(-3);
+    Assert.ok(type1.headers.get("authorization").startsWith(TYPE1));
+    Assert.ok(type3.headers.get("authorization").startsWith(TYPE3));
+    Assert.equal(type3.connection, type1.connection);
+    Assert.equal(next.path, "/next");
+    Assert.equal(next.connection == type3.connection, !excess);
+  }
 });
 
 add_task(async function test_carriage_return_at_the_end_of_a_read() {

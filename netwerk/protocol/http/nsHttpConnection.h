@@ -320,6 +320,8 @@ class nsHttpConnection final : public HttpConnectionBase,
   int64_t mContentBytesWritten{0};  // does not include CONNECT tunnel or TLS
 
   RefPtr<nsIAsyncInputStream> mInputOverflow;
+  // Whether Activate() dropped data that followed a response.
+  bool mDroppedInputOverflow{false};
 
   // Whether the first non-null transaction dispatched on this connection was
   // urgent-start or not

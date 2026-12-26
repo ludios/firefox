@@ -718,7 +718,10 @@ nsresult nsHttpConnection::Activate(nsAHttpTransaction* trans, uint32_t caps,
   mCurrentBytesRead = 0;
 
   // The overflow state is not needed between activations
-  mInputOverflow = nullptr;
+  if (mInputOverflow) {
+    mInputOverflow = nullptr;
+    mDroppedInputOverflow = true;
+  }
 
   mResponseTimeoutEnabled = gHttpHandler->ResponseTimeoutEnabled() &&
                             mTransaction->ResponseTimeout() > 0 &&
@@ -1041,11 +1044,12 @@ bool nsHttpConnection::CanReuse() {
   }
 
   // The same goes for data that was read together with the last response and
-  // pushed back. Activate() would drop it.
-  if (mInputOverflow && mUsingSpdyVersion == SpdyVersion::NONE &&
-      mHttp1xTransactionCount) {
+  // pushed back. Activate() would drop it, or did so for a transaction that has
+  // to stay on this connection.
+  if ((mInputOverflow || mDroppedInputOverflow) &&
+      mUsingSpdyVersion == SpdyVersion::NONE && mHttp1xTransactionCount) {
     LOG(
-        ("nsHttpConnection::CanReuse %p %s"
+        ("nsHttpConnection::CanReuse %p %s "
          "Socket not reusable because there is data after the response.\n",
          this, mConnInfo->Origin()));
     return false;
