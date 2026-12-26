@@ -1,0 +1,81 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS Selectors Invalidation: compound selectors in :has() and added or removed elements</title>
+<link rel=help href="https://drafts.csswg.org/selectors/#relational">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id=style></style>
+<div id=container lang=en></div>
+<script>
+const kElements = [
+  `<b></b>`,
+  `<b class=x></b>`,
+  `<b class="x y" data-a></b>`,
+  `<b class=x lang=de>text</b>`,
+  `<i data-b><b class=x></b></i>`,
+  `<b class=y><i class=x></i><i class="x y"></i></b>`,
+  `<input class=x checked disabled>`,
+];
+
+for (const compound of [
+  "*",
+  "b.x",
+  "B[DATA-A]",
+  ".x.y",
+  ".x:not(.y)",
+  ":not(b)",
+  ".x:first-child",
+  ".x:last-child",
+  ".x:only-child",
+  ".x:not(:only-child)",
+  ".y:nth-child(2)",
+  ".x:nth-last-child(2 of .x)",
+  ":last-child:is([data-a], [data-b])",
+  ":first-child:is([data-a], [data-b])",
+  ":nth-child(2):is([data-a], [data-b])",
+  ":last-child .x",
+  ":nth-child(3) > [data-a]",
+  ".x:last-of-type",
+  ".x:empty",
+  "b:not(:empty)",
+  ".x:lang(de)",
+  "input:checked:disabled",
+  ":is(.x + .y, i > .x)",
+  ".y:where(.x ~ *)",
+  ":not(b > *, .y)",
+]) {
+  for (const prefix of ["", "> ", "~ ", "+ ", "~ * > ", "> .x + "]) {
+    const selector = `#anchor:has(${prefix}${compound})`;
+    test(() => {
+      style.textContent = `${selector} { --value: yes }`;
+      container.innerHTML = `<div id=anchor><p></p></div>`;
+      const anchor = document.getElementById("anchor");
+      const check = when => assert_equals(
+          getComputedStyle(anchor).getPropertyValue("--value"),
+          anchor.matches(selector) ? "yes" : "", when);
+      check("initially");
+      const parent = /^[~+]/.test(prefix) ? container : anchor;
+      const add = (html, before) => {
+        const template = document.createElement("template");
+        template.innerHTML = html;
+        const element = template.content.firstChild;
+        parent.insertBefore(element, before?.parentNode == parent ? before : null);
+        check(`after adding ${html}`);
+        return element;
+      };
+      for (const html of kElements) {
+        for (const other of kElements) {
+          const first = add(html);
+          const last = add(other);
+          const before = add(html, first);
+          const between = add(other, last);
+          for (const element of [between, last, before, first]) {
+            element.remove();
+            check(`after removing ${element.outerHTML}`);
+          }
+        }
+      }
+    }, selector);
+  }
+}
+</script>

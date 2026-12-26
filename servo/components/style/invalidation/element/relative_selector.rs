@@ -530,15 +530,7 @@ where
         element: E,
         host: Option<OpaqueElement>,
     ) {
-        if let Some(snapshots) = self.snapshots
-            && !Self::compound_may_be_different(
-                self.quirks_mode,
-                dependency,
-                element,
-                host,
-                snapshots,
-            )
-        {
+        if self.snapshots.is_some() && !self.compound_may_matter(dependency, element, host) {
             // Nothing in the compound changed, we can safely ignore.
             return;
         }
@@ -572,28 +564,32 @@ where
                 ) {
                     return;
                 }
+                if self.optimization_context.is_some()
+                    && !self.compound_may_matter(dependency, element, host)
+                {
+                    return;
+                }
                 self.insert_invalidation(element, dependency, host);
             },
         };
     }
 
-    /// Check for a quick exit for the invalidation initiating element. Dependencies
-    /// up the chain are checked by the invalidator.
-    fn compound_may_be_different(
-        quirks_mode: QuirksMode,
+    /// Check for a quick exit for the invalidation initiating element: whether its snapshot may
+    /// match the compound differently or, without snapshots, whether an element that is added or
+    /// removed may match it. Dependencies up the chain are checked by the invalidator.
+    fn compound_may_matter(
+        &self,
         dependency: &'a Dependency,
         element: E,
         host: Option<OpaqueElement>,
-        snapshots: &Snapshots<'s>,
     ) -> bool {
-        debug_assert!(element.has_snapshot());
         let mut selector_caches = SelectorCaches::default();
         let mut matching_context = MatchingContext::<'_, E::Impl>::new_for_visited(
             MatchingMode::Normal,
             None,
             &mut selector_caches,
             VisitedHandlingMode::AllLinksVisitedAndUnvisited,
-            quirks_mode,
+            self.quirks_mode,
             NeedsSelectorFlags::No,
             MatchingForInvalidation::YesForComparison,
         );
@@ -611,6 +607,10 @@ where
             is_rightmost,
         );
 
+        let Some(snapshots) = self.snapshots else {
+            return matches_now != KleeneValue::False;
+        };
+        debug_assert!(element.has_snapshot());
         let wrapper = ElementWrapper::new(element, snapshots);
         let matched_then = matches_compound_selector(
             &mut dependency.selector.iter_from(dependency.selector_offset),
