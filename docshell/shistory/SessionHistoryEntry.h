@@ -482,10 +482,13 @@ class SessionHistoryEntry : public nsISHEntry, public nsSupportsWeakReference {
 
   void ReplaceInfo(SessionHistoryInfo* aInfo);
 
-  // Like ReplaceInfo, but keeps the children. Returns the previous info, which
-  // can be passed to this method again to undo the change.
+  // Like ReplaceInfo, but keeps the children. Returns the previous info.
   UniquePtr<SessionHistoryInfo> ExchangeInfo(
       UniquePtr<SessionHistoryInfo> aInfo);
+  // Undoes ExchangeInfo, given its result, and returns the other info in aInfo.
+  void SwapInfo(UniquePtr<SessionHistoryInfo>& aInfo) {
+    std::swap(mInfo, aInfo);
+  }
 
   bool ForInitialLoad() { return mForInitialLoad; }
   void SetForInitialLoad(bool aForInitialLoad) {

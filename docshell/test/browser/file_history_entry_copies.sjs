@@ -7,7 +7,10 @@ function handleRequest(request, response) {
     setState("redirect", params.get("setRedirect"));
     return;
   }
-  if (params.get("frame") == "first" && getState("redirect")) {
+  if (
+    (params.get("frame") == "first" || params.has("top")) &&
+    getState("redirect")
+  ) {
     response.setStatusLine(request.httpVersion, 302, "Found");
     response.setHeader("Location", getState("redirect"));
     return;

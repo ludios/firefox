@@ -886,8 +886,8 @@ CanonicalBrowsingContext::ReplaceLoadingSessionHistoryEntryForLoad(
         GetContiguousEntriesForLoad(*result, loadingEntry);
       }
       if (!loadingEntry->ForInitialLoad()) {
-        mLoadingEntries[i].mInfoOnCommit =
-            loadingEntry->ExchangeInfo(std::move(oldInfo));
+        loadingEntry->SwapInfo(oldInfo);
+        mLoadingEntries[i].mInfoOnCommit = std::move(oldInfo);
       }
       return result;
     }
@@ -1350,14 +1350,54 @@ void CanonicalBrowsingContext::CallOnTopDescendants(
   }
 }
 
+// Whether two copies of an entry also have copies of the same entries for the
+// frames of the document.
+static bool HaveSameDescendants(SessionHistoryEntry& aFirst,
+                                SessionHistoryEntry& aSecond) {
+  const auto& first = aFirst.Children();
+  const auto& second = aSecond.Children();
+  if (first.Length() != second.Length()) {
+    return false;
+  }
+  for (size_t i = 0; i < first.Length(); ++i) {
+    if (!first[i] || !second[i]) {
+      if (first[i] || second[i]) {
+        return false;
+      }
+    } else if (first[i]->GetID() != second[i]->GetID() ||
+               !HaveSameDescendants(*first[i], *second[i])) {
+      return false;
+    }
+  }
+  return true;
+}
+
 // Replaces the info of aEntry, and of its copies in the entries that
-// navigations of other frames have added.
+// navigations of other frames have added. aInfo doesn't know whether the user
+// interacted with the entries, so each keeps that. See bug 1917369.
 static void ReplaceInfoOfAllCopies(nsSHistory* aSHistory,
                                    SessionHistoryEntry* aEntry,
                                    SessionHistoryInfo* aInfo) {
-  aEntry->ReplaceInfo(aInfo);
-  aSHistory->ForEachReplicatedEntryOf(
-      aEntry, [&](SessionHistoryEntry* aCopy) { aCopy->ReplaceInfo(aInfo); });
+  AutoTArray<RefPtr<SessionHistoryEntry>, 8> entries;
+  entries.AppendElement(aEntry);
+  if (aSHistory) {
+    // The frames of a new document start without a history. A copy that was
+    // made by a navigation of one of the old frames is a step of its own, which
+    // can only be reached if it still loads the old document.
+    const bool sameDocument = aEntry->Info().SharesDocumentWith(*aInfo);
+    aSHistory->ForEachReplicatedEntryOf(
+        aEntry, [&](SessionHistoryEntry* aCopy) {
+          if (aCopy != aEntry &&
+              (sameDocument || HaveSameDescendants(*aCopy, *aEntry))) {
+            entries.AppendElement(aCopy);
+          }
+        });
+  }
+  for (const auto& entry : entries) {
+    const bool hasUserInteraction = entry->GetHasUserInteraction();
+    entry->ReplaceInfo(aInfo);
+    entry->SetHasUserInteraction(hasUserInteraction);
+  }
 }
 
 void CanonicalBrowsingContext::SessionHistoryCommit(
@@ -1378,7 +1418,8 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
       }
 
       RefPtr<SessionHistoryEntry> newActiveEntry = mLoadingEntries[i].mEntry;
-      if (mLoadingEntries[i].mInfoOnCommit) {
+      const bool replaceInfo = !!mLoadingEntries[i].mInfoOnCommit;
+      if (replaceInfo) {
         ReplaceInfoOfAllCopies(shistory, newActiveEntry,
                                mLoadingEntries[i].mInfoOnCommit.get());
       }
@@ -1561,6 +1602,11 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
       ResetSHEntryHasUserInteractionCache();
 
       HistoryCommitIndexAndLength(aChangeID, caller);
+
+      // For a top-level entry, ReplaceEntry() has done this.
+      if (replaceInfo && !IsTop()) {
+        shistory->NotifyOnHistoryReplaceEntry();
+      }
 
       shistory->LogHistory();
 
@@ -1870,19 +1916,10 @@ void CanonicalBrowsingContext::ReplaceActiveSessionHistoryEntry(
     return;
   }
 
-  // aInfo comes from the entry stored in the current document's docshell, whose
-  // interaction state does not get updated. So we instead propagate state from
-  // the previous canonical entry. See bug 1917369.
-  const auto replaceInfo = [&](SessionHistoryEntry* aEntry) {
-    const bool hasUserInteraction = aEntry->GetHasUserInteraction();
-    aEntry->ReplaceInfo(aInfo);
-    aEntry->SetHasUserInteraction(hasUserInteraction);
-  };
-  replaceInfo(mActiveEntry);
-  // Notify children of the update
   nsSHistory* shistory = static_cast<nsSHistory*>(GetSessionHistory());
+  ReplaceInfoOfAllCopies(shistory, mActiveEntry, aInfo);
+  // Notify children of the update
   if (shistory) {
-    shistory->ForEachReplicatedEntryOf(mActiveEntry, replaceInfo);
     shistory->NotifyOnHistoryReplaceEntry();
     shistory->NotifyOnEntryUpdated(mActiveEntry);
   }
