@@ -121,6 +121,11 @@ class nsLineBox final : public nsLineLink {
     return mFlags.mResizeReflowOptimizationDisabled;
   }
 
+  // mHasNoFloatsToRecover bit
+  void SetHasNoFloatsToRecover() { mFlags.mHasNoFloatsToRecover = true; }
+  void ClearHasNoFloatsToRecover() { mFlags.mHasNoFloatsToRecover = false; }
+  bool HasNoFloatsToRecover() const { return mFlags.mHasNoFloatsToRecover; }
+
   // mHasMarker bit
   void SetHasMarker() {
     mFlags.mHasMarker = true;
@@ -605,6 +610,9 @@ class nsLineBox final : public nsLineLink {
     // when being reflowed, as it was identified as the last formatted line of
     // a fragmented box in a prior reflow.
     bool mTextBoxTrimEndForced : 1;
+    // Indicates that nsBlockFrame::RecoverFloatsFor() found no floats in the
+    // block of this line since the line was last reflowed.
+    bool mHasNoFloatsToRecover : 1;
     // mFloatClearType indicates that there's a float clearance before a block
     // line, or after an inline line.
     mozilla::UsedClear mFloatClearType;

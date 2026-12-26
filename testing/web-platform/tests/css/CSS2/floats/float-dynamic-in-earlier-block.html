@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test: A float that appears in an earlier block affects later blocks, also when only these change afterwards</title>
+<link rel="help" href="https://drafts.csswg.org/css2/#floats">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container { display: flow-root; width: 200px; font: 10px/1 monospace; }
+  .float { float: left; width: 50px; height: 60px; }
+</style>
+<div id="container"></div>
+<script>
+const container = document.getElementById("container");
+const markup = `
+  <div><div id="outer"><div id="inner"><div>a</div></div></div></div>
+  <div><div><span id="later">b</span></div></div>`;
+const inner = () => document.getElementById("inner");
+
+function laterLeft() {
+  const later = document.getElementById("later");
+  return later.getBoundingClientRect().left -
+         container.getBoundingClientRect().left;
+}
+
+// Changes only the block with #later, so that the earlier blocks aren't laid out
+// again.
+function changeLater() {
+  container.offsetHeight;
+  document.getElementById("later").firstChild.data += "b";
+}
+
+for (const [name, addFloat, removeFloat] of [
+  ["inserted",
+   () => { inner().insertAdjacentHTML("beforeend", '<div class="float"></div>'); },
+   () => { inner().lastChild.remove(); }],
+  ["made by a style change",
+   () => { inner().firstChild.className = "float"; },
+   () => { inner().firstChild.className = ""; }],
+  ["in a block that no longer establishes a block formatting context",
+   () => {
+     if (!inner().querySelector(".float")) {
+       inner().style.overflow = "hidden";
+       inner().insertAdjacentHTML("beforeend",
+                                  '<div style="height: 0"><div class="float"></div></div>');
+       changeLater();
+       container.offsetHeight;
+     }
+     inner().style.overflow = "";
+   },
+   () => { inner().style.overflow = "hidden"; }],
+  ["in a block that is displayed again",
+   () => {
+     inner().innerHTML = '<div class="float"></div>';
+     inner().style.display = "";
+   },
+   () => { inner().style.display = "none"; }],
+]) {
+  test(() => {
+    container.innerHTML = markup;
+    for (let i = 0; i < 2; i++) {
+      changeLater();
+      assert_equals(laterLeft(), 0, "without the float");
+      changeLater();
+      addFloat();
+      assert_equals(laterLeft(), 50, "with the float");
+      changeLater();
+      assert_equals(laterLeft(), 50, "with the float, after another change");
+      removeFloat();
+      assert_equals(laterLeft(), 0, "after the float is gone");
+    }
+  }, `Float ${name}`);
+}
+</script>

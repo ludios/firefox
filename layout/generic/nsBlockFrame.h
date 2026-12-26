@@ -720,10 +720,21 @@ class nsBlockFrame : public nsContainerFrame {
    * assumes float manager is in aFrame's parent's coord system.
    *
    * Safe to call on non-blocks (does nothing).
+   *
+   * @return true if any floats were found.
    */
-  static void RecoverFloatsFor(nsIFrame* aFrame, nsFloatManager& aFloatManager,
+  static bool RecoverFloatsFor(nsIFrame* aFrame, nsFloatManager& aFloatManager,
                                mozilla::WritingMode aWM,
                                const nsSize& aContainerSize);
+
+  /**
+   * Call RecoverFloatsFor() for the block in aLine, unless aLine remembers that
+   * it has no floats.
+   */
+  static bool RecoverFloatsForBlockLine(nsLineBox* aLine,
+                                        nsFloatManager& aFloatManager,
+                                        mozilla::WritingMode aWM,
+                                        const nsSize& aContainerSize);
 
   /**
    * Determine if we have any pushed floats from a previous continuation.
@@ -888,8 +899,9 @@ class nsBlockFrame : public nsContainerFrame {
 
   /** Load all our floats into the float manager (without reflowing them).
    *  Assumes float manager is in our own coordinate system.
+   *  @return true if any floats were found.
    */
-  void RecoverFloats(nsFloatManager& aFloatManager, mozilla::WritingMode aWM,
+  bool RecoverFloats(nsFloatManager& aFloatManager, mozilla::WritingMode aWM,
                      const nsSize& aContainerSize);
 
   /** Reflow pushed floats

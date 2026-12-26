@@ -540,8 +540,8 @@ void BlockReflowState::RecoverFloats(nsLineList::iterator aLine,
           ContainerSize());
     }
   } else if (aLine->IsBlock()) {
-    nsBlockFrame::RecoverFloatsFor(aLine->mFirstChild, *FloatManager(), wm,
-                                   ContainerSize());
+    nsBlockFrame::RecoverFloatsForBlockLine(aLine, *FloatManager(), wm,
+                                            ContainerSize());
   }
 }
 

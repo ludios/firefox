@@ -4644,6 +4644,7 @@ bool nsBlockFrame::ReflowLine(BlockReflowState& aState, LineIterator aLine,
   aLine->ClearHadFloatPushed();
   aLine->ClearTextBoxTrimStartApplied();
   aLine->ClearTextBoxTrimEndApplied();
+  aLine->ClearHasNoFloatsToRecover();
 
   // If this line contains a single block that is hidden by `content-visibility`
   // don't reflow the line. If this line contains inlines and the first one is
@@ -8730,8 +8731,10 @@ void nsBlockFrame::ReflowPushedFloats(BlockReflowState& aState,
   }
 }
 
-void nsBlockFrame::RecoverFloats(nsFloatManager& aFloatManager, WritingMode aWM,
+bool nsBlockFrame::RecoverFloats(nsFloatManager& aFloatManager, WritingMode aWM,
                                  const nsSize& aContainerSize) {
+  bool foundFloats = HasFloats();
+
   // Recover our own floats
   nsIFrame* stop = nullptr;  // Stop before we reach pushed floats that
                              // belong to our next-in-flow
@@ -8749,18 +8752,35 @@ void nsBlockFrame::RecoverFloats(nsFloatManager& aFloatManager, WritingMode aWM,
   for (nsIFrame* oc =
            GetChildList(FrameChildListID::OverflowContainers).FirstChild();
        oc; oc = oc->GetNextSibling()) {
-    RecoverFloatsFor(oc, aFloatManager, aWM, aContainerSize);
+    foundFloats |= RecoverFloatsFor(oc, aFloatManager, aWM, aContainerSize);
   }
 
   // Recurse into our normal children
-  for (const auto& line : Lines()) {
+  for (auto& line : Lines()) {
     if (line.IsBlock()) {
-      RecoverFloatsFor(line.mFirstChild, aFloatManager, aWM, aContainerSize);
+      foundFloats |=
+          RecoverFloatsForBlockLine(&line, aFloatManager, aWM, aContainerSize);
     }
   }
+  return foundFloats;
 }
 
-void nsBlockFrame::RecoverFloatsFor(nsIFrame* aFrame,
+bool nsBlockFrame::RecoverFloatsForBlockLine(nsLineBox* aLine,
+                                             nsFloatManager& aFloatManager,
+                                             WritingMode aWM,
+                                             const nsSize& aContainerSize) {
+  if (aLine->HasNoFloatsToRecover()) {
+    return false;
+  }
+  if (RecoverFloatsFor(aLine->mFirstChild, aFloatManager, aWM,
+                       aContainerSize)) {
+    return true;
+  }
+  aLine->SetHasNoFloatsToRecover();
+  return false;
+}
+
+bool nsBlockFrame::RecoverFloatsFor(nsIFrame* aFrame,
                                     nsFloatManager& aFloatManager,
                                     WritingMode aWM,
                                     const nsSize& aContainerSize) {
@@ -8780,9 +8800,12 @@ void nsBlockFrame::RecoverFloatsFor(nsIFrame* aFrame,
     nscoord lineLeft = rect.LineLeft(aWM, aContainerSize);
     nscoord blockStart = rect.BStart(aWM);
     aFloatManager.Translate(lineLeft, blockStart);
-    block->RecoverFloats(aFloatManager, aWM, aContainerSize);
+    const bool foundFloats =
+        block->RecoverFloats(aFloatManager, aWM, aContainerSize);
     aFloatManager.Translate(-lineLeft, -blockStart);
+    return foundFloats;
   }
+  return false;
 }
 
 bool nsBlockFrame::HasPushedFloatsFromPrevContinuation() const {
