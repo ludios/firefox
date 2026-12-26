@@ -57,6 +57,9 @@ void HandleFailedStatus(nsresult aError, const RefPtr<Promise>& aPromise) {
     case NS_ERROR_DOM_INVALID_MODIFICATION_ERR:
       aPromise->MaybeRejectWithInvalidModificationError("Invalid modification");
       break;
+    case NS_ERROR_FILE_NO_DEVICE_SPACE:
+      aPromise->MaybeRejectWithQuotaExceededError("Quota exceeded");
+      break;
     default:
       if (NS_FAILED(aError)) {
         aPromise->MaybeRejectWithUnknownError("Unknown failure");

@@ -83,6 +83,20 @@ exported_symbols.quotaTest = async function () {
   await writable.close();
   // writable2 is already closed because of the failed write above
 
+  // Try to make a second copy of the data.
+  const usage = await Utils.getCachedOriginUsage();
+  try {
+    await fileHandle.createWritable({ keepExistingData: true });
+    Assert.ok(false, "Should have thrown");
+  } catch (ex) {
+    Assert.equal(ex.name, "QuotaExceededError", "Threw right DOMException");
+  }
+  Assert.equal(
+    await Utils.getCachedOriginUsage(),
+    usage,
+    "A refused copy doesn't change the usage"
+  );
+
   await Utils.restoreStorageSize();
 };
 
