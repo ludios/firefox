@@ -38,7 +38,7 @@ function layoutOf(aTable) {
 
 const grow = aTable => { aTable.querySelector(".x").style.height = "60px"; };
 const shrink = aTable => { aTable.querySelector(".x").style.height = "4px"; };
-const addText = aTable => { aTable.querySelector(".x").textContent = "a b"; };
+const addText = aTable => { aTable.querySelector(".x").textContent += "a b "; };
 
 const row = '<tr><td>a<td class="rel">b<div class="static-pos"></div><div class="abs"></div>';
 const changingRow = '<tr><td><div class="x" style="height: 20px"></div><td class="rel">b<div class="static-pos"></div><div class="abs"></div>';
@@ -81,7 +81,7 @@ for (const [name, markup, ...changes] of [
    grow, shrink, t => { t.style.height = ""; }],
   ["Row spanning cells", `<table><tr><td rowspan="3" class="x" style="height: 90px"><td>b${rows}</table>`,
    shrink, grow, t => { t.rows[2].cells[1].style.height = "30px"; }],
-  ["Baseline alignment", `<table style="vertical-align: baseline"><tr><td class="x" style="font-size: 30px">a<td class="rel" style="vertical-align: baseline">b<div class="static-pos"></div>${row}</table>`,
+  ["Baseline alignment", `<table><tr><td class="x" style="font-size: 30px; vertical-align: baseline">a<td class="rel" style="vertical-align: baseline">b<div class="static-pos"></div>${row}</table>`,
    t => { t.querySelector(".x").style.fontSize = "10px"; },
    t => { t.querySelector(".x").style.fontSize = "40px"; }],
   ["Percentage height in a cell", `<table>${rows}<tr><td><div style="height: 70px"></div><td><div style="height: 100%">a</div></table>`,

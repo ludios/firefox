@@ -98,5 +98,9 @@ searched_test(() => {
   div.className = "sibling";
   getComputedStyle(anchor).color;
   div.querySelector("b").className = "x";
-}, () => anchor.nextElementSibling.className = "", "Class in the subtree of a sibling");
+}, () => {
+  const div = anchor.nextElementSibling;
+  div.className = "";
+  div.querySelector("b").className = "";
+}, "Class in the subtree of a sibling");
 </script>
