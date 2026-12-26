@@ -282,8 +282,12 @@ IPCResult IdleSchedulerParent::RecvPrioritizedOperationDone() {
 }
 
 IPCResult IdleSchedulerParent::RecvRequestGC(RequestGCResolver&& aResolver) {
-  MOZ_ASSERT(!mDoingGC);
-  MOZ_ASSERT(!mRequestingGC);
+  // Otherwise the process would count twice towards the garbage collections
+  // that may run at the same time.
+  if (mDoingGC || mRequestingGC) {
+    aResolver(false);
+    return IPC_OK();
+  }
 
   mRequestingGC = Some(aResolver);
   if (!isInList()) {
