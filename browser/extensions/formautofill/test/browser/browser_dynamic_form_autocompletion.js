@@ -593,3 +593,48 @@ for (let iter = 0; iter < 2; iter++) {
     }
   });
 }
+
+add_task(async function form_change_without_refill() {
+  const refill = sinon
+    .stub(FormAutofillParent.prototype, "onFieldsUpdatedDuringAutofill")
+    .resolves();
+  const form = `<form>
+    <input id="name" autocomplete="name">
+    <input id="email" autocomplete="email">
+    <input id="city" autocomplete="address-level2">
+  </form>`;
+
+  await BrowserTestUtils.withNewTab(
+    `https://example.com/document-builder.sjs?html=${encodeURIComponent(form)}`,
+    async browser => {
+      await SpecialPowers.spawn(browser, [], () => {
+        const addField = () => {
+          const input = content.document.createElement("input");
+          input.id = input.autocomplete = "tel";
+          content.document.querySelector("form").append(input);
+        };
+        content.document
+          .getElementById("name")
+          .addEventListener("change", addField, { once: true });
+      });
+
+      await openPopupOn(browser, "#name");
+      EventUtils.synthesizeKey("KEY_ArrowDown");
+      EventUtils.synthesizeKey("KEY_Enter");
+      await TestUtils.waitForCondition(
+        () => refill.called,
+        "the form asks for another fill"
+      );
+      refill.restore();
+
+      // Any key in the form ends the time in which a change leads to a refill.
+      EventUtils.synthesizeKey("KEY_Shift");
+      await openPopupOn(browser, "#tel");
+      Assert.ok(
+        getDisplayedPopupItems(browser).length,
+        "autofill still works in the form"
+      );
+      await closePopup(browser);
+    }
+  );
+});

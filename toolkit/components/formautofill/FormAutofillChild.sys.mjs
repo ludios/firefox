@@ -832,9 +832,14 @@ export class FormAutofillChild extends JSWindowActorChild {
         : mergedFields[0].elementId;
 
       this.#handlerWaitingForFillOnFormChangeComplete.add(handler);
-      this.sendAsyncMessage("FormAutofill:FieldsUpdatedDuringAutofill", {
+      this.sendQuery("FormAutofill:FieldsUpdatedDuringAutofill", {
         elementId: elementToFocus,
-      });
+      })
+        .catch(() => {})
+        .finally(() =>
+          // The parent doesn't always fill something.
+          this.#handlerWaitingForFillOnFormChangeComplete.delete(handler)
+        );
     }
   }
 

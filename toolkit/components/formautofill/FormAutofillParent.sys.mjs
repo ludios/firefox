@@ -448,7 +448,10 @@ export class FormAutofillParent extends JSWindowActorParent {
           Date.now() - fill.time <
             FormAutofill.fillOnDynamicFormChangeTimeout + REFILL_GRACE_MS
         ) {
-          this.onFieldsUpdatedDuringAutofill(data.elementId, fill.profile);
+          await this.onFieldsUpdatedDuringAutofill(
+            data.elementId,
+            fill.profile
+          );
         }
         break;
       }
