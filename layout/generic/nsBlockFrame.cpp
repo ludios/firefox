@@ -7860,7 +7860,7 @@ void nsBlockFrame::DidSetComputedStyle(ComputedStyle* aOldStyle) {
   const bool wasBFC = HasAnyStateBits(NS_BLOCK_BFC);
   const bool isBFC = EstablishesBFC(this);
   if (wasBFC != isBFC) {
-    if (HasAnyFloats()) {
+    if (HasAnyFloats() || BlockHasAnyFloats(this)) {
       // If the frame contains floats, this update may change their float
       // manager. Be safe by dirtying all descendant lines of the nearest
       // ancestor's float manager.
@@ -7868,6 +7868,10 @@ void nsBlockFrame::DidSetComputedStyle(ComputedStyle* aOldStyle) {
       MarkSameFloatManagerLinesDirty(this);
     }
     AddOrRemoveStateBits(NS_BLOCK_BFC, isBFC);
+    if (!isBFC) {
+      // Our floats may affect our ancestors now, so they have to be reflowed.
+      RemoveStateBits(NS_FRAME_DYNAMIC_REFLOW_ROOT);
+    }
   }
 
   const bool wasLineClampRoot =

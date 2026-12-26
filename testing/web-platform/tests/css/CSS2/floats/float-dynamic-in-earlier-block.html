@@ -48,6 +48,19 @@ for (const [name, addFloat, removeFloat] of [
      inner().style.overflow = "";
    },
    () => { inner().style.overflow = "hidden"; }],
+  ["in a block with a fixed size whose align-content becomes normal",
+   () => {
+     if (!inner().querySelector(".float")) {
+       inner().style.cssText =
+         "width: 200px; height: 10px; transform: translate(0); align-content: start";
+       inner().insertAdjacentHTML("beforeend",
+                                  '<div style="height: 0"><div class="float"></div></div>');
+       changeLater();
+       container.offsetHeight;
+     }
+     inner().style.alignContent = "";
+   },
+   () => { inner().style.alignContent = "start"; }],
   ["in a block that is displayed again",
    () => {
      inner().innerHTML = '<div class="float"></div>';
