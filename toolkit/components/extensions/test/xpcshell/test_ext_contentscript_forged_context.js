@@ -206,6 +206,51 @@ add_task(async function test_context_in_unrelated_window() {
   await extension.unload();
 });
 
+add_task(async function test_conduit_without_extension() {
+  let extension = loadExtension({}, () => {
+    browser.runtime.onMessageExternal.addListener(() => {
+      browser.test.fail("Received a message from a page");
+    });
+    browser.test.sendMessage("ready");
+  });
+  await extension.startup();
+  await extension.awaitMessage("ready");
+
+  let page = await loadPage("http://example.com/data/file_sample.html");
+  for (let envType of ["addon_child", "content_child"]) {
+    let error = await page.spawn(
+      [EXT_ID, envType],
+      async (extensionId, type) => {
+        let conduit = content.windowGlobalChild
+          .getActor("Conduits")
+          .openConduit(
+            {},
+            {
+              id: `forged-${Services.uuid.generateUUID()}`,
+              extensionId: "",
+              envType: type,
+              query: ["RuntimeMessage"],
+            }
+          );
+        const { StructuredCloneHolder } = Cu.getGlobalForObject(Services);
+        const holder = new StructuredCloneHolder("message", null, {});
+        return conduit.queryRuntimeMessage({ extensionId, holder }).then(
+          () => null,
+          e => e.message
+        );
+      }
+    );
+    Assert.stringContains(
+      error,
+      "Unknown sender or wrong actor for recvRuntimeMessage",
+      `A page can't send messages as ${envType} without an extension`
+    );
+  }
+
+  await page.close();
+  await extension.unload();
+});
+
 add_task(async function test_mayRunInWindow() {
   const SAMPLE = "/data/file_sample.html";
   let pages = {

@@ -263,7 +263,7 @@ const Hub = {
 
     // Extension pages are checked by verifyEnv.
     if (
-      !ADDON_ENV.has(address.envType) &&
+      !(address.extensionId && ADDON_ENV.has(address.envType)) &&
       !this.mayRunInWindow(address.extensionId, actor.manager)
     ) {
       Cu.reportError(
