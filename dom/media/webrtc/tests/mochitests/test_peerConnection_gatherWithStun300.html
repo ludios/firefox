@@ -228,6 +228,15 @@
       await checkRelayUdpTcp([{urls:[`turn:${redirectAddressV4}${turnPortSuffix}`, `turn:${redirectAddressV4}${turnPortSuffix}?transport=tcp`], username, credential}]);
       await SpecialPowers.popPrefEnv();
     },
+
+    async function turnV4UdpTcpForbiddenAddressRedirect() {
+      // The first target is a link-local address, which must be skipped.
+      await pushPrefs(
+          ['media.peerconnection.nat_simulator.redirect_address', `${redirectAddressV4}`],
+          ['media.peerconnection.nat_simulator.redirect_targets', `169.254.1.1,${redirectTargetV4}`]);
+      await checkRelayUdpTcp([{urls:[`turn:${redirectAddressV4}${turnPortSuffix}`, `turn:${redirectAddressV4}${turnPortSuffix}?transport=tcp`], username, credential}]);
+      await SpecialPowers.popPrefEnv();
+    },
   ];
 
   runNetworkTest(async () => {

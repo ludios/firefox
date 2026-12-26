@@ -310,6 +310,7 @@ static int nr_turn_stun_ctx_handle_redirect(nr_turn_stun_ctx *ctx)
       r_log(NR_LOG_TURN, LOG_INFO,
             "TURN(%s): nr_turn_stun_ctx_handle_redirect not trying %s, since we are configured not to use addresses of this type (eg; loopback)",
             tctx->label, alternate_addr->as_string);
+      alternate_addr = 0;
       continue;
     }
 
