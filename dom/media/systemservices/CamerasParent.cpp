@@ -357,11 +357,12 @@ int CamerasParent::DeliverFrameOverIPC(
   return 0;
 }
 
-bool CamerasParent::IsWindowCapturing(uint64_t aWindowId,
+bool CamerasParent::IsWindowCapturing(CaptureEngine aEngine, uint64_t aWindowId,
                                       const nsACString& aUniqueId) const {
   mVideoCaptureThread->AssertOnCurrentThread();
   for (const auto& aggregator : *mAggregators) {
-    if (aggregator->mUniqueId != aUniqueId) {
+    if (aggregator->mCapEngine != aEngine ||
+        aggregator->mUniqueId != aUniqueId) {
       continue;
     }
     auto streamsGuard = aggregator->mStreams.ConstLock();
@@ -1361,7 +1362,8 @@ ipc::IPCResult CamerasParent::RecvAllocateCapture(
                      Nothing(), "CamerasParent::RecvAllocateCapture");
                }
                bool allowed = permission == CapturePermission::Allowed;
-               if (!allowed && IsWindowCapturing(aWindowID, unique_id)) {
+               if (!allowed &&
+                   IsWindowCapturing(aCapEngine, aWindowID, unique_id)) {
                  allowed = true;
                  LOG("No permission but window is already capturing this "
                      "device");

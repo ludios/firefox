@@ -217,7 +217,8 @@ class CamerasParent : public PCamerasParent {
   mozilla::ipc::IPCResult RecvInvalidateDesktopCaptureDeviceCache(
       const CaptureEngine& aCapEngine) override;
 
-  bool IsWindowCapturing(uint64_t aWindowId, const nsACString& aUniqueId) const
+  bool IsWindowCapturing(CaptureEngine aEngine, uint64_t aWindowId,
+                         const nsACString& aUniqueId) const
       MOZ_REQUIRES(mVideoCaptureThread);
   nsIEventTarget* GetBackgroundEventTarget() {
     return mPBackgroundEventTarget.GetEventTarget();
