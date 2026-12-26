@@ -1661,8 +1661,10 @@ static void nr_ice_component_consent_refreshed(nr_ice_component *comp)
 
     nr_ice_media_stream_check_if_connected(comp->stream);
 
-    if (comp->consent_timeout)
+    if (comp->consent_timeout) {
       NR_async_timer_cancel(comp->consent_timeout);
+      comp->consent_timeout = 0;
+    }
 
     tval = NR_ICE_CONSENT_TIMEOUT_DEFAULT;
     if (comp->ctx->test_timer_divider)
