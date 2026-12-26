@@ -76,6 +76,11 @@ TEST(TestNetAddrLNAUtil, IPAddressSpaceCategorization)
       {"64:ff9b:1:2::192.168.1.1", nsILoadInfo::IPAddressSpace::Private},
       {"64:ff9b:1::8.8.8.8", nsILoadInfo::IPAddressSpace::Public},
       {"64:ff9b:1:808:8:800::", nsILoadInfo::IPAddressSpace::Public},
+      {"64:ff9b:1:c0a8:1:100::", nsILoadInfo::IPAddressSpace::Private},
+      {"64:ff9b:1:ab08:8:80a::", nsILoadInfo::IPAddressSpace::Public},
+      {"64:ff9b:1:abc0:a8:101::", nsILoadInfo::IPAddressSpace::Private},
+      {"64:ff9b:1:0:8:808:a00:0", nsILoadInfo::IPAddressSpace::Public},
+      {"64:ff9b:1:abcd:c0:a801:100:0", nsILoadInfo::IPAddressSpace::Private},
       {"2002:c0a8:101::1", nsILoadInfo::IPAddressSpace::Private},
       {"2002:808:808::1", nsILoadInfo::IPAddressSpace::Public},
 

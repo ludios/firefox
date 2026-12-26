@@ -355,17 +355,39 @@ static bool isSharedIPv4(uint32_t networkEndianIP) {
   return ntohl(networkEndianIP) >> 22 == 0x644 >> 2;  // 100.64/10 (RFC 6598).
 }
 
+// Returns the IPv4 address in an address of 64:ff9b:1::/48 (RFC 8215). The
+// length of the gateway's prefix isn't known, but section 2.2 of RFC 6052 only
+// allows /48, /56, /64 and /96 here. The IPv4 address follows the prefix, skips
+// byte 8, and has only zeros behind it.
+static uint32_t localUseNAT64ToIPv4(const IPv6Addr& ip) {
+  size_t end = 16;
+  while (end > 11 && ip.u8[end - 1] == 0) {
+    end--;
+  }
+  if (end > 13) {
+    end = 16;
+  }
+  uint8_t bytes[4];
+  for (size_t i = std::size(bytes); i-- > 0;) {
+    if (--end == 8) {
+      --end;
+    }
+    bytes[i] = ip.u8[end];
+  }
+  uint32_t networkEndianIP;
+  memcpy(&networkEndianIP, bytes, sizeof(networkEndianIP));
+  return networkEndianIP;
+}
+
 // Whether a NAT64 gateway or a 6to4 relay would forward packets for this
 // address to an IPv4 address that isn't public.
 static bool isTranslatedToNonPublicIPv4(const IPv6Addr& ip) {
   uint32_t networkEndianIP;
-  if (ntohl(ip.u32[0]) == 0x0064ff9b &&
-      // 64:ff9b::/96 (RFC 6052).
-      ((ip.u32[1] == 0 && ip.u32[2] == 0) ||
-       // A /96 inside 64:ff9b:1::/48 (RFC 8215). A gateway that uses the whole
-       // /48 puts the IPv4 address elsewhere and zeros at the end.
-       (ntohs(ip.u16[2]) == 1 && ip.u32[3] != 0))) {
+  const bool isNAT64 = ntohl(ip.u32[0]) == 0x0064ff9b;
+  if (isNAT64 && ip.u32[1] == 0 && ip.u32[2] == 0) {  // RFC 6052.
     networkEndianIP = ip.u32[3];
+  } else if (isNAT64 && ntohs(ip.u16[2]) == 1) {
+    networkEndianIP = localUseNAT64ToIPv4(ip);
   } else if (ntohs(ip.u16[0]) == 0x2002) {  // 2002::/16 (RFC 3056).
     memcpy(&networkEndianIP, &ip.u8[2], sizeof(networkEndianIP));
   } else {
