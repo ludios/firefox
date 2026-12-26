@@ -218,15 +218,6 @@ network-request-list-use-as-fetch-in-console =
                 COPY(source, "netmonitor.context.copyRequestData.accesskey"),
             ),
             message(
-                "network-request-list-copy-as-curl-windows",
-                REPLACE(
-                    source,
-                    "netmonitor.context.copyAsCurl.win",
-                    {"%1$S": COPY(source, "netmonitor.context.copyAsCurl")},
-                ),
-                COPY(source, "netmonitor.context.copyAsCurl.win.accesskey"),
-            ),
-            message(
                 "network-request-list-copy-as-curl-posix",
                 REPLACE(
                     source,
