@@ -1,6 +1,5 @@
 "use strict";
 
-// The restrictedDomains pref is read once, early.
 Services.prefs.setStringPref(
   "extensions.webextensions.restrictedDomains",
   "restricted.example.com"
@@ -20,19 +19,23 @@ const HOSTS = [
   "restricted.example.com",
 ];
 
-function addCookie(host, name) {
+function addCookie(
+  host,
+  name,
+  { isSecure = true, scheme = Ci.nsICookie.SCHEME_HTTPS } = {}
+) {
   Services.cookies.add(
     host,
     "/",
     name,
     "value",
-    true,
+    isSecure,
     true,
     true,
     Number.MAX_SAFE_INTEGER,
     {},
     Ci.nsICookie.SAMESITE_UNSET,
-    Ci.nsICookie.SCHEME_HTTPS
+    scheme
   );
 }
 
@@ -121,6 +124,69 @@ add_task(async function test_cookies_of_restricted_domains() {
     ok(changed.endsWith(`allowed.example.com ${name}`), changed);
   }
 
+  await extension.unload();
+  Services.cookies.removeAll();
+});
+
+add_task(async function test_cookies_of_guarded_urls() {
+  const { setEnterpriseGuards } = ChromeUtils.importESModule(
+    "resource://gre/modules/ExtensionPermissions.sys.mjs"
+  );
+  setEnterpriseGuards({
+    "*": {
+      runtime_blocked_hosts: [
+        "*://*.example.net/*",
+        "http://http.example.com/*",
+      ],
+      runtime_allowed_hosts: ["http://http.example.net/*"],
+    },
+  });
+  registerCleanupFunction(() => setEnterpriseGuards({}));
+
+  let http = { isSecure: false, scheme: Ci.nsICookie.SCHEME_HTTP };
+  let https = { isSecure: false };
+  let unknown = { isSecure: false, scheme: Ci.nsICookie.SCHEME_UNSET };
+  addCookie("http.example.net", "allowed", http);
+  addCookie("http.example.net", "secure");
+  addCookie("http.example.net", "allowed-unknown", unknown);
+  addCookie("https.example.net", "blocked", https);
+  addCookie("http.example.com", "blocked", http);
+  addCookie("http.example.com", "allowed-https", https);
+
+  let extension = ExtensionTestUtils.loadExtension({
+    manifest: { permissions: ["cookies", "<all_urls>"] },
+    async background() {
+      let cookies = await browser.cookies.getAll({});
+      browser.test.sendMessage(
+        "cookies",
+        cookies.map(({ domain, name }) => `${domain} ${name}`).sort()
+      );
+      let url = "http://http.example.net/";
+      let cookie = await browser.cookies.set({ url, name: "new" });
+      browser.test.assertEq("new", cookie?.name, "The cookie is returned");
+      await browser.test.assertRejects(
+        browser.cookies.set({
+          url: "http://sub.http.example.com/",
+          domain: "http.example.com",
+          name: "new",
+        }),
+        /Permission denied to set cookie/,
+        "A cookie for the pages of a guarded parent domain"
+      );
+      browser.test.sendMessage("done");
+    },
+  });
+  await extension.startup();
+  Assert.deepEqual(
+    await extension.awaitMessage("cookies"),
+    [
+      "http.example.com allowed-https",
+      "http.example.net allowed",
+      "http.example.net allowed-unknown",
+    ],
+    "The scheme of the pages matters"
+  );
+  await extension.awaitMessage("done");
   await extension.unload();
   Services.cookies.removeAll();
 });

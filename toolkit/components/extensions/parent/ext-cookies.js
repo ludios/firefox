@@ -156,18 +156,28 @@ const convertCookie = ({ cookie, isPrivate }) => {
   return result;
 };
 
-// Whether extensions, or this one, are kept away from the host in spite of their
-// host permissions.
-const isRestrictedHost = (extension, host) => {
-  // The cookies of file: URLs have no host.
-  const uri = URL.parse(`https://${addBracketIfIPv6(host)}/`)?.URI;
-  return (
-    !!uri &&
-    !extension.policy.canAccessURI(
-      uri,
-      WebExtensionPolicy.ACCESS_WITHOUT_HOST_PERMISSIONS
-    )
-  );
+// Whether extensions, or this one, are kept away from the pages that set the
+// cookie, in spite of their host permissions.
+const isRestrictedCookie = (extension, cookie) => {
+  const canAccess = scheme => {
+    const host = addBracketIfIPv6(cookie.rawHost);
+    // The cookies of file: URLs have no host.
+    const uri = URL.parse(`${scheme}://${host}/`)?.URI;
+    return (
+      !uri ||
+      extension.policy.canAccessURI(
+        uri,
+        WebExtensionPolicy.ACCESS_WITHOUT_HOST_PERMISSIONS
+      )
+    );
+  };
+  if (cookie.isSecure || cookie.schemeMap == Ci.nsICookie.SCHEME_HTTPS) {
+    return !canAccess("https");
+  }
+  if (cookie.schemeMap == Ci.nsICookie.SCHEME_HTTP) {
+    return !canAccess("http");
+  }
+  return !canAccess("https") && !canAccess("http");
 };
 
 const canAccessContainer = (extension, { userContextId }) =>
@@ -177,7 +187,7 @@ const canAccessContainer = (extension, { userContextId }) =>
 const canAccessCookie = (extension, cookie) =>
   canAccessContainer(extension, cookie.originAttributes) &&
   extension.allowedOrigins.matchesCookie(cookie) &&
-  !isRestrictedHost(extension, cookie.rawHost);
+  !isRestrictedCookie(extension, cookie);
 
 // Checks that the given extension has permission to set the given cookie for
 // the given URI.
@@ -255,10 +265,18 @@ const checkSetCookiePermissions = (extension, uri, cookie) => {
     // The domain of the requesting URL must likewise be a subdomain of the
     // cookie domain. This prevents us from setting cookies for entirely
     // unrelated domains.
+    const schemeMap =
+      uri.scheme == "https"
+        ? Ci.nsICookie.SCHEME_HTTPS
+        : Ci.nsICookie.SCHEME_HTTP;
     if (
       !isSubdomain(cookie.host, baseDomain) ||
       !isSubdomain(uri.host, cookie.host) ||
-      isRestrictedHost(extension, cookie.host)
+      isRestrictedCookie(extension, {
+        ...cookie,
+        rawHost: cookie.host,
+        schemeMap,
+      })
     ) {
       return false;
     }
