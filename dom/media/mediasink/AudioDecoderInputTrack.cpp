@@ -452,27 +452,31 @@ TrackTime AudioDecoderInputTrack::FillDataToTimeStretcher(
     MOZ_ASSERT(aChunk);
     const TrackTime duration = aChunk->GetDuration();
     for (TrackTime start = 0; start < duration; start += kMaxFramesPerPut) {
-      AudioChunk slice = *aChunk;
-      slice.SliceTo(start, std::min(start + kMaxFramesPerPut, duration));
-      const uint32_t frames = slice.GetDuration();
+      Maybe<AudioChunk> slice;
+      if (duration > kMaxFramesPerPut) {
+        slice.emplace(*aChunk);
+        slice->SliceTo(start, std::min(start + kMaxFramesPerPut, duration));
+      }
+      const AudioChunk& chunk = slice ? *slice : *aChunk;
+      const uint32_t frames = chunk.GetDuration();
       const uint32_t bufferLength = channels * frames;
       if (bufferLength > mInterleavedBuffer.Capacity()) {
         mInterleavedBuffer.SetCapacity(bufferLength);
       }
       mInterleavedBuffer.SetLengthAndRetainStorage(bufferLength);
-      if (slice.IsNull()) {
+      if (chunk.IsNull()) {
         memset(mInterleavedBuffer.Elements(), 0, mInterleavedBuffer.Length());
       } else {
         // Do the up-mix/down-mix first if necessary that forces to change the
         // data's channel count to the time stretcher's channel count. Then
         // perform a transformation from planar to interleaved.
-        switch (slice.mBufferFormat) {
+        switch (chunk.mBufferFormat) {
           case AUDIO_FORMAT_S16:
-            WriteChunk<int16_t>(slice, channels, 1.0f,
+            WriteChunk<int16_t>(chunk, channels, 1.0f,
                                 mInterleavedBuffer.Elements());
             break;
           case AUDIO_FORMAT_FLOAT32:
-            WriteChunk<float>(slice, channels, 1.0f,
+            WriteChunk<float>(chunk, channels, 1.0f,
                               mInterleavedBuffer.Elements());
             break;
           default:
