@@ -230,14 +230,8 @@ BOOL WriteSecureIDFile(LPCWSTR patchDirPath) {
     return FALSE;
   }
 
-  if (fprintf(idFile, "%ls\n", uuidString) == -1) {
-    fclose(idFile);
-    return FALSE;
-  }
-
-  fclose(idFile);
-
-  return TRUE;
+  const bool written = fprintf(idFile, "%ls\n", uuidString) >= 0;
+  return fclose(idFile) == 0 && written;
 }
 
 /**
