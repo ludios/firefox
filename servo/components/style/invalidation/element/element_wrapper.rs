@@ -299,6 +299,10 @@ where
         debug_assert!(false, "Shouldn't need selector flags for invalidation");
     }
 
+    fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool {
+        self.element.has_selector_flags(flags)
+    }
+
     fn match_pseudo_element(
         &self,
         pseudo_element: &PseudoElement,

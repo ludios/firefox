@@ -261,6 +261,10 @@ enum class NodeStyleFlags : uint32_t {
   // functions whose attribute names can't be known at parse time.
   ContainerQueryWithUnparsedAttr = 1 << 11,
 
+  // This node and all its descendants have
+  // RelativeSelectorSearchDirectionAncestor. Unset when a descendant is added.
+  RelativeSelectorSubtreeSearched = 1 << 12,
+
   /// Set of selector flags that may trigger a restyle on DOM append, with
   /// restyle on siblings or a single parent (And perhaps their subtrees).
   AllSimpleRestyleFlagsForAppend =
@@ -274,31 +278,31 @@ enum class NodeStyleFlags : uint32_t {
 
   // Whether the element has been snapshotted due to attribute or state changes
   // by the Servo restyle manager.
-  HasSnapshot = 1 << 12,
+  HasSnapshot = 1 << 13,
 
   // Whether the element has already handled its relevant snapshot.
   //
   // Used by the servo restyle process in order to accurately track whether the
   // style of an element is up-to-date, even during the same restyle process.
-  HandledSnapshot = 1 << 13,
+  HandledSnapshot = 1 << 14,
 
   // This node needs to go through frame construction to get a frame (or
   // undisplayed entry).
   // NOTE: Should only be used on nsIContent nodes
-  NeedsFrame = 1 << 14,
+  NeedsFrame = 1 << 15,
 
   // At least one descendant in the flattened tree has NeedsFrame set. This
   // should be set on every node on the flattened tree path between the node(s)
   // with NeedsFrame and the root content.
   // NOTE: Should only be used on nsIContent nodes
-  DescendantsNeedFrames = 1 << 15,
+  DescendantsNeedFrames = 1 << 16,
 
   // Whether this element has dirty descendants for Servo's style system.
-  HasDirtyDescendants = 1 << 16,
+  HasDirtyDescendants = 1 << 17,
 
   // Whether this shadow host may have slotted children with snapshots, which
   // need to be processed before traversing its flat tree children.
-  MayHaveSlottedSnapshots = 1 << 17,
+  MayHaveSlottedSnapshots = 1 << 18,
 };
 
 MOZ_MAKE_ENUM_CLASS_BITWISE_OPERATORS(NodeStyleFlags);

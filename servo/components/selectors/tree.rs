@@ -120,6 +120,9 @@ pub trait Element: Sized + Copy + Clone + Debug {
     /// DOM state changes.
     fn apply_selector_flags(&self, flags: ElementSelectorFlags);
 
+    /// Returns true if the element has all of specified selector flags.
+    fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool;
+
     /// Whether this element is a `link`.
     fn is_link(&self) -> bool;
 

@@ -1108,6 +1108,7 @@ assert_selector_flags_match! {
     RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR => RelativeSelectorSearchDirectionAncestor,
     MAY_HAVE_TREE_COUNTING_FUNCTION => MayHaveTreeCountingFunction,
     CONTAINER_QUERY_WITH_UNPARSED_ATTR => ContainerQueryWithUnparsedAttr,
+    RELATIVE_SELECTOR_SUBTREE_SEARCHED => RelativeSelectorSubtreeSearched,
 }
 
 const_assert!(ElementSelectorFlags::all().bits() < NodeStyleFlags::HasSnapshot.0 as usize);
@@ -1812,11 +1813,6 @@ impl<'le> TElement for GeckoElement<'le> {
         }
     }
 
-    fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool {
-        let node_flags = selector_flags_to_node_flags(flags);
-        self.as_node().style_flags() & node_flags == node_flags
-    }
-
     fn relative_selector_search_direction(&self) -> ElementSelectorFlags {
         let flags = node_flags_to_selector_flags(self.as_node().style_flags());
         flags
@@ -1974,6 +1970,11 @@ impl<'le> ::selectors::Element for GeckoElement<'le> {
         {
             p.set_style_flags(selector_flags_to_node_flags(parent_flags));
         }
+    }
+
+    fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool {
+        let node_flags = selector_flags_to_node_flags(flags);
+        self.as_node().style_flags() & node_flags == node_flags
     }
 
     fn has_attr_in_no_namespace(&self, local_name: &LocalName) -> bool {

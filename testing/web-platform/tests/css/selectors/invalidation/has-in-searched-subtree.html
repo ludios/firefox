@@ -1,0 +1,102 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS Selectors Invalidation: changes in subtrees that :has() already searched</title>
+<link rel=help href="https://drafts.csswg.org/selectors/#relational">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.anchor { --value: no; }
+.restyle { color: green; }
+.anchor:has(.x) { --value: yes; }
+.anchor:has([data-x]) { --value: yes; }
+.anchor:has(> .child) { --value: yes; }
+.anchor:has(~ .sibling .x) { --value: yes; }
+.anchor:has(linearGradient) { --value: yes; }
+.anchor:has(.y ~ .z) { --value: yes; }
+</style>
+<div id=container></div>
+<script>
+function searched_test(change, undo, description) {
+  test(() => {
+    container.innerHTML = `
+      <div class=anchor id=anchor>
+        <section id=first><p id=a><b id=b></b></p></section>
+        <section><p id=c></p></section>
+      </div>
+      <div><p id=outside><b></b></p></div>`;
+    const check = (expected, when) => {
+      assert_equals(getComputedStyle(anchor).getPropertyValue("--value"), expected, when);
+      // Search again.
+      anchor.classList.toggle("restyle");
+      assert_equals(getComputedStyle(anchor).getPropertyValue("--value"), expected,
+                    `${when}, after another search`);
+    };
+    check("no", "initially");
+    for (let i = 0; i < 2; i++) {
+      change();
+      check("yes", "after the change");
+      undo();
+      check("no", "after undoing the change");
+    }
+  }, description);
+}
+
+function create(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  return template.content.firstElementChild;
+}
+
+searched_test(() => b.className = "x", () => b.className = "", "Class");
+searched_test(() => b.setAttribute("data-x", ""), () => b.removeAttribute("data-x"), "Attribute");
+searched_test(() => first.className = "child", () => first.className = "", "Class of a child");
+
+let added;
+const removeAdded = () => added.remove();
+searched_test(() => b.append(added = create("<i class=x></i>")), removeAdded,
+              "Added element with the class");
+searched_test(() => b.append(added = create("<i><i><i class=x></i></i></i>")), removeAdded,
+              "Added subtree with the class");
+searched_test(() => b.append(added = create("<svg><defs><linearGradient/></defs></svg>")),
+              removeAdded, "Added element with an upper-case letter in its name");
+searched_test(() => {
+  b.append(added = create("<i><i><i></i></i></i>"));
+  getComputedStyle(anchor).color;
+  added.firstChild.firstChild.className = "x";
+}, removeAdded, "Class of an element added after a search");
+searched_test(() => {
+  b.append(added = create("<i><i></i></i>"));
+  getComputedStyle(anchor).color;
+  added.firstChild.append(create("<u class=x></u>"));
+}, removeAdded, "Element added to an element added after a search");
+searched_test(() => {
+  b.append(added = create("<i><i></i></i>"));
+  added.firstChild.className = "x";
+}, removeAdded, "Class of an element added since the last search");
+searched_test(() => {
+  c.append(outside);
+  getComputedStyle(anchor).color;
+  outside.firstChild.className = "x";
+}, () => {
+  outside.firstChild.className = "";
+  anchor.nextElementSibling.append(outside);
+}, "Class of an element moved into the subtree");
+searched_test(() => {
+  c.append(a);
+  getComputedStyle(anchor).color;
+  b.className = "x";
+}, () => {
+  b.className = "";
+  first.append(a);
+}, "Class of an element moved within the subtree");
+searched_test(() => {
+  c.className = "y";
+  c.after(added = create("<p class=z></p>"));
+}, removeAdded, "Sibling combinator in the argument");
+searched_test(() => {
+  const div = anchor.nextElementSibling;
+  div.className = "sibling";
+  getComputedStyle(anchor).color;
+  div.querySelector("b").className = "x";
+}, () => anchor.nextElementSibling.className = "", "Class in the subtree of a sibling");
+</script>

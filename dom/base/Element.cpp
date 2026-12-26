@@ -3157,6 +3157,16 @@ nsresult Element::BindToTree(BindContext& aContext, nsINode& aParent) {
 
   // When binding to tree, propagate this element's bloom to parents.
   PropagateBloomFilterToParents();
+
+  if (!hadParent && !IsRootOfNativeAnonymousSubtree()) {
+    // An ancestor of an element without this flag never has it.
+    for (Element* parent = GetParentElement();
+         parent &&
+         parent->HasStyleFlag(NodeStyleFlags::RelativeSelectorSubtreeSearched);
+         parent = parent->GetParentElement()) {
+      parent->UnsetStyleFlags(NodeStyleFlags::RelativeSelectorSubtreeSearched);
+    }
+  }
   return NS_OK;
 }
 

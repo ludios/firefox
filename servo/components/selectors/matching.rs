@@ -17,6 +17,7 @@ use crate::parser::{
     NonTSPseudoClass, RelativeSelector, Selector, SelectorImpl, SelectorIter, SelectorList,
 };
 use crate::relative_selector::cache::RelativeSelectorCachedMatch;
+use crate::subtree_filter::compound_hashes;
 use crate::tree::Element;
 use bitflags::bitflags;
 use debug_unreachable::debug_unreachable;
@@ -93,6 +94,9 @@ bitflags! {
         /// The element was evaluated as a container for a container query with
         /// `attr()` functions whose attribute names can't be known at parse time.
         const CONTAINER_QUERY_WITH_UNPARSED_ATTR = 1 << 11;
+
+        /// The element and all its descendants have RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR.
+        const RELATIVE_SELECTOR_SUBTREE_SEARCHED = 1 << 12;
     }
 }
 
@@ -104,7 +108,8 @@ impl ElementSelectorFlags {
             | ElementSelectorFlags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT
             | ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING
             | ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR
-            | ElementSelectorFlags::CONTAINER_QUERY_WITH_UNPARSED_ATTR)
+            | ElementSelectorFlags::CONTAINER_QUERY_WITH_UNPARSED_ATTR
+            | ElementSelectorFlags::RELATIVE_SELECTOR_SUBTREE_SEARCHED)
     }
 
     /// Returns the subset of flags that apply to the parent.
@@ -505,8 +510,21 @@ fn matches_complex_selector_list<E: Element>(
     })
 }
 
+/// Whether we know that neither `element` nor its descendants match a selector whose subject
+/// needs the given subtree filter hashes, and don't need to search them to set flags.
+fn can_skip_relative_selector_subtree<E: Element>(
+    element: &E,
+    subject_hashes: u64,
+    context: &MatchingContext<E::Impl>,
+) -> bool {
+    !element.subtree_may_have_hashes(subject_hashes)
+        && (!context.needs_selector_flags()
+            || element.has_selector_flags(ElementSelectorFlags::RELATIVE_SELECTOR_SUBTREE_SEARCHED))
+}
+
 fn matches_relative_selector<E: Element>(
     relative_selector: &RelativeSelector<E::Impl>,
+    subject_hashes: u64,
     element: E,
     context: &mut MatchingContext<E::Impl>,
     rightmost: SubjectOrPseudoElement,
@@ -519,35 +537,30 @@ fn matches_relative_selector<E: Element>(
                 ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
             );
         }
-        let mut next_element = if context.relative_selector_anchor_matches_featureless()
+        let is_subtree = relative_selector.match_hint.is_subtree();
+        let first_child = if context.relative_selector_anchor_matches_featureless()
             == RelativeSelectorAnchorMatchesFeaturelessHost::Yes
         {
             element.first_element_child_in_shadow_tree()
+        } else if is_subtree {
+            return matches_relative_selector_subtree(
+                &relative_selector.selector,
+                subject_hashes,
+                element,
+                context,
+                rightmost,
+            );
         } else {
             element.first_element_child()
         };
-        while let Some(el) = next_element {
-            if context.needs_selector_flags() {
-                el.apply_selector_flags(
-                    ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
-                );
-            }
-            let mut matched =
-                matches_complex_selector(relative_selector.selector.iter(), el, context, rightmost)
-                    .to_bool(true);
-            if !matched && relative_selector.match_hint.is_subtree() {
-                matched = matches_relative_selector_subtree(
-                    &relative_selector.selector,
-                    el,
-                    context,
-                    rightmost,
-                );
-            }
-            if matched {
-                return true;
-            }
-            next_element = el.next_sibling_element();
-        }
+        return matches_relative_selector_siblings(
+            &relative_selector.selector,
+            subject_hashes,
+            is_subtree,
+            first_child,
+            context,
+            rightmost,
+        );
     } else {
         debug_assert!(
             matches!(
@@ -581,12 +594,14 @@ fn matches_relative_selector<E: Element>(
                 el.apply_selector_flags(sibling_flag);
             }
             let matched = if relative_selector.match_hint.is_subtree() {
-                matches_relative_selector_subtree(
-                    &relative_selector.selector,
-                    el,
-                    context,
-                    rightmost,
-                )
+                !can_skip_relative_selector_subtree(&el, subject_hashes, context)
+                    && matches_relative_selector_subtree(
+                        &relative_selector.selector,
+                        subject_hashes,
+                        el,
+                        context,
+                        rightmost,
+                    )
             } else {
                 matches_complex_selector(relative_selector.selector.iter(), el, context, rightmost)
                     .to_bool(true)
@@ -605,9 +620,17 @@ fn matches_relative_selector<E: Element>(
 
 fn relative_selector_match_early<E: Element>(
     selector: &RelativeSelector<E::Impl>,
+    subject_hashes: u64,
     element: E,
     context: &mut MatchingContext<E::Impl>,
 ) -> Option<bool> {
+    if selector.match_hint.is_descendant_direction()
+        && context.relative_selector_anchor_matches_featureless()
+            == RelativeSelectorAnchorMatchesFeaturelessHost::No
+        && can_skip_relative_selector_subtree(&element, subject_hashes, context)
+    {
+        return Some(false);
+    }
     // See if we can return a cached result.
     if let Some(cached) = context.selector_caches.relative_selector.lookup(
         element.opaque(),
@@ -692,7 +715,19 @@ fn do_match_relative_selectors<E: Element>(
     }
 
     for relative_selector in selectors.iter() {
-        if let Some(result) = relative_selector_match_early(relative_selector, element, context) {
+        let hint = relative_selector.match_hint;
+        let subject_hashes = if hint.is_descendant_direction() || hint.is_subtree() {
+            let (hashes, hashes_lower) = compound_hashes(
+                relative_selector.selector.iter(),
+                context.classes_and_ids_case_sensitivity(),
+            );
+            hashes & hashes_lower
+        } else {
+            0
+        };
+        if let Some(result) =
+            relative_selector_match_early(relative_selector, subject_hashes, element, context)
+        {
             if result {
                 return true;
             }
@@ -700,7 +735,13 @@ fn do_match_relative_selectors<E: Element>(
             continue;
         }
 
-        let matched = matches_relative_selector(relative_selector, element, context, rightmost);
+        let matched = matches_relative_selector(
+            relative_selector,
+            subject_hashes,
+            element,
+            context,
+            rightmost,
+        );
         context.selector_caches.relative_selector.add(
             element.opaque(),
             relative_selector,
@@ -719,15 +760,48 @@ fn do_match_relative_selectors<E: Element>(
     false
 }
 
+/// Matches a relative selector against the descendants of `element`, which has already got the flag
+/// for a search in the ancestor direction.
 fn matches_relative_selector_subtree<E: Element>(
     selector: &Selector<E::Impl>,
+    subject_hashes: u64,
     element: E,
     context: &mut MatchingContext<E::Impl>,
     rightmost: SubjectOrPseudoElement,
 ) -> bool {
-    let mut current = element.first_element_child();
+    if matches_relative_selector_siblings(
+        selector,
+        subject_hashes,
+        /* is_subtree = */ true,
+        element.first_element_child(),
+        context,
+        rightmost,
+    ) {
+        return true;
+    }
+    if context.needs_selector_flags() {
+        element.apply_selector_flags(ElementSelectorFlags::RELATIVE_SELECTOR_SUBTREE_SEARCHED);
+    }
+    false
+}
+
+/// Matches a relative selector against `first`, its later siblings, and, if `is_subtree`, their
+/// descendants.
+fn matches_relative_selector_siblings<E: Element>(
+    selector: &Selector<E::Impl>,
+    subject_hashes: u64,
+    is_subtree: bool,
+    first: Option<E>,
+    context: &mut MatchingContext<E::Impl>,
+    rightmost: SubjectOrPseudoElement,
+) -> bool {
+    let mut current = first;
 
     while let Some(el) = current {
+        current = el.next_sibling_element();
+        if can_skip_relative_selector_subtree(&el, subject_hashes, context) {
+            continue;
+        }
         if context.needs_selector_flags() {
             el.apply_selector_flags(
                 ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
@@ -736,12 +810,11 @@ fn matches_relative_selector_subtree<E: Element>(
         if matches_complex_selector(selector.iter(), el, context, rightmost).to_bool(true) {
             return true;
         }
-
-        if matches_relative_selector_subtree(selector, el, context, rightmost) {
+        if is_subtree
+            && matches_relative_selector_subtree(selector, subject_hashes, el, context, rightmost)
+        {
             return true;
         }
-
-        current = el.next_sibling_element();
     }
 
     false
