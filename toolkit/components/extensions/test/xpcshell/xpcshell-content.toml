@@ -17,6 +17,8 @@ run-if = [
 
 ["test_ext_contentscript_errors.js"]
 
+["test_ext_contentscript_fetch_keepalive.js"]
+
 ["test_ext_contentscript_forged_context.js"]
 
 ["test_ext_contentscript_permissions_change.js"]

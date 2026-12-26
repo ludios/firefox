@@ -566,7 +566,9 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
     cookieJarSettings = internalRequest->GetCookieJarSettings();
   }
 
-  if (NS_IsMainThread() && !internalRequest->GetKeepalive()) {
+  // PFetch needs a ClientInfo, and sandboxes and system globals have none.
+  if (NS_IsMainThread() && (!internalRequest->GetKeepalive() ||
+                            aGlobal->GetClientInfo().isNothing())) {
     nsCOMPtr<nsPIDOMWindowInner> window = do_QueryInterface(aGlobal);
     nsCOMPtr<Document> doc;
     nsCOMPtr<nsILoadGroup> loadGroup;
