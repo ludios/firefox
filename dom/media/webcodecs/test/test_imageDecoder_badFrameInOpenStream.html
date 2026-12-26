@@ -46,21 +46,29 @@ add_task(async function test_bad_frame_in_open_stream() {
     "All three frames should be counted"
   );
 
-  const lastFrame = decoder.decode({ frameIndex: 2 }).then(
-    () => "decoded",
-    e => e.name
-  );
+  const resultOf = frameIndex =>
+    decoder.decode({ frameIndex }).then(
+      () => "decoded",
+      e => e.name
+    );
+  const lastFrame = resultOf(2);
+  const frameAfterLast = resultOf(3);
   // The decoder hands out the broken frame as far as it got, and stops there.
   const { image } = await decoder.decode({ frameIndex: 1 });
   is(image.codedWidth, 2, "The broken frame should have its size");
   image.close();
+  is(
+    await lastFrame,
+    "InvalidStateError",
+    "The frame after the broken one should be refused at once"
+  );
 
   controller.enqueue(new Uint8Array([TRAILER]));
   controller.close();
   is(
-    await lastFrame,
-    "InvalidStateError",
-    "The frame after the broken one should be refused"
+    await frameAfterLast,
+    "RangeError",
+    "A frame that turns out not to exist should be refused at the end"
   );
   decoder.close();
 });

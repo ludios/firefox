@@ -381,7 +381,8 @@ void ImageDecoder::CheckOutstandingDecodes() {
           fmt::ptr(this), frameIndex);
       rejectedRange.AppendElement(std::move(decode));
       mOutstandingDecodes.RemoveElementAt(i);
-    } else if (frameCountComplete && decodedFramesComplete) {
+    } else if (decodedFramesComplete &&
+               (frameCountComplete || frameIndex < frameCount)) {
       // We have decoded all of the frames, but we produced fewer than the frame
       // count indicated. This means we ran into problems while decoding and
       // aborted. We must reject any unfulfilled requests with an
@@ -408,9 +409,9 @@ void ImageDecoder::CheckOutstandingDecodes() {
       ++i;
     } else {
       // If none of the above, we have finished decoding all the frames we can,
-      // but we raced against the frame count completion. Once that finishes, we
-      // will run again, and we can appropriately fail frame requests as either
-      // out-of-bounds or decoding failures.
+      // but we raced against the frame count completion. Once we know of more
+      // frames, we will run again, and we can appropriately fail frame requests
+      // as either out-of-bounds or decoding failures.
       MOZ_ASSERT(!frameCountComplete);
       ++i;
     }
