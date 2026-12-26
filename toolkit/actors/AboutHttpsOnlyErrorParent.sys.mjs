@@ -2,7 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { EscapablePageParent } from "moz-src:///toolkit/actors/NetErrorParent.sys.mjs";
+import {
+  EscapablePageParent,
+  getFailedURI,
+} from "moz-src:///toolkit/actors/NetErrorParent.sys.mjs";
 
 export class AboutHttpsOnlyErrorParent extends EscapablePageParent {
   get browser() {
@@ -21,7 +24,17 @@ export class AboutHttpsOnlyErrorParent extends EscapablePageParent {
   }
 
   async tryPingSecureWWWLink() {
-    const uri = this.browsingContext.currentURI;
+    if (
+      !Services.prefs.getBoolPref(
+        "dom.security.https_only_mode_error_page_user_suggestions"
+      )
+    ) {
+      return false;
+    }
+    let uri = getFailedURI(this.manager);
+    if (uri?.schemeIs("view-source")) {
+      uri = uri.QueryInterface(Ci.nsINestedURI).innerURI;
+    }
     if (!uri?.schemeIs("https") && !uri?.schemeIs("http")) {
       return false;
     }
@@ -33,6 +46,7 @@ export class AboutHttpsOnlyErrorParent extends EscapablePageParent {
         credentials: "omit",
         cache: "no-store",
       });
+      response.body?.cancel();
       return response.status === 200;
     } catch {
       dump("No secure www suggestion possible for " + wwwURL);
