@@ -1,0 +1,8 @@
+[DEFAULT]
+subsuite = "webgl1-core"
+environment = [
+  "MESA_GL_VERSION_OVERRIDE=4.1",
+  "MOZ_WEBGL_WORKAROUND_FIRST_AFFECTS_INSTANCE_ID=1",
+]
+
+["test_webgl2_draw_first_instanced_attribs.html"]

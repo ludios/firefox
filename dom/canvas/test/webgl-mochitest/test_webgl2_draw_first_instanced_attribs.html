@@ -1,0 +1,82 @@
+<!DOCTYPE HTML>
+<meta charset="utf-8">
+<title>WebGL2 test: drawArraysInstanced with `first` and instanced attributes</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<body>
+<script>
+"use strict";
+
+const gl = document.createElement("canvas").getContext("webgl2");
+
+// `attribs`: [location, floats per vertex, data, divisor]
+function draw(desc, decls, color, attribs, first, expected) {
+  const prog = gl.createProgram();
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, `#version 300 es
+      ${decls}
+      out vec4 v;
+      void main() {
+        gl_Position = vec4(0, 0, 0, 1);
+        gl_PointSize = 9.0;
+        v = ${color};
+      }`],
+    [gl.FRAGMENT_SHADER, `#version 300 es
+      precision highp float;
+      in vec4 v;
+      out vec4 o;
+      void main() { o = v; }`],
+  ]) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    gl.attachShader(prog, shader);
+  }
+  gl.linkProgram(prog);
+  ok(gl.getProgramParameter(prog, gl.LINK_STATUS), `${desc}: linked`);
+  gl.useProgram(prog);
+
+  gl.bindVertexArray(gl.createVertexArray());
+  for (const [loc, size, data, divisor] of attribs) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+    gl.vertexAttribDivisor(loc, divisor);
+  }
+
+  // Draw twice, because the first draw could leave the attributes changed.
+  for (const nth of ["first", "second"]) {
+    gl.clearColor(0, 0, 1, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArraysInstanced(gl.POINTS, first, 1, 1);
+    is(gl.getError(), gl.NO_ERROR, `${desc}: no error in the ${nth} draw`);
+    const pixel = new Uint8Array(4);
+    gl.readPixels(gl.drawingBufferWidth / 2, gl.drawingBufferHeight / 2, 1, 1,
+                  gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    is(pixel.join(), expected, `${desc}: ${nth} draw`);
+  }
+}
+
+if (!gl) {
+  todo(false, "WebGL2 is unavailable.");
+} else {
+  const instanced = "layout(location = 0) in float i;";
+  const matrix = "layout(location = 1) in mat2 m;";
+
+  draw("only instanced attributes", instanced, "vec4(i, 0, 0, 1)",
+       [[0, 1, [1], 1]], 0x7ffffff0, "255,0,0,255");
+  draw("gl_VertexID", instanced, "vec4(i, gl_VertexID == 3, 0, 1)",
+       [[0, 1, [1], 1]], 3, "255,255,0,255");
+  draw("only the second column is instanced", matrix, "vec4(m[0].x, m[1].x, 0, 1)",
+       [[1, 2, [0, 0, 1, 1], 0], [2, 2, [1, 1], 1]], 1, "255,255,0,255");
+  draw("matrix for each vertex", instanced + matrix, "vec4(m[0].x, m[1].x, i, 1)",
+       [[0, 1, [1], 1], [1, 2, [0, 0, 1, 1], 0], [2, 2, [0, 0, 1, 1], 0]], 1,
+       "255,255,255,255");
+
+  gl.vertexAttrib2f(2, 1, 1);
+  draw("second column without an array", instanced + matrix,
+       "vec4(m[0].x, m[1].x, i, 1)",
+       [[0, 1, [1], 1], [1, 2, [0, 0, 1, 1], 0]], 1, "255,255,255,255");
+}
+</script>

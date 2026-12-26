@@ -766,56 +766,45 @@ void WebGLContext::DrawArraysInstanced(const GLenum mode, const GLint first,
   // so we need #2 to also work.
   // For now, only implement #2.
 
-  const auto& activeAttribs = mActiveProgramLinkInfo->active.activeAttribs;
+  // Matrices use one location for each column, each with a divisor of its own.
+  const auto forEachActiveLoc = [&](const auto& fn) {
+    for (const auto& a : mActiveProgramLinkInfo->active.activeAttribs) {
+      if (a.location == -1) continue;
+      for (const auto i :
+           IntegerRange(NumUsedLocationsByElemType(a.elemType))) {
+        const auto loc = static_cast<uint32_t>(a.location) + i;
+        fn(loc, mBoundVertexArray->AttribBinding(loc).layout);
+      }
+    }
+  };
 
   auto driverFirst = first;
 
   if (first && mBug_DrawArraysInstancedUserAttribFetchAffectedByFirst) {
     // This is not particularly optimized, but we can if we need to.
-    bool hasInstancedUserAttrib = false;
-    bool hasVertexAttrib = false;
-    for (const auto& a : activeAttribs) {
-      if (a.location == -1) {
-        if (a.name == "gl_VertexID") {
-          hasVertexAttrib = true;
-        }
-        continue;
+    forEachActiveLoc([&](const uint32_t, const auto& layout) {
+      if (layout.divisor) {
+        driverFirst = 0;
       }
-      const auto& binding = mBoundVertexArray->AttribBinding(a.location);
-      if (binding.layout.divisor) {
-        hasInstancedUserAttrib = true;
-      } else {
-        hasVertexAttrib = true;
-      }
-    }
-    if (hasInstancedUserAttrib && hasVertexAttrib) {
-      driverFirst = 0;
-    }
+    });
   }
   const bool needsFix_InstancedUserAttribFetch = (driverFirst != first);
 
+  const auto offsetVertexFetch = [&](const uint32_t vertOffset) {
+    forEachActiveLoc([&](const uint32_t loc, const auto& layout) {
+      if (!layout.isArray || layout.divisor) return;
+      mBoundVertexArray->DoVertexAttrib(loc, vertOffset);
+    });
+    gl->fUniform1i(mActiveProgramLinkInfo->webgl_gl_VertexID_Offset,
+                   vertOffset);
+  };
+
   if (needsFix_InstancedUserAttribFetch) {
-    for (const auto& a : activeAttribs) {
-      if (a.location == -1) continue;
-      const auto& binding = mBoundVertexArray->AttribBinding(a.location);
-      if (binding.layout.divisor) continue;
-
-      mBoundVertexArray->DoVertexAttrib(a.location, first);
-    }
-
-    gl->fUniform1i(mActiveProgramLinkInfo->webgl_gl_VertexID_Offset, first);
+    offsetVertexFetch(first);
   }
   const auto undoFix_InstancedUserAttribFetch = MakeScopeExit([&]() {
     if (needsFix_InstancedUserAttribFetch) {
-      gl->fUniform1i(mActiveProgramLinkInfo->webgl_gl_VertexID_Offset, 0);
-
-      for (const auto& a : activeAttribs) {
-        if (a.location == -1) continue;
-        const auto& binding = mBoundVertexArray->AttribBinding(a.location);
-        if (binding.layout.divisor) continue;
-
-        mBoundVertexArray->DoVertexAttrib(a.location, 0);
-      }
+      offsetVertexFetch(0);
     }
   });
 
