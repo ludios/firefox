@@ -1084,7 +1084,11 @@ impl ResourceCache {
                     entry.dirty_rect = entry.dirty_rect.union(&local_dirty_rect);
                 }
             }
-            _ => {}
+            Some(&mut ImageResult::Err(_)) => {
+                // The new size may be fine.
+                self.cached_images.remove(&image_key);
+            }
+            None => {}
         }
 
         if image.descriptor.format != descriptor.format {
