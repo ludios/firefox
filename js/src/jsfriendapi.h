@@ -448,6 +448,11 @@ extern JS_PUBLIC_API uint64_t GetSCOffset(JSStructuredCloneWriter* writer);
 /* Statically asserted in FunctionFlags.cpp. */
 static const unsigned JS_FUNCTION_INTERPRETED_BITS = 0x0060;
 
+// Whether an interrupt callback can run script in the current compartment. The
+// code that polls for interrupts can rely on state that script changes, so this
+// is only true if the thread was blocked in Atomics.wait, or in system realms.
+extern JS_PUBLIC_API bool CanRunScriptInInterrupt(JSContext* cx);
+
 // Allow running script in the interrupted compartment for test purposes.
 class MOZ_RAII JS_PUBLIC_API AutoAllowScriptInInterrupt {
   JS::Compartment* compartment_;

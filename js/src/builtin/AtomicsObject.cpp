@@ -1812,7 +1812,7 @@ FutexThread::WaitResult js::FutexThread::wait(
         state_ = WaitingInterrupted;
         {
           UnlockGuard unlock(locked);
-          if (!cx->handleInterrupt()) {
+          if (!cx->handleInterrupt(ScriptInInterrupt::Allowed)) {
             return WaitResult::Error;
           }
         }

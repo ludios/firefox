@@ -409,11 +409,11 @@ class MOZ_RAII AutoSetCompartmentHandlingInterrupt {
 };
 
 static bool HandleInterrupt(JSContext* cx, bool invokeCallback,
-                            bool oomStackTrace) {
+                            bool oomStackTrace, ScriptInInterrupt script) {
   MOZ_ASSERT(!cx->zone()->isAtomsZone());
 
   mozilla::Maybe<AutoSetCompartmentHandlingInterrupt> markHandlingInterrupt;
-  if (!cx->realm()->isSystem()) {
+  if (script == ScriptInInterrupt::Forbidden && !cx->realm()->isSystem()) {
     markHandlingInterrupt.emplace(cx->compartment());
   }
 
@@ -509,7 +509,7 @@ void JSContext::requestInterrupt(InterruptReason reason) {
   }
 }
 
-bool JSContext::handleInterrupt() {
+bool JSContext::handleInterrupt(ScriptInInterrupt script) {
   MOZ_ASSERT(CurrentThreadCanAccessRuntime(runtime()));
   if (hasAnyPendingInterrupt() || jitStackLimit == JS::NativeStackLimitMin) {
     bool invokeCallback =
@@ -518,7 +518,7 @@ bool JSContext::handleInterrupt() {
     bool oomStackTrace = hasPendingInterrupt(InterruptReason::OOMStackTrace);
     interruptBits_ = 0;
     resetJitStackLimit();
-    return HandleInterrupt(this, invokeCallback, oomStackTrace);
+    return HandleInterrupt(this, invokeCallback, oomStackTrace, script);
   }
   return true;
 }

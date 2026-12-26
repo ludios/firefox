@@ -787,6 +787,10 @@ JS_PUBLIC_API JS::Zone* js::GetObjectZoneFromAnyThread(const JSObject* obj) {
   return MaybeForwarded(obj)->zoneFromAnyThread();
 }
 
+JS_PUBLIC_API bool js::CanRunScriptInInterrupt(JSContext* cx) {
+  return !cx->compartment()->handlingInterrupt();
+}
+
 js::AutoAllowScriptInInterrupt::AutoAllowScriptInInterrupt(JSContext* cx)
     : compartment_(cx->compartment()),
       wasHandling_(compartment_->handlingInterrupt()) {

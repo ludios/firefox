@@ -28,6 +28,7 @@
 #include "js/friend/ErrorMessages.h"  // JSMSG_OUT_OF_MEMORY
 #include "js/friend/MicroTask.h"
 #include "js/loader/ModuleLoaderBase.h"
+#include "jsfriendapi.h"  // js::CanRunScriptInInterrupt
 #include "mozilla/AntiTrackingUtils.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/CycleCollectedJSContext.h"
@@ -2089,9 +2090,12 @@ nsresult WorkerPrivate::DispatchDebuggerRunnable(
       // execution and the next JS execution in the queue to execute. This
       // allows for simple code reuse of the existing interrupt callback code
       // used for control events.
+      //
+      // The timer repeats because InterruptCallback can't always run the
+      // debugger runnables. Whoever runs one cancels it.
       MOZ_ALWAYS_SUCCEEDS(timer->InitWithNamedFuncCallback(
           DebuggerInterruptTimerCallback, nullptr,
-          DEBUGGER_RUNNABLE_INTERRUPT_AFTER_MS, nsITimer::TYPE_ONE_SHOT,
+          DEBUGGER_RUNNABLE_INTERRUPT_AFTER_MS, nsITimer::TYPE_REPEATING_SLACK,
           "dom:DebuggerInterruptTimer"_ns));
     }
 
@@ -4639,7 +4643,10 @@ bool WorkerPrivate::InterruptCallback(JSContext* aCx) {
       MutexAutoLock lock(mMutex);
       debuggerRunnablesPending = !mDebuggerQueue.IsEmpty();
     }
-    if (debuggerRunnablesPending) {
+    // The debugger runs script in the worker's global. If that isn't possible
+    // here, its runnables stay queued until the worker returns to its event
+    // loop or blocks in Atomics.wait.
+    if (debuggerRunnablesPending && js::CanRunScriptInInterrupt(aCx)) {
       // Prevents interrupting the debugger's own logic unless it has called
       // back into content
       WorkerGlobalScope* globalScope = GlobalScope();

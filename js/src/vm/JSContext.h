@@ -146,6 +146,9 @@ enum class InterruptReason : uint32_t {
   OOMStackTrace = 1 << 5,
 };
 
+// Whether an interrupt may run arbitrary script in the current compartment.
+enum class ScriptInInterrupt : bool { Forbidden, Allowed };
+
 enum class ShouldCaptureStack { Maybe, Always };
 
 // A wrapper type to allow customization of tracing of
@@ -1123,8 +1126,12 @@ struct JS_PUBLIC_API JSContext : public JS::RootingContext,
   // cases, this relaxed ordering could lead to an interrupt handler being
   // called twice in succession after a single requestInterrupt call, but
   // that's fine.
+  //
+  // Only pass ScriptInInterrupt::Allowed if the callers don't rely on any state
+  // that script can change.
   void requestInterrupt(js::InterruptReason reason);
-  bool handleInterrupt();
+  bool handleInterrupt(
+      js::ScriptInInterrupt script = js::ScriptInInterrupt::Forbidden);
   void handleOOMStackTraceInterrupt();
 
   MOZ_ALWAYS_INLINE bool hasAnyPendingInterrupt() const {
