@@ -98,6 +98,9 @@ support-files= [
   "eventsource_message.sjs",
 ]
 
+["browser_foreignWorker_requests.js"]
+support-files = ["foreignWorker_requests_worker.js"]
+
 ["browser_hasStorageAccess.js"]
 
 ["browser_iframe_document_open.js"]
