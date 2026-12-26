@@ -461,7 +461,7 @@ void nsFirstLetterFrame::DrainOverflowFrames(nsPresContext* aPresContext) {
     if (kidContent) {
       NS_ASSERTION(kidContent->IsText(), "should contain only text nodes");
       ComputedStyle* parentSC;
-      if (prevInFlow) {
+      if (GetPrevContinuation()) {
         // This is for the rest of the content not in the first-letter.
         nsIFrame* styleParent =
             CorrectStyleParentFrame(GetParent(), PseudoStyleType::FirstLetter);
