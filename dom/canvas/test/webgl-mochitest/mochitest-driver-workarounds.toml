@@ -5,4 +5,6 @@ environment = [
   "MOZ_WEBGL_WORKAROUND_FIRST_AFFECTS_INSTANCE_ID=1",
 ]
 
+["test_webgl2_blit_srgb_subrect.html"]
+
 ["test_webgl2_draw_first_instanced_attribs.html"]

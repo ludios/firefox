@@ -1,0 +1,69 @@
+<!DOCTYPE HTML>
+<meta charset="utf-8">
+<title>WebGL2 test: linear blitFramebuffer from a part of an sRGB framebuffer</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<body>
+<script>
+"use strict";
+
+const SRC = 64;
+const DST = 256;
+
+function createFramebuffer(gl, format, size, color) {
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texStorage2D(gl.TEXTURE_2D, 1, format, size, size);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D,
+                          gl.getParameter(gl.TEXTURE_BINDING_2D), 0);
+  gl.clearColor(...color);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  return fb;
+}
+
+function countPixels(gl, x, y, size) {
+  const pixels = new Uint32Array(size * size);
+  gl.readPixels(x, y, size, size, gl.RGBA, gl.UNSIGNED_BYTE,
+                new Uint8Array(pixels.buffer));
+  const counts = {};
+  for (const pixel of pixels) {
+    const bytes = new Uint8Array(new Uint32Array([pixel]).buffer).join();
+    counts[bytes] = (counts[bytes] || 0) + 1;
+  }
+  return counts;
+}
+
+const gl = document.createElement("canvas").getContext("webgl2");
+if (!gl) {
+  todo(false, "WebGL2 is unavailable.");
+} else {
+  info(`${gl.getParameter(gl.RENDERER)}, ${gl.getParameter(gl.VERSION)}`);
+
+  // Stale memory is more likely to show if it isn't black.
+  createFramebuffer(gl, gl.SRGB8_ALPHA8, SRC, [1, 0, 1, 1]);
+  const src = createFramebuffer(gl, gl.SRGB8_ALPHA8, SRC, [0, 1, 0, 1]);
+
+  for (const scissor of [false, true]) {
+    const dst = createFramebuffer(gl, gl.RGBA8, DST, [0, 0, 1, 1]);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, src);
+    if (scissor) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(DST / 2, DST / 2, DST / 2, DST / 2);
+    }
+    gl.blitFramebuffer(24, 24, 40, 40, 0, 0, DST, DST, gl.COLOR_BUFFER_BIT,
+                       gl.LINEAR);
+    is(gl.isEnabled(gl.SCISSOR_TEST), scissor, "The scissor test is unchanged.");
+    gl.disable(gl.SCISSOR_TEST);
+    is(gl.getError(), gl.NO_ERROR, "no error");
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, dst);
+    const half = DST / 2;
+    isDeeply(countPixels(gl, half, half, half), {"0,255,0,255": half * half},
+             `scissor ${scissor}: top right`);
+    isDeeply(countPixels(gl, 0, 0, half),
+             {[scissor ? "0,0,255,255" : "0,255,0,255"]: half * half},
+             `scissor ${scissor}: bottom left`);
+  }
+}
+</script>

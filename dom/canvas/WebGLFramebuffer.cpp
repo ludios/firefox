@@ -1710,12 +1710,15 @@ void WebGLFramebuffer::BlitFramebuffer(WebGLContext* webgl, GLint _srcX0,
 
     {
       const gl::ScopedBindFramebuffer bindFb(gl);
+      const gl::ScopedGLState noScissor(gl, LOCAL_GL_SCISSOR_TEST, false);
       gl->fBindFramebuffer(LOCAL_GL_DRAW_FRAMEBUFFER, fbB->mFB);
 
       if (srcColorFormat->isSRGB) {
         // srgb -> linear
-        gl->fBlitFramebuffer(srcP0.x, srcP0.y, srcP1.x, srcP1.y, srcP0.x,
-                             srcP0.y, srcP1.x, srcP1.y,
+        // Copy everything, because the last blit can also filter in texels next
+        // to the source rect.
+        gl->fBlitFramebuffer(0, 0, srcSize.width, srcSize.height, 0, 0,
+                             srcSize.width, srcSize.height,
                              LOCAL_GL_COLOR_BUFFER_BIT, LOCAL_GL_NEAREST);
       } else {
         // linear -> srgb
