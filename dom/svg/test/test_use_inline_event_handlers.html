@@ -1,0 +1,62 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Inline event handlers aren't cloned by svg:use, not even for clones that were replaced</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<div id="container"></div>
+<script>
+"use strict";
+
+const container = document.getElementById("container");
+let ranOn = [];
+
+add_setup(async function() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["svg.use-element.block-inline-event-handlers", true]],
+  });
+});
+
+// The image reports its error asynchronously, so replacing the clones right
+// after they were made takes them out of the shadow tree before.
+async function replaceClones(replace) {
+  ranOn = [];
+  container.innerHTML = `
+    <svg>
+      <g id="g">
+        <image width="10" height="10" href="data:image/png,broken" onerror="ranOn.push(this)"/>
+      </g>
+      <g id="other"><rect width="10" height="10"/></g>
+      <use href="#g"/>
+    </svg>`;
+  const use = container.querySelector("use");
+  use.getBoundingClientRect();
+  replace(use);
+  container.getBoundingClientRect();
+
+  for (let i = 0; i < 3; i++) {
+    await new Promise(resolve => {
+      const img = new Image();
+      img.onerror = resolve;
+      img.src = "data:image/png,broken";
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  is(ranOn.length, 1, "One handler ran");
+  is(ranOn[0], container.querySelector("image"), "It ran on the original image");
+}
+
+add_task(async function otherHref() {
+  await replaceClones(use => use.setAttribute("href", "#other"));
+});
+
+add_task(async function changedOriginal() {
+  await replaceClones(() => {
+    container.querySelector("image").setAttribute("x", "1");
+  });
+});
+</script>
+</body>
+</html>

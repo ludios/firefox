@@ -67,6 +67,7 @@
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/StaticPrefs_full_screen_api.h"
 #include "mozilla/StaticPrefs_mathml.h"
+#include "mozilla/StaticPrefs_svg.h"
 #include "mozilla/StaticString.h"
 #include "mozilla/TextControlElement.h"
 #include "mozilla/TextEditor.h"
@@ -3694,6 +3695,12 @@ void Element::SetEventHandler(nsAtom* aEventName, const nsAString& aValue) {
   if (ownerDoc->IsLoadedAsData()) {
     // Make this a no-op rather than throwing an error to avoid
     // the error causing problems setting the attribute.
+    return;
+  }
+
+  if (StaticPrefs::svg_use_element_block_inline_event_handlers() &&
+      (ownerDoc->CloningForSVGUse() || IsInSVGUseShadowTree())) {
+    ownerDoc->WarnOnceAbout(DeprecatedOperations::eSVGUseInlineEventHandler);
     return;
   }
 

@@ -177,6 +177,8 @@ support-files = ["tearoff_with_cc_helper.html"]
 ["test_use_forbidden_nodes.html"]
 support-files = ["use_forbidden_nodes.svg"]
 
+["test_use_inline_event_handlers.html"]
+
 ["test_use_with_hsts.html"]
 support-files = [
   "use-with-hsts-helper.html",
