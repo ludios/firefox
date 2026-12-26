@@ -87,11 +87,8 @@ TEST_F(DrawTargetWebglTester, FilterGraphHasNoCycles) {
   first->SetInput(IN_COMPOSITE_IN_START, second);
   first->SetInput(IN_COMPOSITE_IN_START, first);
 
-  // This walks through all inputs recursively. Debug builds assert that no
-  // input is missing.
-#ifndef DEBUG
+  // This walks through all inputs recursively.
   mDT->DrawFilter(second, Rect(0, 0, 64, 64), Point());
-#endif
 }
 
 TEST_F(DrawTargetWebglTester, TableTransferWithThreeValues) {

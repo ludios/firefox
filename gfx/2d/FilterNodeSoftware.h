@@ -70,10 +70,10 @@ class FilterNodeSoftware : public FilterNode,
 
   /**
    * Returns whether aFilter can become an input of this filter. A filter that
-   * is an input itself doesn't accept any, so that there can't be cycles. The
-   * depth is limited because filters are evaluated recursively.
+   * is an input itself only accepts filters without inputs, so that there can't
+   * be cycles. The depth is limited because filters are evaluated recursively.
    */
-  bool AcceptsInput(const FilterNodeSoftware* aFilter) const;
+  bool AcceptsInput(FilterNodeSoftware* aFilter);
 
  protected:
   // The following methods are intended to be overriden by subclasses.

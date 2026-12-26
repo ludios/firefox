@@ -5,6 +5,7 @@
 #include <cstring>
 #include <iterator>
 #include <limits>
+#include <utility>
 #include <vector>
 
 #include "2D.h"
@@ -109,6 +110,34 @@ TEST(Moz2D, FilterGraphHasNoCycles)
   // This goes through all filters that depend on this one.
   first->SetAttribute(ATT_COMPOSITE_OPERATOR,
                       uint32_t(COMPOSITE_OPERATOR_OVER));
+}
+
+static uint32_t LastPixel(DrawTarget* aDT) {
+  RefPtr<SourceSurface> snapshot = aDT->Snapshot();
+  RefPtr<DataSourceSurface> data = snapshot->GetDataSurface();
+  DataSourceSurface::ScopedMap map(data, DataSourceSurface::READ);
+  return *reinterpret_cast<const uint32_t*>(map.GetData() +
+                                            3 * map.GetStride() + 3 * 4);
+}
+
+TEST(Moz2D, FloodCanBecomeAnInputLate)
+{
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
+  RefPtr<FilterNode> source = FilterNodeSoftware::Create(FilterType::TRANSFORM);
+  RefPtr<FilterNode> last = FilterNodeSoftware::Create(FilterType::OPACITY);
+  last->SetAttribute(ATT_OPACITY_VALUE, 1.0f);
+  last->SetInput(IN_OPACITY_IN, source.get());
+
+  for (const auto& [color, pixel] :
+       {std::pair(DeviceColor(1, 0, 0, 1), 0xffff0000),
+        std::pair(DeviceColor(0, 1, 0, 1), 0xff00ff00)}) {
+    RefPtr<FilterNode> flood = FilterNodeSoftware::Create(FilterType::FLOOD);
+    flood->SetAttribute(ATT_FLOOD_COLOR, color);
+    source->SetInput(IN_TRANSFORM_IN, flood.get());
+    dt->DrawFilter(last, Rect(0, 0, 4, 4), Point());
+    EXPECT_EQ(LastPixel(dt), pixel);
+  }
 }
 
 TEST(Moz2D, DeepestFilterChainFitsOnTheStack)

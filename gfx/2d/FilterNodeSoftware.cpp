@@ -703,7 +703,6 @@ void FilterNodeSoftware::RequestInputRect(uint32_t aInputEnumIndex,
     return;
   }
   RefPtr<FilterNodeSoftware> filter = mInputFilters[inputIndex];
-  MOZ_ASSERT(filter, "missing input");
   if (filter) {
     filter->RequestRect(filter->GetOutputRectInRect(aRect));
   }
@@ -753,7 +752,6 @@ FilterNodeSoftware::GetInputDataSourceSurface(
   } else {
     // Input from input filter
     RefPtr<FilterNodeSoftware> filter = mInputFilters[inputIndex];
-    MOZ_ASSERT(filter, "missing input");
     if (!filter) {
       return nullptr;
     }
@@ -863,7 +861,6 @@ IntRect FilterNodeSoftware::GetInputRectInRect(uint32_t aInputEnumIndex,
     return aInRect.Intersect(mInputSurfaces[inputIndex]->GetRect());
   }
   RefPtr<FilterNodeSoftware> filter = mInputFilters[inputIndex];
-  MOZ_ASSERT(filter, "missing input");
   if (!filter) {
     return IntRect();
   }
@@ -926,9 +923,11 @@ void FilterNodeSoftware::SetInput(uint32_t aIndex, SourceSurface* aSurface) {
   SetInput(aIndex, aSurface, nullptr);
 }
 
-bool FilterNodeSoftware::AcceptsInput(const FilterNodeSoftware* aFilter) const {
-  return aFilter != this && mInvalidationListeners.empty() &&
-         aFilter->mDepth < kMaxDepth;
+bool FilterNodeSoftware::AcceptsInput(FilterNodeSoftware* aFilter) {
+  if (!mInvalidationListeners.empty() && aFilter->InputIndex(0) >= 0) {
+    return false;
+  }
+  return aFilter != this && aFilter->mDepth < kMaxDepth;
 }
 
 void FilterNodeSoftware::SetInput(uint32_t aInputEnumIndex,
