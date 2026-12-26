@@ -1732,21 +1732,9 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
     }
   }
 
-  if (!exists) {
-    // No stored salt for this origin. Generate salt, and store it and
-    // the origin on disk.
-    nsresult rv = GenerateRandomPathName(salt, NodeIdSaltLength);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      return rv;
-    }
-    MOZ_ASSERT(salt.Length() == NodeIdSaltLength);
-
-    // $profileDir/gmp/$platform/$gmpName/id/$hash/salt
-    rv = WriteToFile(path, "salt"_ns, salt);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      return rv;
-    }
-
+  // The site's data can't be cleared without these files, which a crash can
+  // leave missing or empty, so write them before the salt.
+  if (!IsNodeIdDirOf(path, origin, topLevelOrigin)) {
     // $profileDir/gmp/$platform/$gmpName/id/$hash/origin
     rv = WriteToFile(path, "origin"_ns, origin);
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -1755,6 +1743,20 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
 
     // $profileDir/gmp/$platform/$gmpName/id/$hash/topLevelOrigin
     rv = WriteToFile(path, "topLevelOrigin"_ns, topLevelOrigin);
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
+    }
+  }
+
+  if (!exists) {
+    rv = GenerateRandomPathName(salt, NodeIdSaltLength);
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return rv;
+    }
+    MOZ_ASSERT(salt.Length() == NodeIdSaltLength);
+
+    // $profileDir/gmp/$platform/$gmpName/id/$hash/salt
+    rv = WriteToFile(path, "salt"_ns, salt);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }

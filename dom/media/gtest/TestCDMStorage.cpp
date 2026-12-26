@@ -468,6 +468,23 @@ class CDMStorageTest {
       EXPECT_EQ(GetNodeId(origin3, origin3, false), nodeId3);
     }
 
+    // Lost origins are written again, because the storage of the site couldn't
+    // be cleared without them.
+    EnumerateCDMStorageDir("id"_ns, [](nsIFile* aDir) {
+      for (const auto& name : {"origin"_ns, "topLevelOrigin"_ns}) {
+        nsCOMPtr<nsIFile> file;
+        EXPECT_NS_SUCCEEDED(aDir->Clone(getter_AddRefs(file)));
+        EXPECT_NS_SUCCEEDED(file->AppendNative(name));
+        EXPECT_NS_SUCCEEDED(file->Remove(false));
+      }
+    });
+    EXPECT_EQ(GetNodeId(origin2, origin2, false), nodeId2);
+    size_t found = 0;
+    EnumerateCDMStorageDir("id"_ns, [&](nsIFile* aDir) {
+      found += MatchBaseDomain(aDir, "site24756.example"_ns);
+    });
+    EXPECT_EQ(found, 1u);
+
     SetFinished();
   }
 
