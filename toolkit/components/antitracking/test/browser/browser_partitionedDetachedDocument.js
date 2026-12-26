@@ -4,8 +4,11 @@ const SJS_PATH = TEST_PATH + "browser_partitionedDetachedDocument.sjs";
 const TOP_SJS = TEST_DOMAIN_HTTPS + SJS_PATH;
 const THIRD_PARTY_SJS = TEST_4TH_PARTY_DOMAIN_HTTPS + SJS_PATH;
 
+// The server keeps its state if the test runs again.
+const RUN_ID = crypto.randomUUID();
+
 async function getRecordedCookie(key) {
-  let url = `${THIRD_PARTY_SJS}?result&key=${key}`;
+  let url = `${THIRD_PARTY_SJS}?result&key=${RUN_ID}-${key}`;
   let cookie;
   await TestUtils.waitForCondition(async () => {
     cookie = await fetch(url).then(r => r.text());
@@ -34,11 +37,8 @@ async function setCookie(aBrowsingContext, aSJS, aName) {
   );
 }
 
-async function openThirdPartyIframe() {
-  let tab = await BrowserTestUtils.openNewForegroundTab(
-    gBrowser,
-    TEST_TOP_PAGE_HTTPS
-  );
+async function openThirdPartyIframe(aTopPage = TEST_TOP_PAGE_HTTPS) {
+  let tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, aTopPage);
 
   info("Embed a third-party iframe.");
   await SpecialPowers.spawn(
@@ -97,7 +97,7 @@ async function prefetchFromNestedDocument(
 ) {
   await SpecialPowers.spawn(
     aBrowsingContext,
-    [aSJS, aKey, aDetach],
+    [aSJS, `${RUN_ID}-${aKey}`, aDetach],
     (sjs, key, detach) => {
       let iframe = content.document.getElementById("nested");
       let doc = iframe.contentDocument;
@@ -180,27 +180,42 @@ add_setup(async function () {
   }
 });
 
-add_task(async function test_detached_document_prefetch_third_party() {
-  let { tab, thirdPartyBC } = await openThirdPartyIframe();
+async function checkThirdPartyPrefetch(aKeyPrefix, aTopPage) {
+  let { tab, thirdPartyBC } = await openThirdPartyIframe(aTopPage);
 
   await createNestedIframe(thirdPartyBC, TEST_4TH_PARTY_PAGE_HTTPS);
-  await prefetchFromDetachedDocument(
-    thirdPartyBC,
-    THIRD_PARTY_SJS,
-    "thirdParty"
-  );
+  await prefetchFromDetachedDocument(thirdPartyBC, THIRD_PARTY_SJS, aKeyPrefix);
   await checkCookies(
-    "thirdParty-attached",
+    `${aKeyPrefix}-attached`,
     true,
     "Prefetch from the attached third-party document"
   );
   await checkCookies(
-    "thirdParty-detached",
+    `${aKeyPrefix}-detached`,
     true,
     "Prefetch from the detached third-party document"
   );
 
   BrowserTestUtils.removeTab(tab);
+}
+
+add_task(async function test_detached_document_prefetch_third_party() {
+  await checkThirdPartyPrefetch("thirdParty");
+});
+
+add_task(async function test_detached_document_prefetch_opaque_top_level() {
+  await checkThirdPartyPrefetch(
+    "opaqueTopLevel",
+    "data:text/html,<body></body>"
+  );
+});
+
+add_task(async function test_detached_document_prefetch_without_use_site() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["privacy.dynamic_firstparty.use_site", false]],
+  });
+  await checkThirdPartyPrefetch("withoutUseSite");
+  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_detached_document_prefetch_first_party() {

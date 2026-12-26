@@ -199,7 +199,8 @@ class AntiTrackingUtils final {
   // partition key in the case that we don't have any other way to determine
   // third-partiness, e.g. third party SharedWorker script loads or loads from
   // detached documents. Returns the site of the partition key and whether the
-  // partition key is foreign by an ancestor context.
+  // partition key is foreign by an ancestor context. The site is null if the
+  // top-level document has an opaque origin, which has no site.
   static nsresult GetPartitionKeySite(nsIChannel* aChannel,
                                       nsIURI** aPartitionKeySite,
                                       bool* aForeignByAncestorContext);

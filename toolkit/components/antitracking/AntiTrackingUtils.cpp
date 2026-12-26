@@ -951,14 +951,20 @@ nsresult AntiTrackingUtils::GetPartitionKeySite(
   rv = cjs->GetPartitionKey(partitionKey);
   NS_ENSURE_SUCCESS(rv, rv);
 
+  if (partitionKey.IsEmpty()) {
+    return NS_ERROR_FAILURE;
+  }
+
   nsAutoString scheme, host;
   int32_t _unused;
   if (!OriginAttributes::ParsePartitionKey(partitionKey, scheme, host, _unused,
                                            *aForeignByAncestorContext)) {
-    return NS_ERROR_FAILURE;
+    *aPartitionKeySite = nullptr;
+    return NS_OK;
   }
-  if (host.IsEmpty()) {
-    return NS_ERROR_FAILURE;
+  if (scheme.IsEmpty()) {
+    // The key is only a host if privacy.dynamic_firstparty.use_site is false.
+    scheme.AssignLiteral("http");
   }
   return NS_NewURI(aPartitionKeySite, scheme + u"://"_ns + host);
 }
@@ -1017,7 +1023,7 @@ void AntiTrackingUtils::ComputeIsThirdPartyToTopWindow(nsIChannel* aChannel) {
     if (hasPartitionKeySite && !loadInfo->GetIsInThirdPartyContext() &&
         loadingPrincipal && loadingPrincipal->GetIsContentPrincipal()) {
       bool isThirdParty = true;
-      if (!foreignByAncestorContext) {
+      if (partitionKeySite && !foreignByAncestorContext) {
         (void)loadingPrincipal->IsThirdPartyURI(partitionKeySite,
                                                 &isThirdParty);
       }
@@ -1039,8 +1045,8 @@ void AntiTrackingUtils::ComputeIsThirdPartyToTopWindow(nsIChannel* aChannel) {
         nsCOMPtr<mozIThirdPartyUtil> thirdPartyUtil =
             components::ThirdPartyUtil::Service();
         bool isThirdParty = true;
-        if (NS_SUCCEEDED(thirdPartyUtil->IsThirdPartyURI(uri, partitionKeySite,
-                                                         &isThirdParty))) {
+        if (!partitionKeySite || NS_SUCCEEDED(thirdPartyUtil->IsThirdPartyURI(
+                                     uri, partitionKeySite, &isThirdParty))) {
           loadInfo->SetIsThirdPartyContextToTopWindow(isThirdParty);
           return;
         }
