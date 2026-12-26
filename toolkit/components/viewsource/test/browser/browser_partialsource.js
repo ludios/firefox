@@ -50,6 +50,7 @@ add_task(async function partial_source() {
 add_task(async function partial_source_forged_url() {
   await BrowserTestUtils.withNewTab("https://example.com/", async browser => {
     for (let [url, opened] of [
+      [undefined, false],
       ["https://example.org/", false],
       ["data:text/html,forged", false],
       ["view-source:https://example.org/", false],
