@@ -5072,7 +5072,7 @@ static bool InvokeInterruptCallbackWrapper(JSContext* cx, unsigned argc,
 
   GetShellContext(cx)->serviceInterrupt = true;
   JS_RequestInterruptCallback(cx);
-  bool interruptRv = CheckForInterrupt(cx);
+  bool interruptRv = cx->handleInterrupt(ScriptInInterrupt::Allowed);
 
   // The interrupt handler could have set a pending exception. Since we call
   // back into JS, don't have it see the pending exception. If we have an

@@ -447,10 +447,13 @@ static bool HandleInterrupt(JSContext* cx, bool invokeCallback,
 
   if (!InvokeInterruptCallbacks(cx)) {
     // Debugger treats invoking the interrupt callback as a "step", so
-    // invoke the onStep handler. Skip this in --fuzzing-safe mode because
+    // invoke the onStep handler. Skip this if script can't run in the current
+    // compartment, because the handler can evaluate code there; the next
+    // instruction is a step too. Also skip this in --fuzzing-safe mode because
     // fuzzer-generated onStep handlers can mutate state that native/builtin
     // code (e.g. TypedArrayJoinKernel) assumes is stable.
-    if (cx->realm()->isDebuggee() && !fuzzingSafe) {
+    if (cx->realm()->isDebuggee() && !cx->compartment()->handlingInterrupt() &&
+        !fuzzingSafe) {
       ScriptFrameIter iter(cx);
       MOZ_ASSERT_IF(!iter.done(), !iter.isResumingGenerator());
       if (!iter.done() && cx->compartment() == iter.compartment() &&
