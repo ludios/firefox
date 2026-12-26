@@ -183,8 +183,8 @@ static nsresult CopyFromLockedMacIOSurface(MacIOSurface* aSurface,
   }
 
   if (ioFormat == SurfaceFormat::YUY2) {
-    if (aSize.width == ALIGNED_32(aSize.width)) {
-      // Optimization when width is aligned to 32.
+    if (aSize.width == ALIGNED_32(aSize.width) && bytesPerRow == width * 2) {
+      // Optimization when width is aligned to 32 and rows have no padding.
       libyuv::ConvertToARGB((uint8_t*)aSurface->GetBaseAddress(),
                             0 /* not used */, aData, aStride, 0, 0, aSize.width,
                             aSize.height, aSize.width, aSize.height,
