@@ -880,7 +880,7 @@ ipc::IPCResult CamerasParent::RecvReleaseFrame(const int& aCaptureId,
   }
   auto& [_, pool] = *it;
   if (!pool.Put(ShmemBuffer(aShmem))) {
-    return IPC_FAIL(this, "Released more frames than were delivered");
+    return IPC_FAIL(this, "Released a buffer that wasn't delivered");
   }
   return IPC_OK();
 }

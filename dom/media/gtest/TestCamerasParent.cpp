@@ -599,9 +599,54 @@ TEST(TestVideoEngine, FakeCameraPrefFollowedByNewAndClearedEngines)
   Preferences::ClearUser(kFakeForcePref);
 }
 
-TEST(TestCamerasParentShmemPool, RefusesSurplusBuffer)
+struct ShmemAllocator {
+  bool AllocShmem(size_t aSize, ipc::Shmem* aShmem) {
+    auto [_, shmem] = ipc::Shmem::Builder(aSize).Build(
+        ++mLastId, /* aUnsafe */ false, /* aRoutingId */ 0);
+    *aShmem = shmem;
+    return true;
+  }
+  bool AllocUnsafeShmem(size_t aSize, ipc::Shmem* aShmem) {
+    return AllocShmem(aSize, aShmem);
+  }
+  void DeallocShmem(ipc::Shmem& aShmem) { aShmem = ipc::Shmem(); }
+
+  ipc::Shmem::id_t mLastId = 0;
+};
+
+TEST(TestCamerasParentShmemPool, OnlyTakesBackBuffersInUse)
 {
-  ShmemPool pool(1);
+  constexpr size_t kBufferSize = 16;
+  ShmemAllocator allocator;
+  ShmemPool pool(2);
+  ShmemPool otherPool(1);
+
+  // Nothing is in use yet.
   EXPECT_FALSE(pool.Put(ShmemBuffer()));
+
+  ShmemBuffer first = pool.Get(&allocator, kBufferSize);
+  ShmemBuffer second = pool.Get(&allocator, kBufferSize);
+  ShmemBuffer other = otherPool.Get(&allocator, kBufferSize);
+  ASSERT_TRUE(first.Valid());
+  ASSERT_TRUE(second.Valid());
+  ASSERT_TRUE(other.Valid());
+
+  // What IPC makes of an unknown ID.
+  EXPECT_FALSE(pool.Put(ShmemBuffer(ipc::Shmem())));
+  EXPECT_FALSE(pool.Put(ShmemBuffer(other.Get())));
+
+  EXPECT_TRUE(pool.Put(ShmemBuffer(first.Get())));
+  EXPECT_FALSE(pool.Put(ShmemBuffer(first.Get())));
+  EXPECT_TRUE(pool.GetIfAvailable(kBufferSize).Get() == first.Get());
+
+  EXPECT_TRUE(pool.Put(ShmemBuffer(second.Get())));
+  EXPECT_TRUE(pool.Put(ShmemBuffer(first.Get())));
+  EXPECT_FALSE(pool.Put(ShmemBuffer(second.Get())));
+
+  // A buffer can come back after the cleanup.
+  EXPECT_FALSE(otherPool.Put(ShmemBuffer(second.Get())));
+  otherPool.Cleanup(&allocator);
+  EXPECT_FALSE(otherPool.Put(ShmemBuffer(other.Get())));
+  pool.Cleanup(&allocator);
 }
 }  // namespace mozilla::camera

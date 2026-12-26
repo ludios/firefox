@@ -52,7 +52,10 @@ class ShmemRecycleAllocator {
     return buffer;
   }
 
-  void ReleaseBuffer(ShmemBuffer&& aBuffer) { mPool.Put(std::move(aBuffer)); }
+  void ReleaseBuffer(ShmemBuffer&& aBuffer) {
+    // This fails for a ticket that is released after the cleanup.
+    (void)mPool.Put(std::move(aBuffer));
+  }
 
   void ReleaseAllBuffers() {
     for (auto&& mem : mUsedShmems) {

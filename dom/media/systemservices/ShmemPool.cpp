@@ -75,10 +75,19 @@ mozilla::ShmemBuffer ShmemPool::GetIfAvailable(size_t aSize) {
 
 bool ShmemPool::Put(ShmemBuffer&& aShmem) {
   MutexAutoLock lock(mMutex);
-  if (mPoolFree >= mShmemPool.Length()) {
+  // The slots of the buffers that are in use still refer to them.
+  size_t slot = mPoolFree;
+  while (slot < mShmemPool.Length() &&
+         !(mShmemPool[slot].mInitialized &&
+           mShmemPool[slot].mShmem == aShmem.mShmem)) {
+    slot++;
+  }
+  if (slot == mShmemPool.Length()) {
     return false;
   }
-  mShmemPool[mPoolFree] = std::move(aShmem);
+  if (slot != mPoolFree) {
+    std::swap(mShmemPool[slot], mShmemPool[mPoolFree]);
+  }
   mPoolFree++;
 #ifdef DEBUG
   size_t poolUse = mShmemPool.Length() - mPoolFree;
