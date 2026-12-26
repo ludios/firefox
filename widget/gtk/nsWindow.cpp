@@ -6898,9 +6898,14 @@ nsresult nsWindow::SynthesizeNativeMouseEvent(
         case MouseButton::ePrimary:
         case MouseButton::eMiddle:
         case MouseButton::eSecondary:
-        case MouseButton::eX1:
-        case MouseButton::eX2:
           event.button.button = aButton + 1;
+          break;
+        // GDK buttons 4 to 7 are the scroll wheel's.
+        case MouseButton::eX1:
+          event.button.button = 8;
+          break;
+        case MouseButton::eX2:
+          event.button.button = 9;
           break;
         default:
           return NS_ERROR_INVALID_ARG;
