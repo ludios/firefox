@@ -5,6 +5,10 @@
 
 // Sends the messages that a compromised content process could send.
 
+const autofill = sinon.spy(FormAutofillParent.prototype, "autofillFields");
+const preview = sinon.spy(FormAutofillParent.prototype, "previewFields");
+registerCleanupFunction(() => sinon.restore());
+
 add_setup(async function () {
   await setStorage(TEST_CREDIT_CARD_1, TEST_CREDIT_CARD_2);
   registerCleanupFunction(removeAllRecords);
@@ -73,9 +77,6 @@ add_task(async function test_search_reveals_no_records() {
 });
 
 add_task(async function test_child_cannot_select_entry() {
-  const autofill = sinon.spy(FormAutofillParent.prototype, "autofillFields");
-  const preview = sinon.spy(FormAutofillParent.prototype, "previewFields");
-  registerCleanupFunction(() => sinon.restore());
   const [{ guid }] = await getCreditCards();
 
   await BrowserTestUtils.withNewTab(
@@ -162,6 +163,45 @@ add_task(async function test_child_cannot_select_entry() {
           "the card number is filled"
         );
       });
+    }
+  );
+});
+
+add_task(async function test_row_replaced_under_the_pointer() {
+  await BrowserTestUtils.withNewTab(
+    { gBrowser, url: CREDITCARD_FORM_URL },
+    async browser => {
+      await openPopupOn(browser, "#cc-number");
+      const [item] = getDisplayedPopupItems(browser);
+      const label = getACItemLabel(item);
+      autofill.resetHistory();
+
+      await SpecialPowers.pushPrefEnv({
+        set: [["security.notification_enable_delay", 600000]],
+      });
+      const [{ rowIds }] = await search(browser, "#cc-number", "");
+      [rowIds[0], rowIds[1]] = [rowIds[1], rowIds[0]];
+      await SpecialPowers.spawn(browser, [rowIds], ids => {
+        content.windowGlobalChild
+          .getActor("AutoComplete")
+          .sendAsyncMessage("AutoComplete:Invalidate", {
+            results: ids.map(comment => ({ style: "parentRow", comment })),
+          });
+      });
+      await TestUtils.waitForCondition(
+        () => getACItemLabel(item) != label,
+        "the first row shows the other card"
+      );
+
+      item.click();
+      await search(browser, "#cc-number", "");
+      Assert.ok(autofill.notCalled, "a click right after that does nothing");
+
+      await SpecialPowers.popPrefEnv();
+      const filled = TestUtils.topicObserved("formautofill-autofill-complete");
+      item.click();
+      await filled;
+      Assert.ok(autofill.calledOnce, "a later click fills the form");
     }
   );
 });

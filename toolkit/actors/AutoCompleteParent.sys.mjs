@@ -54,6 +54,20 @@ function usesSavedData(result) {
   }
 }
 
+/**
+ * What happens when the user chooses a row, or null if it uses no saved data.
+ *
+ * @param {object} result
+ * @returns {?string}
+ */
+function getSavedDataUse(result) {
+  if (!usesSavedData(result)) {
+    return null;
+  }
+  const { fillMessageName, fillMessageData } = JSON.parse(result.comment);
+  return JSON.stringify([fillMessageName, fillMessageData]);
+}
+
 function sanitizeResult(result) {
   const { value, label, style } = result;
   let sanitized = {
@@ -369,6 +383,11 @@ export class AutoCompleteParent extends JSWindowActorParent {
    * @type {?string}
    */
   #clickedRow = null;
+
+  /**
+   * When a row that uses saved data last took the place of another row.
+   */
+  #rowsReplacedAt = -Infinity;
 
   /**
    * The entry whose provider was last asked for a preview, so that the
@@ -722,11 +741,45 @@ export class AutoCompleteParent extends JSWindowActorParent {
         // Footer rows can outlive the saved records.
         this.#savedRecordsExhausted = !getFirstSavedRecordType(results);
       }
+      this.#onRowsReplaced(results);
       AutoCompleteResultView.setResults(this, results);
       this.openedPopup.invalidate();
       this.#notifyAutoCompletePopupUpdated();
       this._maybeRecordTelemetryEvents(results);
     }
+  }
+
+  /**
+   * Drops what the user did to a row that is about to show something else.
+   *
+   * @param {object[]} results The rows that the popup shows next.
+   */
+  #onRowsReplaced(results) {
+    const previous = AutoCompleteResultView.results.map(getSavedDataUse);
+    const next = results.map(getSavedDataUse);
+    const isReplaced = i => next[i] && next[i] != previous[i];
+    if (!next.some((_, i) => isReplaced(i))) {
+      return;
+    }
+
+    this.#rowsReplacedAt = ChromeUtils.now();
+    if (isReplaced(this.openedPopup.selectedIndex)) {
+      this.openedPopup.selectedIndex = -1;
+      this.clearAutoCompletePreview();
+    }
+    if (next.some(use => use && !previous.includes(use))) {
+      this.#keyPresses = [];
+    }
+  }
+
+  /**
+   * Whether the user could still mean the previous row with a click.
+   */
+  get #wereRowsJustReplaced() {
+    return (
+      ChromeUtils.now() - this.#rowsReplacedAt <
+      Services.prefs.getIntPref(PREF_SECURITY_DELAY)
+    );
   }
 
   closePopup() {
@@ -908,7 +961,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
    * @param {boolean} aIsPopupSelection
    */
   handleEnter(aIsPopupSelection) {
-    if (this.openedPopup) {
+    if (this.openedPopup && !this.#wereRowsJustReplaced) {
       const result =
         AutoCompleteResultView.results[this.openedPopup.selectedIndex];
       this.#clickedRow = result?.comment ?? null;
@@ -1211,7 +1264,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
     index = this.openedPopup?.selectedIndex
   ) {
     const result = AutoCompleteResultView.results[index];
-    if (!result) {
+    if (!result || (secondary && this.#wereRowsJustReplaced)) {
       return;
     }
     if (secondary) {
