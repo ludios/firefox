@@ -401,7 +401,6 @@ pub fn prepare_image_quads(
             let repetitions = image_tiling::repetitions(prim_rect, &visible_rect, stride);
 
             let base_edge_flags = edge_flags_for_tile_spacing(&image_data.tile_spacing);
-            let mut quad_count = 0;
 
             for image_tiling::Repetition { origin, edge_flags } in repetitions {
                 let rep_edge_flags = base_edge_flags & edge_flags;
@@ -419,8 +418,8 @@ pub fn prepare_image_quads(
                 );
 
                 for tile in tiles {
-                    quad_count += 1;
-                    if quad_count > image_tiling::MAX_TILED_IMAGE_QUADS {
+                    frame_state.num_tiled_image_quads += 1;
+                    if frame_state.num_tiled_image_quads > image_tiling::MAX_TILED_IMAGE_QUADS {
                         warn!("Too many quads for tiled image {:?}", request.key);
                         return;
                     }

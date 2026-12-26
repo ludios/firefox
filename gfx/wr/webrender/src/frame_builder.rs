@@ -164,6 +164,8 @@ pub struct FrameBuildingState<'a> {
     pub num_cmd_targets: u32,
     /// Pictures that obtained a context this frame.
     pub num_pictures: u32,
+    /// Quads for the tiles of tiled images, over all of their repetitions.
+    pub num_tiled_image_quads: usize,
     pub plane_splitters: &'a mut [PlaneSplitter],
     pub surface_builder: SurfaceBuilder,
     pub cmd_buffers: &'a mut CommandBufferList,
@@ -641,6 +643,7 @@ impl FrameBuilder {
             num_visited_primitives: 0,
             num_cmd_targets: 0,
             num_pictures: 0,
+            num_tiled_image_quads: 0,
             plane_splitters: &mut self.plane_splitters,
             surface_builder: SurfaceBuilder::new(),
             cmd_buffers,

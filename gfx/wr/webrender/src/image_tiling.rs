@@ -69,9 +69,11 @@ impl Iterator for RepetitionIterator {
 /// are not drawn.
 const MAX_REPETITIONS: f32 = 65536.0;
 
-/// Tiled images that need more quads than this, over all of their
-/// repetitions, are only drawn in part.
-pub const MAX_TILED_IMAGE_QUADS: usize = 65536;
+/// Tiled images are only drawn until a frame has this many quads for their
+/// tiles, over all of their repetitions. Each quad takes a few kilobytes, and
+/// the time to batch the quads of an image grows with the square of their
+/// number.
+pub const MAX_TILED_IMAGE_QUADS: usize = 1 << 17;
 
 /// Enumerate the repetitions of a pattern that cover `coverage_rect`.
 pub fn repetitions(
