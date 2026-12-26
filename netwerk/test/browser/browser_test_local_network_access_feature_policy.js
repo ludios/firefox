@@ -596,6 +596,11 @@ add_task(async function test_feature_policy_frame_in_cross_origin_iframe() {
     Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
     "Frame in a cross-origin iframe without allow should be blocked"
   );
+  await checkWithPermission(
+    "cross-origin-frameset-loopback",
+    Cr.NS_OK,
+    "Frame in a cross-origin iframe with allow=loopback-network should succeed"
+  );
 });
 
 /**

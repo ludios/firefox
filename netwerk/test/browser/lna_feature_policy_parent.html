@@ -110,6 +110,11 @@
           iframe.src = framesetURL + randParam;
           break;
 
+        case "cross-origin-frameset-loopback":
+          iframe.src = framesetURL + randParam;
+          iframe.allow = "loopback-network";
+          break;
+
         default:
           console.error("Unknown iframe type:", iframeType);
           return;
