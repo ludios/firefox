@@ -1595,15 +1595,22 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
 
   nsresult rv;
 
+  // The name is that of a directory.
+  constexpr uint32_t kMaxGMPNameLength = 255;
+  NS_ENSURE_TRUE(aGMPName.Length() <= kMaxGMPNameLength, NS_ERROR_INVALID_ARG);
+
   const NS_ConvertUTF16toUTF8 origin(aOrigin);
   const NS_ConvertUTF16toUTF8 topLevelOrigin(aTopLevelOrigin);
   const nsCString originPair = origin + "\n"_ns + topLevelOrigin;
 
-  if (IsOpaqueOrigin(origin) || IsOpaqueOrigin(topLevelOrigin)) {
+  if (IsOpaqueOrigin(origin) || IsOpaqueOrigin(topLevelOrigin) ||
+      origin.Length() > kMaxOriginLength ||
+      topLevelOrigin.Length() > kMaxOriginLength) {
     // This is for an anonymous origin, for example of a sandboxed frame, for
-    // which we don't provide persistent storage. Generate a random node id, and
-    // don't store it so that the GMP's storage is temporary and the process for
-    // this GMP is not shared with GMP instances that have the same nodeId.
+    // which we don't provide persistent storage, or for one that is too long to
+    // be found when site data is cleared. Generate a random node id, and don't
+    // store it so that the GMP's storage is temporary and the process for this
+    // GMP is not shared with GMP instances that have the same nodeId.
     nsAutoCString salt;
     rv = GenerateRandomPathName(salt, NodeIdSaltLength);
     if (NS_WARN_IF(NS_FAILED(rv))) {

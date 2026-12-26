@@ -350,8 +350,17 @@ class CDMStorageTest {
     EXPECT_NE(GetNodeId(origin1, opaqueOrigin, false),
               GetNodeId(origin1, opaqueOrigin, false));
 
-    // Getting node ids in PB mode or for opaque origins should not result in
-    // the node id being stored.
+    // The same goes for an origin that is too long to be read back.
+    nsString longOrigin = u"file:///"_ns;
+    while (longOrigin.Length() <= 4096) {
+      longOrigin.Append(u"directory/"_ns);
+    }
+    for (const bool inPBMode : {false, true}) {
+      EXPECT_NE(GetNodeId(longOrigin, longOrigin, inPBMode),
+                GetNodeId(longOrigin, longOrigin, inPBMode));
+    }
+
+    // None of these node ids should have been stored.
     EXPECT_TRUE(IsCDMStorageIsEmpty());
 
     nsCString nodeId1 = GetNodeId(origin1, origin2, false);
