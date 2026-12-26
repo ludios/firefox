@@ -59,6 +59,7 @@
 #include "nsReadableUtils.h"
 #include "nsStringStream.h"
 #include "nsVariant.h"
+#include "nsXULAppAPI.h"
 
 namespace mozilla::dom {
 
@@ -1902,7 +1903,16 @@ void DataTransfer::FillInExternalCustomTypes(nsIVariant* aData, uint32_t aIndex,
           return;
         }
 
-        SetDataWithPrincipal(format, variant, aIndex, aPrincipal);
+        // In the parent process, the types can come from a content process,
+        // which must not add internal types.
+        nsAutoString realFormat;
+        GetRealFormat(format, realFormat);
+        if (XRE_IsParentProcess() &&
+            !PrincipalMaySetData(realFormat, variant, aPrincipal)) {
+          return;
+        }
+
+        SetDataWithPrincipal(realFormat, variant, aIndex, aPrincipal);
       });
 }
 
