@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Selectors Invalidation: :host before a :has() with a nested selector</title>
+<link rel="help" href="https://drafts.csswg.org/selectors/#relational">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2049752">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="host"></div>
+<script>
+const root = host.attachShadow({mode: "open"});
+
+function testChanges(selector) {
+  function check(name, change) {
+    test(() => {
+      root.innerHTML = `
+        <style>
+          .subject { color: red }
+          ${selector} { color: green }
+        </style>
+        <div class="anchor">
+          <div class="wrapper"><div class="b"></div></div>
+          <div class="subject"></div>
+        </div>`;
+      const wrapper = root.querySelector(".wrapper");
+      const color = () => getComputedStyle(root.querySelector(".subject")).color;
+      assert_equals(color(), "rgb(255, 0, 0)", "before");
+      change(wrapper, () => {
+        assert_equals(color(), "rgb(0, 128, 0)", "after");
+      });
+      assert_equals(color(), "rgb(255, 0, 0)", "after undoing the change");
+    }, `${selector}: ${name}`);
+  }
+
+  check("class added and removed", (wrapper, afterChange) => {
+    wrapper.classList.add("foo");
+    afterChange();
+    wrapper.classList.remove("foo");
+  });
+  check("elements added and removed", (wrapper, afterChange) => {
+    const added = wrapper.cloneNode(true);
+    added.classList.add("foo");
+    wrapper.after(added);
+    afterChange();
+    added.remove();
+  });
+}
+
+testChanges(":host .anchor:has(:is(.foo)) .subject");
+testChanges(":host .anchor:has(:is(.foo .b)) .subject");
+testChanges(":host .anchor:has(:is(.foo > .b)) .subject");
+</script>
