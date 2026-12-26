@@ -30,6 +30,7 @@
 #include "mozilla/dom/Promise.h"
 #include "mozilla/dom/PromiseWorkerProxy.h"
 #include "mozilla/dom/ReadableStreamDefaultReader.h"
+#include "mozilla/dom/ReferrerInfo.h"
 #include "mozilla/dom/RemoteWorkerChild.h"
 #include "mozilla/dom/Request.h"
 #include "mozilla/dom/Response.h"
@@ -715,6 +716,18 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
     uint64_t associatedBrowsingContextID = 0;
     if (window && window->GetBrowsingContext()) {
       associatedBrowsingContextID = window->GetBrowsingContext()->Id();
+    }
+
+    // The parent process only knows the URL that the document was loaded with.
+    nsAutoCString referrer;
+    internalRequest->GetReferrer(referrer);
+    if (doc && referrer.EqualsLiteral(kFETCH_CLIENT_REFERRER_STR)) {
+      nsCOMPtr<nsIReferrerInfo> referrerInfo =
+          ReferrerInfo::CreateForFetch(principal, doc);
+      nsCOMPtr<nsIURI> uri = referrerInfo->GetOriginalReferrer();
+      if (uri && ReferrerInfo::IsReferrerSchemeAllowed(uri)) {
+        internalRequest->SetReferrer(uri->GetSpecOrDefault());
+      }
     }
 
     Maybe<IPCServiceWorkerDescriptor> controller = aGlobal->GetController().map(
