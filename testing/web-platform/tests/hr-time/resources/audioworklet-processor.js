@@ -10,11 +10,11 @@ class HrTimeProcessor extends AudioWorkletProcessor {
         undefined;
     this.reportProcess = Boolean(options?.processorOptions?.reportProcess);
     this.processTimestamps = [];
-    this.port.onmessage = (event) => this.handleMessage(event.data);
+    this.port.onmessage = (event) => this.handleMessage(event);
   }
 
-  handleMessage(data) {
-    const {id, command} = data;
+  handleMessage(event) {
+    const {id, command} = event.data;
     try {
       switch (command) {
         case 'interface': {
@@ -118,6 +118,15 @@ class HrTimeProcessor extends AudioWorkletProcessor {
               performance.now() :
               undefined;
           this.port.postMessage({id, now});
+          break;
+        }
+        case 'event-timestamp': {
+          const hasNow = typeof globalThis.performance?.now === 'function';
+          const before = hasNow ? performance.now() : undefined;
+          const constructed = new Event('test').timeStamp;
+          const after = hasNow ? performance.now() : undefined;
+          this.port.postMessage(
+              {id, message: event.timeStamp, before, constructed, after});
           break;
         }
         case 'resolution': {

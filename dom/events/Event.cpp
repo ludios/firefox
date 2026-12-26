@@ -31,9 +31,13 @@
 #include "mozilla/dom/DocumentInlines.h"
 #include "mozilla/dom/FragmentOrElement.h"
 #include "mozilla/dom/Performance.h"
+#include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/dom/ShadowRoot.h"
 #include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/dom/WorkerScope.h"
+#include "mozilla/dom/WorkletGlobalScope.h"
+#include "mozilla/dom/WorkletImpl.h"
+#include "mozilla/dom/WorkletThread.h"
 #include "nsCOMPtr.h"
 #include "nsContentUtils.h"
 #include "nsDeviceContext.h"
@@ -861,6 +865,20 @@ double Event::TimeStamp() {
 
     return nsRFPService::ReduceTimePrecisionAsMSecs(
         ret, perf->GetRandomTimelineSeed(), perf->GetRTPCallerType());
+  }
+
+  if (WorkletThread::IsOnWorkletThread()) {
+    // mGlobal is null for events created by script in a worklet.
+    nsCOMPtr<WorkletGlobalScope> global = do_QueryInterface(GetCurrentGlobal());
+    if (NS_WARN_IF(!global)) {
+      return 0.0;
+    }
+
+    const WorkletImpl* impl = global->Impl();
+    double ret = (mEvent->mTimeStamp - impl->TimeOrigin()).ToMilliseconds();
+
+    return nsRFPService::ReduceTimePrecisionAsMSecs(
+        ret, impl->RandomTimelineSeed(), global->GetRTPCallerType());
   }
 
   WorkerPrivate* workerPrivate = GetCurrentThreadWorkerPrivate();

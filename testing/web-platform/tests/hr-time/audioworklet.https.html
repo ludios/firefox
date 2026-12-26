@@ -232,6 +232,25 @@ promise_test(async () => {
       'Minimum resolution is at least 100 microseconds');
 }, 'performance.now() resolution is >= 100us without cross-origin isolation');
 
+promise_test(async () => {
+  const {node} = await getSharedAudioWorklet();
+  const windowNow = performance.now();
+  const result = await sendCommand(node, 'event-timestamp');
+
+  assert_greater_than_equal(
+      result.message - windowNow, 0,
+      'MessageEvent timeStamp is not earlier than preceding Window now()');
+  assert_greater_than_equal(
+      result.before - result.message, 0,
+      'Message handler now() is not earlier than MessageEvent timeStamp');
+  assert_greater_than_equal(
+      result.constructed - result.before, 0,
+      'Constructed Event timeStamp is not earlier than preceding now()');
+  assert_greater_than_equal(
+      result.after - result.constructed, 0,
+      'Following now() is not earlier than constructed Event timeStamp');
+}, 'Event.timeStamp in AudioWorkletGlobalScope uses the same clock and time origin as performance.now()');
+
 promise_test(async (t) => {
   let context2;
   t.add_cleanup(() => Promise.all([
