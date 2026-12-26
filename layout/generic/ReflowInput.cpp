@@ -588,9 +588,12 @@ void ReflowInput::Init(nsPresContext* aPresContext,
   }
 
   if (AvailableBSize() != NS_UNCONSTRAINEDSIZE &&
-      mStyleBorder->mBoxDecorationBreak == StyleBoxDecorationBreak::Clone) {
+      mStyleBorder->mBoxDecorationBreak == StyleBoxDecorationBreak::Clone &&
+      mFrame->GetPrevInFlow()) {
     // Each fragment has all of our border and padding again. To guarantee
-    // progress, assume that they leave at least 1px for our content.
+    // progress, assume that they leave at least 1px for our content in each
+    // continuation. If the sum saturates to NS_UNCONSTRAINEDSIZE, that ends the
+    // fragmentation too.
     // https://drafts.csswg.org/css-break/#breaking-rules
     const auto bp = ComputedLogicalBorderPadding(mWritingMode);
     const nscoord bpBSize =

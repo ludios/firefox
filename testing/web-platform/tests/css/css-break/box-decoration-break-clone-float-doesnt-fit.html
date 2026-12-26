@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<title>A float with cloned padding moves to the next column if it doesn't fit</title>
+<link rel="help" href="https://drafts.csswg.org/css-break/#breaking-rules">
+<link rel="help" href="https://drafts.csswg.org/css-break/#break-decoration">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<style>
+.mc {
+  columns: 2;
+  column-fill: auto;
+  column-gap: 0;
+  width: 200px;
+  height: 100px;
+  margin-left: -100px;
+}
+.float {
+  float: left;
+  width: 100px;
+  height: 80px;
+  padding: 10px 0;
+  box-decoration-break: clone;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div class="mc">
+  <div style="height: 95px"></div>
+  <div class="float"></div>
+</div>
