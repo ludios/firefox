@@ -342,8 +342,16 @@ class CDMStorageTest {
     // Node ids with origin and top level origin swapped should be different.
     EXPECT_TRUE(!PBnodeId3.Equals(PBnodeId1));
 
-    // Getting node ids in PB mode should not result in the node id being
-    // stored.
+    // An opaque origin has no storage, so it gets a new node id each time.
+    const nsString opaqueOrigin =
+        u"moz-nullprincipal:{0a27d2cb-5a24-4c0a-9f5b-6d7f6ec7d6e5}"_ns;
+    EXPECT_NE(GetNodeId(opaqueOrigin, origin2, false),
+              GetNodeId(opaqueOrigin, origin2, false));
+    EXPECT_NE(GetNodeId(origin1, opaqueOrigin, false),
+              GetNodeId(origin1, opaqueOrigin, false));
+
+    // Getting node ids in PB mode or for opaque origins should not result in
+    // the node id being stored.
     EXPECT_TRUE(IsCDMStorageIsEmpty());
 
     nsCString nodeId1 = GetNodeId(origin1, origin2, false);

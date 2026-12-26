@@ -1579,6 +1579,12 @@ static bool IsNodeIdDirOf(nsIFile* aPath, const nsACString& aOrigin,
          topLevelOrigin == aTopLevelOrigin;
 }
 
+static bool IsOpaqueOrigin(const nsACString& aOrigin) {
+  return aOrigin.IsEmpty() || aOrigin.EqualsLiteral("null") ||
+         StringBeginsWith(aOrigin,
+                          nsLiteralCString(NS_NULLPRINCIPAL_SCHEME ":"));
+}
+
 nsresult GeckoMediaPluginServiceParent::GetNodeId(
     const nsAString& aOrigin, const nsAString& aTopLevelOrigin,
     const nsAString& aGMPName, nsACString& aOutId) {
@@ -1589,13 +1595,15 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
 
   nsresult rv;
 
-  if (aOrigin.EqualsLiteral("null") || aOrigin.IsEmpty() ||
-      aTopLevelOrigin.EqualsLiteral("null") || aTopLevelOrigin.IsEmpty()) {
-    // (origin, topLevelOrigin) is null or empty; this is for an anonymous
-    // origin, probably a local file, for which we don't provide persistent
-    // storage. Generate a random node id, and don't store it so that the GMP's
-    // storage is temporary and the process for this GMP is not shared with GMP
-    // instances that have the same nodeId.
+  const NS_ConvertUTF16toUTF8 origin(aOrigin);
+  const NS_ConvertUTF16toUTF8 topLevelOrigin(aTopLevelOrigin);
+  const nsCString originPair = origin + "\n"_ns + topLevelOrigin;
+
+  if (IsOpaqueOrigin(origin) || IsOpaqueOrigin(topLevelOrigin)) {
+    // This is for an anonymous origin, for example of a sandboxed frame, for
+    // which we don't provide persistent storage. Generate a random node id, and
+    // don't store it so that the GMP's storage is temporary and the process for
+    // this GMP is not shared with GMP instances that have the same nodeId.
     nsAutoCString salt;
     rv = GenerateRandomPathName(salt, NodeIdSaltLength);
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -1605,10 +1613,6 @@ nsresult GeckoMediaPluginServiceParent::GetNodeId(
     mPersistentStorageAllowed.InsertOrUpdate(salt, false);
     return NS_OK;
   }
-
-  const NS_ConvertUTF16toUTF8 origin(aOrigin);
-  const NS_ConvertUTF16toUTF8 topLevelOrigin(aTopLevelOrigin);
-  const nsCString originPair = origin + "\n"_ns + topLevelOrigin;
 
   if (OriginAttributes::IsPrivateBrowsing(origin)) {
     // For PB mode, we store the node id, indexed by the origin pair and GMP
@@ -2553,8 +2557,7 @@ bool GMPServiceParent::IsNodeIdAllowed(dom::LoadedOriginSet& aLoadedOrigins,
 
   const NS_ConvertUTF16toUTF8 origin(
       aNodeIdVariant.get_NodeIdParts().mOrigin());
-  if (origin.IsEmpty() || origin.EqualsLiteral("null") ||
-      StringBeginsWith(origin, nsLiteralCString(NS_NULLPRINCIPAL_SCHEME ":"))) {
+  if (IsOpaqueOrigin(origin)) {
     return true;
   }
   if (origin.First() == '[') {
