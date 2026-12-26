@@ -195,6 +195,11 @@ Result<bool, QMResult> IsSame(const FileSystemConnection& aConnection,
                               const FileSystemChildMetadata& aNewHandle,
                               bool aIsFile);
 
+// Fails if the entry contains the destination or the other way round.
+nsresult EnsureDestinationIsUnrelated(
+    const FileSystemConnection& aConnection, const EntryId& aEntryId,
+    const FileSystemChildMetadata& aNewDesignation);
+
 Result<Path, QMResult> ResolveReversedPath(
     const FileSystemConnection& aConnection,
     const FileSystemEntryPair& aEndpoints);

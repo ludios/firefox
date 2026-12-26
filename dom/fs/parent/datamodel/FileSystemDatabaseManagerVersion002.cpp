@@ -718,6 +718,9 @@ Result<EntryId, QMResult> FileSystemDatabaseManagerVersion002::MoveEntry(
     return entryId;
   }
 
+  QM_TRY(QM_TO_RESULT(
+      EnsureDestinationIsUnrelated(mConnection, entryId, aNewDesignation)));
+
   if (isFile) {
     QM_TRY(QM_TO_RESULT(PrepareMoveEntry(mConnection, mDataManager, aHandle,
                                          aNewDesignation, isFile)));

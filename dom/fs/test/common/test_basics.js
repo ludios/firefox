@@ -367,6 +367,31 @@ exported_symbols.testContentTypeChangesOnDirMove = async function () {
   await testDirMoveCall(subDirOrig);
 };
 
+exported_symbols.testRefusedMovesRemoveNothing = async function () {
+  const allowCreate = { create: true };
+  const root = await navigator.storage.getDirectory();
+  const outer = await root.getDirectoryHandle("outer", allowCreate);
+  const inner = await outer.getDirectoryHandle("inner", allowCreate);
+  const file = await inner.getFileHandle("file", allowCreate);
+
+  for (const [handle, ...destination] of [
+    [outer, inner, "file"],
+    [inner, root, "outer"],
+    [file, root, "outer"],
+    [file, outer, "inner"],
+  ]) {
+    try {
+      await handle.move(...destination);
+      Assert.ok(false, "Should have thrown");
+    } catch (ex) {
+      Assert.equal(ex.name, "InvalidModificationError", "Threw right error");
+    }
+    await inner.getFileHandle("file");
+  }
+
+  await root.removeEntry("outer", { recursive: true });
+};
+
 for (const [key, value] of Object.entries(exported_symbols)) {
   Object.defineProperty(value, "name", {
     value: key,

@@ -1004,6 +1004,9 @@ Result<EntryId, QMResult> FileSystemDatabaseManagerVersion001::MoveEntry(
     return entryId;
   }
 
+  QM_TRY(QM_TO_RESULT(
+      EnsureDestinationIsUnrelated(mConnection, entryId, aNewDesignation)));
+
   QM_TRY(QM_TO_RESULT(PrepareMoveEntry(mConnection, mDataManager, aHandle,
                                        aNewDesignation, isFile)));
 
@@ -1389,16 +1392,6 @@ nsresult FileSystemDatabaseManagerVersion001::PrepareMoveEntry(
   QM_TRY(QM_TO_RESULT(ClearDestinationIfNotLocked(aConnection, aDataManager,
                                                   aHandle, aNewDesignation)));
 
-  // XXX: This should be before clearing the target
-
-  // To prevent cyclic paths, we check that there is no path from
-  // the item to be moved to the destination folder.
-  QM_TRY_UNWRAP(const bool isDestinationUnderSelf,
-                IsAncestor(aConnection, {entryId, aNewDesignation.parentId()}));
-  if (isDestinationUnderSelf) {
-    return NS_ERROR_DOM_INVALID_MODIFICATION_ERR;
-  }
-
   return NS_OK;
 }
 
@@ -1512,6 +1505,35 @@ Result<bool, QMResult> IsSame(const FileSystemConnection& aConnection,
       IsSpecificError<NS_ERROR_DOM_NOT_FOUND_ERR>,
       // Fallback.
       ErrToOkFromQMResult<false>));
+}
+
+nsresult EnsureDestinationIsUnrelated(
+    const FileSystemConnection& aConnection, const EntryId& aEntryId,
+    const FileSystemChildMetadata& aNewDesignation) {
+  // To prevent cyclic paths, we check that there is no path from
+  // the item to be moved to the destination folder.
+  QM_TRY_UNWRAP(
+      const bool isDestinationUnderSelf,
+      IsAncestor(aConnection, {aEntryId, aNewDesignation.parentId()}));
+  if (isDestinationUnderSelf) {
+    return NS_ERROR_DOM_INVALID_MODIFICATION_ERR;
+  }
+
+  // An existing directory at the destination gets removed with all its
+  // contents, so the item to be moved must not be one of them.
+  QM_TRY_UNWRAP(const bool exists,
+                DoesDirectoryExist(aConnection, aNewDesignation));
+  if (exists) {
+    QM_TRY_INSPECT(const EntryId& destId,
+                   FindEntryId(aConnection, aNewDesignation, false));
+    QM_TRY_UNWRAP(const bool isSelfUnderDestination,
+                  IsAncestor(aConnection, {destId, aEntryId}));
+    if (isSelfUnderDestination) {
+      return NS_ERROR_DOM_INVALID_MODIFICATION_ERR;
+    }
+  }
+
+  return NS_OK;
 }
 
 Result<Path, QMResult> ResolveReversedPath(
