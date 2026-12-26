@@ -4415,9 +4415,8 @@ nsILoadInfo::IPAddressSpace GetParentIPAddressSpace(nsILoadInfo* aLoadInfo) {
 
   // The address space belongs to the document, not to its browsing context,
   // which may show another document by now, or may be about to.
-  uint64_t innerWindowId = aLoadInfo->GetInnerWindowID();
   if (RefPtr<mozilla::dom::WindowContext> window =
-          mozilla::dom::WindowContext::GetById(innerWindowId)) {
+          mozilla::dom::WindowContext::GetById(aLoadInfo->GetInnerWindowID())) {
     return window->GetIPAddressSpace();
   }
 
@@ -4434,17 +4433,7 @@ nsILoadInfo::IPAddressSpace GetParentIPAddressSpace(nsILoadInfo* aLoadInfo) {
     }
   }
 
-  nsILoadInfo::IPAddressSpace addressSpace =
-      aLoadInfo->GetParentIpAddressSpace();
-  if (addressSpace == nsILoadInfo::Unknown && !innerWindowId) {
-    RefPtr<mozilla::dom::BrowsingContext> bc;
-    aLoadInfo->GetBrowsingContext(getter_AddRefs(bc));
-    if (mozilla::dom::WindowContext* window =
-            bc ? bc->GetCurrentWindowContext() : nullptr) {
-      return window->GetIPAddressSpace();
-    }
-  }
-  return addressSpace;
+  return aLoadInfo->GetParentIpAddressSpace();
 }
 
 bool IsLocalHostAccess(
