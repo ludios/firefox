@@ -159,7 +159,7 @@ class EarlyHintPreloader final : public nsIStreamListener,
   // Returns the status to cancel the load with if the CSP or the Connection
   // Allowlists of aLoadInfo forbid the redirect.
   static nsresult CheckRedirect(const Redirect& aRedirect,
-                                nsILoadInfo* aLoadInfo);
+                                nsILoadInfo* aLoadInfo, bool aSendCSPReports);
 
   nsCOMPtr<nsIChannel> mChannel;
   nsCOMPtr<nsIChannel> mRedirectChannel;
@@ -170,6 +170,7 @@ class EarlyHintPreloader final : public nsIStreamListener,
   // those of the request once MatchesRequest has returned true. mLoadInfo has
   // none, because there is no document yet when the channel is created.
   nsCOMPtr<nsILoadInfo> mPolicyLoadInfo;
+  bool mHasPoliciesOfRequest = false;
   nsTArray<Redirect> mRedirects;
   // Set to true if the policies in mPolicyLoadInfo stopped a redirect
   bool mRedirectBlocked = false;

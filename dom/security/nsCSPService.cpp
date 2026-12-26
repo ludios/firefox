@@ -237,11 +237,9 @@ CSPService::ShouldProcess(nsIURI* aContentLocation, nsILoadInfo* aLoadInfo,
   return ShouldLoad(aContentLocation, aLoadInfo, aDecision);
 }
 
-nsresult CSPService::ConsultCSPForRedirect(nsIURI* aOriginalURI,
-                                           nsIURI* aNewURI,
-                                           nsILoadInfo* aLoadInfo,
-                                           uint32_t aFlags,
-                                           Maybe<nsresult>& aCancelCode) {
+nsresult CSPService::ConsultCSPForRedirect(
+    nsIURI* aOriginalURI, nsIURI* aNewURI, nsILoadInfo* aLoadInfo,
+    uint32_t aFlags, Maybe<nsresult>& aCancelCode, bool aSendViolationReports) {
   // No need to continue processing if CSP is disabled or if the protocol
   // is *not* subject to CSP.
   // Please note, the correct way to opt-out of CSP using a custom
@@ -276,8 +274,7 @@ nsresult CSPService::ConsultCSPForRedirect(nsIURI* aOriginalURI,
           cspEventListener, aLoadInfo,
           aNewURI,       // nsIURI
           aOriginalURI,  // Original nsIURI
-          true,          // aSendViolationReports
-          &decision);
+          aSendViolationReports, &decision);
 
       // if the preload policy already denied the load, then there
       // is no point in checking the real policy
@@ -299,8 +296,7 @@ nsresult CSPService::ConsultCSPForRedirect(nsIURI* aOriginalURI,
                     cspEventListener, aLoadInfo,
                     aNewURI,       // nsIURI
                     aOriginalURI,  // Original nsIURI
-                    true,          // aSendViolationReports
-                    &decision);
+                    aSendViolationReports, &decision);
     if (NS_CP_REJECTED(decision)) {
       aCancelCode = Some(NS_ERROR_DOM_BAD_URI);
       return NS_BINDING_FAILED;

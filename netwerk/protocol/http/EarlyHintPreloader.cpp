@@ -494,11 +494,12 @@ bool EarlyHintPreloader::IsFromContentParent(dom::ContentParentId aCpId) const {
 
 /* static */
 nsresult EarlyHintPreloader::CheckRedirect(const Redirect& aRedirect,
-                                           nsILoadInfo* aLoadInfo) {
+                                           nsILoadInfo* aLoadInfo,
+                                           bool aSendCSPReports) {
   Maybe<nsresult> cancelCode;
-  nsresult rv = CSPService::ConsultCSPForRedirect(aRedirect.mOriginalURI,
-                                                  aRedirect.mNewURI, aLoadInfo,
-                                                  aRedirect.mFlags, cancelCode);
+  nsresult rv = CSPService::ConsultCSPForRedirect(
+      aRedirect.mOriginalURI, aRedirect.mNewURI, aLoadInfo, aRedirect.mFlags,
+      cancelCode, aSendCSPReports);
   if (NS_SUCCEEDED(rv)) {
     rv = dom::ConnectionAllowlistsService::ConsultForRedirect(
         aRedirect.mOriginalURI, aRedirect.mNewURI, aLoadInfo, aRedirect.mFlags,
@@ -585,16 +586,25 @@ bool EarlyHintPreloader::MatchesRequest(nsIURI* aURI, nsILoadInfo* aLoadInfo) {
     return false;
   }
 
-  // Checked with a copy, because a refusal is noted in the load info, and this
-  // request then goes on without the preload.
+  // Checked with a copy and without reports, because a refusal is noted in the
+  // load info, and this request then goes on without the preload.
   nsCOMPtr<nsILoadInfo> policyLoadInfo =
       static_cast<LoadInfo*>(aLoadInfo)->Clone();
   for (const Redirect& redirect : mRedirects) {
-    if (NS_FAILED(CheckRedirect(redirect, policyLoadInfo))) {
+    if (NS_FAILED(CheckRedirect(redirect, policyLoadInfo,
+                                /* aSendCSPReports */ false))) {
       return false;
     }
   }
+  // Report-only policies still have to report the redirects of the preload.
+  for (const Redirect& redirect : mRedirects) {
+    Maybe<nsresult> cancelCode;
+    (void)CSPService::ConsultCSPForRedirect(redirect.mOriginalURI,
+                                            redirect.mNewURI, policyLoadInfo,
+                                            redirect.mFlags, cancelCode);
+  }
   mPolicyLoadInfo = std::move(policyLoadInfo);
+  mHasPoliciesOfRequest = true;
   return true;
 }
 
@@ -864,7 +874,10 @@ EarlyHintPreloader::AsyncOnChannelRedirect(
   Redirect redirect{nullptr, newURI, aFlags};
   rv = aOldChannel->GetOriginalURI(getter_AddRefs(redirect.mOriginalURI));
   NS_ENSURE_SUCCESS(rv, rv);
-  rv = CheckRedirect(redirect, mPolicyLoadInfo);
+  // If no request has taken over the preload yet, the page still makes its own
+  // request, and that one sends the reports.
+  rv = CheckRedirect(redirect, mPolicyLoadInfo,
+                     /* aSendCSPReports */ mHasPoliciesOfRequest);
   if (NS_FAILED(rv)) {
     LOG(("  blocked by policy [this=%p]", this));
     mRedirectBlocked = true;

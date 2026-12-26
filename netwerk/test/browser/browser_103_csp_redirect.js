@@ -71,3 +71,24 @@ add_task(async function test_redirect_forbidden_by_page() {
   const { loaded } = await loadHintedRedirect({ csp: ONLY_COM });
   Assert.ok(!loaded, "the page doesn't get the image from the forbidden host");
 });
+
+add_task(async function test_one_report_per_redirect() {
+  let reports = 0;
+  const observer = channel => {
+    channel.QueryInterface(Ci.nsIHttpChannel);
+    if (channel.URI.filePath.endsWith("/csp-report")) {
+      reports++;
+    }
+  };
+  Services.obs.addObserver(observer, "http-on-modify-request");
+
+  const csp = `${ONLY_COM}; report-uri ${DIR}csp-report`;
+  for (const policies of [{ csp }, { hintCSP: csp, csp }]) {
+    reports = 0;
+    await loadHintedRedirect(policies);
+    await TestUtils.waitForCondition(() => reports, "waiting for the report");
+    Assert.equal(reports, 1, `one report with ${JSON.stringify(policies)}`);
+  }
+
+  Services.obs.removeObserver(observer, "http-on-modify-request");
+});

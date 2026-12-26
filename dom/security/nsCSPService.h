@@ -31,7 +31,8 @@ class CSPService : public nsIContentPolicy {
   // an nsresult to Cancel the old channel with.
   static nsresult ConsultCSPForRedirect(nsIURI* aOriginalURI, nsIURI* aNewURI,
                                         nsILoadInfo* aLoadInfo, uint32_t aFlags,
-                                        mozilla::Maybe<nsresult>& aCancelCode);
+                                        mozilla::Maybe<nsresult>& aCancelCode,
+                                        bool aSendViolationReports = true);
 
  protected:
   virtual ~CSPService();
