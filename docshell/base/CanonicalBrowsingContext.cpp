@@ -1866,7 +1866,8 @@ void CanonicalBrowsingContext::SetActiveSessionHistoryEntry(
   CallerWillNotifyHistoryIndexAndLengthChanges caller(shistory);
 
   RefPtr<SessionHistoryEntry> oldActiveEntry = mActiveEntry;
-  if (aPreviousScrollPos.isSome() && oldActiveEntry) {
+  if (aPreviousScrollPos.isSome() && oldActiveEntry &&
+      oldActiveEntry->SharedInfo()->ProcessId() == mProcessId) {
     oldActiveEntry->SetScrollPosition(aPreviousScrollPos.ref().x,
                                       aPreviousScrollPos.ref().y);
   }
