@@ -1,11 +1,13 @@
 profileserver.py installs every XPI in this directory for PGO training.
-They are the files signed by addons.mozilla.org, unmodified.
 
 ublock_origin-1.76.6.xpi: uBlock Origin, GPL-3.0 (LICENSE.txt inside the XPI)
 Source: https://github.com/gorhill/uBlock/tree/1.76.6
+This is the file signed by addons.mozilla.org, unmodified.
 
-darkreader-4.9.135.xpi: Dark Reader, under the license below
-Source: https://github.com/darkreader/darkreader/tree/v4.9.135
+darkreader-4.9.138-ludios.xpi: a fork of Dark Reader, under the license below
+Source: https://github.com/ludios/darkreader/tree/716cd95089a4c9fd6f704a07b2b793e73ea59448
+Built with: node tasks/cli.js build --release --firefox
+It isn't signed, so builds with MOZ_REQUIRE_SIGNING train without it.
 
 MIT License
 
