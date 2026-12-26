@@ -160,6 +160,11 @@ class nsCSPContext : public nsIContentSecurityPolicy {
   void SerializePolicies(
       nsTArray<mozilla::ipc::ContentSecurityPolicy>& aPolicies);
 
+  // Adds the result of nsCSPPolicy::getSourcesOfAnyElement for each policy that
+  // restricts aDirective, unless aSources has it already.
+  void CollectSourcesOfAnyElement(CSPDirective aDirective,
+                                  nsTArray<nsString>& aSources);
+
   // Returns an empty string if aPolicyIndex > num of policies.
   nsString GetReportGroupFor(uint64_t aPolicyIndex) const;
 

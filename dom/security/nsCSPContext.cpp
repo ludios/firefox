@@ -2437,6 +2437,17 @@ void nsCSPContext::SerializePolicies(
   aPolicies.AppendElements(mIPCPolicies);
 }
 
+void nsCSPContext::CollectSourcesOfAnyElement(CSPDirective aDirective,
+                                              nsTArray<nsString>& aSources) {
+  EnsureIPCPoliciesRead();
+  for (const nsCSPPolicy* policy : mPolicies) {
+    nsString sources = policy->getSourcesOfAnyElement(aDirective);
+    if (!sources.IsEmpty() && !aSources.Contains(sources)) {
+      aSources.AppendElement(std::move(sources));
+    }
+  }
+}
+
 nsString nsCSPContext::GetReportGroupFor(uint64_t aPolicyIndex) const {
   nsString result;
   if (aPolicyIndex >= mPolicies.Length()) {

@@ -1618,6 +1618,15 @@ void nsCSPDirective::toString(nsAString& outStr) const {
                    });
 }
 
+void nsCSPDirective::getSourcesOfAnyElement(nsAString& outStr) const {
+  for (const nsCSPBaseSrc* src : mSrcs) {
+    if (!src->isNonce() && !src->isHash() && !src->isUrlHash()) {
+      outStr.AppendLiteral(" ");
+      src->toString(outStr);
+    }
+  }
+}
+
 void nsCSPDirective::toDomCSPStruct(mozilla::dom::CSP& outCSP) const {
   mozilla::dom::Sequence<nsString> srcs;
   nsString src;
@@ -2091,6 +2100,15 @@ void nsCSPPolicy::toString(nsAString& outStr) const {
                    [](nsAString& dest, nsCSPDirective* cspDirective) {
                      cspDirective->toString(dest);
                    });
+}
+
+nsString nsCSPPolicy::getSourcesOfAnyElement(CSPDirective aDirective) const {
+  nsString result;
+  if (nsCSPDirective* directive = matchingOrDefaultDirective(aDirective)) {
+    result.AssignASCII(mReportOnly ? "report" : "enforce");
+    directive->getSourcesOfAnyElement(result);
+  }
+  return result;
 }
 
 void nsCSPPolicy::toDomCSPStruct(mozilla::dom::CSP& outCSP) const {

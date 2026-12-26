@@ -20,7 +20,7 @@
 #include "nsCompatibility.h"
 #include "nsCycleCollectionParticipant.h"
 #include "nsILoadInfo.h"
-#include "nsStringFwd.h"
+#include "nsString.h"
 #include "nsTArray.h"
 #include "nsTObserverArray.h"
 #include "nsURIHashKey.h"
@@ -63,6 +63,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
         mIsLinkRelPreloadOrEarlyHint(aKey->mIsLinkRelPreloadOrEarlyHint),
         mLoadedAsImage(aKey->mLoadedAsImage),
         mEmbedderPolicy(aKey->mEmbedderPolicy),
+        mImportPolicy(aKey->mImportPolicy),
         mSRIMetadata(aKey->mSRIMetadata) {
     MOZ_COUNT_CTOR(SheetLoadDataHashKey);
   }
@@ -73,6 +74,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
                        CORSMode aCORSMode, StyleOrigin aOrigin,
                        nsCompatibility aCompatMode, bool aLoadedAsImage,
                        nsILoadInfo::CrossOriginEmbedderPolicy aEmbedderPolicy,
+                       const nsAString& aImportPolicy,
                        css::StylePreloadKind aPreloadKind,
                        const dom::SRIMetadata& aSRIMetadata)
       : mURI(aURI),
@@ -86,6 +88,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
             css::IsLinkRelPreloadOrEarlyHint(aPreloadKind)),
         mLoadedAsImage(aLoadedAsImage),
         mEmbedderPolicy(aEmbedderPolicy),
+        mImportPolicy(aImportPolicy),
         mSRIMetadata(aSRIMetadata) {
     MOZ_ASSERT(aURI);
     MOZ_ASSERT(aLoaderPrincipal);
@@ -103,6 +106,7 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
         mIsLinkRelPreloadOrEarlyHint(toMove.mIsLinkRelPreloadOrEarlyHint),
         mLoadedAsImage(toMove.mLoadedAsImage),
         mEmbedderPolicy(toMove.mEmbedderPolicy),
+        mImportPolicy(toMove.mImportPolicy),
         mSRIMetadata(std::move(toMove.mSRIMetadata)) {
     MOZ_COUNT_CTOR(SheetLoadDataHashKey);
   }
@@ -153,6 +157,9 @@ class SheetLoadDataHashKey : public PLDHashEntryHdr {
   // Whether a response without a Cross-Origin-Resource-Policy header may be
   // used depends on the embedder policy of the document.
   const nsILoadInfo::CrossOriginEmbedderPolicy mEmbedderPolicy;
+  // The policies of the document that decide which sheets may be @import-ed,
+  // see GetImportPolicy.
+  const nsString mImportPolicy;
   dom::SRIMetadata mSRIMetadata;
 };
 
@@ -513,19 +520,11 @@ class Loader final {
   void BlockOnload();
   void UnblockOnload(bool aFireSync);
 
-  enum class ReportFailure : bool { No, Yes };
   nsresult CheckContentPolicy(nsIPrincipal* aLoadingPrincipal,
                               nsIPrincipal* aTriggeringPrincipal,
                               nsIURI* aTargetURI, nsINode* aRequestingNode,
                               const nsAString& aNonce, StylePreloadKind,
-                              CORSMode aCORSMode, const nsAString& aIntegrity,
-                              ReportFailure = ReportFailure::Yes);
-
-  // Whether our document may load everything that a sheet from the cache has
-  // @import-ed. The caller has checked the URI of the sheet itself, and one
-  // that was redirected isn't reused, see StreamLoader::AsyncOnChannelRedirect.
-  bool ImportsPassContentPolicy(const StyleSheet& aSheet,
-                                nsINode* aRequestingNode);
+                              CORSMode aCORSMode, const nsAString& aIntegrity);
 
   bool MaybePutIntoLoadsPerformed(SheetLoadData& aLoadData);
 

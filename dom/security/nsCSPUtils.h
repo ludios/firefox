@@ -575,6 +575,8 @@ class nsCSPDirective {
   bool AreTrustedTypesForSinkGroupRequired(const nsAString& aSinkGroup) const;
 
   virtual void toString(nsAString& outStr) const;
+  // Appends the sources, except for nonces and hashes.
+  void getSourcesOfAnyElement(nsAString& outStr) const;
   void toDomCSPStruct(mozilla::dom::CSP& outCSP) const;
 
   // Takes ownership of the passed sources.
@@ -775,6 +777,11 @@ class nsCSPPolicy {
   bool allowsByHash(CSPDirective aDirective, const nsAString& aContent) const;
   void toString(nsAString& outStr) const;
   void toDomCSPStruct(mozilla::dom::CSP& outCSP) const;
+
+  // Returns an empty string if this policy doesn't restrict aDirective.
+  // Otherwise, policies of one origin with the same result decide the same way
+  // about a load without a nonce or integrity metadata.
+  nsString getSourcesOfAnyElement(CSPDirective aDirective) const;
 
   inline void addDirective(nsCSPDirective* aDir) {
     if (aDir->equals(

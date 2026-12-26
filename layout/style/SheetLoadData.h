@@ -254,6 +254,10 @@ class SheetLoadData final
   // The embedder policy of the document at the time the load was triggered.
   const nsILoadInfo::CrossOriginEmbedderPolicy mEmbedderPolicy;
 
+  // See SheetLoadDataHashKey::mImportPolicy. The policies of the document can
+  // change during the load.
+  const nsString mImportPolicy;
+
   // The start timestamp for the load, or the timestamp where this load is
   // coalesced into an existing load.
   TimeStamp mLoadStart;

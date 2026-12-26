@@ -34,11 +34,14 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/FetchPriority.h"
+#include "mozilla/dom/IntegrityPolicy.h"
 #include "mozilla/dom/MediaList.h"
+#include "mozilla/dom/PolicyContainer.h"
 #include "mozilla/dom/SRICheck.h"
 #include "mozilla/dom/SRILogHelper.h"
 #include "mozilla/dom/ShadowRoot.h"
 #include "mozilla/dom/URL.h"
+#include "mozilla/dom/nsCSPContext.h"
 #include "mozilla/glean/LayoutMetrics.h"
 #include "mozilla/net/UrlClassifierFeatureFactory.h"
 #include "nsCOMPtr.h"
@@ -146,7 +149,8 @@ SheetLoadDataHashKey::SheetLoadDataHashKey(const css::SheetLoadData& aLoadData)
       mCompatMode(aLoadData.mCompatMode),
       mIsLinkRelPreloadOrEarlyHint(aLoadData.IsLinkRelPreloadOrEarlyHint()),
       mLoadedAsImage(aLoadData.mLoadedAsImage),
-      mEmbedderPolicy(aLoadData.mEmbedderPolicy) {
+      mEmbedderPolicy(aLoadData.mEmbedderPolicy),
+      mImportPolicy(aLoadData.mImportPolicy) {
   MOZ_COUNT_CTOR(SheetLoadDataHashKey);
   MOZ_ASSERT(mURI);
   MOZ_ASSERT(mLoaderPrincipal);
@@ -196,6 +200,11 @@ bool SheetLoadDataHashKey::KeyEquals(const SheetLoadDataHashKey& aKey) const {
 
   if (mEmbedderPolicy != aKey.mEmbedderPolicy) {
     LOG((" > Embedder policy mismatch\n"));
+    return false;
+  }
+
+  if (mImportPolicy != aKey.mImportPolicy) {
+    LOG((" > Import policy mismatch\n"));
     return false;
   }
 
@@ -265,6 +274,42 @@ static nsILoadInfo::CrossOriginEmbedderPolicy GetEmbedderPolicy(
              : nsILoadInfo::EMBEDDER_POLICY_NULL;
 }
 
+// A cached sheet comes with the sheets that it has @import-ed, so it's only
+// reused by a document whose policies would have allowed and reported the same.
+static nsString GetImportPolicy(const Loader& aLoader,
+                                StylePreloadKind aPreloadKind) {
+  const auto* doc = aLoader.GetDocument();
+  if (!doc) {
+    return {};
+  }
+  nsTArray<nsString> policies;
+  const auto collect = [&](nsIContentSecurityPolicy* aCSP) {
+    if (aCSP) {
+      nsCSPContext::Cast(aCSP)->CollectSourcesOfAnyElement(
+          nsIContentSecurityPolicy::STYLE_SRC_ELEM_DIRECTIVE, policies);
+    }
+  };
+  collect(PolicyContainer::GetCSP(doc->GetPolicyContainer()));
+  if (aPreloadKind != StylePreloadKind::None) {
+    // The policy of a <meta> element that will apply to the actual load.
+    collect(doc->GetPreloadCsp());
+  }
+  if (auto* integrity = IntegrityPolicy::Cast(
+          PolicyContainer::GetIntegrityPolicy(doc->GetPolicyContainer()))) {
+    bool enforced = false;
+    bool reported = false;
+    integrity->PolicyContains(IntegrityPolicy::DestinationType::Style,
+                              &enforced, &reported);
+    if (enforced) {
+      policies.AppendElement(u"integrity"_ns);
+    }
+    if (reported) {
+      policies.AppendElement(u"report integrity"_ns);
+    }
+  }
+  return StringJoin(u";"_ns, policies);
+}
+
 /********************************
  * SheetLoadData implementation *
  ********************************/
@@ -314,6 +359,7 @@ SheetLoadData::SheetLoadData(
       mGuessedEncoding(GetFallbackEncoding(*aLoader, aOwningNode, nullptr)),
       mCompatMode(aLoader->CompatMode(aPreloadKind)),
       mEmbedderPolicy(GetEmbedderPolicy(*aLoader)),
+      mImportPolicy(GetImportPolicy(*aLoader, mPreloadKind)),
       mNetworkMetadata(std::move(aNetworkMetadata)) {
   MOZ_ASSERT(!aOwningNode || dom::LinkStyle::FromNode(*aOwningNode),
              "Must implement LinkStyle");
@@ -363,6 +409,7 @@ SheetLoadData::SheetLoadData(
           *aLoader, nullptr, aParentData ? aParentData->mEncoding : nullptr)),
       mCompatMode(aLoader->CompatMode(mPreloadKind)),
       mEmbedderPolicy(GetEmbedderPolicy(*aLoader)),
+      mImportPolicy(GetImportPolicy(*aLoader, mPreloadKind)),
       mNetworkMetadata(std::move(aNetworkMetadata)) {
   MOZ_ASSERT(mLoader, "Must have a loader!");
   MOZ_ASSERT(mTriggeringPrincipal);
@@ -414,6 +461,7 @@ SheetLoadData::SheetLoadData(
           GetFallbackEncoding(*aLoader, nullptr, aPreloadEncoding)),
       mCompatMode(aLoader->CompatMode(aPreloadKind)),
       mEmbedderPolicy(GetEmbedderPolicy(*aLoader)),
+      mImportPolicy(GetImportPolicy(*aLoader, mPreloadKind)),
       mNetworkMetadata(std::move(aNetworkMetadata)) {
   MOZ_ASSERT(mTriggeringPrincipal);
   MOZ_ASSERT(mLoader, "Must have a loader!");
@@ -911,7 +959,7 @@ nsresult Loader::CheckContentPolicy(
     nsIPrincipal* aLoadingPrincipal, nsIPrincipal* aTriggeringPrincipal,
     nsIURI* aTargetURI, nsINode* aRequestingNode, const nsAString& aNonce,
     StylePreloadKind aPreloadKind, CORSMode aCORSMode,
-    const nsAString& aIntegrity, ReportFailure aReportFailure) {
+    const nsAString& aIntegrity) {
   // When performing a system load don't consult content policies.
   if (!mDocument) {
     return NS_OK;
@@ -933,17 +981,12 @@ nsresult Loader::CheckContentPolicy(
 
   // Required for IntegrityPolicy checks.
   secCheckLoadInfo->SetIntegrityMetadata(aIntegrity);
-  secCheckLoadInfo->SetSendCSPViolationEvents(aReportFailure ==
-                                              ReportFailure::Yes);
 
   int16_t shouldLoad = nsIContentPolicy::ACCEPT;
   nsresult rv =
       NS_CheckContentLoadPolicy(aTargetURI, secCheckLoadInfo, &shouldLoad,
                                 nsContentUtils::GetContentPolicy());
   if (NS_FAILED(rv) || NS_CP_REJECTED(shouldLoad)) {
-    if (aReportFailure == ReportFailure::No) {
-      return NS_ERROR_CONTENT_BLOCKED;
-    }
     // Asynchronously notify observers (e.g devtools) of CSP failure.
     nsContentUtils::AddScriptRunner(NS_NewRunnableFunction(
         "Loader::NotifyOnFailedCheckPolicy",
@@ -967,20 +1010,6 @@ nsresult Loader::CheckContentPolicy(
     return NS_ERROR_CONTENT_BLOCKED;
   }
   return NS_OK;
-}
-
-bool Loader::ImportsPassContentPolicy(const StyleSheet& aSheet,
-                                      nsINode* aRequestingNode) {
-  for (const StyleSheet* child : aSheet.ChildSheets()) {
-    if (NS_FAILED(CheckContentPolicy(
-            LoaderPrincipal(), aSheet.Principal(), child->GetOriginalURI(),
-            aRequestingNode, /* aNonce = */ u""_ns, StylePreloadKind::None,
-            CORS_NONE, /* aIntegrity = */ u""_ns, ReportFailure::No)) ||
-        !ImportsPassContentPolicy(*child, aRequestingNode)) {
-      return false;
-    }
-  }
-  return true;
 }
 
 bool Loader::MaybePutIntoLoadsPerformed(SheetLoadData& aLoadData) {
@@ -1037,24 +1066,14 @@ Loader::CreateSheet(nsIURI* aURI, nsIContent* aLinkingContent,
   }
 
   if (mSheets) {
-    SheetLoadDataHashKey key(aURI, LoaderPrincipal(), PartitionedPrincipal(),
-                             GetFallbackEncoding(*this, aLinkingContent,
-                                                 aPreloadOrParentDataEncoding),
-                             aCORSMode, aOrigin, CompatMode(aPreloadKind),
-                             mDocument && mDocument->IsBeingUsedAsImage(),
-                             GetEmbedderPolicy(*this), aPreloadKind,
-                             sriMetadata);
+    SheetLoadDataHashKey key(
+        aURI, LoaderPrincipal(), PartitionedPrincipal(),
+        GetFallbackEncoding(*this, aLinkingContent,
+                            aPreloadOrParentDataEncoding),
+        aCORSMode, aOrigin, CompatMode(aPreloadKind),
+        mDocument && mDocument->IsBeingUsedAsImage(), GetEmbedderPolicy(*this),
+        GetImportPolicy(*this, aPreloadKind), aPreloadKind, sriMetadata);
     auto cacheResult = mSheets->Lookup(*this, key, aSyncLoad);
-    if (cacheResult.mCompleteValue && !IsPrivilegedURI(aURI) &&
-        !ImportsPassContentPolicy(*cacheResult.mCompleteValue,
-                                  aLinkingContent
-                                      ? static_cast<nsINode*>(aLinkingContent)
-                                      : mDocument)) {
-      // Load the sheet again, which blocks and reports what our policies don't
-      // allow.
-      mSheets->Evict(key);
-      cacheResult = mSheets->Lookup(*this, key, aSyncLoad);
-    }
     if (cacheResult.mState != CachedSubResourceState::Miss) {
       SheetState sheetState = SheetState::Complete;
       RefPtr<StyleSheet> sheet;

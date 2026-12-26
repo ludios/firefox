@@ -9,8 +9,8 @@
 <body>
 <script>
 // Each test loads a stylesheet in a document without a policy, which may
-// populate in-memory caches, and then in a same-origin document whose policy
-// only allows same-origin stylesheets.
+// populate in-memory caches, and in a same-origin document whose policy only
+// allows same-origin stylesheets.
 
 const POLICY = "style-src 'self' 'unsafe-inline'";
 
@@ -24,6 +24,8 @@ function styleUrl(origin, content) {
 const crossOriginStyle = () =>
   styleUrl(get_host_info().HTTP_REMOTE_ORIGIN, ":root { --style-applied: yes; }");
 const importing = url => styleUrl(location.origin, `@import "${url}";`);
+const redirectedTo = url => `${location.origin}/common/redirect.py` +
+  `?pipe=header(Cache-Control,max-age=3600)&location=${encodeURIComponent(url)}`;
 
 function settled(element) {
   return new Promise(resolve => {
@@ -31,10 +33,10 @@ function settled(element) {
   });
 }
 
-async function createFrame(t, policy) {
+async function createFrame(t, policy, header = "Content-Security-Policy") {
   const frame = document.createElement("iframe");
   frame.src = "/common/blank.html" +
-    (policy ? `?pipe=header(Content-Security-Policy,${encodeURIComponent(policy)})` : "");
+    (policy ? `?pipe=header(${header},${encodeURIComponent(policy)})` : "");
   t.add_cleanup(() => frame.remove());
   const done = settled(frame);
   document.body.append(frame);
@@ -43,6 +45,7 @@ async function createFrame(t, policy) {
 }
 
 async function applies(doc, element) {
+  doc.querySelectorAll("link, style").forEach(old => old.remove());
   const done = settled(element);
   doc.head.append(element);
   await done;
@@ -63,6 +66,13 @@ function style(doc, content) {
   return element;
 }
 
+function firstViolation(doc) {
+  return new Promise(resolve => {
+    doc.addEventListener("securitypolicyviolation",
+                         e => resolve(e.effectiveDirective), { once: true });
+  });
+}
+
 function cached_style_test(createElement, source, name) {
   promise_test(async t => {
     const plain = await createFrame(t);
@@ -71,16 +81,9 @@ function cached_style_test(createElement, source, name) {
     assert_true(await applies(plain, createElement(plain, source)));
 
     const restricted = await createFrame(t, POLICY);
-    const violations = [];
-    const violation = new Promise(resolve => {
-      restricted.addEventListener("securitypolicyviolation", e => {
-        violations.push(e.effectiveDirective);
-        resolve();
-      });
-    });
+    const violation = firstViolation(restricted);
     assert_false(await applies(restricted, createElement(restricted, source)));
-    await violation;
-    assert_array_equals(violations, ["style-src-elem"]);
+    assert_equals(await violation, "style-src-elem");
     // The blocked stylesheet must not replace the cached one.
     assert_true(await applies(plain, createElement(plain, source)));
   }, name);
@@ -92,8 +95,11 @@ cached_style_test(link, importing(crossOriginStyle()),
 cached_style_test(link, importing(importing(crossOriginStyle())),
   "Nested cross-origin @import in a cached stylesheet");
 
-cached_style_test(link, `/common/redirect.py?location=${encodeURIComponent(crossOriginStyle())}`,
+cached_style_test(link, redirectedTo(crossOriginStyle()),
   "Cached stylesheet that was redirected to another origin");
+
+cached_style_test(link, importing(redirectedTo(crossOriginStyle())),
+  "Cached stylesheet with an @import that was redirected to another origin");
 
 cached_style_test(style, `@import "${crossOriginStyle()}";`,
   "Cross-origin @import in a cached inline stylesheet");
@@ -105,5 +111,27 @@ promise_test(async t => {
   const restricted = await createFrame(t, POLICY);
   assert_true(await applies(restricted, link(restricted, source)));
 }, "Same-origin @import in a cached stylesheet");
+
+for (const restrictedFirst of [false, true]) {
+  promise_test(async t => {
+    const source = importing(crossOriginStyle());
+    const plain = await createFrame(t);
+    const restricted = await createFrame(t, POLICY);
+    const docs = restrictedFirst ? [restricted, plain] : [plain, restricted];
+    const applied = await Promise.all(docs.map(doc => applies(doc, link(doc, source))));
+    assert_array_equals(applied, [!restrictedFirst, restrictedFirst]);
+  }, "Cross-origin @import in a stylesheet that two documents load at the same time, " +
+     `${restrictedFirst ? "the restricted one" : "the one without a policy"} first`);
+}
+
+promise_test(async t => {
+  const source = importing(crossOriginStyle());
+  const plain = await createFrame(t);
+  assert_true(await applies(plain, link(plain, source)));
+  const reporting = await createFrame(t, POLICY, "Content-Security-Policy-Report-Only");
+  const violation = firstViolation(reporting);
+  assert_true(await applies(reporting, link(reporting, source)));
+  assert_equals(await violation, "style-src-elem");
+}, "Cross-origin @import in a cached stylesheet with a report-only policy");
 </script>
 </body>
