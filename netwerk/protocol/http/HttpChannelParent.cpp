@@ -541,6 +541,12 @@ bool HttpChannelParent::DoAsyncOpen(
   if (!NeckoParent::IsValidLoadInfoFrom(pcp, aURI, loadInfo)) {
     return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
   }
+  // The triggering principal of such a load can be of any site, and would get
+  // into the Origin header of e.g. a POST request.
+  if (nsContentSecurityManager::IsLoadForStyleSheet(loadInfo) &&
+      !requestMethod.EqualsLiteral("GET")) {
+    return SendFailedAsyncOpen(NS_ERROR_CONTENT_BLOCKED);
+  }
   // An HTTP channel is always for its own URL. Without this, the child could
   // have the response treated as one of its own site.
   loadInfo->SetResultPrincipalURI(nullptr);

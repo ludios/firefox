@@ -25,6 +25,8 @@ async function load(browser, options) {
       principalURL,
       isSystem,
       isTriggeredBySystem,
+      triggeringURL,
+      method = "GET",
       contentPolicyType = Ci.nsIContentPolicy.TYPE_OTHER,
       pretendURL,
       redirectFlags,
@@ -47,6 +49,12 @@ async function load(browser, options) {
       if (isTriggeredBySystem) {
         triggeringPrincipal =
           Services.scriptSecurityManager.getSystemPrincipal();
+      } else if (triggeringURL) {
+        triggeringPrincipal =
+          Services.scriptSecurityManager.createContentPrincipal(
+            Services.io.newURI(triggeringURL),
+            loadingPrincipal.originAttributes
+          );
       }
       const channel = NetUtil.newChannel({
         uri: url,
@@ -54,7 +62,8 @@ async function load(browser, options) {
         triggeringPrincipal,
         securityFlags,
         contentPolicyType,
-      });
+      }).QueryInterface(Ci.nsIHttpChannel);
+      channel.requestMethod = method;
       if (pretendURL) {
         const uri = Services.io.newURI(pretendURL);
         channel.originalURI = uri;
@@ -297,26 +306,53 @@ add_task(async function test_user_style_sheet() {
   service.unregisterSheet(uri, service.USER_SHEET);
 });
 
+add_task(async function test_sheet_of_other_site() {
+  await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+    const options = {
+      url: `${OTHER}?image`,
+      securityFlags: NO_CORS,
+      contentPolicyType: Ci.nsIContentPolicy.TYPE_IMAGE,
+      triggeringURL: OTHER,
+    };
+    let { status } = await load(browser, options);
+    is(status, Cr.NS_OK, "A sheet of another site can load an image");
+
+    ({ status } = await load(browser, { ...options, method: "POST" }));
+    is(
+      status,
+      Cr.NS_ERROR_CONTENT_BLOCKED,
+      "It can't make other requests, which would have an Origin header"
+    );
+  });
+});
+
 add_task(async function test_websocket() {
   await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
-    const open = principalURL =>
+    const { TYPE_WEBSOCKET, TYPE_IMAGE } = Ci.nsIContentPolicy;
+    const open = (loadingURL, triggeringURL, contentPolicyType) =>
       SpecialPowers.spawn(
         browser,
-        [principalURL, `${OTHER}?socket`],
-        (principalURL, url) => {
+        [loadingURL, triggeringURL, contentPolicyType, `${OTHER}?socket`],
+        (loadingURL, triggeringURL, contentPolicyType, url) => {
           const channel = Services.io
             .getProtocolHandler("wss")
             .QueryInterface(Ci.nsIWebSocketProtocolHandler)
             .newWebSocketChannel();
-          channel.initLoadInfo(
-            null,
+          const [loadingPrincipal, triggeringPrincipal] = [
+            loadingURL,
+            triggeringURL,
+          ].map(principalURL =>
             Services.scriptSecurityManager.createContentPrincipal(
               Services.io.newURI(principalURL),
               content.document.nodePrincipal.originAttributes
-            ),
+            )
+          );
+          channel.initLoadInfo(
             null,
+            loadingPrincipal,
+            triggeringPrincipal,
             Ci.nsILoadInfo.SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
-            Ci.nsIContentPolicy.TYPE_WEBSOCKET
+            contentPolicyType
           );
           const uri = Services.io.newURI(url.replace("https:", "wss:"));
           channel.asyncOpen(uri, "", {}, 0, {}, null);
@@ -336,8 +372,10 @@ add_task(async function test_websocket() {
         return origins.at(-1) == new URL(OWN).origin;
       }
     );
-    await open(OTHER);
-    await open(OWN);
+    await open(OTHER, OTHER, TYPE_WEBSOCKET);
+    await open(OWN, OTHER, TYPE_WEBSOCKET);
+    await open(OWN, OTHER, TYPE_IMAGE);
+    await open(OWN, OWN, TYPE_WEBSOCKET);
     await opened;
     is(
       origins.join(),

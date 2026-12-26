@@ -76,6 +76,8 @@ mozilla::ipc::IPCResult WebSocketChannelParent::RecvAsyncOpen(
     goto fail;
   }
   if (!aURI ||
+      loadInfo->GetExternalContentPolicyType() !=
+          ExtContentPolicy::TYPE_WEBSOCKET ||
       !NeckoParent::IsValidLoadInfoFrom(Manager()->Manager(), aURI, loadInfo)) {
     rv = NS_ERROR_CONTENT_BLOCKED;
     goto fail;
