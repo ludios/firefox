@@ -150,6 +150,8 @@ class FileSystemDataManager
 
   Result<bool, QMResult> IsLocked(const EntryId& aEntryId) const;
 
+  bool IsLockedExclusively(const EntryId& aEntryId) const;
+
   Result<FileId, QMResult> LockExclusive(const EntryId& aEntryId);
 
   void UnlockExclusive(const EntryId& aEntryId);

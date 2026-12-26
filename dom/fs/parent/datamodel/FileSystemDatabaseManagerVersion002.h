@@ -71,6 +71,11 @@ class FileSystemDatabaseManagerVersion002
   Result<nsTArray<std::pair<EntryId, FileId>>, QMResult>
   FindFileEntriesUnderDirectory(const EntryId& aEntryId) const override;
 
+  // An exclusive lock belongs to an entry id, which changes when a directory
+  // above the file is moved, while the lock's holder keeps writing to the file.
+  Result<Ok, QMResult> EnsureNoExclusiveLocksUnderDirectory(
+      const EntryId& aEntryId) const;
+
   Result<Ok, QMResult> DeprecateSharedLocksForDirectory(
       const FileSystemChildMetadata& aNewDesignation);
 };

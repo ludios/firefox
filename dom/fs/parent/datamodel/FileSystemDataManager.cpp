@@ -456,6 +456,10 @@ Result<bool, QMResult> FileSystemDataManager::IsLocked(
   return mExclusiveLocks.Contains(aEntryId) || mSharedLocks.Contains(aEntryId);
 }
 
+bool FileSystemDataManager::IsLockedExclusively(const EntryId& aEntryId) const {
+  return mExclusiveLocks.Contains(aEntryId);
+}
+
 Result<FileId, QMResult> FileSystemDataManager::LockExclusive(
     const EntryId& aEntryId) {
   QM_TRY_UNWRAP(const bool isLocked, IsLocked(aEntryId));

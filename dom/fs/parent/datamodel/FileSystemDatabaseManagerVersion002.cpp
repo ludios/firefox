@@ -590,6 +590,21 @@ nsresult FileSystemDatabaseManagerVersion002::GetFile(
 }
 
 Result<Ok, QMResult>
+FileSystemDatabaseManagerVersion002::EnsureNoExclusiveLocksUnderDirectory(
+    const EntryId& aEntryId) const {
+  QM_TRY_INSPECT(const auto& descendants,
+                 FindFileEntriesUnderDirectory(aEntryId));
+  for (const auto& entryFile : descendants) {
+    if (mDataManager->IsLockedExclusively(entryFile.first)) {
+      LOG(("Trying to move a directory with an in-use file"));
+      return Err(QMResult(NS_ERROR_DOM_NO_MODIFICATION_ALLOWED_ERR));
+    }
+  }
+
+  return Ok{};
+}
+
+Result<Ok, QMResult>
 FileSystemDatabaseManagerVersion002::DeprecateSharedLocksForDirectory(
     const FileSystemChildMetadata& aNewDesignation) {
   // We will deprecate all shared locks whose entries (locators)
@@ -651,6 +666,8 @@ Result<EntryId, QMResult> FileSystemDatabaseManagerVersion002::RenameEntry(
     QM_TRY(
         QM_TO_RESULT(RehashFile(mConnection, entryId, newDesignation, type)));
   } else {
+    QM_TRY(EnsureNoExclusiveLocksUnderDirectory(entryId));
+
     QM_TRY(DeprecateSharedLocksForDirectory(newDesignation));
 
     // We remove all not deprecated items from the destination.
@@ -701,6 +718,8 @@ Result<EntryId, QMResult> FileSystemDatabaseManagerVersion002::MoveEntry(
     QM_TRY(
         QM_TO_RESULT(RehashFile(mConnection, entryId, aNewDesignation, type)));
   } else {
+    QM_TRY(EnsureNoExclusiveLocksUnderDirectory(entryId));
+
     QM_TRY(DeprecateSharedLocksForDirectory(aNewDesignation));
 
     QM_TRY(QM_TO_RESULT(PrepareMoveEntry(mConnection, mDataManager, aHandle,
