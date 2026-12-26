@@ -362,15 +362,6 @@ impl ImageRequest {
     }
 }
 
-impl Into<BlobImageRequest> for ImageRequest {
-    fn into(self) -> BlobImageRequest {
-        BlobImageRequest {
-            key: BlobImageKey(self.key),
-            tile: self.tile.unwrap(),
-        }
-    }
-}
-
 impl Into<CachedImageKey> for ImageRequest {
     fn into(self) -> CachedImageKey {
         CachedImageKey {
@@ -1012,6 +1003,14 @@ impl ResourceCache {
             *tile_size = (*tile_size).max(16).min(2048);
         }
 
+        if self.resources.image_templates.get(image_key).is_some() {
+            // The cached entries of another kind of image can't be reused.
+            warn!("Add of an image with a key that is in use {:?}", image_key);
+            if let Some(mut cached) = self.cached_images.remove(&image_key) {
+                cached.drop_from_cache(&mut self.texture_cache);
+            }
+        }
+
         if tiling.is_none() && Self::should_tile(self.tiling_threshold(), &descriptor, &data) {
             // We aren't going to be able to upload a texture this big, so tile it, even
             // if tiling was not requested.
@@ -1045,6 +1044,11 @@ impl ResourceCache {
                 return;
             }
         };
+
+        if image.data.is_blob() != data.is_blob() || image.data.is_snapshot() != data.is_snapshot() {
+            warn!("Update of image {:?} with another kind of image", image_key);
+            return;
+        }
 
         let mut tiling = image.tiling;
         if tiling.is_none() && Self::should_tile(tiling_threshold, &descriptor, &data) {
@@ -1258,19 +1262,19 @@ impl ResourceCache {
             return size;
         }
 
-        if !self.pending_image_requests.insert(request) {
-            return size;
-        }
-
         if template.data.is_blob() {
-            let request: BlobImageRequest = request.into();
-            let missing = match self.rasterized_blob_images.get(&request.key) {
-                Some(tiles) => !tiles.contains_key(&request.tile),
-                _ => true,
-            };
-
-            assert!(!missing);
+            // Rasterizing can fail, and some primitives never request tiles.
+            let tiles = self.rasterized_blob_images.get(&BlobImageKey(request.key));
+            let rasterized = tiles.map_or(false, |tiles| {
+                request.tile.map_or(false, |tile| tiles.contains_key(&tile))
+            });
+            if !rasterized {
+                warn!("Dropping a blob image that is not rasterized {:?}", request);
+                return DeviceIntSize::zero();
+            }
         }
+
+        self.pending_image_requests.insert(request);
 
         size
     }
@@ -1463,16 +1467,17 @@ impl ResourceCache {
             return Ok(item);
         }
 
-        if self.resources.image_templates
-            .get(request.key)
-            .map_or(false, |img| img.data.is_snapshot()) {
-            if self.debug_fallback_panic {
-                panic!("Missing snapshot image");
+        match self.resources.image_templates.get(request.key) {
+            Some(img) if img.data.is_snapshot() => {
+                if self.debug_fallback_panic {
+                    panic!("Missing snapshot image");
+                }
+                self.get_texture_cache_item(&self.fallback_handle)
             }
-            return self.get_texture_cache_item(&self.fallback_handle);
+            // request_image() dropped it.
+            Some(img) if img.data.is_blob() => Err(()),
+            _ => panic!("Requested image missing from the texture cache"),
         }
-
-        panic!("Requested image missing from the texture cache");
     }
 
     pub fn get_cached_render_task(
