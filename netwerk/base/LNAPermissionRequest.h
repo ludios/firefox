@@ -38,11 +38,14 @@ class LNAPermissionRequest final : public dom::ContentPermissionRequestBase {
 
   nsresult RequestPermission();
 
+  // Returns false if a document that embeds the one that made the request
+  // doesn't let it use the permission aType. The user's permission doesn't
+  // change that.
+  static bool IsAllowedByPermissionsPolicy(nsILoadInfo* aLoadInfo,
+                                           const nsACString& aType);
+
  private:
   ~LNAPermissionRequest() = default;
-
-  // The principal of the document whose permissions policy applies.
-  already_AddRefed<nsIPrincipal> GetRequestingDocumentPrincipal() const;
 
   nsCOMPtr<nsILoadInfo> mLoadInfo;
   RefPtr<mozilla::dom::BrowsingContext> mBrowsingContext;

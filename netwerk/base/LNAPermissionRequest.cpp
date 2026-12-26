@@ -35,6 +35,21 @@ NS_IMPL_CYCLE_COLLECTION_INHERITED(LNAPermissionRequest,
                                    ContentPermissionRequestBase,
                                    mBrowsingContext)
 
+static already_AddRefed<dom::BrowsingContext> GetRequestingBrowsingContext(
+    nsILoadInfo* aLoadInfo) {
+  RefPtr<dom::BrowsingContext> context = aLoadInfo->GetBrowsingContext();
+  // For worker-initiated requests, the browsing context is null.
+  // Fall back to the associated browsing context which points to the
+  // worker's parent document's BC.
+  if (!context) {
+    Maybe<dom::ClientInfo> clientInfo = aLoadInfo->GetClientInfo();
+    if (clientInfo.isSome() && clientInfo->Type() != dom::ClientType::Window) {
+      aLoadInfo->GetAssociatedBrowsingContext(getter_AddRefs(context));
+    }
+  }
+  return context.forget();
+}
+
 LNAPermissionRequest::LNAPermissionRequest(PermissionPromptCallback&& aCallback,
                                            nsILoadInfo* aLoadInfo,
                                            const nsACString& aType)
@@ -49,16 +64,7 @@ LNAPermissionRequest::LNAPermissionRequest(PermissionPromptCallback&& aCallback,
 
   aLoadInfo->GetTriggeringPrincipal(getter_AddRefs(mPrincipal));
 
-  aLoadInfo->GetBrowsingContext(getter_AddRefs(mBrowsingContext));
-  // For worker-initiated requests, the browsing context is null.
-  // Fall back to the associated browsing context which points to the
-  // worker's parent document's BC.
-  if (!mBrowsingContext) {
-    Maybe<dom::ClientInfo> clientInfo = aLoadInfo->GetClientInfo();
-    if (clientInfo.isSome() && clientInfo->Type() != dom::ClientType::Window) {
-      aLoadInfo->GetAssociatedBrowsingContext(getter_AddRefs(mBrowsingContext));
-    }
-  }
+  mBrowsingContext = GetRequestingBrowsingContext(aLoadInfo);
   if (mBrowsingContext && mBrowsingContext->Top()) {
     if (mBrowsingContext->Top()->Canonical()) {
       RefPtr<mozilla::dom::WindowGlobalParent> topWindowGlobal =
@@ -146,33 +152,101 @@ LNAPermissionRequest::NotifyShown() {
   return NS_OK;
 }
 
-already_AddRefed<nsIPrincipal>
-LNAPermissionRequest::GetRequestingDocumentPrincipal() const {
-  nsCOMPtr<nsIPrincipal> principal = mLoadInfo->GetLoadingPrincipal();
+// The principal of the document whose permissions policy applies to a load that
+// the load info attributes to aContext.
+static already_AddRefed<nsIPrincipal> GetRequestingDocumentPrincipal(
+    nsILoadInfo* aLoadInfo, dom::CanonicalBrowsingContext* aContext) {
+  nsCOMPtr<nsIPrincipal> principal = aLoadInfo->GetLoadingPrincipal();
   RefPtr<dom::WindowGlobalParent> window =
       dom::WindowGlobalParent::GetByInnerWindowId(
-          mLoadInfo->GetInnerWindowID());
+          aLoadInfo->GetInnerWindowID());
 
   // A worker made from a data: URL has a principal of its own, but the policy
   // of its document.
-  Maybe<dom::ClientInfo> clientInfo = mLoadInfo->GetClientInfo();
+  Maybe<dom::ClientInfo> clientInfo = aLoadInfo->GetClientInfo();
   if (!window && principal && principal->GetIsNullPrincipal() &&
       clientInfo.isSome() && clientInfo->Type() == dom::ClientType::Worker) {
-    window = mBrowsingContext->Canonical()->GetCurrentWindowGlobal();
+    window = aContext->GetCurrentWindowGlobal();
   }
 
   // The document's own principal is also right for a content script, which
   // loads with an expanded principal.
-  if (window && window->GetBrowsingContext() == mBrowsingContext) {
+  if (window && window->GetBrowsingContext() == aContext) {
     principal = window->DocumentPrincipal();
   }
 
   // A top-level load that a subframe started in a new tab has no loading
   // principal.
   if (!principal) {
-    principal = mPrincipal;
+    principal = aLoadInfo->TriggeringPrincipal();
   }
   return principal.forget();
+}
+
+// Whether the document in aContext has the principal aPrincipal and comes from
+// an address for which it wouldn't need the permission aType.
+static bool HasLocalDocument(dom::CanonicalBrowsingContext* aContext,
+                             nsIPrincipal* aPrincipal,
+                             const nsACString& aType) {
+  RefPtr<dom::WindowGlobalParent> window = aContext->GetCurrentWindowGlobal();
+  if (!window || !window->DocumentPrincipal()->Equals(aPrincipal)) {
+    return false;
+  }
+  const nsILoadInfo::IPAddressSpace addressSpace = window->GetIPAddressSpace();
+  return addressSpace == nsILoadInfo::Local ||
+         (addressSpace == nsILoadInfo::Private &&
+          aType.Equals(LOCAL_NETWORK_PERMISSION_KEY));
+}
+
+/* static */
+bool LNAPermissionRequest::IsAllowedByPermissionsPolicy(
+    nsILoadInfo* aLoadInfo, const nsACString& aType) {
+  nsIPrincipal* triggeringPrincipal = aLoadInfo->TriggeringPrincipal();
+  if (triggeringPrincipal->IsSystemPrincipal()) {
+    return true;
+  }
+
+  RefPtr<dom::BrowsingContext> context =
+      GetRequestingBrowsingContext(aLoadInfo);
+  nsCOMPtr<nsIPrincipal> principal;
+
+  // The load info of a navigation in a frame is about the document that
+  // contains the frame, but others can navigate it too. If we don't know which
+  // one did, it's assumed to be the document in the frame.
+  nsCOMPtr<nsIPrincipal> loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
+  if (aLoadInfo->GetFrameBrowsingContextID() && loadingPrincipal &&
+      !triggeringPrincipal->Equals(loadingPrincipal) &&
+      !triggeringPrincipal->GetIsAddonOrExpandedAddonPrincipal()) {
+    RefPtr<dom::BrowsingContext> initiator =
+        aLoadInfo->GetFrameBrowsingContext();
+    RefPtr<dom::WindowGlobalParent> window =
+        dom::WindowGlobalParent::GetByInnerWindowId(
+            aLoadInfo->GetTriggeringWindowId());
+    if (window && window->DocumentPrincipal()->Equals(triggeringPrincipal)) {
+      initiator = window->GetBrowsingContext();
+    }
+    if (!initiator) {
+      return false;
+    }
+    if (!HasLocalDocument(initiator->Canonical(), triggeringPrincipal, aType)) {
+      context = initiator;
+      principal = triggeringPrincipal;
+    }
+  }
+
+  // Every element that embeds a content subframe stores its policy with
+  // PermissionsPolicy::StoreForContext(). A top-level document has no
+  // container policy and is allowed to ask.
+  if (!context || !context->IsContentSubframe()) {
+    return true;
+  }
+  if (!principal) {
+    principal = GetRequestingDocumentPrincipal(aLoadInfo, context->Canonical());
+  }
+  return dom::PermissionsPolicyUtils::IsFeatureAllowedInContainer(
+      context->Canonical(), principal,
+      aType.Equals(LOOPBACK_NETWORK_PERMISSION_KEY) ? u"loopback-network"_ns
+                                                    : u"local-network"_ns);
 }
 
 nsresult LNAPermissionRequest::RequestPermission() {
@@ -184,41 +258,18 @@ nsresult LNAPermissionRequest::RequestPermission() {
     return Cancel();
   }
 
-  // Retrieve the canonical browsing context for permissions policy checks
-  RefPtr<dom::CanonicalBrowsingContext> bc;
-  if (mBrowsingContext) {
-    bc = mBrowsingContext->Canonical();
-  }
-
-  if (!bc) {
+  if (!mBrowsingContext) {
     // for unit tests, we may not have a browsing context, so we dont treat this
     // as hard error for automation
     if (!xpc::IsInAutomation()) {
       NS_WARNING("local network access without browsing context");
       return Cancel();
     }
-  } else {
-    // Every element that embeds a content subframe stores its policy with
-    // PermissionsPolicy::StoreForContext(). A top-level document has no
-    // container policy and is allowed to ask.
-    if (bc->IsContentSubframe()) {
-      nsAutoString featureName;
-      if (mType.Equals(LOOPBACK_NETWORK_PERMISSION_KEY)) {
-        featureName = u"loopback-network"_ns;
-      } else {
-        featureName = u"local-network"_ns;
-      }
+  }
 
-      const Maybe<dom::PermissionsPolicyInfo>& containerPolicy =
-          bc->GetContainerPermissionsPolicy();
-      nsCOMPtr<nsIPrincipal> principal = GetRequestingDocumentPrincipal();
-      if (!containerPolicy ||
-          !dom::PermissionsPolicyUtils::IsFeatureAllowedInContainer(
-              *containerPolicy, principal, featureName)) {
-        NS_WARNING("Permissions policy denying the request");
-        return Cancel();
-      }
-    }
+  if (!IsAllowedByPermissionsPolicy(mLoadInfo, mType)) {
+    NS_WARNING("Permissions policy denying the request");
+    return Cancel();
   }
 
   // Check if the domain should skip LNA checks

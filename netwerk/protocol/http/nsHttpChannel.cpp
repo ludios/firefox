@@ -2098,7 +2098,10 @@ LNAPermission nsHttpChannel::UpdateLocalNetworkAccessPermissions(
   // Step 1. Check for  Existing Allow or Deny permission
   if (nsContentUtils::IsExactSitePermAllow(mLoadInfo->TriggeringPrincipal(),
                                            aPermissionType)) {
-    userPerms = LNAPermission::Granted;
+    userPerms = LNAPermissionRequest::IsAllowedByPermissionsPolicy(
+                    mLoadInfo, aPermissionType)
+                    ? LNAPermission::Granted
+                    : LNAPermission::Denied;
     return userPerms;
   }
 

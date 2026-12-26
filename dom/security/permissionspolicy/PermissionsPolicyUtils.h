@@ -20,6 +20,7 @@ class MessageWriter;
 namespace mozilla {
 namespace dom {
 
+class CanonicalBrowsingContext;
 class Document;
 class WindowGlobalParent;
 
@@ -42,12 +43,12 @@ class PermissionsPolicyUtils final {
                                const nsAString& aFeatureName);
 
   // Like IsFeatureAllowed, but for the parent process: returns true if a
-  // document with the principal aPrincipal is allowed to use aFeatureName in a
-  // container with the policy aContainerPolicy. This doesn't know the
-  // document's own Permissions-Policy header.
-  static bool IsFeatureAllowedInContainer(
-      const PermissionsPolicyInfo& aContainerPolicy, nsIPrincipal* aPrincipal,
-      const nsAString& aFeatureName);
+  // document with the principal aPrincipal is allowed to use aFeatureName in
+  // the frame aContext. This doesn't know the document's own Permissions-Policy
+  // header.
+  static bool IsFeatureAllowedInContainer(CanonicalBrowsingContext* aContext,
+                                          nsIPrincipal* aPrincipal,
+                                          const nsAString& aFeatureName);
 
   // Returns true if aFeatureName is a known permissions policy name.
   static bool IsSupportedFeature(const nsAString& aFeatureName);

@@ -546,27 +546,24 @@ add_task(async function test_feature_policy_nested_iframes() {
 
 /**
  * Loads lna_feature_policy_parent.html in a tab that already has the permission,
- * and checks that the request from the given type of iframe is blocked by
- * Permissions Policy anyway.
+ * as does the origin of the iframe, and checks the result of the request from
+ * the given type of iframe.
  */
-async function checkBlockedDespitePermission(iframeType, message) {
+async function checkWithPermission(iframeType, expectedStatus, message) {
   await restorePermissions();
   await SpecialPowers.pushPrefEnv({
     set: [["network.lna.address_space.public.override", "127.0.0.1:4443"]],
   });
-  PermissionTestUtils.add(
-    LNA_BASE_URL,
-    "loopback-network",
-    Services.perms.ALLOW_ACTION
-  );
+  for (const url of [LNA_BASE_URL, "https://example.org"]) {
+    PermissionTestUtils.add(
+      url,
+      "loopback-network",
+      Services.perms.ALLOW_ACTION
+    );
+  }
 
   const rand = Math.random();
-  const promise = observeAndCheck(
-    "fetch",
-    rand,
-    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
-    message
-  );
+  const promise = observeAndCheck("fetch", rand, expectedStatus, message);
   const tab = await BrowserTestUtils.openNewForegroundTab(
     gBrowser,
     `${LNA_BASE_URL}lna_feature_policy_parent.html?iframe=${iframeType}&rand=${rand}`
@@ -583,8 +580,9 @@ async function checkBlockedDespitePermission(iframeType, message) {
  * that doesn't extend to a cross-origin document that is loaded later.
  */
 add_task(async function test_feature_policy_navigated_iframe() {
-  await checkBlockedDespitePermission(
+  await checkWithPermission(
     "same-origin-navigates-cross-origin",
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
     "Cross-origin document in an iframe with a same-origin src should be blocked"
   );
 });
@@ -593,8 +591,48 @@ add_task(async function test_feature_policy_navigated_iframe() {
  * Only an iframe can delegate, but a frame inherits like an iframe does.
  */
 add_task(async function test_feature_policy_frame_in_cross_origin_iframe() {
-  await checkBlockedDespitePermission(
+  await checkWithPermission(
     "cross-origin-frameset",
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
     "Frame in a cross-origin iframe without allow should be blocked"
+  );
+});
+
+/**
+ * A permission that the user gave the origin of the iframe as a top-level site
+ * doesn't replace the allow attribute.
+ */
+add_task(async function test_feature_policy_permission_of_iframe_origin() {
+  await checkWithPermission(
+    "cross-origin-no-allow",
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+    "Cross-origin iframe without allow should be blocked"
+  );
+  await checkWithPermission(
+    "cross-origin-loopback",
+    Cr.NS_OK,
+    "Cross-origin iframe with allow=loopback-network should succeed"
+  );
+});
+
+/**
+ * A page may put a local address into an iframe, but a document in the iframe
+ * needs the allow attribute to go there.
+ */
+add_task(async function test_feature_policy_navigation_to_local_address() {
+  await checkWithPermission(
+    "cross-origin-navigates-itself",
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+    "Cross-origin iframe without allow shouldn't navigate to a local address"
+  );
+  await checkWithPermission(
+    "local-with-allow",
+    Cr.NS_OK,
+    "The page itself should be able to load a local address in an iframe"
+  );
+  await checkWithPermission(
+    "local-navigates-itself",
+    Cr.NS_OK,
+    "A document from a local address should be able to navigate to another one"
   );
 });

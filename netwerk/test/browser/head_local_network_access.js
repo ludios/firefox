@@ -134,6 +134,13 @@ function registerServerHandlers(server) {
           )
         );
         break;
+      case "navigate":
+        response.setHeader("Content-Type", "text/html", false);
+        response.setStatusLine(request.httpVersion, 200, "OK");
+        response.write(
+          `<script>location = "http://localhost:21555/?type=fetch&rand=${params.get("rand")}";</script>`
+        );
+        break;
       default:
         response.setHeader("Content-Type", "text/plain", false);
         response.setStatusLine(request.httpVersion, 200, "OK");

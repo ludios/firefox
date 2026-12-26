@@ -73,6 +73,19 @@
           }, { once: true });
           break;
 
+        case "cross-origin-navigates-itself":
+          iframe.src = crossOriginURL + randParam + "&navigate";
+          break;
+
+        case "local-with-allow":
+          iframe.src = "http://localhost:21555/?type=fetch&rand=" + rand;
+          iframe.allow = "loopback-network";
+          break;
+
+        case "local-navigates-itself":
+          iframe.src = "http://127.0.0.1:21555/?type=navigate&rand=" + rand;
+          break;
+
         case "cross-origin-frameset":
           iframe.src = framesetURL + randParam;
           break;

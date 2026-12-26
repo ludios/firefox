@@ -14,7 +14,9 @@
     const params = new URLSearchParams(location.search);
     const rand = params.get("rand");
 
-    if (rand) {
+    if (params.has("navigate")) {
+      location = `http://localhost:21555/?type=fetch&rand=${rand}`;
+    } else if (rand) {
       const statusDiv = document.getElementById("status");
       statusDiv.textContent = "Testing...";
 
