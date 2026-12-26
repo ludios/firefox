@@ -1475,7 +1475,7 @@ export class RemoteSettingsClient extends EventEmitter {
     }
 
     await this.db.importChanges(metadata, remoteTimestamp, remoteRecords, {
-      clear: retry,
+      clear: retry || !hasLocalData,
     });
 
     // We build a sync result, based on remote changes.

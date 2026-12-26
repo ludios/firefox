@@ -435,3 +435,16 @@ add_task(async function test_metadata_is_not_attached_to_newer_data() {
   Assert.equal(await client.db.getMetadata(), null);
 });
 add_task(clear_state);
+
+add_task(async function test_first_sync_replaces_records_without_timestamp() {
+  await client.db.importChanges(undefined, undefined, [{ id: "leftover" }]);
+
+  await client.maybeSync(333);
+
+  Assert.deepEqual(
+    (await client.db.list()).map(({ id }) => id),
+    ["rid1", "rid2"],
+    "Only the records covered by the signature are stored"
+  );
+});
+add_task(clear_state);
