@@ -554,6 +554,39 @@ TEST(Moz2D, DependentSurfacesThatDrawEachOther)
   EXPECT_EQ(pixelAt(48, 16), 0u);
 }
 
+TEST(Moz2D, DependentSurfacesThatDrawTheNextOneTwice)
+{
+  const Rect whole(0, 0, 64, 64);
+  constexpr uint64_t kLast = 40;
+  nsRefPtrHashtable<nsUint64HashKey, RecordedDependentSurface> surfaces;
+  for (uint64_t i = 0; i < kLast; i++) {
+    RefPtr<DrawEventRecorderMemory> recording =
+        RecordToMemory([&](DrawEventRecorderMemory*, DrawTarget* aDT) {
+          aDT->DrawDependentSurface(i + 1, whole);
+          aDT->DrawDependentSurface(i + 1, whole);
+        });
+    surfaces.InsertOrUpdate(i, MakeDependentSurface(recording));
+  }
+  RefPtr<DrawEventRecorderMemory> last =
+      RecordToMemory([&](DrawEventRecorderMemory*, DrawTarget* aDT) {
+        aDT->FillRect(whole, ColorPattern(DeviceColor(0.0f, 1.0f, 0.0f)));
+      });
+  surfaces.InsertOrUpdate(kLast, MakeDependentSurface(last));
+
+  RefPtr<DrawEventRecorderMemory> root =
+      RecordToMemory([&](DrawEventRecorderMemory*, DrawTarget* aDT) {
+        aDT->DrawDependentSurface(0, whole);
+      });
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(BackendType::SKIA, kSize,
+                                                    SurfaceFormat::B8G8R8A8);
+  EXPECT_TRUE(ReplayOnto(dt, root, &surfaces));
+
+  RefPtr<SourceSurface> snapshot = dt->Snapshot();
+  RefPtr<DataSourceSurface> data = snapshot->GetDataSurface();
+  DataSourceSurface::ScopedMap map(data, DataSourceSurface::READ);
+  EXPECT_EQ(*reinterpret_cast<const uint32_t*>(map.GetData()), 0xff00ff00);
+}
+
 TEST(Moz2D, ReplayRefusesInvalidCompositionOp)
 {
   const auto replays =

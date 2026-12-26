@@ -298,7 +298,8 @@ RefPtr<CrossProcessPaint::SnapshotPromise> CrossProcessPaint::Start(
   promise->Then(
       GetMainThreadSerialEventTarget(), __func__,
       [snapshotPromise, rootTabId](ResolvedFragmentMap&& aFragments) {
-        RefPtr<RecordedDependentSurface> root = aFragments.Get(rootTabId);
+        RefPtr<RecordedDependentSurface> root;
+        aFragments.Remove(rootTabId, getter_AddRefs(root));
         if (!root) {
           snapshotPromise->Reject(NS_ERROR_FAILURE, __func__);
           return;

@@ -113,6 +113,7 @@ struct RecordedDependentSurface {
 
   IntSize mSize;
   mozilla::ipc::ByteBuf mRecording;
+  uint32_t mReplays = 0;
 
  private:
   ~RecordedDependentSurface() = default;

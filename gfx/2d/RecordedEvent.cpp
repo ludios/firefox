@@ -189,6 +189,13 @@ void Translator::DrawDependentSurface(uint64_t aKey, const Rect& aRect) {
     return;
   }
 
+  // If each surface draws the next one twice, the number of replays grows
+  // exponentially. An iframe is drawn once per page, usually.
+  constexpr uint32_t kMaxReplays = 100;
+  if (++recordedSurface->mReplays > kMaxReplays) {
+    return;
+  }
+
   // Construct a new translator, so we can recurse into translating this
   // sub-recording into the same DT. Set an initial transform for the
   // translator, so that all commands get moved into the rect we want to draw.
