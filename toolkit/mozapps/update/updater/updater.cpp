@@ -4427,8 +4427,10 @@ int NS_main(int argc, NS_tchar** argv) {
 
     if (isEnterprise) {
       LOG(("Enterprise policies detected"));
-      // The user can write to the patch directory, so an elevated updater must
-      // not. The first one keeps the file open until the second one is done.
+      // The user can write to the patch directory, so an updater that was
+      // started again with more rights must not. The first one keeps the file
+      // open until the second one is done. If Firefox runs as administrator,
+      // the first one does too, and still creates the file.
       if (gInvocation == UpdaterInvocation::First) {
         EnterprisePoliciesFlagFile::Add(gPatchDirPath);
       }
