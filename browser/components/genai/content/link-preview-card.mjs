@@ -61,6 +61,7 @@ class LinkPreviewCard extends MozLitElement {
     optin: { type: Boolean },
     pageData: { type: Object },
     progress: { type: Number }, // -1 = off, 0-100 = download progress
+    userContextId: { type: Number }, // container of the link's tab
   };
 
   constructor() {
@@ -115,6 +116,7 @@ class LinkPreviewCard extends MozLitElement {
       triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal(
         {}
       ),
+      userContextId: this.userContextId,
     };
 
     // Determine where to open the link based on the event (e.g., new tab,

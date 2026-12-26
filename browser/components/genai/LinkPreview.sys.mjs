@@ -1158,6 +1158,7 @@ export const LinkPreview = {
     }
 
     const ogCard = this.createOGCard(doc, pageData);
+    ogCard.userContextId = originAttributes.userContextId;
     ogCard.imagePrincipal = Services.scriptSecurityManager.principalToJSON(
       Services.scriptSecurityManager.createNullPrincipal(originAttributes)
     );

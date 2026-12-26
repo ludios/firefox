@@ -130,6 +130,23 @@ add_task(async function test_container_tab() {
     [1],
     "The image is loaded in the tab's container"
   );
-  await closePreview(card);
+
+  const newTabPromise = BrowserTestUtils.waitForNewTab(
+    gBrowser,
+    `${PAGE}?container`
+  );
+  EventUtils.synthesizeMouseAtCenter(
+    card.shadowRoot.querySelector(".og-card-title a"),
+    { accelKey: true },
+    window
+  );
+  const newTab = await newTabPromise;
+  Assert.equal(
+    newTab.linkedBrowser.browsingContext.originAttributes.userContextId,
+    1,
+    "The link opens in the tab's container"
+  );
+
+  BrowserTestUtils.removeTab(newTab);
   BrowserTestUtils.removeTab(tab);
 });
