@@ -95,13 +95,13 @@ var gIdentityHandler = {
     );
   },
 
+  get _isQWAC() {
+    return this._isSecureConnection && !!this._qwac;
+  },
+
   get _isEV() {
-    // If a <browser> is included within a chrome document, then this._state
-    // will refer to the security state for the <browser> and not the top level
-    // document. In this case, don't upgrade the security state in the UI
-    // with the EV state of the embedded <browser>.
     return (
-      !this._isURILoadedFromFile &&
+      this._isSecureConnection &&
       this._state & Ci.nsIWebProgressListener.STATE_IDENTITY_EV_TOPLEVEL
     );
   },
@@ -1049,7 +1049,7 @@ var gIdentityHandler = {
       return "extension";
     } else if (this._isURILoadedFromFile) {
       return "file";
-    } else if (this._qwac) {
+    } else if (this._isQWAC) {
       return "secure-etsi";
     } else if (this._isEV) {
       return "secure-ev";
@@ -1220,7 +1220,7 @@ var gIdentityHandler = {
 
     // Fill in organization information if we have a valid EV certificate or
     // QWAC.
-    if (this._isEV || this._qwac) {
+    if (this._isEV || this._isQWAC) {
       identityData = this.getIdentityData(
         this._qwac || this._secInfo.serverCert
       );

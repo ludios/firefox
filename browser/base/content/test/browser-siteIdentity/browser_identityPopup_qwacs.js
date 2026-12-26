@@ -228,3 +228,44 @@ add_task(async function test_non_qwac() {
     });
   }
 });
+
+add_task(async function test_qwac_with_mixed_content() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["security.mixed_content.upgrade_display_content", false]],
+  });
+  let uri =
+    getRootDirectory(gTestPath).replace(
+      "chrome://mochitests/content",
+      "https://1-qwac.example.com"
+    ) + "simple_mixed_passive.html";
+
+  await BrowserTestUtils.withNewTab(uri, async function () {
+    let promisePanelOpen = BrowserTestUtils.waitForEvent(
+      window,
+      "popupshown",
+      true,
+      event => event.target == gIdentityHandler._identityPopup
+    );
+    gIdentityHandler._identityIconBox.click();
+    await promisePanelOpen;
+    await gIdentityHandler._qwacStatusPromise;
+    Assert.ok(gIdentityHandler._qwac, "The site has a QWAC");
+
+    let securityView = document.getElementById("identity-popup-securityView");
+    let shown = BrowserTestUtils.waitForEvent(securityView, "ViewShown");
+    document.getElementById("identity-popup-security-button").click();
+    await shown;
+
+    for (let id of [
+      "identity-popup-content-etsi",
+      "identity-popup-content-owner",
+      "identity-popup-content-eu-trust-mark",
+    ]) {
+      Assert.ok(
+        BrowserTestUtils.isHidden(document.getElementById(id)),
+        `${id} is hidden, because the page loaded an image over HTTP`
+      );
+    }
+  });
+  await SpecialPowers.popPrefEnv();
+});

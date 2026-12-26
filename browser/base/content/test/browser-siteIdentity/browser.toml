@@ -73,6 +73,7 @@ https_first_disabled = true
 ["browser_identityPopup_focus.js"]
 
 ["browser_identityPopup_qwacs.js"]
+support-files = ["simple_mixed_passive.html"]
 
 ["browser_identity_UI.js"]
 https_first_disabled = true
