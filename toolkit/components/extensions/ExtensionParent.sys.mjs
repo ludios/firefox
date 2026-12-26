@@ -304,8 +304,8 @@ const ProxyMessenger = {
     };
 
     if (JSWindowActorParent.isInstance(source.actor)) {
-      let { currentWindowContext, top } = source.actor.browsingContext;
-      let browser = top.embedderElement;
+      let { browsingContext, manager } = source.actor;
+      let browser = browsingContext.top.embedderElement;
       let data =
         browser && apiManager.global.tabTracker.getBrowserData(browser);
 
@@ -322,13 +322,11 @@ const ProxyMessenger = {
         sender.windowId = windowId;
       }
 
-      if (currentWindowContext?.innerWindowId) {
-        sender.documentId = lazy.ExtensionDocumentId.getDocumentId(
-          currentWindowContext.innerWindowId
-        );
-      }
+      sender.documentId = lazy.ExtensionDocumentId.getDocumentId(
+        manager.innerWindowId
+      );
 
-      let principal = currentWindowContext.documentPrincipal;
+      let principal = manager.documentPrincipal;
       // We intend the serialization of null principals *and* file scheme to be
       // "null".
       sender.origin = new URL(principal.originNoSuffix).origin;
