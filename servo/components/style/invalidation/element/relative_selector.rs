@@ -348,6 +348,8 @@ where
         } else if self.leftmost_collapse_offset < dependency.selector_offset {
             self.leftmost_collapse_offset = dependency.selector_offset;
         }
+        // The descendants of a mutated element come after it, and can have more anchors.
+        self.element = element;
     }
 }
 

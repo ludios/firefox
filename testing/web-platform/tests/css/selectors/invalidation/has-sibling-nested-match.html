@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS Selectors Invalidation: :has() with a sibling's descendant, whose ancestor matches the same compound selector</title>
+<link rel=help href="https://drafts.csswg.org/selectors/#relational">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id=style></style>
+<div id=container></div>
+<script>
+for (const selector of [
+  "#anchor:has(~ * .x)",
+  "#anchor:has(+ * .x)",
+  "#anchor:has(~ .x .x)",
+  "#anchor:has(+ .x > .x)",
+]) {
+  test(() => {
+    style.textContent = `${selector} { --value: yes }`;
+    container.innerHTML = `<div id=anchor></div><div id=sibling class=x><p class=x></p></div>`;
+    const anchor = document.getElementById("anchor");
+    const sibling = document.getElementById("sibling");
+    const check = (expected, when) =>
+        assert_equals(getComputedStyle(anchor).getPropertyValue("--value"), expected, when);
+    check("yes", "initially");
+    sibling.remove();
+    check("", "after removing the sibling");
+    container.append(sibling);
+    check("yes", "after appending it");
+    sibling.remove();
+    check("", "after removing it again");
+    container.append(document.createElement("i"));
+    anchor.after(sibling);
+    check("yes", "after inserting it");
+  }, selector);
+}
+</script>
