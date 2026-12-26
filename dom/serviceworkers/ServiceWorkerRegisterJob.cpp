@@ -43,7 +43,12 @@ void ServiceWorkerRegisterJob::AsyncExecute() {
         mType == registration->Type();
 
     registration->SetOptions(GetUpdateViaCache(), mType);
+    const uint16_t oldIPAddressSpace = registration->GetIPAddressSpace();
     registration->SetIPAddressSpace(mIPAddressSpace);
+    if (registration->GetIPAddressSpace() != oldIPAddressSpace &&
+        registration->GetActive()) {
+      swm->StoreRegistration(mPrincipal, registration);
+    }
     RefPtr<ServiceWorkerInfo> newest = registration->Newest();
     if (newest && mScriptSpec.Equals(newest->ScriptSpec()) && sameOptions) {
       SetRegistration(registration);

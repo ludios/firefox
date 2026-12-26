@@ -344,12 +344,23 @@ add_task(async function test_request_of_a_removed_frame() {
   });
 });
 
+function waitForStoredAddressSpace(addressSpace) {
+  const path = PathUtils.join(PathUtils.profileDir, "serviceworker.txt");
+  return TestUtils.waitForCondition(async () => {
+    const text = (await IOUtils.exists(path))
+      ? await IOUtils.readUTF8(path)
+      : "";
+    return text.includes(`\nip-address-space\n${addressSpace}\n`);
+  }, `Waiting until ${addressSpace} is stored`);
+}
+
 add_task(async function test_document_from_a_service_worker() {
+  const register = `const registration = await navigator.serviceWorker.register(
+    "lna_document_worker.js", { scope: "lna_document_worker/" });`;
   await withPublicPage(async browser => {
     await runInPage(
       browser,
-      `const registration = await navigator.serviceWorker.register(
-         "lna_document_worker.js", { scope: "lna_document_worker/" });
+      `${register}
        const worker = registration.installing;
        await new Promise(resolve => {
          worker.onstatechange = () => worker.state == "activated" && resolve();
@@ -362,6 +373,20 @@ add_task(async function test_document_from_a_service_worker() {
         ok(!(await canFetchFromLocalServer(workerBrowser)), "It is blocked");
       }
     );
+
+    await waitForStoredAddressSpace(Ci.nsILoadInfo.Public);
+    await SpecialPowers.pushPrefEnv({
+      set: [
+        ["network.lna.address_space.public.override", ""],
+        ["network.lna.address_space.private.override", "127.0.0.1:4443"],
+      ],
+    });
+    await BrowserTestUtils.withNewTab(PUBLIC_PAGE, privateBrowser =>
+      runInPage(privateBrowser, register)
+    );
+    await waitForStoredAddressSpace(Ci.nsILoadInfo.Private);
+    await SpecialPowers.popPrefEnv();
+
     await runInPage(
       browser,
       `const [registration] = await navigator.serviceWorker.getRegistrations();

@@ -256,11 +256,6 @@ class ServiceWorkerRegistrationInfo final
     // container was initialized before the peer IP was known. Keeping a
     // previously-resolved non-zero value avoids regressing to Unknown.
     if (aIPAddressSpace != 0) {
-      // Two non-zero values must agree — same-origin documents cannot have
-      // different IP address spaces.
-      MOZ_ASSERT(mIPAddressSpace == 0 || mIPAddressSpace == aIPAddressSpace,
-                 "Unexpected IP address space mismatch for same-origin "
-                 "service worker registration");
       mIPAddressSpace = aIPAddressSpace;
     }
   }
