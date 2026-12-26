@@ -61,6 +61,7 @@ void ScrollbarActivity::ResetScrollbar(nsScrollbarFrame& aScrollbar) {
 }
 
 void ScrollbarActivity::ActivityStarted() {
+  nsAutoScriptBlocker scriptBlocker;
   const bool wasActive = IsActive();
   mNestedActivityCounter++;
   if (wasActive) {
