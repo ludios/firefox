@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Changing one table cell doesn't reflow the other rows</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container { font: 10px/1 monospace; width: 300px; }
+</style>
+<div id="container"></div>
+<script>
+const utils = SpecialPowers.getDOMWindowUtils(window);
+const container = document.getElementById("container");
+
+function reflowCount() {
+  container.offsetHeight;
+  return utils.framesReflowed;
+}
+
+// Returns how many frames are reflowed when the text of a cell changes in a
+// table with aRowCount rows in each of two row groups.
+function countChangeReflows({ tableStyle, cellStyle, cellMarkup = "" }, aRowCount) {
+  const row = `<tr><td style="${cellStyle}">cell${cellMarkup}<td>c</tr>`;
+  const rows = `<tbody>${row.repeat(aRowCount)}</tbody>`;
+  container.innerHTML = `<table style="${tableStyle}">${rows}${rows}</table>`;
+  const text = container.firstChild.rows[0].cells[0].firstChild;
+  const before = reflowCount();
+  text.data = "lecl";
+  return reflowCount() - before;
+}
+
+for (const [name, testCase] of Object.entries({
+  "auto layout": { tableStyle: "", cellStyle: "" },
+  "fixed layout": {
+    tableStyle: "table-layout: fixed; width: 100%", cellStyle: "",
+  },
+  "collapsed borders": {
+    tableStyle: "border-collapse: collapse", cellStyle: "border: 1px solid",
+  },
+  "positioned cells": {
+    tableStyle: "", cellStyle: "position: relative",
+    cellMarkup: '<span style="position: absolute">b</span>',
+  },
+  "baseline alignment": { tableStyle: "", cellStyle: "vertical-align: baseline" },
+})) {
+  test(t => {
+    t.add_cleanup(() => { container.textContent = ""; });
+    const few = countChangeReflows(testCase, 2);
+    const many = countChangeReflows(testCase, 6);
+    assert_greater_than(few, 0, "the change reflows something");
+    assert_equals(many, few, "reflows don't grow with the number of rows");
+  }, `Changing one cell doesn't reflow the other rows, with ${name}`);
+}
+</script>

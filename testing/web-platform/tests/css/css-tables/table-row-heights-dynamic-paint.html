@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>CSS Test: borders and backgrounds are painted at the new positions of table rows</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#drawing-backgrounds-and-borders">
+<link rel="match" href="table-row-heights-dynamic-paint-ref.html">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+table { float: left; margin: 10px; border-spacing: 3px; }
+table.collapse { border-collapse: collapse; }
+td { border: 2px solid blue; padding: 0; width: 50px; }
+td.x { border: 6px solid orange; }
+td > div { height: 20px; }
+tbody { background: linear-gradient(yellow, lime); }
+tr:nth-child(odd) { background: rgba(0, 0, 0, .3); }
+.rel { position: relative; }
+.abs { position: absolute; bottom: 0; right: 0; width: 10px; height: 10px; background: red; }
+</style>
+<table class="collapse">
+<tbody>
+<tr><td><div></div></td><td><div></div></td></tr>
+<tr><td><div class="a" style="height: 50px"></div></td><td class="x"><div></div></td></tr>
+<tr><td class="rel"><div></div><div class="abs"></div></td><td><div></div></td></tr>
+<tr><td class="x"><div></div></td><td><div class="b"></div></td></tr>
+<tr><td><div></div></td><td><div></div></td></tr>
+</tbody>
+</table>
+<table class="collapse">
+<tbody>
+<tr><td><div class="c"></div></td><td><div></div></td></tr>
+</tbody>
+<tbody class="rel">
+<tr><td><div></div></td><td class="d"><div></div></td></tr>
+<tr><td><div></div></td><td><div></div><div class="abs"></div></td></tr>
+</tbody>
+</table>
+<table>
+<tbody>
+<tr><td><div></div></td><td><div></div></td></tr>
+<tr><td><div class="a" style="height: 50px"></div></td><td class="x"><div></div></td></tr>
+<tr><td class="rel"><div></div><div class="abs"></div></td><td><div></div></td></tr>
+<tr><td class="x"><div></div></td><td><div class="b"></div></td></tr>
+<tr><td><div></div></td><td><div></div></td></tr>
+</tbody>
+</table>
+<table>
+<tbody>
+<tr><td><div class="c"></div></td><td><div></div></td></tr>
+</tbody>
+<tbody class="rel">
+<tr><td><div></div></td><td class="d"><div></div></td></tr>
+<tr><td><div></div></td><td><div></div><div class="abs"></div></td></tr>
+</tbody>
+</table>
+<script>
+function setHeights(selector, height) {
+  for (const element of document.querySelectorAll(selector)) {
+    element.style.height = height;
+  }
+}
+
+waitForAtLeastOneFrame().then(() => {
+  setHeights(".a", "");
+  setHeights(".b", "50px");
+  setHeights(".c", "35px");
+  for (const element of document.querySelectorAll(".d")) {
+    element.className = "x";
+  }
+  takeScreenshot();
+});
+</script>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Tables Test: Rows that don't change themselves are laid out again if another change affects them</title>
+<link rel="help" href="https://drafts.csswg.org/css-tables-3/#height-distribution">
+<meta name="assert" content="After a change to one part of a table, all rows, cells and their absolutely positioned descendants have the same geometry as in a new table.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  #container { font: 10px/1 monospace; }
+  table { border-spacing: 3px; }
+  td { padding: 1px; border: 2px solid; }
+  .rel { position: relative; }
+  .abs { position: absolute; bottom: 1px; right: 1px; width: 5px; height: 50%; }
+  .static-pos { position: absolute; width: 5px; height: 5px; }
+</style>
+<div id="container"></div>
+<script>
+const container = document.getElementById("container");
+
+function addTable(aMarkup) {
+  const wrapper = document.createElement("div");
+  wrapper.style.height = "150px";
+  wrapper.innerHTML = aMarkup;
+  container.append(wrapper);
+  return wrapper.firstElementChild;
+}
+
+function layoutOf(aTable) {
+  const origin = aTable.getBoundingClientRect();
+  return [aTable, ...aTable.querySelectorAll("*")].map(aElement => {
+    const rect = aElement.getBoundingClientRect();
+    return [aElement.localName,
+            ...[rect.left - origin.left, rect.top - origin.top, rect.width,
+                rect.height].map(aNumber => aNumber.toFixed(2)),
+            aElement.scrollHeight].join();
+  });
+}
+
+const grow = aTable => { aTable.querySelector(".x").style.height = "60px"; };
+const shrink = aTable => { aTable.querySelector(".x").style.height = "4px"; };
+const addText = aTable => { aTable.querySelector(".x").textContent = "a b"; };
+
+const row = '<tr><td>a<td class="rel">b<div class="static-pos"></div><div class="abs"></div>';
+const changingRow = '<tr><td><div class="x" style="height: 20px"></div><td class="rel">b<div class="static-pos"></div><div class="abs"></div>';
+const rows = row + changingRow + row;
+
+for (const [name, markup, ...changes] of [
+  ["A cell grows and shrinks", `<table>${rows}</table>`, grow, shrink],
+  ["A cell's text changes", `<table>${rows}</table>`, addText, addText],
+  ["Row groups follow the changed one",
+   `<table><tfoot>${row}</tfoot><tbody>${rows}</tbody><tbody>${rows}</tbody><thead>${row}</thead></table>`,
+   grow, shrink],
+  ["The first of several row groups changes",
+   `<table><thead>${changingRow}</thead><tbody>${row}</tbody><tbody>${row}</tbody></table>`, grow, shrink],
+  ["Collapsed borders", `<table style="border-collapse: collapse">${rows}</table>`,
+   grow, shrink,
+   t => { t.rows[2].cells[0].style.borderTopWidth = "9px"; },
+   t => { t.rows[2].cells[0].style.borderTopWidth = ""; }],
+  ["Fixed layout", `<table style="table-layout: fixed; width: 200px">${rows}</table>`,
+   grow, shrink, t => { t.rows[0].cells[0].style.width = "50px"; }],
+  ["A cell's text changes the column sizes", `<table>${rows}</table>`,
+   t => { t.rows[0].cells[1].firstChild.data = "wide text"; },
+   t => { t.rows[0].cells[1].firstChild.data = "b"; }],
+  ["min-height on the table", `<table style="min-height: 140px">${rows}</table>`,
+   shrink, grow, t => { t.style.minHeight = "250px"; }, shrink,
+   t => { t.style.minHeight = ""; }],
+  ["height on the table", `<table style="height: 140px">${rows}</table>`,
+   shrink, grow, t => { t.style.height = "250px"; }, shrink,
+   t => { t.style.height = ""; }],
+  ["Percentage height on the table", `<table style="height: 100%">${rows}</table>`,
+   shrink, t => { t.parentNode.style.height = "300px"; }, grow,
+   t => { t.parentNode.style.height = "auto"; }],
+  ["height on a row group", `<table><tbody style="height: 140px">${rows}</tbody></table>`,
+   shrink, grow, t => { t.tBodies[0].style.height = "200px"; }, shrink,
+   t => { t.tBodies[0].style.height = ""; }],
+  ["height on a row", `<table>${rows}</table>`,
+   t => { t.rows[0].style.height = "50px"; }, grow,
+   t => { t.rows[1].style.height = "80px"; }, shrink,
+   t => { t.rows[1].style.height = ""; }],
+  ["Percentage height on a row", `<table style="height: 140px">${row}<tr style="height: 50%"><td>${changingRow}</table>`,
+   grow, shrink, t => { t.style.height = ""; }],
+  ["Row spanning cells", `<table><tr><td rowspan="3" class="x" style="height: 90px"><td>b${rows}</table>`,
+   shrink, grow, t => { t.rows[2].cells[1].style.height = "30px"; }],
+  ["Baseline alignment", `<table style="vertical-align: baseline"><tr><td class="x" style="font-size: 30px">a<td class="rel" style="vertical-align: baseline">b<div class="static-pos"></div>${row}</table>`,
+   t => { t.querySelector(".x").style.fontSize = "10px"; },
+   t => { t.querySelector(".x").style.fontSize = "40px"; }],
+  ["Percentage height in a cell", `<table>${rows}<tr><td><div style="height: 70px"></div><td><div style="height: 100%">a</div></table>`,
+   grow, shrink, t => { t.rows[3].cells[0].firstChild.style.height = "20px"; }],
+  ["Collapsed row", `<table>${rows}</table>`,
+   t => { t.rows[0].style.visibility = "collapse"; }, grow,
+   t => { t.rows[0].style.visibility = ""; }, shrink],
+  ["Vertical writing mode", `<table style="writing-mode: vertical-rl">${rows}</table>`,
+   grow, t => { t.querySelector(".x").style.width = "40px"; }, shrink],
+  ["Orthogonal cell", `<table>${row}<tr><td class="x" style="height: 20px"><td style="writing-mode: vertical-rl">a b c d e<br>f${row}</table>`,
+   grow, shrink],
+  ["Nested table", `<table>${row}<tr><td><table>${rows}</table><td>b${row}</table>`,
+   grow, shrink],
+  ["Positioned row and row group", `<table><tbody class="rel"><tr class="rel"><td><div class="x" style="height: 20px"></div><td>b<div class="abs"></div></tr>${row}</tbody></table>`,
+   grow, shrink],
+  ["Rows are added and removed", `<table>${rows}</table>`,
+   t => { t.insertRow(1).innerHTML = "<td>new"; }, grow,
+   t => { t.deleteRow(0); }, shrink],
+  ["The absolutely positioned box changes", `<table>${rows}</table>`,
+   t => { t.querySelector(".abs").style.height = "5px"; },
+   t => { t.rows[2].cells[1].style.verticalAlign = "bottom"; },
+   t => { t.querySelector(".static-pos").style.height = "100px"; }],
+]) {
+  test(t => {
+    t.add_cleanup(() => { container.textContent = ""; });
+    const dynamic = addTable(markup);
+    changes.forEach((change, i) => {
+      layoutOf(dynamic);
+      change(dynamic);
+      const fresh = addTable(markup);
+      changes.slice(0, i + 1).forEach(c => c(fresh));
+      assert_array_equals(layoutOf(dynamic), layoutOf(fresh), `change ${i}`);
+      fresh.parentNode.remove();
+    });
+  }, name);
+}
+</script>

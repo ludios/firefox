@@ -687,6 +687,17 @@ FRAME_STATE_GROUP(TableCell, nsTableCellFrame)
 FRAME_STATE_BIT(TableCell, 20, NS_TABLE_CELL_HAD_SPECIAL_REFLOW)
 FRAME_STATE_BIT(TableCell, 21, NS_TABLE_CELL_CONTENT_EMPTY)
 
+// == Frame state bits that apply to both table cell and row frames ===========
+
+FRAME_STATE_GROUP_NAME(TableCellAndRow)
+FRAME_STATE_GROUP_CLASS(TableCellAndRow, nsTableCellFrame)
+FRAME_STATE_GROUP_CLASS(TableCellAndRow, nsTableRowFrame)
+
+// nsTableRowFrame::DidResize() has run for this row or the row of this cell
+// since the last nsTableFrame::FixupPositionedTableParts(). It runs whenever
+// the row or a cell in it has been reflowed or resized.
+FRAME_STATE_BIT(TableCellAndRow, 22, NS_TABLE_CELL_OR_ROW_DID_RESIZE)
+
 // == Frame state bits that apply to table column frames ======================
 
 // Bits 28-31 on nsTableColFrames are used to store the column type.

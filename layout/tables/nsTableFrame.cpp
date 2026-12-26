@@ -1626,12 +1626,13 @@ void nsTableFrame::Reflow(nsPresContext* aPresContext,
   if (IsSubtreeDirty() || aReflowInput.ShouldReflowAllKids() ||
       IsGeometryDirty() || isPaginated || aReflowInput.IsBResize() ||
       NeedToCollapse()) {
-    if (aReflowInput.ComputedBSize() != NS_UNCONSTRAINEDSIZE ||
-        // Also check IsBResize(), to handle the first Reflow preceding a
-        // special bsize Reflow, when we've already had a special bsize
-        // Reflow (where ComputedBSize() would not be
-        // NS_UNCONSTRAINEDSIZE, but without a style change in between).
-        aReflowInput.IsBResize()) {
+    const bool hasConstrainedBSize =
+        aReflowInput.ComputedBSize() != NS_UNCONSTRAINEDSIZE ||
+        aReflowInput.AvailableBSize() != NS_UNCONSTRAINEDSIZE;
+    if (hasConstrainedBSize || mBits.mMustReflowAllRows || wm.IsVerticalRL() ||
+        // Handle the first Reflow preceding a special bsize Reflow, when we've
+        // already had a special bsize Reflow.
+        HasAnyStateBits(NS_FRAME_CONTAINS_RELATIVE_BSIZE)) {
       // XXX Eventually, we should modify DistributeBSizeToRows to use
       // nsTableRowFrame::GetInitialBSize instead of nsIFrame::BSize().
       // That way, it will make its calculations based on internal table
@@ -1641,6 +1642,7 @@ void nsTableFrame::Reflow(nsPresContext* aPresContext,
       // DistributeBSizeToRows was called.
       SetGeometryDirty();
     }
+    mBits.mMustReflowAllRows = hasConstrainedBSize;
 
     bool needToInitiateSpecialReflow = false;
     if (isPaginated) {
@@ -1792,7 +1794,14 @@ void nsTableFrame::FixupPositionedTableParts(nsPresContext* aPresContext,
   OverflowChangedTracker overflowTracker;
   overflowTracker.SetSubtreeRoot(this);
 
+  const bool fixupAll = aPresContext->IsPaginated() || NeedToCollapse();
   for (nsContainerFrame* positionedPart : *positionedParts) {
+    if (!fixupAll && !positionedPart->IsTableRowGroupFrame() &&
+        !positionedPart->HasAnyStateBits(NS_TABLE_CELL_OR_ROW_DID_RESIZE)) {
+      continue;
+    }
+    positionedPart->RemoveStateBits(NS_TABLE_CELL_OR_ROW_DID_RESIZE);
+
     // As we've already finished reflow, positionedParts's size and overflow
     // areas have already been assigned, so we just pull them back out.
     const WritingMode wm = positionedPart->GetWritingMode();
@@ -2619,7 +2628,6 @@ void nsTableFrame::ReflowChildren(TableReflowInput& aReflowInput,
         break;
       }
     } else {  // it isn't being reflowed
-      aReflowInput.AdvanceBCoord(rowSpacing);
       const LogicalRect kidRect =
           kidFrame->GetLogicalNormalRect(wm, containerSize);
       if (kidRect.BStart(wm) != aReflowInput.mBCoord) {
@@ -2632,7 +2640,7 @@ void nsTableFrame::ReflowChildren(TableReflowInput& aReflowInput,
         kidFrame->InvalidateFrameSubtree();
       }
 
-      aReflowInput.AdvanceBCoord(kidRect.BSize(wm));
+      aReflowInput.AdvanceBCoord(kidRect.BSize(wm) + rowSpacing);
     }
   }
 
@@ -2801,6 +2809,8 @@ static void ResizeCells(nsTableFrame& aTableFrame,
 
 void nsTableFrame::DistributeBSizeToRows(const ReflowInput& aReflowInput,
                                          nscoord aAmount) {
+  SetMustReflowAllRows();
+
   WritingMode wm = aReflowInput.GetWritingMode();
   LogicalMargin borderPadding = aReflowInput.ComputedLogicalBorderPadding(wm);
 
@@ -3207,15 +3217,6 @@ nsTableFrame* nsTableFrame::GetTableFrame(nsIFrame* aFrame) {
   }
   MOZ_CRASH("unable to find table parent");
   return nullptr;
-}
-
-bool nsTableFrame::IsAutoBSize(WritingMode aWM) {
-  const auto bsize =
-      StylePosition()->BSize(aWM, AnchorPosResolutionParams::From(this));
-  if (bsize->IsAuto()) {
-    return true;
-  }
-  return bsize->ConvertsToPercentage() && bsize->ToPercentage() <= 0.0f;
 }
 
 nscoord nsTableFrame::CalcBorderBoxBSize(const ReflowInput& aReflowInput,
@@ -5444,6 +5445,9 @@ void nsTableFrame::CalcBCBorders() {
       }
     }
   }  // for (iter.First(info); info.mCell; iter.Next(info)) {
+  // The cells whose borders changed need to be reflowed.
+  SetGeometryDirty();
+
   // reset the bc flag and damage area
   SetNeedToCalcBCBorders(false);
   propData->mDamageArea = TableArea(0, 0, 0, 0);

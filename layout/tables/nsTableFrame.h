@@ -233,7 +233,6 @@ class nsTableFrame : public nsContainerFrame {
   static nsIFrame* GetFrameAtOrBefore(nsIFrame* aParentFrame,
                                       nsIFrame* aPriorChildFrame,
                                       mozilla::LayoutFrameType aChildType);
-  bool IsAutoBSize(mozilla::WritingMode aWM);
 
   void BuildDisplayList(nsDisplayListBuilder* aBuilder,
                         const nsDisplayListSet& aLists) override;
@@ -671,6 +670,11 @@ class nsTableFrame : public nsContainerFrame {
   void ClearGeometryDirty() { mBits.mGeometryDirty = false; }
   bool IsGeometryDirty() const { return mBits.mGeometryDirty; }
 
+  /** The next reflow can't keep the rows that didn't change, because their
+   * layout depends on more than their own content and the column inline-sizes.
+   */
+  void SetMustReflowAllRows() { mBits.mMustReflowAllRows = true; }
+
   /** Get the cell map for this table frame.  It is not always mCellMap.
    * Only the firstInFlow has a legit cell map
    */
@@ -801,6 +805,7 @@ class nsTableFrame : public nsContainerFrame {
     uint32_t mNeedToCollapse : 1;  // rows, cols that have visibility:collapse
                                    // need to be collapsed
     uint32_t mResizedColumns : 1;  // have we resized columns since last reflow?
+    uint32_t mMustReflowAllRows : 1;  // see SetMustReflowAllRows()
     uint32_t mNeedToCalcHasBCBorders : 1;
     uint32_t mHasBCBorders : 1;
     uint32_t mIsDestroying : 1;  // Whether we're in the process of destroying

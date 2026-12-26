@@ -306,6 +306,8 @@ static nscoord GetBSizeOfRowsSpannedBelowFirst(
  * Post-reflow hook. This is where the table row does its post-processing
  */
 void nsTableRowFrame::DidResize(ForceAlignTopForTableCell aForceAlignTop) {
+  AddStateBits(NS_TABLE_CELL_OR_ROW_DID_RESIZE);
+
   // Resize and re-align the cell frames based on our row bsize
   nsTableFrame* tableFrame = GetTableFrame();
 
@@ -369,6 +371,7 @@ void nsTableRowFrame::DidResize(ForceAlignTopForTableCell aForceAlignTop) {
     // realign cell content based on the new bsize.  We might be able to
     // skip this if the bsize didn't change... maybe.  Hard to tell.
     cellFrame->AlignChildWithinCell(mMaxCellAscent, aForceAlignTop);
+    cellFrame->AddStateBits(NS_TABLE_CELL_OR_ROW_DID_RESIZE);
 
     // Always store the overflow, even if the height didn't change, since
     // we'll lose part of our overflow area otherwise.
@@ -679,12 +682,14 @@ void nsTableRowFrame::ReflowChildren(nsPresContext* aPresContext,
     // later; record the presence of any such cells.
     if (kidFrame->Inner()->GetWritingMode().IsOrthogonalTo(wm)) {
       hasOrthogonalCell = true;
+      aTableFrame.SetMustReflowAllRows();
     }
     // See if we should only reflow the dirty child frames
     bool doReflowChild = true;
     if (!aReflowInput.ShouldReflowAllKids() && !aTableFrame.IsGeometryDirty() &&
         !kidFrame->IsSubtreeDirty()) {
-      if (!aReflowInput.mFlags.mSpecialBSizeReflow) {
+      if (!aReflowInput.mFlags.mSpecialBSizeReflow &&
+          !kidFrame->HasAnyStateBits(NS_FRAME_CONTAINS_RELATIVE_BSIZE)) {
         doReflowChild = false;
       }
     } else if (NS_UNCONSTRAINEDSIZE != aReflowInput.AvailableBSize()) {

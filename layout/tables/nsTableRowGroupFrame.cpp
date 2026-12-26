@@ -339,7 +339,9 @@ void nsTableRowGroupFrame::ReflowChildren(
 
   // in vertical-rl mode, we always need the row bsizes in order to
   // get the necessary containerSize for placing our kids
-  bool needToCalcRowBSizes = reflowAllKids || wm.IsVerticalRL();
+  bool needToCalcRowBSizes =
+      reflowAllKids || wm.IsVerticalRL() || HasBSizeChange() ||
+      aReflowInput.mReflowInput.ComputedBSize() != NS_UNCONSTRAINEDSIZE;
 
   nsSize containerSize =
       aReflowInput.mReflowInput.ComputedSizeAsContainerIfConstrained();
@@ -399,17 +401,9 @@ void nsTableRowGroupFrame::ReflowChildren(
         if (IsSimpleRowFrame(tableFrame, kidFrame)) {
           // Inform the row of its new bsize.
           kidFrame->DidResize();
-          // the overflow area may have changed inflate the overflow area
-          const nsStylePosition* stylePos = StylePosition();
-          if (tableFrame->IsAutoBSize(wm) &&
-              !stylePos->BSize(wm, AnchorPosResolutionParams::From(this))
-                   ->ConvertsToLength()) {
-            // Because other cells in the row may need to be aligned
-            // differently, repaint the entire row
-            InvalidateFrame();
-          } else if (oldKidRect.BSize(wm) != kidDesiredSize.BSize(wm)) {
-            needToCalcRowBSizes = true;
-          }
+          // Because other cells in the row may need to be aligned
+          // differently, repaint the entire row
+          InvalidateFrame();
         } else {
           needToCalcRowBSizes = true;
         }
