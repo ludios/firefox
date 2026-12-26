@@ -58,6 +58,7 @@ add_task(async function test_forged_icon_url() {
     "https://example.com/icon.svg",
     "https://example.com/icon.svg#fragment",
     "https://example.com/favicon.ico",
+    "fake-favicon-uri:https://example.com/bookmark",
   ]) {
     await sendIcon(PAGE, iconUrl, makeIcon("green"));
     await sendIcon(OTHER_PAGE, iconUrl, makeIcon("red"));
@@ -75,7 +76,11 @@ add_task(async function test_forged_icon_url() {
     await PlacesTestUtils.clearFavicons();
   }
 
-  await sendIcon(OTHER_PAGE, "https://example.com/favicon.ico", makeIcon("red"));
+  await sendIcon(
+    OTHER_PAGE,
+    "https://example.com/favicon.ico",
+    makeIcon("red")
+  );
   is(
     await getStoredIcon(NEW_PAGE),
     null,

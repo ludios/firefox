@@ -101,15 +101,24 @@ function isSVGDataURL(url) {
 // that use it. As a page could send anything as the icon of another site, such
 // an icon gets a URL of its own.
 function getURIForStorage(iconURI, pageURI) {
-  if (!iconURI.schemeIs("http") && !iconURI.schemeIs("https")) {
+  if (iconURI.schemeIs("data")) {
     return iconURI;
   }
-  let site = Services.eTLD.getSchemelessSite(pageURI);
-  if (Services.eTLD.getSchemelessSite(iconURI) == site) {
+  let site = getSite(pageURI);
+  if (getSite(iconURI) == site) {
     return iconURI;
   }
   let ref = iconURI.hasRef ? `${iconURI.ref}#${site}` : site;
   return iconURI.mutate().setRef(ref).finalize();
+}
+
+function getSite(uri) {
+  let site;
+  try {
+    site = Services.eTLD.getSchemelessSite(uri);
+  } catch {}
+  // For example file: and about: URLs have no host.
+  return site || `${uri.scheme}:`;
 }
 
 export class LinkHandlerParent extends JSWindowActorParent {
