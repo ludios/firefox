@@ -48,6 +48,10 @@ enum class CanSet {
   // This field is exclusively mutated by the parent process.
   ParentOnly,
 
+  // Like ParentOnly, but another process's attempt is reverted non-fatally.
+  // For fields with a setter that chrome JS can reach in any process.
+  ParentOnlyOrRevert,
+
   // This field is exclusively mutated by the embedder process.
   // NOTE: Valid on BrowsingContext only.
   EmbedderOnly,

@@ -132,3 +132,26 @@ add_task(async function test_tracking_protection() {
     ok(!browser.browsingContext.useTrackingProtection, "The parent can");
   });
 });
+
+add_task(async function test_fields_that_only_the_parent_sets() {
+  await BrowserTestUtils.withNewTab(PAGE, async browser => {
+    await SpecialPowers.spawn(browser, [`${PAGE}#hash`], async url => {
+      const bc = content.browsingContext;
+      bc.useGlobalHistory = false;
+      ok(bc.useGlobalHistory, "useGlobalHistory is unchanged");
+
+      bc.timezoneOverride = "Pacific/Apia";
+      is(bc.timezoneOverride, "", "timezoneOverride is unchanged");
+
+      const changed = ContentTaskUtils.waitForEvent(content, "hashchange");
+      content.docShell
+        .QueryInterface(Ci.nsIWebNavigation)
+        .loadURI(Services.io.newURI(url), {
+          triggeringPrincipal: content.document.nodePrincipal,
+          isCaptivePortalTab: true,
+        });
+      await changed;
+      is(content.location.hash, "#hash", "loadURI ignores isCaptivePortalTab");
+    });
+  });
+});

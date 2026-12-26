@@ -379,6 +379,9 @@ CanSetResult Transaction<Context>::ValidateOne(Index<I>, Context* aOwner,
 
   if constexpr (info.mCanSet == CanSet::ParentOnly) {
     return AsCanSetResult(aOwner->CheckOnlyParentProcessCanSet(aSource));
+  } else if constexpr (info.mCanSet == CanSet::ParentOnlyOrRevert) {
+    return aOwner->CheckOnlyParentProcessCanSet(aSource) ? CanSetResult::Allow
+                                                         : CanSetResult::Revert;
   } else if constexpr (info.mCanSet == CanSet::EmbedderOnly) {
     // NOTE: This member is only on BrowsingContext.
     return AsCanSetResult(aOwner->CheckOnlyEmbedderCanSet(aSource));

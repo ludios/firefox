@@ -156,7 +156,7 @@ struct EmbedderColorSchemes {
   FIELD(IsMiniWindow, bool, {.mTopOnly = true, .mCanSet = CanSet::ParentOnly}) \
   /* Whether this is a captive portal tab. Should be used on top level         \
    * browsing contexts only */                                                 \
-  FIELD(IsCaptivePortalTab, bool, {.mCanSet = CanSet::ParentOnly})             \
+  FIELD(IsCaptivePortalTab, bool, {.mCanSet = CanSet::ParentOnlyOrRevert})     \
   /* Whether there's more than 1 tab / toplevel browsing context in this       \
    * parent window. Used to determine if a given BC is allowed to resize       \
    * and/or move the window or not. */                                         \
@@ -198,7 +198,7 @@ struct EmbedderColorSchemes {
   FIELD(AllowContentRetargetingOnChildren, bool,                               \
         {.mCanSet = CanSet::Custom, .mDefault = [] { return true; }})          \
   FIELD(ForceEnableTrackingProtection, bool, {.mCanSet = CanSet::Custom})      \
-  FIELD(UseGlobalHistory, bool, {.mCanSet = CanSet::ParentOnly})               \
+  FIELD(UseGlobalHistory, bool, {.mCanSet = CanSet::ParentOnlyOrRevert})       \
   FIELD(TargetTopLevelLinkClicksToBlankInternal, bool,                         \
         {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
   FIELD(FullscreenAllowedByOwner, bool, {.mCanSet = CanSet::EmbedderOnly})     \
@@ -286,7 +286,7 @@ struct EmbedderColorSchemes {
   FIELD(LanguageOverrideInternal, nsCString,                                   \
         {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
   FIELD(TimezoneOverride, nsString,                                            \
-        {.mTopOnly = true, .mCanSet = CanSet::ParentOnly})                     \
+        {.mTopOnly = true, .mCanSet = CanSet::ParentOnlyOrRevert})             \
   /* DevTools override for prefers-reduced-motion */                           \
   FIELD(PrefersReducedMotionOverride, dom::PrefersReducedMotionOverride,       \
         {.mTopOnly = true, .mCanSet = CanSet::Unrestricted})                   \
