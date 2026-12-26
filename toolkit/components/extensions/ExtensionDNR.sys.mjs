@@ -2005,11 +2005,13 @@ const NetworkIntegration = {
         rm => rm.extension.privateBrowsingAllowed
       );
     }
-    ruleManagers = ruleManagers.filter(
-      ({ extension }) =>
-        !extension.userContextIsolation ||
-        extension.canAccessContainer(originAttributes.userContextId)
-    );
+    if (ruleManagers.some(rm => rm.extension.userContextIsolation)) {
+      ruleManagers = ruleManagers.filter(
+        ({ extension }) =>
+          !extension.userContextIsolation ||
+          extension.canAccessContainer(originAttributes.userContextId)
+      );
+    }
     if (ruleManagers.length) {
       const policy = channel.loadInfo.loadingPrincipal?.addonPolicy;
       if (policy) {
