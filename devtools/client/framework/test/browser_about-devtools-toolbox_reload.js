@@ -8,6 +8,9 @@
  * client instance.
  */
 add_task(async function () {
+  // Ensure always allowing tab debugging to bypass the onboarding page
+  await pushPref("devtools.aboutdebugging.local-tab-debugging", true);
+
   const devToolsClient =
     await CommandsFactory.spawnClientToDebugSystemPrincipal();
 
