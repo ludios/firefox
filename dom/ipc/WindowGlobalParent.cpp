@@ -1809,6 +1809,10 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvReloadWithHttpsOnlyException() {
   if (!BrowsingContext()->IsTop() || !IsCurrentGlobal() || !failedChannel) {
     return IPC_OK();
   }
+  nsresult status;
+  if (NS_FAILED(failedChannel->GetStatus(&status)) || NS_SUCCEEDED(status)) {
+    return IPC_OK();
+  }
   nsCOMPtr<nsILoadInfo> failedLoadInfo = failedChannel->LoadInfo();
   if (failedLoadInfo->GetHttpsOnlyStatus() &
       (nsILoadInfo::HTTPS_ONLY_UNINITIALIZED |
@@ -1816,25 +1820,16 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvReloadWithHttpsOnlyException() {
     return IPC_OK();
   }
 
-  nsresult rv;
-  nsCOMPtr<nsIURI> currentURI = BrowsingContext()->Top()->GetCurrentURI();
-
-  if (!currentURI) {
-    return IPC_FAIL(this, "HTTPS-only mode: Failed to get current URI");
+  nsCOMPtr<nsIURI> failedURI;
+  nsresult rv = NS_GetFinalChannelURI(failedChannel, getter_AddRefs(failedURI));
+  if (NS_FAILED(rv)) {
+    return IPC_OK();
   }
 
-  bool isViewSource = currentURI->SchemeIs("view-source");
-
-  nsCOMPtr<nsINestedURI> nestedURI = do_QueryInterface(currentURI);
-  nsCOMPtr<nsIURI> innerURI;
-  if (isViewSource) {
-    nestedURI->GetInnerURI(getter_AddRefs(innerURI));
-  } else {
-    innerURI = currentURI;
-  }
-
-  if (!net::SchemeIsHttpOrHttps(innerURI)) {
-    return IPC_FAIL(this, "HTTPS-only mode: Illegal state");
+  bool isViewSource = failedURI->SchemeIs("view-source");
+  nsCOMPtr<nsIURI> innerURI = NS_GetInnermostURI(failedURI);
+  if (!innerURI || !net::SchemeIsHttpOrHttps(innerURI)) {
+    return IPC_OK();
   }
 
   // We replace the scheme with http, because the user wants to unbreak the
