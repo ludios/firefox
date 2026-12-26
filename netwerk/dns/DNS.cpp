@@ -499,8 +499,10 @@ bool NetAddr::operator==(const NetAddr& other) const {
 #if defined(XP_UNIX)
   }
   if (this->raw.family == AF_LOCAL) {
-    return strncmp(this->local.path, other.local.path,
-                   std::size(this->local.path)) == 0;
+    // The path of an abstract socket starts with a NUL.
+    return this->local.path[0] == other.local.path[0] &&
+           strncmp(this->local.path + 1, other.local.path + 1,
+                   std::size(this->local.path) - 1) == 0;
 #endif
   }
   return false;

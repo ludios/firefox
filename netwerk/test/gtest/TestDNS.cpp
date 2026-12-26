@@ -343,5 +343,11 @@ TEST(TestDNS, UnixSocketAddressEquality)
   strcpy(c.local.path, "/run/two");
   EXPECT_TRUE(a == b);
   EXPECT_FALSE(a == c);
+
+  for (NetAddr* addr : {&a, &b, &c}) {
+    addr->local.path[0] = '\0';
+  }
+  EXPECT_TRUE(a == b);
+  EXPECT_FALSE(a == c);
 }
 #endif
