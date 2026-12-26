@@ -1827,7 +1827,9 @@ CanvasTranslator::LookupSourceSurfaceFromSurfaceDescriptor(
 #endif
 
   if (sdrd.videoType() == RemoteDecoderVideoType::MacIOSurface) {
-    MOZ_RELEASE_ASSERT(texture->AsMacIOSurfaceTextureHost());
+    if (NS_WARN_IF(!texture->AsMacIOSurfaceTextureHost())) {
+      return nullptr;
+    }
 
     RefPtr<gfx::DataSourceSurface> surf =
         MaybeRecycleDataSurfaceForSurfaceDescriptor(texture, sdrd);
