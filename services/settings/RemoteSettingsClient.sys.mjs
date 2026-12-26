@@ -1259,7 +1259,7 @@ export class RemoteSettingsClient extends EventEmitter {
       ].createInstance(Ci.nsIContentSignatureVerifier);
     }
 
-    // Merge remote records with local ones and serialize as canonical JSON.
+    // Serialize as canonical JSON.
     const serialized = await lazy.RemoteSettingsWorker.canonicalStringify(
       this.bucketName,
       this.collectionName,
