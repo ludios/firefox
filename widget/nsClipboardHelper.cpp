@@ -13,7 +13,9 @@
 #include "nsXPCOM.h"
 
 // helpers
+#include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/Document.h"
+#include "mozilla/dom/WindowContext.h"
 #include "nsIClipboard.h"
 #include "nsITransferable.h"
 #include "nsReadableUtils.h"
@@ -65,7 +67,9 @@ nsClipboardHelper::CopyStringToClipboard(
   NS_ENSURE_SUCCESS(rv, rv);
   NS_ENSURE_TRUE(trans, NS_ERROR_FAILURE);
 
-  trans->Init(nullptr);
+  trans->Init(aSettingWindowContext
+                  ? aSettingWindowContext->GetBrowsingContext()
+                  : nullptr);
   if (aSensitive == SensitiveData::Sensitive) {
     trans->SetIsPrivateData(true);
   }

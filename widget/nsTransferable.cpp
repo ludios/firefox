@@ -16,6 +16,7 @@ Notes to self:
 #include <memory>
 
 #include "mozilla/StaticPrefs_browser.h"
+#include "mozilla/dom/BrowsingContext.h"
 #include "nsAnonymousTemporaryFile.h"
 #include "nsArray.h"
 #include "nsArrayUtils.h"
@@ -23,6 +24,7 @@ Notes to self:
 #include "nsCRT.h"
 #include "nsDirectoryService.h"
 #include "nsDirectoryServiceDefs.h"
+#include "nsFocusManager.h"
 #include "nsIContentPolicy.h"
 #include "nsIFormatConverter.h"
 #include "nsILoadContext.h"
@@ -203,9 +205,13 @@ nsTransferable::Init(nsILoadContext* aContext) {
   if (aContext) {
     mPrivateData = aContext->UsePrivateBrowsing();
   } else {
-    // without aContext here to provide PrivateBrowsing information, we defer to
-    // the active configured setting
-    mPrivateData = StaticPrefs::browser_privatebrowsing_autostart();
+    // Without a context, go by the active window: that's most likely where the
+    // user did what led here.
+    nsFocusManager* fm = nsFocusManager::GetFocusManager();
+    dom::BrowsingContext* active =
+        fm ? fm->GetActiveBrowsingContext() : nullptr;
+    mPrivateData = StaticPrefs::browser_privatebrowsing_autostart() ||
+                   (active && active->UsePrivateBrowsing());
   }
 #ifdef DEBUG
   mInitialized = true;

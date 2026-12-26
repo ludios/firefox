@@ -63,6 +63,14 @@ skip-if = [
 
 ["browser_privatebrowsing_cleanup.js"]
 
+["browser_privatebrowsing_clipboard.js"]
+run-if = [
+  "os == 'linux'", # Only GTK's mark can be read
+]
+skip-if = [
+  "headless", # No system clipboard
+]
+
 ["browser_privatebrowsing_concurrent.js"]
 run-if = [
   "!release_or_beta",
