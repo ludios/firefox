@@ -254,7 +254,7 @@ add_task(async function test_exec() {
 
   Assert.equal(
     ini.getString("Desktop Entry", "Exec"),
-    `"/executable" "abc" "\\$d\\$e\\$f" "gh\\\\i" "jk lm" "\\"nopq\\"" "/a%%20b/%%c"`,
+    String.raw`"/executable" "abc" "\\$d\\$e\\$f" "gh\\\\i" "jk lm" "\\"nopq\\"" "/a%%20b/%%c"`,
     "Arguments are escaped as expected"
   );
 

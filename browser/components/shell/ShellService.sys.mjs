@@ -1179,11 +1179,9 @@ let ShellServiceInternal = {
     const escapeArg = arg =>
       arg.replaceAll(/[\x60\x24\x22\x5c]/g, "\\$&").replaceAll("%", "%%");
 
-    ini.setString(
-      "Desktop Entry",
-      "Exec",
-      argv.map(arg => `"${escapeArg(arg)}"`).join(" ")
-    );
+    let exec = argv.map(arg => `"${escapeArg(arg)}"`).join(" ");
+    // As in all strings of the file, backslashes are escaped on top of that.
+    ini.setString("Desktop Entry", "Exec", exec.replaceAll("\\", "\\\\"));
 
     switch (this.desktopEntryApi) {
       case "filesystem":
