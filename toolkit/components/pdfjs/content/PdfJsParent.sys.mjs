@@ -790,7 +790,10 @@ export class PdfJsParent extends JSWindowActorParent {
 
   _saveURL(aMsg) {
     const { filename, isModified } = aMsg.data;
-    const { documentURI, domProcess } = this.manager;
+    const { documentURI, remoteType } = this.manager;
+    if (!lazy.E10SUtils.mayLoadInRemoteType(documentURI, remoteType)) {
+      return;
+    }
     const documentUrl = documentURI.specIgnoringRef;
     const blobUrl = aMsg.data.blobUrl.startsWith("blob:")
       ? aMsg.data.blobUrl
@@ -819,7 +822,7 @@ export class PdfJsParent extends JSWindowActorParent {
         Services.obs.notifyObservers(null, "pdfjs:saveComplete");
       } /* aSaveCompleteCallback */,
       isModified &&
-        domProcess?.remoteType ===
+        remoteType ===
           lazy.E10SUtils.FILE_REMOTE_TYPE /* aPreferSourceDirectory */
     );
   }
