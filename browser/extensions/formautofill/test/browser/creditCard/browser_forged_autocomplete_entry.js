@@ -10,6 +10,8 @@ const preview = sinon.spy(FormAutofillParent.prototype, "previewFields");
 registerCleanupFunction(() => sinon.restore());
 
 add_setup(async function () {
+  // head.js can stub this.
+  FormAutofillUtils.getOSAuthEnabled.returns?.(false);
   await setStorage(TEST_CREDIT_CARD_1, TEST_CREDIT_CARD_2);
   registerCleanupFunction(removeAllRecords);
 });
