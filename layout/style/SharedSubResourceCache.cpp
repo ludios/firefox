@@ -191,7 +191,7 @@ size_t SubResourceNetworkMetadataHolder::SizeOfExcludingThis(
     n += mPerfData->SizeOfExcludingThis(aMallocSizeOf);
   }
   if (mResponseHead) {
-    mResponseHead->SizeOfIncludingThis(aMallocSizeOf);
+    n += mResponseHead->SizeOfIncludingThis(aMallocSizeOf);
   }
   return n;
 }
