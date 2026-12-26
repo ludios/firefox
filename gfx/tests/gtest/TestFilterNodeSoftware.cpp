@@ -237,6 +237,23 @@ TEST(Moz2D, DeepestChainOfTilesFitsOnTheStack)
       0xff0000ff);
 }
 
+// Like a table without values, it doesn't change anything.
+TEST(Moz2D, TableTransferWithOneValue)
+{
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
+  RefPtr<DataSourceSurface> surface =
+      CreateSolidSurface(DeviceColor(1, 0, 0, 1));
+  RefPtr<FilterNode> node =
+      FilterNodeSoftware::Create(FilterType::TABLE_TRANSFER);
+  const Float table[] = {0.5f};
+  node->SetAttribute(ATT_TABLE_TRANSFER_DISABLE_R, false);
+  node->SetAttribute(ATT_TABLE_TRANSFER_TABLE_R, table, 1);
+  node->SetInput(IN_TABLE_TRANSFER_IN, surface.get());
+  dt->DrawFilter(node, Rect(0, 0, 4, 4), Point());
+  EXPECT_EQ(LastPixel(dt), 0xffff0000);
+}
+
 TEST(Moz2D, CompositeInputsAreSetInOrder)
 {
   RefPtr<DataSourceSurface> surface =

@@ -1993,7 +1993,7 @@ bool FilterNodeTableTransferSoftware::FillLookupTable(ptrdiff_t aComponent,
 bool FilterNodeTableTransferSoftware::FillLookupTableImpl(
     const std::vector<Float>& aTableValues, LookupTable& aTable) {
   uint32_t tvLength = aTableValues.size();
-  if (tvLength < 1) {
+  if (tvLength < 2) {
     return false;
   }
 
