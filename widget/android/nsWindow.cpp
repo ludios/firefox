@@ -3340,6 +3340,9 @@ void nsWindow::OnDragEvent(int32_t aAction, float aX, float aY,
     nsIWidget* widget = this;
     dragSession =
         static_cast<nsDragSession*>(dragService->StartDragSession(widget));
+    if (!dragSession) {
+      return;
+    }
     // For compatibility, we have to set temporary data.
     auto dropData =
         mozilla::java::GeckoDragAndDrop::DropData::Ref::From(aDropData);

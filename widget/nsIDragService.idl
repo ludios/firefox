@@ -141,7 +141,8 @@ interface nsIDragService : nsISupports
     * @param aWidgetProvider Either the nsIWidget that will be the target of
     *                        the drag, or an nsIDOMWindowProxy for a
     *                        window that is on that widget.
-    * @returns the new (or pre-existing) session
+    * @returns the new (or pre-existing) session, or null if dragging is
+    *          suppressed
     */
   [notxpcom, nostdcall]
   nsIDragSession startDragSession(in nsISupports aWidgetProvider);

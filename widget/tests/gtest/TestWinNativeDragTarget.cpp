@@ -96,3 +96,15 @@ TEST_F(WinNativeDragTarget, RefusesDropWithoutSession) {
 
   EXPECT_EQ(RefCount(mTarget), refCount);
 }
+
+// A drag that enters one of our windows while dragging is suppressed is
+// refused, and leaves no session behind once the suppression is lifted.
+TEST_F(WinNativeDragTarget, RefusesDragWhileSuppressed) {
+  SuppressDrags();
+  DWORD effect = kSourceEffects;
+  EXPECT_EQ(mTarget->DragEnter(mData, MK_LBUTTON, {0, 0}, &effect), S_OK);
+  EXPECT_EQ(effect, DWORD(DROPEFFECT_NONE));
+  mService->Unsuppress();
+
+  EXPECT_FALSE(HasSession());
+}

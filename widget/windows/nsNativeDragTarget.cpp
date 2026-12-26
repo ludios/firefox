@@ -278,7 +278,11 @@ nsNativeDragTarget::DragEnter(LPDATAOBJECT pIDataSource, DWORD grfKeyState,
   // outside app).
   RefPtr<nsDragSession> session =
       static_cast<nsDragSession*>(mDragService->StartDragSession(mWidget));
-  MOZ_ASSERT(session);
+  if (!session) {
+    LOGD("[%p] %s | No drag session, refusing the drag", this, __FUNCTION__);
+    *pdwEffect = DROPEFFECT_NONE;
+    return S_OK;
+  }
 
   void* tempOutData = nullptr;
   uint32_t tempDataLen = 0;

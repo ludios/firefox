@@ -656,6 +656,11 @@ nsIDragSession* nsBaseDragService::StartDragSession(
     LOGD("[%p] %s | no widget provider", this, __FUNCTION__);
     return nullptr;
   }
+  if (mSuppressLevel) {
+    LOGD("[%p] %s | mSuppressLevel: %u | dragging is suppressed", this,
+         __FUNCTION__, mSuppressLevel);
+    return nullptr;
+  }
   if (mCurrentParentDragSession) {
     LOGD(
         "[%p] %s | mCurrentParentDragSession: %p | drag session already exists",
