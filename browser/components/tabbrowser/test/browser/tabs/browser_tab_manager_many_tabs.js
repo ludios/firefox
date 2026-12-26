@@ -33,7 +33,7 @@ async function checkRowsInView(message) {
   );
   Assert.less(
     rows().filter(row => row.hasChildNodes()).length,
-    TAB_COUNT,
+    rows().length,
     `${message}: some rows have no contents yet`
   );
   // getBoundingClientRect() rounds the edges to 1/65536px, so compare in units
