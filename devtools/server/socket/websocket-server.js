@@ -132,6 +132,28 @@ function writeHttpResponse(output, response) {
 }
 
 /**
+ * Whether a web page sent the handshake. Every browser puts the page's origin into the
+ * Origin header, and tools other than browsers don't send that header. DevTools' own
+ * client sends "null", but so do sandboxed pages. Only for the former, Firefox adds
+ * "Sec-Fetch-Site: none". It leaves out that header if the server is on another machine.
+ */
+function isFromWebPage(headers) {
+  const origin = headers.get("origin");
+  if (origin === undefined) {
+    return false;
+  }
+  if (origin !== "null") {
+    return true;
+  }
+
+  const site = headers.get("sec-fetch-site");
+  if (site === undefined) {
+    return Services.prefs.getBoolPref("devtools.debugger.force-local");
+  }
+  return site !== "none";
+}
+
+/**
  * Process the WebSocket handshake headers and return the key to be sent in
  * Sec-WebSocket-Accept response header.
  */
@@ -166,6 +188,10 @@ function processRequest({ requestLine, headers }) {
     throw new Error(
       "The handshake request must have Sec-WebSocket-Version: 13"
     );
+  }
+
+  if (isFromWebPage(headers)) {
+    throw new Error("The handshake request comes from a web page");
   }
 
   // Compute the accept key

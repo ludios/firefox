@@ -1,0 +1,99 @@
+/* Any copyright is dedicated to the Public Domain.
+   http://creativecommons.org/publicdomain/zero/1.0/ */
+
+"use strict";
+
+// Web pages must not be able to connect to the DevTools WebSocket server.
+
+const ACCEPTED = "HTTP/1.1 101 Switching Protocols";
+const REFUSED = "HTTP/1.1 400 Bad Request";
+
+add_setup(() => {
+  Services.prefs.setBoolPref("devtools.debugger.prompt-connection", false);
+  registerCleanupFunction(() => {
+    Services.prefs.clearUserPref("devtools.debugger.prompt-connection");
+    Services.prefs.clearUserPref("devtools.debugger.force-local");
+  });
+  initTestDevToolsServer();
+});
+
+add_task(async function test_handshakes() {
+  const listener = new SocketListener(DevToolsServer, {
+    portOrPath: -1,
+    webSocket: true,
+  });
+  await listener.open();
+  const { port } = listener;
+
+  equal(await handshake(port, []), ACCEPTED, "A tool that isn't a browser");
+  equal(
+    await handshake(port, ["Origin: null", "Sec-Fetch-Site: none"]),
+    ACCEPTED,
+    "Firefox's own client"
+  );
+
+  for (const headers of [
+    ["Origin: https://example.com", "Sec-Fetch-Site: cross-site"],
+    ["Origin: https://example.com"],
+    [`Origin: http://localhost:${port}`, "Sec-Fetch-Site: same-origin"],
+    ["Origin: null", "Sec-Fetch-Site: cross-site"],
+    ["Origin: null"],
+  ]) {
+    equal(await handshake(port, headers), REFUSED, headers.join(", "));
+  }
+
+  Services.prefs.setBoolPref("devtools.debugger.force-local", false);
+  equal(
+    await handshake(port, ["Origin: null"]),
+    ACCEPTED,
+    "Firefox's own client on another machine"
+  );
+  equal(
+    await handshake(port, ["Origin: https://example.com"]),
+    REFUSED,
+    "A web page on another machine"
+  );
+
+  listener.close();
+  DevToolsServer.destroy();
+});
+
+/**
+ * Sends a WebSocket handshake.
+ *
+ * @param {number} port
+ * @param {string[]} headers - Headers to send in addition to the required ones
+ * @returns {Promise<string>} The first line of the response
+ */
+async function handshake(port, headers) {
+  const transport = Cc["@mozilla.org/network/socket-transport-service;1"]
+    .getService(Ci.nsISocketTransportService)
+    .createTransport([], "127.0.0.1", port, null, null);
+  const input = transport
+    .openInputStream(0, 0, 0)
+    .QueryInterface(Ci.nsIAsyncInputStream);
+  const output = transport.openOutputStream(0, 0, 0);
+
+  const request =
+    [
+      "GET / HTTP/1.1",
+      `Host: localhost:${port}`,
+      "Upgrade: websocket",
+      "Connection: Upgrade",
+      "Sec-WebSocket-Version: 13",
+      "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+      ...headers,
+    ].join("\r\n") + "\r\n\r\n";
+  output.write(request, request.length);
+
+  await new Promise(resolve =>
+    input.asyncWait(resolve, 0, 0, Services.tm.currentThread)
+  );
+  const response = Cc["@mozilla.org/scriptableinputstream;1"].createInstance(
+    Ci.nsIScriptableInputStream
+  );
+  response.init(input);
+  const [statusLine] = response.read(response.available()).split("\r\n");
+  transport.close(Cr.NS_OK);
+  return statusLine;
+}

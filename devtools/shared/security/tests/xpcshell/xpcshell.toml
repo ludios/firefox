@@ -8,3 +8,5 @@ run-if = [
 support-files = ["testactors.js"]
 
 ["test_devtools_socket_status.js"]
+
+["test_devtools_websocket_origin.js"]
