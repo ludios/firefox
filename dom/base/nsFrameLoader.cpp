@@ -2297,12 +2297,16 @@ nsresult nsFrameLoader::MaybeCreateDocShell() {
   // nsFrameLoader::Create.)
   nsCOMPtr<nsIPrincipal> principal = doc->NodePrincipal();
   nsCOMPtr<nsIPrincipal> partitionedPrincipal = doc->PartitionedPrincipal();
+  nsCOMPtr<nsIPolicyContainer> policyContainer = doc->GetPolicyContainer();
+  nsCOMPtr<nsIURI> baseURI = mOwnerContent->GetBaseURI();
 
   // We use mOpenWindowInfo so that JS can force a principal onto us
   if (mOpenWindowInfo && mOpenWindowInfo->PrincipalToInheritForAboutBlank()) {
     principal = mOpenWindowInfo->PrincipalToInheritForAboutBlank();
     partitionedPrincipal =
         mOpenWindowInfo->PartitionedPrincipalToInheritForAboutBlank();
+    policyContainer = mOpenWindowInfo->PolicyContainerToInheritForAboutBlank();
+    baseURI = mOpenWindowInfo->BaseUriToInheritForAboutBlank();
   }
 
   if ((mPendingBrowsingContext->IsContent() || XRE_IsContentProcess()) &&
@@ -2318,8 +2322,8 @@ nsresult nsFrameLoader::MaybeCreateDocShell() {
   openWindowInfo->mPartitionedPrincipalToInheritForAboutBlank =
       partitionedPrincipal.forget();
   openWindowInfo->mPolicyContainerToInheritForAboutBlank =
-      doc->GetPolicyContainer();
-  openWindowInfo->mBaseUriToInheritForAboutBlank = mOwnerContent->GetBaseURI();
+      policyContainer.forget();
+  openWindowInfo->mBaseUriToInheritForAboutBlank = baseURI.forget();
   if (NS_FAILED(docShell->Initialize(openWindowInfo, nullptr))) {
     NS_WARNING("Something wrong when creating the docshell for a frameloader!");
     Destroy();

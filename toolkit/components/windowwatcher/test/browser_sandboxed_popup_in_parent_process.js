@@ -2,8 +2,8 @@
 
 /**
  * Tests that a popup that a sandboxed document opens in the parent process has
- * the sandbox flags of that document from its initial about:blank on, and that
- * a window that exists already keeps its own flags.
+ * the sandbox flags and the policy container of that document from its initial
+ * about:blank on, and that a window that exists already keeps its own flags.
  */
 
 const PRINCIPAL = Services.scriptSecurityManager.createContentPrincipal(
@@ -33,7 +33,18 @@ async function testPopup({ openIn, sandbox, expectSandboxed }) {
   const openerFlags = frame.browsingContext.sandboxFlags;
   Assert.notEqual(openerFlags, 0, "The opener is sandboxed");
 
-  const popup = frame.contentWindow.open("", "sandboxed-popup-test");
+  const meta = frame.contentDocument.createElement("meta");
+  meta.httpEquiv = "Content-Security-Policy";
+  meta.content = "img-src 'none'";
+  frame.contentDocument.head.append(meta);
+
+  // The popup inherits the policy container of the script that opens it.
+  const popup = Cu.evalInSandbox(
+    `open("", "sandboxed-popup-test")`,
+    new Cu.Sandbox(frame.contentWindow, {
+      sandboxPrototype: frame.contentWindow,
+    })
+  );
   Assert.ok(popup, "The popup should open");
   Assert.ok(!popup.browsingContext.currentRemoteType, "It isn't remote");
   Assert.ok(
@@ -49,6 +60,11 @@ async function testPopup({ openIn, sandbox, expectSandboxed }) {
     popup.document.sandboxFlagsAsString,
     expectSandboxed ? frame.contentDocument.sandboxFlagsAsString : null,
     "Its initial about:blank should have the right sandbox flags"
+  );
+  Assert.equal(
+    popup.document.policyContainer.csp?.getPolicy(0),
+    "img-src 'none'",
+    "Its initial about:blank should have the CSP of the opener"
   );
 
   Assert.equal(
