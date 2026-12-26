@@ -444,3 +444,24 @@ TEST_F(TurnClient, AllocateDummyServer) {
   turn_server_ = kDummyTurnServer;
   Allocate(false);
 }
+
+TEST(TransportAddr, IPv4MappedAddresses)
+{
+  auto addr = [](const char* aIp) {
+    nr_transport_addr result;
+    EXPECT_EQ(0, nr_str_port_to_transport_addr(aIp, nullptr, 3478, IPPROTO_TCP,
+                                               &result));
+    return result;
+  };
+  const auto loopback = addr("::ffff:127.0.0.1");
+  EXPECT_TRUE(nr_transport_addr_is_loopback(&loopback));
+  const auto linkLocal = addr("::ffff:169.254.1.1");
+  EXPECT_TRUE(nr_transport_addr_is_link_local(&linkLocal));
+  const auto wildcard = addr("::ffff:0.0.0.0");
+  EXPECT_TRUE(nr_transport_addr_is_wildcard(&wildcard));
+
+  const auto global = addr("::ffff:198.51.100.1");
+  EXPECT_FALSE(nr_transport_addr_is_loopback(&global));
+  EXPECT_FALSE(nr_transport_addr_is_link_local(&global));
+  EXPECT_FALSE(nr_transport_addr_is_wildcard(&global));
+}

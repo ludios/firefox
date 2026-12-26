@@ -440,6 +440,9 @@ int nr_transport_addr_is_loopback(const nr_transport_addr *addr)
       case NR_IPV6:
         if(!memcmp(addr->u.addr6.sin6_addr.s6_addr,in6addr_loopback.s6_addr,sizeof(struct in6_addr)))
           return(1);
+        if(IN6_IS_ADDR_V4MAPPED(&addr->u.addr6.sin6_addr) &&
+           addr->u.addr6.sin6_addr.s6_addr[12]==0x7f)
+          return(1);
         break;
       default:
         NR_UNIMPLEMENTED;
@@ -461,6 +464,10 @@ int nr_transport_addr_is_link_local(const nr_transport_addr *addr)
           UINT4* addrTop = (UINT4*)(addr->u.addr6.sin6_addr.s6_addr);
           if ((*addrTop & htonl(0xFFC00000)) == htonl(0xFE800000))
             return(2);
+          if (IN6_IS_ADDR_V4MAPPED(&addr->u.addr6.sin6_addr) &&
+              addr->u.addr6.sin6_addr.s6_addr[12] == 0xA9 &&
+              addr->u.addr6.sin6_addr.s6_addr[13] == 0xFE)
+            return(1);
         }
         break;
       default:
@@ -552,6 +559,9 @@ int nr_transport_addr_is_wildcard(const nr_transport_addr *addr)
         break;
       case NR_IPV6:
         if(!memcmp(addr->u.addr6.sin6_addr.s6_addr,in6addr_any.s6_addr,sizeof(struct in6_addr)))
+          return(1);
+        if(IN6_IS_ADDR_V4MAPPED(&addr->u.addr6.sin6_addr) &&
+           !memcmp(addr->u.addr6.sin6_addr.s6_addr+12,in6addr_any.s6_addr,4))
           return(1);
         if(addr->u.addr6.sin6_port==0)
           return(1);
