@@ -4,7 +4,6 @@
 
 #include "nsAHttpConnection.h"
 
-#include "mozilla/Components.h"
 #include "nsSocketTransportService2.h"
 #include "nsThreadUtils.h"
 
@@ -20,11 +19,9 @@ bool nsAHttpConnection::DispatchRelease() {
     return false;
   }
 
-  nsCOMPtr<nsIEventTarget> sts =
-      mozilla::components::SocketTransport::Service();
   // Without the socket thread, at shutdown, leak the connection instead.
-  if (sts) {
-    (void)NS_WARN_IF(NS_FAILED(sts->Dispatch(
+  if (gSocketTransportService) {
+    (void)NS_WARN_IF(NS_FAILED(gSocketTransportService->Dispatch(
         NewNonOwningRunnableMethod("net::nsAHttpConnection::Release", this,
                                    &nsAHttpConnection::Release),
         NS_DISPATCH_NORMAL)));
