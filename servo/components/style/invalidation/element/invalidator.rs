@@ -5,15 +5,17 @@
 //! The struct that takes care of encapsulating all the logic on where and how
 //! element styles need to be invalidated.
 
-use crate::context::StackLimitChecker;
+use crate::context::{QuirksMode, StackLimitChecker};
 use crate::dom::{TElement, TNode, TShadowRoot};
 use crate::invalidation::element::invalidation_map::{
     Dependency, DependencyInvalidationKind, NormalDependencyInvalidationKind,
     RelativeDependencyInvalidationKind, ScopeDependencyInvalidationKind,
 };
+use selectors::attr::CaseSensitivity;
 use selectors::matching::matches_compound_selector_from;
 use selectors::matching::{CompoundSelectorMatchingResult, MatchingContext};
 use selectors::parser::{Combinator, Component, Selector, SelectorVisitor};
+use selectors::subtree_filter::component_hashes;
 use selectors::{OpaqueElement, SelectorImpl};
 use smallvec::{SmallVec, smallvec};
 use std::fmt;
@@ -283,6 +285,9 @@ pub struct Invalidation<'a> {
     ///
     /// It is initialized from the offset from `dependency`.
     offset: usize,
+    /// Hashes that the subtree filter of an element has if this descendant invalidation can have
+    /// an effect on it or its descendants, unless the document is in quirks mode.
+    subtree_hashes: u64,
     /// Whether the invalidation was already matched by any previous sibling or
     /// ancestor.
     ///
@@ -299,6 +304,24 @@ pub struct Invalidation<'a> {
 }
 
 impl<'a> Invalidation<'a> {
+    fn new_at_offset(
+        dependency: &'a Dependency,
+        host: Option<OpaqueElement>,
+        scope: Option<OpaqueElement>,
+        offset: usize,
+        always_effective_for_next_descendant: bool,
+    ) -> Self {
+        Self {
+            dependency,
+            host,
+            scope,
+            offset,
+            subtree_hashes: subtree_hashes(&dependency.selector, offset),
+            matched_by_any_previous: false,
+            always_effective_for_next_descendant,
+        }
+    }
+
     /// Create a new invalidation for matching a dependency.
     pub fn new(
         dependency: &'a Dependency,
@@ -313,15 +336,9 @@ impl<'a> Invalidation<'a> {
                     ),
             "No point to this, if the dependency matched the element we should just invalidate it"
         );
-        Self {
-            dependency,
-            host,
-            scope,
-            // + 1 to go past the combinator.
-            offset: dependency.selector.len() + 1 - dependency.selector_offset,
-            matched_by_any_previous: false,
-            always_effective_for_next_descendant: false,
-        }
+        // + 1 to go past the combinator.
+        let offset = dependency.selector.len() + 1 - dependency.selector_offset;
+        Self::new_at_offset(dependency, host, scope, offset, false)
     }
 
     /// Create a new invalidation for matching a dependency from the selector's subject.
@@ -342,14 +359,8 @@ impl<'a> Invalidation<'a> {
             compound_offset += 1;
         }
 
-        Self {
-            dependency,
-            host,
-            scope,
-            offset: dependency.selector.len() - compound_offset,
-            matched_by_any_previous: false,
-            always_effective_for_next_descendant: true,
-        }
+        let offset = dependency.selector.len() - compound_offset;
+        Self::new_at_offset(dependency, host, scope, offset, true)
     }
 
     /// Create a new invalidation for matching a dependency that should always check
@@ -365,15 +376,9 @@ impl<'a> Invalidation<'a> {
             return Self::new_subject_invalidation(dependency, host, scope);
         }
 
-        Self {
-            dependency,
-            host,
-            scope,
-            // + 1 to go past the combinator.
-            offset: dependency.selector.len() + 1 - dependency.selector_offset,
-            matched_by_any_previous: false,
-            always_effective_for_next_descendant: true,
-        }
+        // + 1 to go past the combinator.
+        let offset = dependency.selector.len() + 1 - dependency.selector_offset;
+        Self::new_at_offset(dependency, host, scope, offset, true)
     }
 
     /// Return the combinator to the right of the currently invalidating compound
@@ -430,6 +435,28 @@ impl<'a> Invalidation<'a> {
             Combinator::NextSibling | Combinator::LaterSibling => InvalidationKind::Sibling,
         }
     }
+}
+
+/// Returns the hashes of the names in the compound selector at `offset` (in parse order) and in
+/// those to the right of it that can only match in the subtree of the element that it matches.
+fn subtree_hashes(selector: &Selector<crate::selector_parser::SelectorImpl>, offset: usize) -> u64 {
+    let mut hashes = 0;
+    let mut found_descendant_combinator = false;
+    for component in selector.iter_raw_parse_order_from(offset) {
+        match component.as_combinator() {
+            None => {
+                let (exact, lower) = component_hashes(component, CaseSensitivity::CaseSensitive);
+                hashes |= exact & lower;
+            },
+            Some(Combinator::Child | Combinator::Descendant) => found_descendant_combinator = true,
+            Some(combinator) => {
+                if !combinator.is_sibling() || !found_descendant_combinator {
+                    break;
+                }
+            },
+        }
+    }
+    hashes
 }
 
 /// A struct that visits a selector and determines if there is a `:scope`
@@ -1060,8 +1087,16 @@ where
         descendant_invalidation_kind: DescendantInvalidationKind,
     ) -> bool {
         let mut invalidated = false;
+        let subtree_filter = match self.processor.matching_context().quirks_mode() {
+            QuirksMode::Quirks => u64::MAX,
+            QuirksMode::LimitedQuirks | QuirksMode::NoQuirks => self.element.subtree_filter(),
+        };
 
         for invalidation in invalidations {
+            if subtree_filter & invalidation.subtree_hashes != invalidation.subtree_hashes {
+                continue;
+            }
+
             let result = self.process_invalidation(
                 invalidation,
                 descendant_invalidations,
@@ -1257,15 +1292,13 @@ where
                     invalidated_self: false,
                     matched: true,
                 },
-                smallvec![Invalidation {
-                    dependency: invalidation.dependency,
-                    host: invalidation.host,
-                    scope: invalidation.scope,
-                    offset: next_combinator_offset + 1,
-                    matched_by_any_previous: false,
-                    always_effective_for_next_descendant: invalidation
-                        .always_effective_for_next_descendant,
-                }],
+                smallvec![Invalidation::new_at_offset(
+                    invalidation.dependency,
+                    invalidation.host,
+                    invalidation.scope,
+                    next_combinator_offset + 1,
+                    invalidation.always_effective_for_next_descendant,
+                )],
             ),
         };
 

@@ -1,0 +1,72 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS Selectors Invalidation: descendants found by their names</title>
+<link rel=help href="https://drafts.csswg.org/selectors/#descendant-combinators">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const kHTML = `<div><section><p><b id=target class="b c" data-d=1 part=part></b></p></section></div>`;
+
+function names_test(selector, {html = kHTML, change, when, pseudo, doc = document, root} = {}) {
+  test(t => {
+    const style = doc.createElement("style");
+    style.textContent = `${selector} { --value: yes }`;
+    const container = doc.createElement("div");
+    doc.body.append(container);
+    t.add_cleanup(() => container.remove());
+    const content = root ? root(container) : container;
+    content.innerHTML = html;
+    content.append(style);
+    const changed = content.querySelector("#changed") ?? container;
+    const target = content.querySelector("#target");
+    const check = (expected, when) => assert_equals(
+        doc.defaultView.getComputedStyle(target, pseudo).getPropertyValue("--value"), expected, when);
+    check("", "initially");
+    change?.(target);
+    changed.className = "a";
+    check("yes", "after adding the class");
+    changed.className = "";
+    check("", "after removing the class");
+  }, `${selector}${doc == document ? "" : " in quirks mode"}${when ? `, name ${when}` : ""}`);
+}
+
+names_test(".a .b");
+names_test(".a .b.c");
+names_test(".a B");
+names_test(".a [data-d]");
+names_test(".a [DATA-D='1']");
+names_test(".a section > p > .b");
+names_test(".a > div section :is(.b, .none)");
+names_test(".a :is(.none, p .b)");
+names_test(".a :where(p > .c)");
+names_test(".a :is(.b, #none):not(.none)");
+names_test(".a .b", {change: target => target.className = "b", when: "changed"});
+names_test(".a .new", {change: target => target.className = "new", when: "added"});
+names_test(".a .new .b",
+           {change: target => target.parentNode.className = "new", when: "added to the parent"});
+names_test(".a .new > .b", {change: target => {
+  const parent = document.createElement("i");
+  parent.className = "new";
+  target.replaceWith(parent);
+  parent.append(target);
+}, when: "added with a new parent"});
+names_test(".a .b::before", {html: `<p><b id=target class=b></b></p>`, pseudo: "::before"});
+names_test(".a g > .b", {html: `<svg><g><path id=target class=b></path></g></svg>`});
+names_test(".a linearGradient", {html: `<svg><defs><linearGradient id=target /></defs></svg>`});
+names_test(".a linearGradient > .b",
+           {html: `<svg><defs><linearGradient><stop id=target class=b /></linearGradient></defs></svg>`});
+names_test(".a [viewBox] .b", {html: `<svg viewBox="0 0 1 1"><g id=target class=b></g></svg>`});
+names_test(".a p + p > .b", {html: `<p></p><p><b id=target class=b></b></p>`});
+names_test(".a p ~ .b", {html: `<p></p><b id=target class=b></b>`});
+names_test(".a + .b", {html: `<i id=changed></i><b id=target class=b></b>`});
+names_test(".a ~ div > .b", {html: `<i id=changed></i><p></p><div><b id=target class=b></b></div>`});
+names_test("div .a + div .b", {html: `<i id=changed></i><div><p><b id=target class=b></b></p></div>`});
+names_test(":host(.a) .b", {root: host => host.attachShadow({mode: "open"})});
+names_test(":host(.a) section > p .b", {root: host => host.attachShadow({mode: "open"})});
+
+const kQuirks = document.createElement("iframe");
+document.body.append(kQuirks);
+for (const selector of [".A .B", ".a .B.C", ".a section .C"])
+  names_test(selector, {doc: kQuirks.contentDocument});
+</script>

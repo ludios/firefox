@@ -22,7 +22,7 @@ use selectors::matching::{
     SelectorCaches,
 };
 use selectors::parser::{Combinator, Component, LocalName, Selector};
-use selectors::subtree_filter::hash_for_subtree_filter;
+use selectors::subtree_filter::{compound_hashes, hash_for_subtree_filter};
 use selectors::{Element, OpaqueElement, SelectorList};
 use smallvec::SmallVec;
 
@@ -825,33 +825,6 @@ where
     Ok(())
 }
 
-/// Returns two sets of hashes, at least one of which is in the subtree Bloom filter of any element
-/// that `selector` could match. They are 0 if we know no name that such an element has.
-fn subtree_filter_hashes(
-    selector: &Selector<SelectorImpl>,
-    class_case_sensitivity: CaseSensitivity,
-) -> (u64, u64) {
-    let hash = |name: &crate::LocalName| hash_for_subtree_filter(name.0.get_hash32());
-    selector
-        .iter()
-        .fold((0, 0), |(hashes, hashes_lower), component| {
-            let (exact, lower) = match *component {
-                // The Bloom filter can only be used for classes when case sensitive.
-                Component::Class(ref class)
-                    if class_case_sensitivity == CaseSensitivity::CaseSensitive =>
-                {
-                    let hash = hash_for_subtree_filter(class.0.get_hash32());
-                    (hash, hash)
-                },
-                Component::LocalName(ref local_name) => {
-                    (hash(&local_name.name), hash(&local_name.lower_name))
-                },
-                ref other => get_attr_name(other).map_or((0, 0), |name| (hash(name), hash(name))),
-            };
-            (hashes | exact, hashes_lower | lower)
-        })
-}
-
 /// Fast path for lists of selectors that each need some class, attribute or local name, like
 /// `[style], [fill], [color]`: skips the subtrees where none of those can appear.
 fn query_selector_list_fast<E, Q>(
@@ -867,7 +840,7 @@ where
     let class_case_sensitivity = matching_context.classes_and_ids_case_sensitivity();
     let mut all_hashes = SmallVec::<[u64; 8]>::new();
     for selector in selector_list.slice() {
-        let (hashes, hashes_lower) = subtree_filter_hashes(selector, class_case_sensitivity);
+        let (hashes, hashes_lower) = compound_hashes(selector.iter(), class_case_sensitivity);
         if hashes == 0 {
             return Err(());
         }
