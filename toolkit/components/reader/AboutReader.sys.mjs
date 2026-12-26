@@ -1263,11 +1263,15 @@ AboutReader.prototype = {
       article = await this._articlePromise;
     }
 
-    // The process of another site got redirected here. SameSite cookies mustn't
-    // be sent now either, so don't send any.
-    let omitCookies = article?.isCrossSiteRedirect;
-    if (!article || omitCookies) {
+    let isCrossSiteRedirect = article?.isCrossSiteRedirect;
+    if (!article || isCrossSiteRedirect) {
       article = null;
+      // The process of another site got redirected here. SameSite cookies mustn't
+      // be sent now either. But without first-party isolation, there are only
+      // the cookies that reader mode got itself.
+      let omitCookies =
+        isCrossSiteRedirect &&
+        Services.prefs.getBoolPref("privacy.firstparty.isolate");
       try {
         article = await ReaderMode.downloadAndParseDocument(
           url,
