@@ -1775,6 +1775,11 @@ class ThreadsafeContentParentHandle final {
       nsIPrincipal* aPrincipal,
       const EnumSet<ValidatePrincipalOptions>& aOptions = {});
 
+  // The toplevel BrowsingContexts which this process has been told about, or
+  // has created itself. May be called from any thread.
+  void AddKnownTopContext(uint64_t aBrowsingContextId) MOZ_EXCLUDES(mMutex);
+  bool KnowsTopContext(uint64_t aBrowsingContextId) MOZ_EXCLUDES(mMutex);
+
  private:
   ThreadsafeContentParentHandle(ContentParent* aActor, ContentParentId aChildID,
                                 const RemoteType& aRemoteType)
@@ -1800,6 +1805,10 @@ class ThreadsafeContentParentHandle final {
   // If set, the browser is shutting down, and new workers or tabs should not be
   // created in this process.
   bool mShutdownStarted MOZ_GUARDED_BY(mMutex) = false;
+
+  // Discarded contexts stay in here, because messages about them can arrive
+  // late.
+  nsTHashSet<uint64_t> mKnownTopContextIds MOZ_GUARDED_BY(mMutex);
 
   // Weak reference to the actual ContentParent actor. Only touched on the main
   // thread to read or clear.

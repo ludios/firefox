@@ -1387,9 +1387,9 @@ mozilla::ipc::IPCResult SessionStorageCacheParent::RecvDeleteMe() {
   return IPC_OK();
 }
 
-SessionStorageManagerParent::SessionStorageManagerParent(uint64_t aTopContextId)
-    : mBackgroundManager(
-          BackgroundSessionStorageManager::GetOrCreate(aTopContextId)) {
+SessionStorageManagerParent::SessionStorageManagerParent(
+    RefPtr<BackgroundSessionStorageManager>&& aBackgroundManager)
+    : mBackgroundManager(std::move(aBackgroundManager)) {
   ::mozilla::ipc::AssertIsOnBackgroundThread();
   MOZ_ASSERT(mBackgroundManager);
   mBackgroundManager->AddParticipatingActor(this);
@@ -1562,8 +1562,16 @@ bool DeallocPSessionStorageObserverParent(
 }
 
 already_AddRefed<PBackgroundSessionStorageManagerParent>
-AllocPBackgroundSessionStorageManagerParent(const uint64_t& aTopContextId) {
-  return MakeAndAddRef<SessionStorageManagerParent>(aTopContextId);
+AllocPBackgroundSessionStorageManagerParent(
+    ThreadsafeContentParentHandle* aContentParent,
+    const uint64_t& aTopContextId) {
+  if (aContentParent && !aContentParent->KnowsTopContext(aTopContextId)) {
+    NS_WARNING("sessionStorage requested for a tab of another process");
+    return MakeAndAddRef<SessionStorageManagerParent>(
+        BackgroundSessionStorageManager::CreateUnregistered());
+  }
+  return MakeAndAddRef<SessionStorageManagerParent>(
+      BackgroundSessionStorageManager::GetOrCreate(aTopContextId));
 }
 
 }  // namespace mozilla::dom

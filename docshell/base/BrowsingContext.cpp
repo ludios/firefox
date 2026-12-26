@@ -1119,6 +1119,9 @@ void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess,
       MOZ_DIAGNOSTIC_ASSERT(IsContent(),
                             "chrome BCG cannot be synced to content process");
       if (!Canonical()->IsEmbeddedInProcess(aParent->ChildID())) {
+        if (IsTop()) {
+          aParent->ThreadsafeHandle()->AddKnownTopContext(Id());
+        }
         (void)aParent->SendCreateBrowsingContext(mGroup->Id(),
                                                  GetIPCInitializer());
       }

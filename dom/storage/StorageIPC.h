@@ -44,6 +44,7 @@ class SessionStorageManager;
 class SessionStorageManagerParent;
 class BackgroundSessionStorageManager;
 class SessionStorageObserver;
+class ThreadsafeContentParentHandle;
 
 class LocalStorageCacheChild final : public PBackgroundLocalStorageCacheChild {
   friend class mozilla::ipc::BackgroundChildImpl;
@@ -544,7 +545,8 @@ class SessionStorageManagerParent final
   RefPtr<BackgroundSessionStorageManager> mBackgroundManager;
 
  public:
-  explicit SessionStorageManagerParent(uint64_t aTopContextId);
+  explicit SessionStorageManagerParent(
+      RefPtr<BackgroundSessionStorageManager>&& aBackgroundManager);
 
   NS_INLINE_DECL_REFCOUNTING(mozilla::dom::SessionStorageManagerParent,
                              override)
@@ -595,7 +597,9 @@ bool DeallocPSessionStorageObserverParent(
     PSessionStorageObserverParent* aActor);
 
 already_AddRefed<PBackgroundSessionStorageManagerParent>
-AllocPBackgroundSessionStorageManagerParent(const uint64_t& aTopContextId);
+AllocPBackgroundSessionStorageManagerParent(
+    ThreadsafeContentParentHandle* aContentParent,
+    const uint64_t& aTopContextId);
 }  // namespace dom
 }  // namespace mozilla
 

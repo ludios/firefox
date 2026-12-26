@@ -8412,6 +8412,23 @@ ThreadsafeContentParentHandle::TryAddKeepAlive(uint64_t aBrowserId) {
                                                 {.mBrowserId = aBrowserId}};
 }
 
+void ThreadsafeContentParentHandle::AddKnownTopContext(
+    uint64_t aBrowsingContextId) {
+  RecursiveMutexAutoLock lock(mMutex);
+  mKnownTopContextIds.Insert(aBrowsingContextId);
+}
+
+bool ThreadsafeContentParentHandle::KnowsTopContext(
+    uint64_t aBrowsingContextId) {
+  // The message with which a process announces a context that it has created
+  // comes on another channel and may still be on its way.
+  if (nsContentUtils::IsProcessSpecificIdFrom(aBrowsingContextId, mChildID)) {
+    return true;
+  }
+  RecursiveMutexAutoLock lock(mMutex);
+  return mKnownTopContextIds.Contains(aBrowsingContextId);
+}
+
 bool ThreadsafeContentParentHandle::ValidatePrincipal(
     nsIPrincipal* aPrincipal,
     const EnumSet<ValidatePrincipalOptions>& aOptions) {

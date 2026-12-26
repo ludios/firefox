@@ -455,7 +455,8 @@ BackgroundParentImpl::AllocPBackgroundSessionStorageManagerParent(
   AssertIsInMainProcess();
   AssertIsOnBackgroundThread();
 
-  return dom::AllocPBackgroundSessionStorageManagerParent(aTopContextId);
+  return dom::AllocPBackgroundSessionStorageManagerParent(
+      BackgroundParent::GetContentParentHandle(this), aTopContextId);
 }
 
 already_AddRefed<mozilla::dom::PBackgroundSessionStorageServiceParent>

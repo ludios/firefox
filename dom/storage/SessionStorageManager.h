@@ -187,6 +187,10 @@ class BackgroundSessionStorageManager final : public SessionStorageManagerBase {
   // Parent process getter function.
   static BackgroundSessionStorageManager* GetOrCreate(uint64_t aTopContextId);
 
+  // For a content process that isn't allowed to use the manager of the tab that
+  // it named: this one starts empty and belongs to no tab.
+  static already_AddRefed<BackgroundSessionStorageManager> CreateUnregistered();
+
   NS_INLINE_DECL_REFCOUNTING(BackgroundSessionStorageManager);
 
   // Only called by CanonicalBrowsingContext::ReplaceBy on the parent process.
@@ -239,7 +243,8 @@ class BackgroundSessionStorageManager final : public SessionStorageManagerBase {
   void RemoveParticipatingActor(SessionStorageManagerParent* aActor);
 
  private:
-  // Only be called by GetOrCreate() on the parent process.
+  // Only be called by GetOrCreate() and CreateUnregistered() on the parent
+  // process.
   explicit BackgroundSessionStorageManager(uint64_t aBrowsingContextId);
 
   ~BackgroundSessionStorageManager();

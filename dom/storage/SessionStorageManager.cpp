@@ -803,6 +803,12 @@ BackgroundSessionStorageManager* BackgroundSessionStorageManager::GetOrCreate(
       .get();
 }
 
+// static
+already_AddRefed<BackgroundSessionStorageManager>
+BackgroundSessionStorageManager::CreateUnregistered() {
+  return do_AddRef(new BackgroundSessionStorageManager(0));
+}
+
 BackgroundSessionStorageManager::BackgroundSessionStorageManager(
     uint64_t aBrowsingContextId)
     : mCurrentBrowsingContextId(aBrowsingContextId) {

@@ -230,6 +230,10 @@ void BrowsingContextGroup::Subscribe(ContentParent* aProcess) {
         WrapNotNull(RefPtr{entry.GetKey()}), entry.GetData()));
   }
 
+  for (const auto& context : mToplevels) {
+    aProcess->ThreadsafeHandle()->AddKnownTopContext(context->Id());
+  }
+
   // Send all of our contexts to the target content process.
   (void)aProcess->SendRegisterBrowsingContextGroup(Id(), inits,
                                                    useOriginAgentCluster);
