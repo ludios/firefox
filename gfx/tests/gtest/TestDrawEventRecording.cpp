@@ -646,10 +646,13 @@ TEST(Moz2D, ReplayRefusesFillWithUnknownPath)
                                                     SurfaceFormat::B8G8R8A8);
   EXPECT_TRUE(ReplayOnto(dt, recording));
 
+  // Debug builds assert that the path exists.
+#ifndef DEBUG
   // Without the first fill, the path of the second one was never created.
   MemStream& stream = recording->mOutputStream;
   memmove(stream.mData + pathStart, stream.mData + pathEnd,
           stream.mLength - pathEnd);
   stream.mLength -= pathEnd - pathStart;
   EXPECT_FALSE(ReplayOnto(dt, recording));
+#endif
 }
