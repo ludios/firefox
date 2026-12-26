@@ -24,13 +24,18 @@ SimpleTest.waitForFocus(() => {
   function check(description, rows, edit, expected) {
     editingHost.innerHTML = `<table>${rows}</table>`;
     getSelection().collapse(editingHost.querySelector("#caret").firstChild, 0);
-    edit();
+    try {
+      edit();
+    } catch (e) {
+      ok(false, `${description}: ${e}`);
+    }
     is(
       Array.from(editingHost.querySelectorAll("tr"),
                  row => Array.from(row.children, cell => cell.textContent || "new").join()).join(" / "),
       expected,
       description
     );
+    is(editingHost.querySelector(":not(tr) > td"), null, `${description}: all cells are in rows`);
   }
 
   const beforeRows = `<tr><td id="caret">a</td><td>b</td></tr><tr class="before"><td>c</td></tr>`;
@@ -50,6 +55,16 @@ SimpleTest.waitForFocus(() => {
   check("Delete a row with a cell that also spans a row starting with ::before",
         `<tr><td rowspan="2" id="caret">a</td><td>b</td><td>c</td></tr><tr class="before"><td>d</td></tr>`,
         () => tableEditor.deleteTableRow(1), "new,d");
+
+  const sectionRows = section => `<tbody class="${section}"><tr><td id="caret">a</td></tr></tbody>`;
+  check("Insert a column if tbody::before is a cell", sectionRows("before"),
+        () => tableEditor.insertTableColumn(1, false), "new,a");
+  check("Insert a column if tbody::after is a cell", sectionRows("after"),
+        () => tableEditor.insertTableColumn(1, true), "a,new");
+  check("Delete a row with a cell that also spans the row of tbody::after",
+        `<tbody class="after"><tr><td>a</td><td>b</td></tr>
+         <tr><td rowspan="2" id="caret">c</td><td>d</td></tr></tbody>`,
+        () => tableEditor.deleteTableRow(1), "a,b");
 
   SimpleTest.finish();
 });

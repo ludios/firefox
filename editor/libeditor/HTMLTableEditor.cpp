@@ -214,10 +214,14 @@ Result<HTMLEditor::TableSize, nsresult> HTMLEditor::TableSize::Create(
  ******************************************************************************/
 
 // The cell may be a generated one, e.g., `tr::before { display: table-cell }`,
-// which isn't in the child list of the row.
+// which isn't in the child list of the row.  Returns an unset point if there is
+// no row element, e.g., for `tbody::before { display: table-cell }`.
 static EditorDOMPoint GetPointToInsertCell(Element& aCell, bool aAfter) {
   if (aCell.IsRootOfNativeAnonymousSubtree()) {
-    nsINode* const row = aCell.GetParentNode();
+    Element* const row = aCell.GetParentElement();
+    if (!HTMLEditUtils::IsTableRowElement(row)) {
+      return EditorDOMPoint();
+    }
     return aCell.IsGeneratedContentContainerForBefore()
                ? EditorDOMPoint(row, 0u)
                : EditorDOMPoint::AtEndOf(*row);
@@ -238,8 +242,8 @@ nsresult HTMLEditor::InsertCell(Element* aCell, int32_t aRowSpan,
 
   // And the parent and offsets needed to do an insert
   const EditorDOMPoint pointToInsert = GetPointToInsertCell(*aCell, aAfter);
-  if (NS_WARN_IF(!pointToInsert.IsSet())) {
-    return NS_ERROR_INVALID_ARG;
+  if (!pointToInsert.IsSet()) {
+    return NS_OK;
   }
 
   RefPtr<Element> newCell =
@@ -833,6 +837,9 @@ nsresult HTMLEditor::InsertTableColumnsWithTransaction(
 
       const EditorDOMPoint pointToInsert =
           GetPointToInsertCell(*cellData.mElement, insertAfterPreviousCell);
+      if (!pointToInsert.IsSet()) {
+        continue;
+      }
       if (NS_WARN_IF(!pointToInsert.IsInContentNode())) {
         return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
       }
