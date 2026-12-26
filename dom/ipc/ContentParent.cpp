@@ -6678,6 +6678,24 @@ ContentParent::RecvAutomaticStorageAccessPermissionCanBeGranted(
   return IPC_OK();
 }
 
+static nsCString GetSiteOfTab(BrowsingContext* aContext) {
+  nsCString site;
+  if (WindowGlobalParent* top =
+          aContext->Top()->Canonical()->GetCurrentWindowGlobal()) {
+    (void)top->DocumentPrincipal()->GetSiteOrigin(site);
+  }
+  return site;
+}
+
+void ContentParent::AddOpenerOfWindow(BrowsingContext* aOpener) {
+  mOpenersOfWindows.InsertOrUpdate(aOpener->Id(), GetSiteOfTab(aOpener));
+}
+
+bool ContentParent::HadWindowOpenedBy(BrowsingContext* aOpener) {
+  auto entry = mOpenersOfWindows.Lookup(aOpener->Id());
+  return entry && !entry->IsEmpty() && *entry == GetSiteOfTab(aOpener);
+}
+
 Maybe<StorageAccessAPIHelper::StorageAccessPromptChoices>
 ContentParent::GetStorageAccessGrant(
     WindowGlobalParent* aWindow, nsIPrincipal* aPrincipal,
@@ -6689,7 +6707,7 @@ ContentParent::GetStorageAccessGrant(
     if (isOwn && StaticPrefs::privacy_antitracking_enableWebcompat() &&
         StaticPrefs::
             privacy_restrict3rdpartystorage_heuristic_opened_window_after_interaction() &&
-        mOpenersOfWindows.Contains(aWindow->BrowsingContext()->Id())) {
+        HadWindowOpenedBy(aWindow->BrowsingContext())) {
       return Some(StorageAccessAPIHelper::eAllow);
     }
     return Nothing();
@@ -6812,8 +6830,7 @@ mozilla::ipc::IPCResult ContentParent::RecvAllowAccessForOpener(
     return PrincipalValidationIpcFail(aPrincipal, this, __func__);
   }
 
-  if (aOpener.IsNullOrDiscarded() ||
-      !mOpenersOfWindows.Contains(aOpener->Id())) {
+  if (aOpener.IsNullOrDiscarded() || !HadWindowOpenedBy(aOpener.get())) {
     aResolver(Nothing());
     return IPC_OK();
   }

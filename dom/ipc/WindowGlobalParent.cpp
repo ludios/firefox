@@ -255,8 +255,8 @@ void WindowGlobalParent::Init() {
   if (!IsInProcess()) {
     cp = static_cast<ContentParent*>(Manager()->Manager());
     processId = cp->ChildID();
-    if (uint64_t openerId = BrowsingContext()->GetOpenerId()) {
-      cp->AddOpenerOfWindow(openerId);
+    if (RefPtr<dom::BrowsingContext> opener = BrowsingContext()->GetOpener()) {
+      cp->AddOpenerOfWindow(opener);
     }
   }
 

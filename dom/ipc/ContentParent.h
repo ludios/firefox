@@ -1492,9 +1492,7 @@ class ContentParent final : public PContentParent,
   void AddBrowsingContextGroup(BrowsingContextGroup* aGroup);
   void RemoveBrowsingContextGroup(BrowsingContextGroup* aGroup);
 
-  void AddOpenerOfWindow(uint64_t aOpenerId) {
-    mOpenersOfWindows.Insert(aOpenerId);
-  }
+  void AddOpenerOfWindow(BrowsingContext* aOpener);
 
   // See `BrowsingContext::mEpochs` for an explanation of this field.
   uint64_t GetBrowsingContextFieldEpoch() const {
@@ -1693,9 +1691,14 @@ class ContentParent final : public PContentParent,
 
   nsTHashSet<RefPtr<BrowsingContextGroup>> mGroups;
 
+  // Whether aOpener, which is still in a tab of the same site, opened a window
+  // that had a document in this process.
+  bool HadWindowOpenedBy(BrowsingContext* aOpener);
+
   // The ids of the browsing contexts that opened windows which had a document
-  // in this process. The windows can be gone, as popups often close themselves.
-  nsTHashSet<uint64_t> mOpenersOfWindows;
+  // in this process, with the sites of their tabs at that time. The windows can
+  // be gone, as popups often close themselves.
+  nsTHashMap<uint64_t, nsCString> mOpenersOfWindows;
 
   // When we request a content process to load a document on our behalf, we'll
   // record the nsDocShellLoadState we sent to the content process mapped by the

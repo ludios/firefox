@@ -72,3 +72,48 @@ add_task(async function test_first_user_interaction_triggers_heuristic() {
   BrowserTestUtils.removeTab(openedTab);
   BrowserTestUtils.removeTab(tab);
 });
+
+add_task(async function test_opener_shows_another_site() {
+  await clearSiteTestData();
+  let tab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    TEST_TOP_PAGE
+  );
+  let popups = [];
+  for (let i = 0; i < 2; i++) {
+    let tabOpenPromise = BrowserTestUtils.waitForNewTab(
+      gBrowser,
+      TEST_TOP_PAGE_7,
+      true
+    );
+    await SpecialPowers.spawn(tab.linkedBrowser, [TEST_TOP_PAGE_7], url => {
+      content.open(url);
+    });
+    popups.push(await tabOpenPromise);
+  }
+
+  for (let url of [TEST_TOP_PAGE_2, `${TEST_TOP_PAGE}?again`]) {
+    BrowserTestUtils.startLoadingURIString(tab.linkedBrowser, url);
+    await BrowserTestUtils.browserLoaded(tab.linkedBrowser, false, url);
+    await SpecialPowers.spawn(popups.shift().linkedBrowser, [], () => {
+      content.document.userInteractionForTesting();
+    });
+  }
+
+  await TestUtils.waitForCondition(
+    () => checkStorageAccessPermission(TEST_TOP_PAGE, TEST_POPUP_ORIGIN, true),
+    "The site that opened the windows gets the permission"
+  );
+  ok(
+    await checkStorageAccessPermission(
+      TEST_TOP_PAGE_2,
+      TEST_POPUP_ORIGIN,
+      false
+    ),
+    "The site that the tab showed in between doesn't"
+  );
+
+  while (gBrowser.tabs.length > 1) {
+    BrowserTestUtils.removeTab(gBrowser.tabs.at(-1));
+  }
+});
