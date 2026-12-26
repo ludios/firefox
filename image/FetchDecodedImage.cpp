@@ -115,13 +115,16 @@ NS_IMPL_ISUPPORTS(FetchDecodedImageHelper, imgIContainerCallback,
 
 RefPtr<FetchDecodedImagePromise> FetchDecodedImage(
     nsIURI* aURI, gfx::IntSize aSize, nsIPrincipal* aLoadingPrincipal,
-    nsSecurityFlags aSecurityFlags, nsContentPolicyType aContentPolicyType) {
+    nsSecurityFlags aSecurityFlags, nsContentPolicyType aContentPolicyType,
+    nsILoadInfo::IPAddressSpace aParentAddressSpace) {
   nsCOMPtr<nsIChannel> channel;
   nsresult rv = NS_NewChannel(getter_AddRefs(channel), aURI, aLoadingPrincipal,
                               aSecurityFlags, aContentPolicyType);
   if (NS_FAILED(rv)) {
     return FetchDecodedImagePromise::CreateAndReject(rv, __func__);
   }
+  nsCOMPtr<nsILoadInfo> loadInfo = channel->LoadInfo();
+  loadInfo->SetParentIpAddressSpace(aParentAddressSpace);
 
   return FetchDecodedImage(aURI, channel, aSize);
 }

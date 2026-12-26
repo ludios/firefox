@@ -97,6 +97,7 @@ static void AsyncReEncodeImage(nsIURI* aRemoteURI, ImageIntSize aSize,
                                const Maybe<ContentParentId> aContentParentId,
                                ColorScheme aColorScheme,
                                nsIPrincipal* aPrincipal,
+                               bool aIsNotificationIcon,
                                nsIAsyncOutputStream* aOutputStream) {
   UniqueContentParentKeepAlive cp =
       GetLaunchingContentParentForDecode(aContentParentId);
@@ -114,10 +115,11 @@ static void AsyncReEncodeImage(nsIURI* aRemoteURI, ImageIntSize aSize,
       ->Then(
           GetCurrentSerialEventTarget(), __func__,
           [remoteURI = nsCOMPtr{aRemoteURI}, aSize, aStretch, aColorScheme,
-           principal =
-               nsCOMPtr{principal}](UniqueContentParentKeepAlive&& aCp) {
+           principal = nsCOMPtr{principal},
+           aIsNotificationIcon](UniqueContentParentKeepAlive&& aCp) {
             return aCp->SendDecodeImage(WrapNotNull(remoteURI), aSize, aStretch,
-                                        aColorScheme, WrapNotNull(principal));
+                                        aColorScheme, WrapNotNull(principal),
+                                        aIsNotificationIcon);
           },
           [](nsresult /*aError*/) {
             return ContentParent::DecodeImagePromise::CreateAndReject(
@@ -248,6 +250,8 @@ NS_IMETHODIMP RemoteImageProtocolHandler::NewChannel(nsIURI* aURI,
   nsCOMPtr<nsIPrincipal> principal;
   MOZ_TRY(ParseURI(aURI, getter_AddRefs(remoteURI), &size, &stretch,
                    contentParentId, &colorScheme, getter_AddRefs(principal)));
+  // Only the icons of declarative push notifications name a principal.
+  const bool isNotificationIcon = !!principal;
 
   if (net::SchemeIsHttpOrHttps(remoteURI)) {
     // The process that decodes the image may load from a site neither as the
@@ -273,7 +277,7 @@ NS_IMETHODIMP RemoteImageProtocolHandler::NewChannel(nsIURI* aURI,
       /* aContentCharset */ ""_ns, aLoadInfo));
 
   AsyncReEncodeImage(remoteURI, size, stretch, contentParentId, colorScheme,
-                     principal, pipeOut);
+                     principal, isNotificationIcon, pipeOut);
 
   channel.forget(aOutChannel);
   return NS_OK;

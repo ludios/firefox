@@ -7,4 +7,6 @@ support-files = [
   "push_message_handled_worker.js",
 ]
 
+["browser_declarative_icon.js"]
+
 ["browser_push_message_handled.js"]

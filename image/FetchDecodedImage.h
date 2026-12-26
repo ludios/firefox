@@ -27,13 +27,16 @@ using FetchDecodedImagePromise =
  * @param aURI URI of the image to download.
  * @param aSize Size to decode the image at (if possible). Use zero width or
  * height to prevent resizing.
+ * @param aParentAddressSpace Address space of the page that the image is for,
+ * if the load can't be traced to it. Checked for requests to the local network.
  */
 RefPtr<FetchDecodedImagePromise> FetchDecodedImage(
     nsIURI* aURI, gfx::IntSize aSize, nsIPrincipal* aLoadingPrincipal,
     nsSecurityFlags aSecurityFlags =
         nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
     nsContentPolicyType aContentPolicyType =
-        nsIContentPolicy::TYPE_INTERNAL_IMAGE);
+        nsIContentPolicy::TYPE_INTERNAL_IMAGE,
+    nsILoadInfo::IPAddressSpace aParentAddressSpace = nsILoadInfo::Unknown);
 
 RefPtr<FetchDecodedImagePromise> FetchDecodedImage(nsIURI* aURI,
                                                    nsIChannel* aChannel,

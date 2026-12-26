@@ -1460,12 +1460,19 @@ mozilla::ipc::IPCResult ContentChild::RecvRequestMemoryReport(
 mozilla::ipc::IPCResult ContentChild::RecvDecodeImage(
     NotNull<nsIURI*> aURI, const ImageIntSize& aSize, const bool& aStretch,
     const ColorScheme& aColorScheme, NotNull<nsIPrincipal*> aPrincipal,
-    DecodeImageResolver&& aResolver) {
+    const bool& aIsNotificationIcon, DecodeImageResolver&& aResolver) {
   // We're about to decode a potentially untrusted image.
   MaybeBecomeUntrusted();
 
   auto size = aSize.ToUnknownSize();
-  image::FetchDecodedImage(aURI, size, aPrincipal)
+  // Where the page of a notification came from isn't known any more, so treat
+  // it as a public one.
+  image::FetchDecodedImage(
+      aURI, size, aPrincipal,
+      nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
+      aIsNotificationIcon ? nsIContentPolicy::TYPE_INTERNAL_IMAGE_NOTIFICATION
+                          : nsIContentPolicy::TYPE_INTERNAL_IMAGE,
+      aIsNotificationIcon ? nsILoadInfo::Public : nsILoadInfo::Unknown)
       ->Then(
           GetCurrentSerialEventTarget(), __func__,
           [size, aStretch, aColorScheme,

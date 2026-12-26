@@ -651,7 +651,8 @@ child:
                       ImageIntSize aSize,
                       bool aStretch,
                       ColorScheme aColorScheme,
-                      nsIPrincipal aPrincipal)
+                      nsIPrincipal aPrincipal,
+                      bool aIsNotificationIcon)
         returns (nsresult rv, IPCImage? image);
 
 #if defined(XP_WIN)
