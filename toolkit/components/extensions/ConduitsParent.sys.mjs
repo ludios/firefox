@@ -227,17 +227,24 @@ const Hub = {
 
   /**
    * Get the URL of a window's document. The content process chooses it, so use
-   * the origin of the principal instead if the URL claims to have another one.
+   * the URL of the principal instead if the two don't fit together.
    *
    * @param {WindowGlobalParent} windowGlobal
    * @returns {string}
    */
   getDocumentURL({ documentURI, documentPrincipal }) {
+    const url = documentURI.spec;
+    const { origin, protocol } = new URL(url);
+    if (origin === "null" && ["about:", "blob:", "data:"].includes(protocol)) {
+      return url;
+    }
+
     const principal = documentPrincipal.precursorPrincipal ?? documentPrincipal;
-    const { origin } = new URL(documentURI.spec);
-    return origin === "null" || origin === principal.originNoSuffix
-      ? documentURI.spec
-      : principal.spec;
+    const isValid =
+      origin === "null"
+        ? principal.schemeIs(documentURI.scheme)
+        : origin === principal.originNoSuffix;
+    return isValid ? url : principal.spec;
   },
 
   /**
