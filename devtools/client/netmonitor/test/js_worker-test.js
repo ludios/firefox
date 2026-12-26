@@ -28,3 +28,9 @@ fetchThing();
 function fetchThing() {
   fetch("missing.txt");
 }
+
+openEventSource();
+
+function openEventSource() {
+  const source = new EventSource("missing.sse");
+}

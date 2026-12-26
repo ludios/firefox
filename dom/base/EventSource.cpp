@@ -1074,16 +1074,27 @@ nsresult EventSourceImpl::InitChannelAndRequestEventSource(
                        nullptr,     // aCallbacks
                        loadFlags);  // aLoadFlags
   } else if (mClientInfo.isSome()) {
+    // A dedicated worker has the browsing context of the page that owns it.
+    // DevTools needs it to show the request, for example.
+    uint64_t associatedBrowsingContextID = 0;
+    if (auto workerRef = mWorkerRef.Lock(); *workerRef) {
+      associatedBrowsingContextID =
+          (*workerRef)->Private()->AssociatedBrowsingContextID();
+    }
+
     // Use the ClientInfo overload so the channel is associated with the
     // correct client (e.g. the worker global that created this EventSource).
     rv = NS_NewChannel(getter_AddRefs(channel), mSrc, mPrincipal,
                        mClientInfo.ref(), mController, securityFlags,
                        nsIContentPolicy::TYPE_INTERNAL_EVENTSOURCE,
                        mCookieJarSettings,
-                       nullptr,     // aPerformanceStorage
-                       nullptr,     // loadGroup
-                       nullptr,     // aCallbacks
-                       loadFlags);  // aLoadFlags
+                       nullptr,    // aPerformanceStorage
+                       nullptr,    // loadGroup
+                       nullptr,    // aCallbacks
+                       loadFlags,  // aLoadFlags
+                       nullptr,    // aIoService
+                       0,          // aSandboxFlags
+                       associatedBrowsingContextID);
     NS_ENSURE_SUCCESS(rv, rv);
 
     auto workerRef = mWorkerRef.Lock();

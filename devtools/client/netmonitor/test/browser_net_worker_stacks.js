@@ -80,6 +80,14 @@ const EXPECTED_REQUESTS = [
       { file: WORKER_URL, line: 26 },
     ],
   },
+  {
+    method: "GET",
+    url: HTTPS_EXAMPLE_URL + "missing.sse",
+    causeType: "xhr",
+    causeUri: TOP_URL,
+    // EventSource doesn't send its stack to DevTools.
+    stack: false,
+  },
 ];
 
 add_task(async function () {
