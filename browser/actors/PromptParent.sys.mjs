@@ -13,6 +13,10 @@ ChromeUtils.defineLazyGetter(lazy, "gTabBrowserLocalization", function () {
   return new Localization(["browser/tabbrowser.ftl"], true);
 });
 
+ChromeUtils.defineLazyGetter(lazy, "gDialogLocalization", function () {
+  return new Localization(["toolkit/global/commonDialog.ftl"], true);
+});
+
 /**
  * @typedef {object} Dialog
  */
@@ -34,6 +38,7 @@ const PARENT_ONLY_ARGS = [
   "authOrigin",
   "channel",
   "headerIconCSSValue",
+  "inPermitUnload",
   "isInsecureAuth",
   "isTopLevelCrossDomainAuth",
   "useTitle",
@@ -148,6 +153,7 @@ export class PromptParent extends JSWindowActorParent {
           delete args[name];
         }
         args.promptPrincipal = this.manager.documentPrincipal;
+        args._remoteId = Services.uuid.generateUUID().toString();
         return this.openPrompt(args);
       }
     }
@@ -327,6 +333,7 @@ export class PromptParent extends JSWindowActorParent {
         // Ensure we set the correct modal type at this point.
         // If we use window prompts as a fallback it may not be set.
         args.modalType = Services.prompt.MODAL_TYPE_WINDOW;
+        args.title = this.#getWindowTitle(args);
         // Window prompt
         bag = lazy.PromptUtils.objectToPropBag(args);
         Services.ww.openWindow(
@@ -364,6 +371,21 @@ export class PromptParent extends JSWindowActorParent {
       }
     }
     return args;
+  }
+
+  /**
+   * Only prompts inside of a browser window show their origin by themselves.
+   */
+  #getWindowTitle({ promptPrincipal, title, useTitle }) {
+    if (useTitle || !promptPrincipal || promptPrincipal.isSystemPrincipal) {
+      return title;
+    }
+    if (promptPrincipal.isNullPrincipal) {
+      return lazy.gDialogLocalization.formatValueSync(
+        "common-dialog-title-null"
+      );
+    }
+    return lazy.BrowserUtils.formatURIForDisplay(promptPrincipal.URI);
   }
 
   getOpenEventDetail(args) {
@@ -414,6 +436,7 @@ export class PromptParent extends JSWindowActorParent {
       if (labelAttr) {
         args.allowFocusCheckbox = true;
         args.checkLabel = labelAttr.value;
+        args.checked = false;
       }
     }
   }
