@@ -13,12 +13,11 @@
 #include "CacheObserver.h"
 #include "LoadContextInfo.h"
 #include "mozilla/Base64.h"
-#include "mozilla/Components.h"
 #include "mozilla/IntegerPrintfMacros.h"
+#include "mozilla/StoragePrincipalHelper.h"
 #include "nsCharSeparatedTokenizer.h"
 #include "nsContentUtils.h"
 #include "nsIDirectoryEnumerator.h"
-#include "nsIEffectiveTLDService.h"
 #include "nsIFile.h"
 #include "nsNetUtil.h"
 #include "nsString.h"
@@ -222,6 +221,13 @@ static bool MatchesOriginOrBaseDomain(
     return true;
   }
 
+  if (!aEvictorEntry.mBaseDomain.IsEmpty() &&
+      StoragePrincipalHelper::PartitionKeyHasBaseDomain(
+          aInfo->OriginAttributesPtr()->mPartitionKey,
+          aEvictorEntry.mBaseDomain)) {
+    return true;
+  }
+
   nsCOMPtr<nsIURI> uri;
   if (NS_FAILED(NS_NewURI(getter_AddRefs(uri), aSpec))) {
     return false;
@@ -235,29 +241,12 @@ static bool MatchesOriginOrBaseDomain(
   }
 
   nsAutoCString host;
-  if (NS_FAILED(uri->GetHost(host)) || host.IsEmpty()) {
-    return false;
-  }
-
-  nsCOMPtr<nsIEffectiveTLDService> tldService =
-      mozilla::components::EffectiveTLD::Service();
   bool hasRootDomain = false;
-  if (!tldService || NS_FAILED(tldService->HasRootDomain(
-                         host, NS_ConvertUTF16toUTF8(aEvictorEntry.mBaseDomain),
-                         &hasRootDomain))) {
-    return false;
-  }
-  if (hasRootDomain) {
-    return true;
-  }
-
-  // If the entry's URI does not match, also check the partitionKey to also
-  // clear cache entries partitioned under the base domain.
-  dom::PartitionKeyPatternDictionary partitionKeyPattern;
-  partitionKeyPattern.mBaseDomain.Construct(aEvictorEntry.mBaseDomain);
-  OriginAttributesPattern originAttributesPattern;
-  originAttributesPattern.mPartitionKeyPattern.Construct(partitionKeyPattern);
-  return originAttributesPattern.Matches(*aInfo->OriginAttributesPtr());
+  return NS_SUCCEEDED(uri->GetHost(host)) &&
+         NS_SUCCEEDED(HasRootDomain(
+             host, NS_ConvertUTF16toUTF8(aEvictorEntry.mBaseDomain),
+             &hasRootDomain)) &&
+         hasRootDomain;
 }
 
 void CacheFileContextEvictor::WasEvicted(const nsACString& aKey, nsIFile* aFile,
