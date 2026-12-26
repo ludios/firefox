@@ -6754,6 +6754,17 @@ ContentParent::RecvStorageAccessPermissionGrantedForOrigin(
     return IPC_OK();
   }
 
+  // Another request may have stored a permission since this one began. If that
+  // was an automatic grant, it must still end with the session.
+  if (aReason != ContentBlockingNotifier::eOpenerAfterUserInteraction &&
+      aTrackingPrincipal->Equals(window->DocumentPrincipal()) &&
+      !window->IsStorageAccessAllowedFor(aTrackingPrincipal) &&
+      window->GetStorageAccessPermission(false) ==
+          nsIPermissionManager::ALLOW_ACTION) {
+    aResolver(true);
+    return IPC_OK();
+  }
+
   // Otherwise the content process has reported it.
   if (window->TopWindowContext()->GetContentParent() != this) {
     nsAutoCString trackingOrigin;

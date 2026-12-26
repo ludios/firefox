@@ -55,3 +55,31 @@ add_task(async function testPopupWithUserInteraction() {
     requestStorageAccessAndExpectSuccess
   );
 });
+
+add_task(async function testOverlappingRequests() {
+  const findPermission = () =>
+    Services.perms.all.find(({ type }) =>
+      type.startsWith("3rdPartyFrameStorage^")
+    );
+  Services.perms.removePermission(findPermission());
+
+  await openPageAndRunCode(
+    TEST_TOP_PAGE,
+    expectNoPopup,
+    TEST_3RD_PARTY_PAGE,
+    async function () {
+      SpecialPowers.wrap(document).notifyUserGestureActivation();
+      await Promise.all([
+        document.requestStorageAccess(),
+        document.requestStorageAccess(),
+      ]);
+      ok(true, "Both requests are granted");
+      SpecialPowers.wrap(document).clearUserGestureActivation();
+    }
+  );
+  is(
+    findPermission().expireType,
+    Services.perms.EXPIRE_SESSION,
+    "An automatic grant ends with the session"
+  );
+});
