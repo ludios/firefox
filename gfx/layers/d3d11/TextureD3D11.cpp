@@ -1931,6 +1931,11 @@ bool SyncObjectD3D11Client::SynchronizeInternal(ID3D11Device* aDevice,
     }
     return false;
   }
+  if (FAILED(hr) || hr == WAIT_ABANDONED) {
+    gfxCriticalNoteOnce << "Failed to acquire the D3D11 sync lock: "
+                        << hexa(hr);
+    return false;
+  }
 
   D3D11_BOX box;
   box.front = box.top = box.left = 0;
