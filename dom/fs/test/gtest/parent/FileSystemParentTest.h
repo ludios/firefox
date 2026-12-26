@@ -80,6 +80,9 @@ class FileSystemParentTest : public quota::test::QuotaManagerDependencyFixture {
   void GetFileObject(const EntryId& aEntryId, const FileId& aFileId,
                      nsCOMPtr<nsIFile>& aFile);
 
+  void CopyMainFile(const EntryId& aEntryId, const FileId& aFileId,
+                    nsresult& aResult);
+
   void WriteDataToFile(EntryId& aEntryId, const nsCString& aData);
 
   void WriteDataToFileId(const EntryId& aEntryId, const FileId& aFileId,

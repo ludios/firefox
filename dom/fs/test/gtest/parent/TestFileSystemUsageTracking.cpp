@@ -2,6 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#ifdef XP_UNIX
+#  include <signal.h>
+#  include <sys/resource.h>
+#endif
+
 #include "FileSystemParentTest.h"
 #include "FileSystemParentTestHelpers.h"
 #include "FileSystemParentTypes.h"
@@ -195,5 +200,51 @@ TEST_F(TestFileSystemUsageTracking, LockAfterUncleanCloseShouldRecoverUsage) {
 
   ASSERT_NO_FATAL_FAILURE(UnlockExclusive(testFileId));
 }
+
+#ifdef XP_UNIX
+TEST_F(TestFileSystemUsageTracking, FailedCopyShouldNotChangeUsage) {
+  ASSERT_NO_FATAL_FAILURE(EnsureDataManager());
+
+  EntryId testFileId;
+  ASSERT_NO_FATAL_FAILURE(CreateNewEmptyFile(testFileId));
+
+  nsCString testData;
+  testData.SetLength(4 * 1024 * 1024);
+  std::fill(testData.BeginWriting(), testData.EndWriting(), 'x');
+
+  ASSERT_NO_FATAL_FAILURE(LockExclusive(testFileId));
+  ASSERT_NO_FATAL_FAILURE(WriteDataToFile(testFileId, testData));
+  ASSERT_NO_FATAL_FAILURE(UnlockExclusive(testFileId));
+
+  quota::UsageInfo usageNow;
+  ASSERT_NO_FATAL_FAILURE(GetCachedOriginUsage(usageNow));
+
+  uint64_t initialUsage;
+  ASSERT_NO_FATAL_FAILURE(GetUsageValue(usageNow, initialUsage));
+
+  FileId copyId(""_ns);
+  ASSERT_NO_FATAL_FAILURE(LockShared(testFileId, copyId));
+
+  // Writing fails in the middle of the copy, as if the disk were full.
+  rlimit oldLimit;
+  ASSERT_EQ(0, getrlimit(RLIMIT_FSIZE, &oldLimit));
+  rlimit limit = oldLimit;
+  limit.rlim_cur = testData.Length() / 2;
+  const auto oldHandler = signal(SIGXFSZ, SIG_IGN);
+  ASSERT_EQ(0, setrlimit(RLIMIT_FSIZE, &limit));
+
+  nsresult rv = NS_OK;
+  CopyMainFile(testFileId, copyId, rv);
+
+  ASSERT_EQ(0, setrlimit(RLIMIT_FSIZE, &oldLimit));
+  signal(SIGXFSZ, oldHandler);
+  ASSERT_TRUE(NS_FAILED(rv));
+
+  ASSERT_NO_FATAL_FAILURE(UnlockShared(testFileId, copyId, /* aAbort */ true));
+
+  ASSERT_NO_FATAL_FAILURE(GetCachedOriginUsage(usageNow));
+  ASSERT_NO_FATAL_FAILURE(CheckUsageEqualTo(usageNow, initialUsage));
+}
+#endif
 
 }  // namespace mozilla::dom::fs::test

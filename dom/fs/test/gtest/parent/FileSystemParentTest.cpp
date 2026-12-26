@@ -150,6 +150,23 @@ void FileSystemParentTest::GetFileObject(const EntryId& aEntryId,
       }));
 }
 
+void FileSystemParentTest::CopyMainFile(const EntryId& aEntryId,
+                                        const FileId& aFileId,
+                                        nsresult& aResult) {
+  ASSERT_TRUE(mDataManager);
+
+  aResult = PerformOnThread(
+      mDataManager->MutableIOTaskQueuePtr(), [this, &aEntryId, &aFileId]() {
+        ContentType type;
+        TimeStamp lastModifiedMs = 0;
+        Path path;
+        nsCOMPtr<nsIFile> file;
+        return mDataManager->MutableDatabaseManagerPtr()->GetFile(
+            aEntryId, aFileId, FileMode::SHARED_FROM_COPY, type, lastModifiedMs,
+            path, file);
+      });
+}
+
 void FileSystemParentTest::UnlockShared(const EntryId& aEntryId,
                                         const FileId& aFileId, bool aAbort) {
   ASSERT_TRUE(mDataManager);

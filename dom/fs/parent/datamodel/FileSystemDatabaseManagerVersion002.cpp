@@ -564,17 +564,19 @@ nsresult FileSystemDatabaseManagerVersion002::GetFile(
           mDataManager->OriginMetadataRef(), *cipherKeyManager,
           mainFileId.value(), mainFile, aFileId, aFile)));
     } else if (mainFileId) {
+      // A copy that failed partway or didn't fit into the quota was never
+      // charged, so it has to go before the caller's abort gives back the size
+      // of the file on disk.
+      auto removeCopy = MakeScopeExit([this, &aFileId] {
+        QM_WARNONLY_TRY(
+            mFileManager->RemoveFile(aFileId).map([](Usage) { return Ok{}; }));
+      });
       QM_TRY_UNWRAP(aFile,
                     mFileManager->CreateFileFrom(aFileId, mainFileId.value()));
       int64_t fileSize = 0;
       QM_TRY(QM_TO_RESULT(aFile->GetFileSize(&fileSize)));
-      // A copy that didn't fit into the quota was never charged, so it has to
-      // go before the caller's abort gives back the size of the file on disk.
-      QM_TRY(MOZ_TO_RESULT(UpdateCachedQuotaUsage(aFileId, 0, fileSize)),
-             QM_PROPAGATE, ([this, &aFileId](const auto&) {
-               QM_WARNONLY_TRY(mFileManager->RemoveFile(aFileId).map(
-                   [](Usage) { return Ok{}; }));
-             }));
+      QM_TRY(MOZ_TO_RESULT(UpdateCachedQuotaUsage(aFileId, 0, fileSize)));
+      removeCopy.release();
     } else {
       // LockShared/EnsureTemporaryFileId has provided a brand new fileId.
       QM_TRY_UNWRAP(aFile, mFileManager->GetOrCreateFile(aFileId));
