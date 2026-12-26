@@ -32,6 +32,6 @@ interface nsIMediaManagerService : nsISupports
                                out Array<nsIMediaDevice> devices);
 
   /* Clear per-orgin list of persistent DeviceIds stored for enumerateDevices
-     sinceTime is milliseconds since 1 January 1970 00:00:00 UTC. 0 = clear all */
+     sinceWhen is microseconds since 1 January 1970 00:00:00 UTC. 0 = clear all */
   void sanitizeDeviceIds(in long long sinceWhen);
 };
