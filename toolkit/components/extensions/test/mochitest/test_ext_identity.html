@@ -15,7 +15,8 @@
 add_setup(async function setup() {
   await SpecialPowers.pushPrefEnv({
     set: [
-      ["extensions.webextensions.identity.redirectDomain", "example.com"],
+      // The API has to normalize this.
+      ["extensions.webextensions.identity.redirectDomain", "Example.com"],
       // Redirects to the redirect_uri should be canceled by launchWebAuthFlow.
       // But test_ignore_unrelated_requests_with_redirect_uri triggers requests
       // that are expected to be ignored by launchWebAuthFlow, which causes the

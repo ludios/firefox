@@ -3145,7 +3145,7 @@ function getIdentityRedirectURLs(extensionId) {
   sha1.update(bytes, bytes.length);
   let hash = lazy.CommonUtils.bytesAsHex(sha1.finish(false));
   return {
-    base: `https://${hash}.${lazy.identityRedirectDomain}/`,
+    base: new URL(`https://${hash}.${lazy.identityRedirectDomain}/`).href,
     // Allow using loopback address for native OAuth flows as some
     // providers do not accept the URL provided by getRedirectURL.
     // For more context, see bug 1635344.
