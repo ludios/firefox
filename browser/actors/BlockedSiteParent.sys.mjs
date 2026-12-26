@@ -15,15 +15,21 @@ ChromeUtils.defineESModuleGetters(lazy, {
   URILoadingHelper: "resource:///modules/URILoadingHelper.sys.mjs",
 });
 
+const BLOCK_REASONS = new Map([
+  [Cr.NS_ERROR_MALWARE_URI, "malware"],
+  [Cr.NS_ERROR_PHISHING_URI, "phishing"],
+  [Cr.NS_ERROR_UNWANTED_URI, "unwanted"],
+  [Cr.NS_ERROR_HARMFUL_URI, "harmful"],
+]);
+
 class SafeBrowsingNotificationBox {
   _currentURIBaseDomain = null;
 
   browser = null;
 
-  constructor(browser, title, buttons) {
+  constructor(browser, uri, title, buttons) {
     this.browser = browser;
 
-    let uri = browser.currentURI;
     // start tracking host so that we know when we leave the domain
     this._currentURIBaseDomain = this.#getDomainForComparison(uri);
 
@@ -162,18 +168,19 @@ export class BlockedSiteParent extends EscapablePageParent {
               nsISecTel[bucketName + "IGNORE_WARNING"]
             );
           }
-          this.ignoreWarningLink(reason, blockedInfo);
+          this.ignoreWarningLink(blockedInfo);
         }
         break;
     }
   }
 
-  ignoreWarningLink(reason, blockedInfo) {
+  ignoreWarningLink(blockedInfo) {
     let { browsingContext } = this;
-    let failedURI = getFailedURI(this.manager);
-    if (!failedURI) {
+    let reason = BLOCK_REASONS.get(this.manager.failedChannel?.status);
+    if (!reason || !this.manager.isCurrentGlobal) {
       return;
     }
+    let failedURI = getFailedURI(this.manager);
 
     // Add a notify bar before allowing the user to continue through to the
     // site, so that they don't lose track after, e.g., tab switching.
@@ -259,6 +266,7 @@ export class BlockedSiteParent extends EscapablePageParent {
     browser.safeBrowsingNotification?.cleanup();
     browser.safeBrowsingNotification = new SafeBrowsingNotificationBox(
       browser,
+      browsingContext.parent ? browser.currentURI : failedURI,
       title,
       buttons
     );

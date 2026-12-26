@@ -74,8 +74,19 @@ add_task(async function test_forged_location() {
       () => browser.currentURI.prePath == OTHER_SITE,
       "Waiting for the forged location"
     );
+    let loaded = BrowserTestUtils.browserLoaded(browser);
     await ignoreWarning(browser);
     ok(isAllowed(BLOCKED_SITE), "The blocked site is allowed");
     ok(!isAllowed(OTHER_SITE), "The site of the forged location isn't");
+
+    await loaded;
+    await TestUtils.waitForCondition(
+      () =>
+        gBrowser
+          .getNotificationBox(browser)
+          .getNotificationWithValue("blocked-badware-page"),
+      "Waiting for the warning above the site"
+    );
+    ok(browser.safeBrowsingNotification, "The warning stays");
   });
 });
