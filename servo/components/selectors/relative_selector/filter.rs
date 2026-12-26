@@ -47,7 +47,9 @@ fn add_to_filter<E: Element>(
         element.first_element_child_in_shadow_tree()
     };
     while let Some(e) = child {
-        e.apply_selector_flags(child_flags);
+        if !child_flags.is_empty() {
+            e.apply_selector_flags(child_flags);
+        }
         if !e.add_element_unique_hashes(filter) {
             return false;
         }
@@ -127,13 +129,13 @@ impl RelativeSelectorFilterMap {
                 }
                 // A rejected selector isn't searched for, so set all flags that the search would.
                 let child_flags = if needs_selector_flags {
+                    element.apply_selector_flags(
+                        ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
+                    );
                     ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING
                 } else {
                     ElementSelectorFlags::empty()
                 };
-                element.apply_selector_flags(
-                    child_flags & ElementSelectorFlags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR,
-                );
                 let mut filter = BloomFilter::new();
                 // Go through all children/descendants of this element and add their hashes.
                 // We could have relative selectors that try to match down the shadow tree (i.e. with
