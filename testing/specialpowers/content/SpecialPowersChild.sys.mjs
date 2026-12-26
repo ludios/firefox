@@ -2088,7 +2088,9 @@ export class SpecialPowersChild extends JSWindowActorChild {
 
         onStartRequest(request) {
           request.QueryInterface(Ci.nsIHttpChannel);
-          this.httpStatus = request.responseStatus;
+          if (Components.isSuccessCode(request.status)) {
+            this.httpStatus = request.responseStatus;
+          }
         },
 
         onDataAvailable(request, stream, offset, count) {
