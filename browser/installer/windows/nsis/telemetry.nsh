@@ -31,8 +31,8 @@ Function GenerateUUID_dontcall
   Exch $0
 FunctionEnd
 
-; Sends a ping to the telemetry server with the provided additional data. This
-; is used in the full and stub installers.
+; Sends a ping to the telemetry server with the provided additional data. Only
+; the stub installer uses this.
 ;
 ; Takes on the stack, an address (from GetFunctionAddress) that provides
 ; additional information specific to the type of installer. The callback should
@@ -42,9 +42,8 @@ FunctionEnd
 ;
 ; to set the additional data. It should keep registers intact!
 ;
-; Note that this only runs from the full installer if the stub installer was
-; not used. It also isn't directly tested, since it sends the HTTP request;
-; prefer putting logic into a Prepare...Ping function.
+; Note that this isn't directly tested, since it sends the HTTP request; prefer
+; putting logic into a Prepare...Ping function.
 Function SendTelemetryPing
   Call PrepareTelemetryPing
 
@@ -53,9 +52,7 @@ Function SendTelemetryPing
   nsJSON::Set /http ping
 FunctionEnd
 
-; Fills in the telemetry ping with baseline values common to the full and stub
-; installers. Add new entries here if they're relevant for stub and full
-; installations.
+; Fills in the telemetry ping with baseline values.
 Function PrepareTelemetryPing
   ClearErrors
 
@@ -190,130 +187,6 @@ Function PrepareTelemetryPing
   Call $0
   Pop $0
 FunctionEnd
-
-!ifdef TELEMETRY_FULL_INSTALLER
-; Telemetry values particular to the full installer. That means they either
-; don't make sense with the stub installer, or (more often) the values are
-; computed differently.
-;
-; This thematically should be in 'installer.nsi', but it's here to allow easier
-; testing.
-Function PrepareFullInstallPing
-  Push $0
-  Push $1
-
-  nsJSON::Set /tree ping "Data" "installer_type" /value '"full"'
-  nsJSON::Set /tree ping "Data" "installer_version" /value '"${AppVersion}"'
-
-  !ifdef HAVE_64BIT_BUILD
-    nsJSON::Set /tree ping "Data" "64bit_build" /value true
-  !else
-    nsJSON::Set /tree ping "Data" "64bit_build" /value false
-  !endif
-
-  nsJSON::Set /tree ping "Data" "had_old_install" /value "$HadOldInstall"
-
-  ${If} $DefaultInstDir == $INSTDIR
-    nsJSON::Set /tree ping "Data" "default_path" /value true
-  ${Else}
-    nsJSON::Set /tree ping "Data" "default_path" /value false
-  ${EndIf}
-
-  nsJSON::Set /tree ping "Data" "set_default" /value "$SetAsDefault"
-
-  ${If} ${Silent}
-    ; In silent mode, only the install phase is executed, and the GUI events
-    ; that initialize most of the phase times are never called; only
-    ; $InstallPhaseStart and $FinishPhaseStart have usable values.
-    ${GetSecondsElapsed} $InstallPhaseStart $FinishPhaseStart $0
-
-    nsJSON::Set /tree ping "Data" "intro_time" /value 0
-    nsJSON::Set /tree ping "Data" "options_time" /value 0
-    nsJSON::Set /tree ping "Data" "install_time" /value "$0"
-    nsJSON::Set /tree ping "Data" "finish_time" /value 0
-  ${Else}
-    ; In GUI mode, all we can be certain of is that the intro phase has started;
-    ; the user could have canceled at any time and phases after that won't
-    ; have run at all. So we have to be prepared for anything after
-    ; $IntroPhaseStart to be uninitialized. For anything that isn't filled in
-    ; yet we'll use the current tick count. That means that any phases that
-    ; weren't entered at all will get 0 for their times because the start and
-    ; end tick counts will be the same.
-    System::Call "kernel32::GetTickCount()l .s"
-    Pop $0
-
-    ${If} $OptionsPhaseStart == 0
-      StrCpy $OptionsPhaseStart $0
-    ${EndIf}
-    ${GetSecondsElapsed} $IntroPhaseStart $OptionsPhaseStart $1
-    nsJSON::Set /tree ping "Data" "intro_time" /value "$1"
-
-    ${If} $InstallPhaseStart == 0
-      StrCpy $InstallPhaseStart $0
-    ${EndIf}
-    ${GetSecondsElapsed} $OptionsPhaseStart $InstallPhaseStart $1
-    nsJSON::Set /tree ping "Data" "options_time" /value "$1"
-
-    ${If} $FinishPhaseStart == 0
-      StrCpy $FinishPhaseStart $0
-    ${EndIf}
-    ${GetSecondsElapsed} $InstallPhaseStart $FinishPhaseStart $1
-    nsJSON::Set /tree ping "Data" "install_time" /value "$1"
-
-    ${If} $FinishPhaseEnd == 0
-      StrCpy $FinishPhaseEnd $0
-    ${EndIf}
-    ${GetSecondsElapsed} $FinishPhaseStart $FinishPhaseEnd $1
-    nsJSON::Set /tree ping "Data" "finish_time" /value "$1"
-  ${EndIf}
-
-  nsJSON::Set /tree ping "Data" "succeeded" /value false
-  ${If} $InstallResult == "cancel"
-    nsJSON::Set /tree ping "Data" "user_cancelled" /value true
-  ${ElseIf} $InstallResult == "success"
-    nsJSON::Set /tree ping "Data" "succeeded" /value true
-  ${EndIf}
-
-  nsJSON::Set /tree ping "Data" "new_launched" /value "$LaunchedNewApp"
-
-  ${If} ${Silent}
-    nsJSON::Set /tree ping "Data" "silent" /value true
-  ${Else}
-    nsJSON::Set /tree ping "Data" "silent" /value false
-  ${EndIf}
-
-  Call GetDesktopLauncherStatus
-  Pop $0
-  nsJSON::Set /tree ping "Data" "desktop_launcher_status" /value "$0"
-
-  Pop $1
-  Pop $0
-FunctionEnd
-
-Function IsFreshInstall
-  ${If} $InstallExisted != "true"
-    Push 1
-  ${Else}
-    Push 0
-  ${EndIf}
-FunctionEnd
-
-Function IsShortcutInstallationChecked
-  ${If} $AddDesktopSC != 0
-    Push 1
-  ${Else}
-    Push 0
-  ${EndIf}
-FunctionEnd
-
-Function IsInstallationSuccessful
-  ${If} $InstallResult == "success"
-    Push 1
-  ${Else}
-    Push 0
-  ${EndIf}
-FunctionEnd
-!endif
 
 !ifdef TELEMETRY_STUB_INSTALLER
 Function PrepareStubInstallPing

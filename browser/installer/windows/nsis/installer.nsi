@@ -54,21 +54,10 @@ Var RegisterDefaultAgent
 ; into. This will generally be HKLM if running with elevation, otherwise HKCU.
 Var RegHive
 
-; Telemetry ping fields
-Var SetAsDefault
-Var HadOldInstall
+; Fields of installation_telemetry.json
 Var InstallExisted
 Var ProfDirExisted
 Var DefaultInstDir
-Var IntroPhaseStart
-Var OptionsPhaseStart
-Var InstallPhaseStart
-Var FinishPhaseStart
-Var FinishPhaseEnd
-Var InstallResult
-Var LaunchedNewApp
-Var PostSigningData
-Var NotificationHelperStopExitCode
 
 ; By defining NO_STARTMENU_DIR an installer that doesn't provide an option for
 ; an application's Start Menu PROGRAMS directory and doesn't define the
@@ -143,9 +132,6 @@ VIAddVersionKey "OriginalFilename" "setup.exe"
 !insertmacro WriteRegDWORD2
 
 !include shared.nsh
-
-!define TELEMETRY_FULL_INSTALLER
-!include telemetry.nsh
 
 ; Helper macros for ui callbacks. Insert these after shared.nsh
 !insertmacro CheckCustomCommon
@@ -234,7 +220,6 @@ Page custom preSummary leaveSummary
 !define MUI_FINISHPAGE_RUN_TEXT $(LAUNCH_TEXT)
 !define MUI_PAGE_CUSTOMFUNCTION_PRE preFinish
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW showFinish
-!define MUI_PAGE_CUSTOMFUNCTION_LEAVE postFinish
 !insertmacro MUI_PAGE_FINISH
 
 ; Use the default dialog for IDD_VERIFY for a simple Banner
@@ -245,9 +230,6 @@ ChangeUI IDD_VERIFY "${NSISDIR}\Contrib\UIs\default.exe"
 
 ; Cleanup operations to perform at the start of the installation.
 Section "-InstallStartCleanup"
-  System::Call "kernel32::GetTickCount()l .s"
-  Pop $InstallPhaseStart
-
   SetDetailsPrint both
   DetailPrint $(STATUS_CLEANUP)
   SetDetailsPrint none
@@ -783,14 +765,8 @@ Section "-InstallEndCleanup"
     ${If} ${Errors}
       ; We're being run standalone, copy the data.
       ${CopyPostSigningData}
-      Pop $PostSigningData
-    ${Else}
-      ; If we see this value in telemetry, it means that we were expecting the stub installer
-      ; to send telemetry for this installation, but the full installer (also?) sent telemetry
-      StrCpy $PostSigningData "full_installer:unexpected"
+      Pop $0
     ${EndIf}
-  ${Else}
-    StrCpy $PostSigningData "msi:none"
   ${EndIf}
 
   ; Adds a pinned Task Bar shortcut (see MigrateTaskBarShortcut for details).
@@ -853,14 +829,6 @@ Section "-InstallEndCleanup"
   ${EndIf}
 
   Call WriteInstallationTelemetryData
-
-  StrCpy $InstallResult "success"
-
-  ; When we're using the GUI, .onGUIEnd sends the ping, but of course that isn't
-  ; invoked when we're running silently.
-  ${If} ${Silent}
-    Call SendPingIfApplicable
-  ${EndIf}
 SectionEnd
 
 ################################################################################
@@ -964,7 +932,7 @@ Function CheckExistingInstall
     ${EndIf}
 
 !ifdef MOZ_PUSH_NOTIFICATION_HELPER
-    ${SignalPushNotificationHelperStop} $NotificationHelperStopExitCode
+    ${SignalPushNotificationHelperStop} $0
 !endif
 
     ${PushFilesToCheck}
@@ -1000,13 +968,7 @@ Function LaunchApp
   ${GetParameters} $0
   ${GetOptions} "$0" "/UAC:" $1
   ${If} ${Errors}
-    ClearErrors
     ${ExecAndWaitForInputIdle} "$\"$INSTDIR\${FileMainEXE}$\" -first-startup"
-    ${If} ${Errors}
-      StrCpy $LaunchedNewApp false
-    ${Else}
-      StrCpy $LaunchedNewApp true
-    ${EndIf}
   ${Else}
     GetFunctionAddress $0 LaunchAppFromElevatedProcess
     UAC::ExecCodeSegment $0
@@ -1017,29 +979,7 @@ Function LaunchAppFromElevatedProcess
   ; Set our current working directory to the application's install directory
   ; otherwise the 7-Zip temp directory will be in use and won't be deleted.
   SetOutPath "$INSTDIR"
-  ClearErrors
   ${ExecAndWaitForInputIdle} "$\"$INSTDIR\${FileMainEXE}$\" -first-startup"
-  ${If} ${Errors}
-    StrCpy $LaunchedNewApp false
-  ${Else}
-    StrCpy $LaunchedNewApp true
-  ${EndIf}
-FunctionEnd
-
-; Send a telemetry ping to the server if needed.
-;
-; We do _not_ want to send the ping if we were launched by the stub installer,
-; since we'd be double-counting the number of installations. The stub installer
-; is repsonsible for sending the ping in that case.
-Function SendPingIfApplicable
-  ClearErrors
-  ${GetParameters} $0
-  ${GetOptions} $0 "/LaunchedFromStub" $0
-  ${If} ${Errors}
-    GetFunctionAddress $0 PrepareFullInstallPing
-    Push $0
-    Call SendTelemetryPing
-  ${EndIf}
 FunctionEnd
 
 ; Record data about this installation for use in in-app Telemetry pings.
@@ -1047,10 +987,10 @@ FunctionEnd
 ; This should be run only after a successful installation, as it will
 ; pull data from $INSTDIR\application.ini.
 ;
-; Unlike the install ping or post-signing data, which is only sent/written by
-; the full installer when it is not run by the stub (since the stub has more
-; information), this will always be recorded by the full installer, to reduce
-; duplication and ensure consistency.
+; Unlike the post-signing data, which is only written by the full installer when
+; it is not run by the stub (since the stub has more information), this will
+; always be recorded by the full installer, to reduce duplication and ensure
+; consistency.
 ;
 ; Note: Should be assumed to clobber all $0, $1, etc registers.
 !define JSONSet `nsJSON::Set /tree installation_data`
@@ -1075,9 +1015,8 @@ Function WriteInstallationTelemetryData
   ${EndIf}
   ${JSONSet} "admin_user" /value $1
 
-  ; Note: This is not the same as $HadOldInstall, which looks for any install
-  ; in the registry. $InstallExisted is true only if this run of the installer
-  ; is replacing an existing main EXE.
+  ; Note: $InstallExisted is true only if this run of the installer is
+  ; replacing an existing main EXE.
   ${If} $InstallExisted != ""
     ${JSONSet} "install_existed" /value $InstallExisted
   ${EndIf}
@@ -1172,9 +1111,6 @@ Function preWelcome
   ; We don't want the header bitmap showing on the welcome page.
   GetDlgItem $0 $HWNDPARENT 1046
   ShowWindow $0 ${SW_HIDE}
-
-  System::Call "kernel32::GetTickCount()l .s"
-  Pop $IntroPhaseStart
 FunctionEnd
 
 Function showWelcome
@@ -1199,9 +1135,6 @@ Function leaveWelcome
 FunctionEnd
 
 Function preOptions
-  System::Call "kernel32::GetTickCount()l .s"
-  Pop $OptionsPhaseStart
-
   ; The header and subheader on the wizard pages don't get the correct text
   ; color by default for some reason, even though the other controls do.
   GetDlgItem $0 $HWNDPARENT 1037
@@ -1517,9 +1450,6 @@ FunctionEnd
 ; When we add an optional action to the finish page the cancel button is
 ; enabled. This disables it and leaves the finish button as the only choice.
 Function preFinish
-  System::Call "kernel32::GetTickCount()l .s"
-  Pop $FinishPhaseStart
-
   StrCpy $PageName ""
   ${EndInstallLog} "${BrandFullName}"
   !insertmacro MUI_INSTALLOPTIONS_WRITE "ioSpecial.ini" "settings" "cancelenabled" "0"
@@ -1547,11 +1477,6 @@ Function showFinish
   SetCtlColors $0 SYSCLR:WINDOWTEXT SYSCLR:WINDOW
 FunctionEnd
 
-Function postFinish
-  System::Call "kernel32::GetTickCount()l .s"
-  Pop $FinishPhaseEnd
-FunctionEnd
-
 ################################################################################
 # Initialization Functions
 
@@ -1560,22 +1485,10 @@ Function .onInit
   ; This only effects LoadLibrary calls and not implicitly loaded DLLs.
   System::Call 'kernel32::SetDllDirectoryW(w "")'
 
-  ; Initialize the variables used for telemetry
-  StrCpy $SetAsDefault true
-  StrCpy $HadOldInstall false
+  ; Initialize the variables used for installation_telemetry.json
   StrCpy $InstallExisted ""
   StrCpy $ProfDirExisted ""
   StrCpy $DefaultInstDir $INSTDIR
-  StrCpy $IntroPhaseStart 0
-  StrCpy $OptionsPhaseStart 0
-  StrCpy $InstallPhaseStart 0
-  StrCpy $FinishPhaseStart 0
-  StrCpy $FinishPhaseEnd 0
-  StrCpy $InstallResult "cancel"
-  StrCpy $LaunchedNewApp false
-  ; initialize postSigningData to explicitly say that it comes from the full installer
-  StrCpy $PostSigningData "full_installer:unset"
-  StrCpy $NotificationHelperStopExitCode "unset"
 
   StrCpy $PageName ""
   StrCpy $LANGUAGE 0
@@ -1620,10 +1533,7 @@ Function .onInit
 !endif
 
   ${GetExistingInstallPath} $0
-  ${If} "$0" == ""
-    StrCpy $HadOldInstall false
-  ${Else}
-    StrCpy $HadOldInstall true
+  ${If} "$0" != ""
     ${UseExistingInstallPathIfNoInstallDirArg} $0
   ${EndIf}
 
@@ -1813,5 +1723,4 @@ FunctionEnd
 
 Function .onGUIEnd
   ${OnEndCommon}
-  Call SendPingIfApplicable
 FunctionEnd

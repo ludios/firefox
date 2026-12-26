@@ -1,16 +1,14 @@
 # Install Ping
 
-The install pings contain some data about the system and the installation process, sent whenever the installer exits.
+The install pings contain some data about the system and the installation process, sent whenever the stub installer exits. This fork's full installer never sends one.
 
 ## Submitting the install ping
 
-The {doc}`Full Installer </browser/installer/windows/installer/FullInstaller>` and {doc}`Stub Installer</browser/installer/windows/installer/StubInstaller>` send a ping just before they exit. The ping is configured as a JSON payload in function PrepareTelemetryPing of {searchfox}`telemetry.nsh <browser/installer/windows/nsis/telemetry.nsh>`, along with a callback (either `PrepareFullInstallPing` or `PrepareStubInstallPing`). The ping is then sent as an HTTP POST request with a JSON document, sent to the standard Telemetry endpoint (incoming.telemetry.mozilla.org), from `SendTelemetryPing`.
-
-To avoid double counting, the full installer does not send a ping when it is launched from the stub installer, so pings where `installer_type = "full"` correspond to installs that did not use the stub.
+The {doc}`Stub Installer</browser/installer/windows/installer/StubInstaller>` sends a ping just before it exits. The ping is configured as a JSON payload in function PrepareTelemetryPing of {searchfox}`telemetry.nsh <browser/installer/windows/nsis/telemetry.nsh>`, along with a callback (`PrepareStubInstallPing`). The ping is then sent as an HTTP POST request with a JSON document, sent to the standard Telemetry endpoint (incoming.telemetry.mozilla.org), from `SendTelemetryPing`.
 
 To add a new data field to the installer telemetry, call `nsJSON::Set /tree ping "Data" "[DATA FIELD NAME]" /value '[DATA TO REPORT]'` within one of the `Prepare<Type>Ping` functions in `browser/installer/windows/nsis/telemetry.nsh`. Then, modify the [template](https://github.com/mozilla-services/mozilla-pipeline-schemas/blob/main/templates/firefox-installer/install/install.1.schema.json) file in `mozilla-pipeline-schemas` to include the new fields to the bigquery table. You should be able to run a CMake build for it to propagate into the `schemas/` folder. See the mozilla-pipeline-schemas [README.md](https://github.com/mozilla-services/mozilla-pipeline-schemas/blob/main/README.md#notes) for an explanation of how this works, and pull request [#829](https://github.com/mozilla-services/mozilla-pipeline-schemas/pull/829/files) for an example of the end result. Finally, remember to document the field here!
 
-You should also add a test for your new telemetry field in `test_telemetry.nsh`. You can also look at the submitted ping manually by running either installer with the `/TelemetryDebug:<something>` command-line argument, which will submit the ping so it's visible in [the Glean Debug Ping Viewer](https://debug-ping-preview.firebaseapp.com/) with the given debug id.
+You should also add a test for your new telemetry field in `test_telemetry.nsh`. You can also look at the submitted ping manually by running the stub installer with the `/TelemetryDebug:<something>` command-line argument, which will submit the ping so it's visible in [the Glean Debug Ping Viewer](https://debug-ping-preview.firebaseapp.com/) with the given debug id.
 
 Formerly, the stub installer used a GET endpoint at DSMO (download-stats.mozilla.org). Pings that are still sent to that endpoint are processed by [gcp-ingestion](https://mozilla.github.io/gcp-ingestion/) at class StubUri within [ParseUri](https://github.com/mozilla/gcp-ingestion/blob/master/ingestion-beam/src/main/java/com/mozilla/telemetry/decoder/ParseUri.java). Several of the fields are codes which are broken out into multiple boolean columns in the database table.
 
