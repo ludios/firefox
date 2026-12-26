@@ -93,6 +93,14 @@ interface nsIContentPrefObserver : nsISupports
  * browsing data, and passing a private browsing context will remove only
  * private browsing data.
  *
+ *
+ * Web Processes
+ *
+ * There, only getByDomainAndName, set and removeByDomainAndName work, and only
+ * for "browser.upload.lastDir" and "spellcheck.lang".  The context has to be
+ * the docshell of a window; its document determines the domain and the kind of
+ * storage, and the "domain" parameter is ignored.
+ *
  * Callbacks
  *
  * The methods of callback objects are always called asynchronously.

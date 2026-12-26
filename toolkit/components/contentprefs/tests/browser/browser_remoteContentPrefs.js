@@ -66,7 +66,7 @@ async function runTest(isPrivate) {
   );
   let page = tab.linkedBrowser.browsingContext;
   let [frame] = page.children;
-  const { COMPLETE_OK } = Ci.nsIContentPrefCallback2;
+  const { COMPLETE_OK, COMPLETE_ERROR } = Ci.nsIContentPrefCallback2;
 
   info("The page can use its own preferences");
   let { reason } = await callInChild(page, "set", PAGE, NAME, "a");
@@ -83,7 +83,11 @@ async function runTest(isPrivate) {
 
   info("The domain that the web process passes doesn't matter");
   await callInChild(frame, "set", PAGE, NAME, "b");
-  is(await getInParent("example.com", isPrivate), "a", "The page keeps its own");
+  is(
+    await getInParent("example.com", isPrivate),
+    "a",
+    "The page keeps its own"
+  );
   is(await getInParent("example.org", isPrivate), "b", "The frame has another");
   Assert.deepEqual(
     (await callInChild(frame, "getByDomainAndName", PAGE, NAME)).results,
@@ -91,7 +95,11 @@ async function runTest(isPrivate) {
     "The frame only gets its own"
   );
   await callInChild(frame, "removeByDomainAndName", PAGE, NAME);
-  is(await getInParent("example.com", isPrivate), "a", "The page keeps its own");
+  is(
+    await getInParent("example.com", isPrivate),
+    "a",
+    "The page keeps its own"
+  );
   is(await getInParent("example.org", isPrivate), undefined, "It's removed");
 
   await callInChild(page, "removeByDomainAndName", PAGE, NAME);
@@ -120,12 +128,9 @@ async function runTest(isPrivate) {
     });
     Assert.deepEqual(results, [], "The private preference isn't readable");
     await new Promise(resolve => {
-      gService.removeByDomainAndName(
-        "example.com",
-        NAME,
-        gPrivateLoadContext,
-        { handleCompletion: resolve }
-      );
+      gService.removeByDomainAndName("example.com", NAME, gPrivateLoadContext, {
+        handleCompletion: resolve,
+      });
     });
   }
 
@@ -152,7 +157,9 @@ async function runTest(isPrivate) {
       });
     }
   );
-  if (page.currentWindowGlobal.domProcess != frame.currentWindowGlobal.domProcess) {
+  if (
+    page.currentWindowGlobal.domProcess != frame.currentWindowGlobal.domProcess
+  ) {
     Assert.deepEqual(results, [], "The page's preference isn't readable");
   }
   await new Promise(resolve => {
@@ -177,6 +184,28 @@ async function runTest(isPrivate) {
       "addObserverForName doesn't work"
     );
   });
+  Assert.deepEqual(
+    await callInChild(
+      page,
+      "getByDomainAndName",
+      PAGE,
+      "browser.content.full-zoom"
+    ),
+    { results: [], reason: COMPLETE_ERROR },
+    "The zoom isn't readable"
+  );
+
+  info("Any web process can load resource: URLs");
+  await BrowserTestUtils.withNewTab(
+    { gBrowser: win.gBrowser, url: "resource://gre-resources/ua.css" },
+    async browser => {
+      Assert.deepEqual(
+        await callInChild(browser.browsingContext, "set", PAGE, NAME, "d"),
+        { results: [], reason: COMPLETE_ERROR },
+        "They have no preferences"
+      );
+    }
+  );
 
   await BrowserTestUtils.closeWindow(win);
 }

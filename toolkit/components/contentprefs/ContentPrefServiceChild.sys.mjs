@@ -95,7 +95,7 @@ function forwardMethodToParent(method, signature, ...values) {
   let { name, value, context, callback } = args;
   let innerWindowId =
     context instanceof Ci.nsIDocShell
-      ? context.browsingContext.currentWindowContext?.innerWindowId
+      ? context.browsingContext?.currentWindowContext?.innerWindowId
       : undefined;
 
   let actor = ChromeUtils.domProcessChild.getActor("ContentPrefs");

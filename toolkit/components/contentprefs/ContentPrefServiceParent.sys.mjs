@@ -23,11 +23,6 @@ export class ContentPrefsParent extends JSProcessActorParent {
     }
 
     let { call, name, value, innerWindowId, requestId } = msg.data;
-    let signature = lazy._methodsCallableFromChild.get(call);
-    if (!signature || !NAMES_USABLE_FROM_CHILD.includes(name)) {
-      throw new Error(`Can't call ${call} for ${name} from child!`);
-    }
-
     let callback = {
       handleResult: pref => {
         this.sendAsyncMessage("ContentPrefs:HandleResult", {
@@ -49,6 +44,12 @@ export class ContentPrefsParent extends JSProcessActorParent {
         });
       },
     };
+
+    let signature = lazy._methodsCallableFromChild.get(call);
+    if (!signature || !NAMES_USABLE_FROM_CHILD.includes(name)) {
+      callback.handleCompletion(Ci.nsIContentPrefCallback2.COMPLETE_ERROR);
+      throw new Error(`Can't call ${call} for ${name} from child!`);
+    }
 
     // The child only says which of its windows asks. The domain and the private
     // browsing state are those that the parent process knows.
@@ -75,7 +76,14 @@ export class ContentPrefsParent extends JSProcessActorParent {
     if (principal.isNullPrincipal) {
       principal = principal.precursorPrincipal;
     }
-    return principal?.isContentPrincipal ? principal.spec : null;
+    // The service only looks at the host, and any process may use principals of
+    // some schemes with any host.
+    let isAllowed =
+      principal?.isContentPrincipal &&
+      (["about", "file", "http", "https"].includes(principal.scheme) ||
+        principal.originNoSuffix == "resource://pdf.js" ||
+        !!principal.addonPolicy);
+    return isAllowed ? principal.spec : null;
   }
 }
 
