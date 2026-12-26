@@ -14,6 +14,7 @@
 #include "nsAppShell.h"
 #include "nsDragService.h"
 #include "nsDragSessionSource.h"
+#include "nsGtkKeyUtils.h"
 #include "nsIAppWindow.h"
 #include "nsIClipboard.h"
 #include "nsIDocShell.h"
@@ -214,6 +215,9 @@ static void relative_pointer_handle_relative_motion(
 
   WidgetMouseEvent event(true, eMouseMove, window, WidgetMouseEvent::eReal);
   event.mRefPoint = window->GetNativeLockedPoint();
+  // Unlike GDK events, this one doesn't carry the button and modifier state.
+  KeymapWrapper::InitInputEvent(event,
+                                KeymapWrapper::GetCurrentModifierState());
   event.AssignEventTime(window->GetWidgetEventTime(time_lo));
   event.mMovement = Some(LayoutDeviceIntPoint(movementX, movementY));
   window->DispatchInputEvent(&event);
