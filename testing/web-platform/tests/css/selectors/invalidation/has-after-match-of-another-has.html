@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS Selectors Invalidation: elements after the match of another :has()</title>
+<link rel=help href="https://drafts.csswg.org/selectors/#relational">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.anchor { --second: no; }
+</style>
+<div id=container></div>
+<script>
+// The search for .first ends before it reaches #target.
+const kChildren = "<p class=first></p><p></p><p id=target></p>";
+const kDescendants = `<p class=first></p><p></p><p><b><i id=target></i></b></p>`;
+const kTests = [
+  ["", `<div class=anchor>${kDescendants}</div>`],
+  ["> ", `<div class=anchor>${kChildren}</div>`],
+  ["~ ", `<div class=anchor></div>${kChildren}`],
+  ["~ * ", `<div class=anchor></div><p><i class=first></i></p>${kDescendants}`],
+];
+for (const [prefix, html] of kTests) {
+  test(t => {
+    const style = document.createElement("style");
+    style.textContent = `.anchor:has(${prefix}.first) { color: green }
+                         .anchor:has(${prefix}.second) { --second: yes }`;
+    document.head.append(style);
+    t.add_cleanup(() => style.remove());
+    container.innerHTML = html;
+    const anchor = container.querySelector(".anchor");
+    const check = (expected, description) => assert_equals(
+        getComputedStyle(anchor).getPropertyValue("--second"), expected, description);
+
+    check("no", "initially");
+    target.className = "second";
+    check("yes", "after adding the class");
+    target.className = "";
+    check("no", "after removing the class");
+    const added = document.createElement("i");
+    added.className = "second";
+    target.after(added);
+    check("yes", "after inserting an element");
+    added.remove();
+    check("no", "after removing the element");
+  }, `:has(${prefix}.second) after a match of :has(${prefix}.first)`);
+}
+</script>

@@ -620,7 +620,12 @@ fn relative_selector_match_early<E: Element>(
     if context
         .selector_caches
         .relative_selector_filter_map
-        .fast_reject(element, selector, context.quirks_mode())
+        .fast_reject(
+            element,
+            selector,
+            context.quirks_mode(),
+            context.needs_selector_flags(),
+        )
     {
         // Alright, add as unmatched to cache.
         context.selector_caches.relative_selector.add(
