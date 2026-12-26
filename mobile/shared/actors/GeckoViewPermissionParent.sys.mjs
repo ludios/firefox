@@ -49,25 +49,37 @@ export class GeckoViewPermissionParent extends GeckoViewActorParent {
       Services.perms.ALLOW_ACTION,
       Services.perms.EXPIRE_SESSION
     );
+  }
 
-    return null;
+  async getMediaPermission(aData) {
+    const response = await this.eventDispatcher.sendRequestForResult(
+      "GeckoView:MediaPermission",
+      {
+        ...aData,
+        uri: this.manager.documentURI?.spec ?? "",
+      }
+    );
+
+    // The sources come from the content process and might not have an id.
+    const videoId = response?.video;
+    if (
+      videoId &&
+      aData.video.some(
+        source => source.id === videoId && source.mediaSource === "camera"
+      )
+    ) {
+      this.addCameraPermission();
+    }
+
+    return response;
   }
 
   receiveMessage(aMessage) {
     debug`receiveMessage ${aMessage.name}`;
 
     switch (aMessage.name) {
-      case "GeckoView:AddCameraPermission": {
-        return this.addCameraPermission();
-      }
       case "GeckoView:MediaPermission": {
-        return this.eventDispatcher.sendRequestForResult(
-          "GeckoView:MediaPermission",
-          {
-            ...aMessage.data,
-            uri: this.manager.documentURI?.spec ?? "",
-          }
-        );
+        return this.getMediaPermission(aMessage.data);
       }
       case "GeckoView:MediaRecordingStatusChanged": {
         return this.eventDispatcher.sendRequest(

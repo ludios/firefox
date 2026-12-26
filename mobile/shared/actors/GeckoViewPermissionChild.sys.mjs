@@ -11,10 +11,6 @@ export class GeckoViewPermissionChild extends GeckoViewActorChild {
     });
   }
 
-  addCameraPermission() {
-    return this.sendQuery("GeckoView:AddCameraPermission");
-  }
-
   mediaRecordingStatusChanged(aDevices) {
     return this.sendAsyncMessage("GeckoView:MediaRecordingStatusChanged", {
       devices: aDevices,

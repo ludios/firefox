@@ -170,7 +170,6 @@ export class GeckoViewPermissionProcessChild extends JSProcessActorChild {
         console.error("Media device error: invalid video id");
         return null;
       }
-      await this.getActor(window).addCameraPermission();
       allowedDevices.appendElement(video);
     }
     if (constraints.audio) {
