@@ -226,6 +226,21 @@ const Hub = {
   },
 
   /**
+   * Get the URL of a window's document. The content process chooses it, so use
+   * the origin of the principal instead if the URL claims to have another one.
+   *
+   * @param {WindowGlobalParent} windowGlobal
+   * @returns {string}
+   */
+  getDocumentURL({ documentURI, documentPrincipal }) {
+    const principal = documentPrincipal.precursorPrincipal ?? documentPrincipal;
+    const { origin } = new URL(documentURI.spec);
+    return origin === "null" || origin === principal.originNoSuffix
+      ? documentURI.spec
+      : principal.spec;
+  },
+
+  /**
    * Fill in common address fields knowable from the parent process.
    *
    * @param {ConduitAddress} address
@@ -236,7 +251,7 @@ const Hub = {
     address.verified = this.verifyEnv(address);
     if (JSWindowActorParent.isInstance(actor)) {
       address.frameId = WebNavigationFrames.getFrameId(actor.browsingContext);
-      address.url = actor.manager.documentURI?.spec;
+      address.url = this.getDocumentURL(actor.manager);
     } else {
       // Background service worker contexts do not have an associated frame
       // and there is no browsingContext to retrieve the expected url from.
