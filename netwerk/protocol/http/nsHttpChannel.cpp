@@ -9502,7 +9502,11 @@ nsHttpChannel::OnStartRequest(nsIRequest* request) {
 
     StoreResolvedByTRR(isTrr);
     StoreEchConfigUsed(echConfigUsed);
-  } else {  // !mTransaction
+  }
+
+  if (request == mCachePump) {
+    // A server that sends the rest of a partial entry may have another address
+    // than the one that made the entry.
     MaybeUpdateDocumentIPAddressSpaceFromCache();
   }
 

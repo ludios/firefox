@@ -1417,6 +1417,8 @@ skip-if = [
 
 ["test_ip_address_space_lna_glean.js"]
 
+["test_ip_address_space_of_document.js"]
+
 ["test_ip_space_glean.js"]
 
 ["test_large_port.js"]
