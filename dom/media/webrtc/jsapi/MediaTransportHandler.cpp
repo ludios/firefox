@@ -2129,9 +2129,16 @@ void MediaTransportImplNicer::OnCandidateFound(NrIceMediaStream* aStream,
   info.mUfrag = aUfrag;
   NrIceCandidate defaultRtpCandidate;
   NrIceCandidate defaultRtcpCandidate;
+  // Candidates from the pool are complete before they are trickled one by one,
+  // so the default candidate may be a host candidate without a name yet.
+  const auto isHidden = [this](const NrIceCandidate& aCandidate) {
+    return !aCandidate.domain_name.empty() ||
+           (mObfuscateHostAddresses &&
+            aCandidate.type == NrIceCandidate::ICE_HOST);
+  };
   nsresult rv = aStream->GetDefaultCandidate(1, &defaultRtpCandidate);
   if (NS_SUCCEEDED(rv)) {
-    if (!defaultRtpCandidate.domain_name.empty()) {
+    if (isHidden(defaultRtpCandidate)) {
       info.mDefaultHostRtp = "0.0.0.0";
       info.mDefaultPortRtp = 9;
     } else {
@@ -2148,7 +2155,7 @@ void MediaTransportImplNicer::OnCandidateFound(NrIceMediaStream* aStream,
 
   // Optional; component won't exist if doing rtcp-mux
   if (NS_SUCCEEDED(aStream->GetDefaultCandidate(2, &defaultRtcpCandidate))) {
-    if (!defaultRtcpCandidate.domain_name.empty()) {
+    if (isHidden(defaultRtcpCandidate)) {
       info.mDefaultHostRtcp = "0.0.0.0";
       info.mDefaultPortRtcp = 9;
     } else {

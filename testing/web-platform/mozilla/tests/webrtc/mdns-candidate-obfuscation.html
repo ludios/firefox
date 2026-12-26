@@ -330,6 +330,28 @@ promise_test(t => withObfuscation(async () => {
 }), 'Stats during gathering: a host candidate has no address until it has a ' +
     'name');
 
+promise_test(t => withObfuscation(async () => {
+  const pc = new RTCPeerConnection({iceCandidatePoolSize: 4});
+  t.add_cleanup(() => pc.close());
+  pc.addTransceiver('audio');
+  // Nothing tells when the pool has gathered.
+  await new Promise(r => t.step_timeout(r, 1000));
+  const sdps = [];
+  pc.addEventListener('icecandidate',
+                      () => sdps.push(pc.localDescription.sdp));
+  await pc.setLocalDescription();
+  await waitForIceGatheringState(pc, ['complete']);
+
+  assert_greater_than(sdps.length, 0, 'there were candidates');
+  const lines = sdps.join('').split('\r\n').filter(
+    l => /^(a=candidate:|a=rtcp:|c=)/.test(l));
+  for (const line of lines) {
+    assert_false(containsIP(line.replaceAll('0.0.0.0', '')),
+      `no IP address in "${line}"`);
+  }
+}), 'Local description with candidates from the pool: no IP address while ' +
+    'they are trickled');
+
 // The NAT simulator is configured per connection, when its ICE context is
 // created. Putting only the offerer behind it means the answerer sees the
 // offerer at a mapped port, so the offerer learns a local peer-reflexive
