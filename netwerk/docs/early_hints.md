@@ -118,6 +118,8 @@ graph TD
 ## Early Hint Preload request
 
 The `EarlyHintPreloader` follows HTTP 3xx redirects and always sets the request header `X-Moz: early hint`.
+A redirect that the CSP or the Connection Allowlists of the `103 Early Hints` response forbid cancels the preload.
+The content process only gets the preload if the policies of its request allow the redirects as well, and does a normal network request otherwise.
 
 ## Early Hint Preload response
 
