@@ -78,6 +78,10 @@ void CacheFileContextEvictor::Shutdown() {
   MOZ_ASSERT(CacheFileIOManager::IsOnIOThread());
 
   CloseIterators();
+  // Only tests get here with an eviction that still runs, and start the cache
+  // again.
+  mIndexIsUpToDate = false;
+  sDiskAlreadySearched = false;
 }
 
 uint32_t CacheFileContextEvictor::ContextsCount() {
@@ -465,9 +469,10 @@ nsresult CacheFileContextEvictor::LoadEvictInfoFromDisk() {
       MOZ_ASSERT(decoded.CountChar('\t') == 1);
 
       auto splitIt = split.begin();
-      nsAutoCString value(*splitIt);
+      nsAutoCString contextKey(*splitIt);
       ++splitIt;
-      decoded = *splitIt;
+      nsAutoCString value(*splitIt);
+      decoded = contextKey;
 
       // Check if this is a base domain entry (prefixed with 's:')
       if (StringBeginsWith(value, "s:"_ns)) {
@@ -527,6 +532,11 @@ nsresult CacheFileContextEvictor::GetContextFile(
     CacheFileUtils::AppendKeyPrefix(aLoadContextInfo, keyPrefix);
   } else {
     keyPrefix.Append('*');
+  }
+  if (keyPrefix.IsEmpty() && !aOrigin.IsEmpty()) {
+    // Without a context key, the tab before the origin would mark the context
+    // as pinned. ParseKey() ignores the colon.
+    keyPrefix.Append(':');
   }
 
   if (!aOrigin.IsEmpty()) {

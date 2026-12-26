@@ -105,6 +105,30 @@ add_task(async function test_two_base_domains() {
   ]);
 });
 
+add_task(async function test_restart_during_eviction() {
+  await createEntries();
+  // The shutdown runs before the eviction, but after the clears have been noted
+  // on the disk. It spins the event loop while it waits for the IO thread.
+  const testing = Services.cache2.QueryInterface(Ci.nsICacheTesting);
+  testing.suspendCacheIOThread(7);
+  clearOrigin(HTTPS);
+  Services.cache2.clearBaseDomain("foo.bar");
+  executeSoon(() => testing.resumeCacheIOThread());
+  testing.shutdownCacheForTesting();
+  testing.startupCacheForTesting();
+  await new Promise(wait_for_cache_index);
+  // The cache looks for unfinished evictions when it opens the first entry.
+  await openEntry(NORMAL, KEPT + "/a");
+  await wait_for_context_eviction();
+  Assert.equal(await count_cache2_entry_files(), 2);
+  await checkAndRemoveEntries([
+    [HTTP, NORMAL],
+    [HTTPS, NEW],
+    [OTHER, NEW],
+    [KEPT, NORMAL],
+  ]);
+});
+
 add_task(async function test_open_during_eviction() {
   await createEntries();
   // Keep the evictor from deleting files, as if the disk were slow.
