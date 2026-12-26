@@ -3194,7 +3194,8 @@ static void EnsureAllowedAsChild(nsINode* aNewChild, nsINode* aParent,
   }
 
   // Step 3.
-  if (aRefChild && aRefChild->GetParentNode() != aParent) {
+  if (aRefChild && (aRefChild->GetParentNode() != aParent ||
+                    aRefChild->IsRootOfNativeAnonymousSubtree())) {
     if (aIsReplace) {
       if (aNewChild->GetParentNode() == aParent) {
         aRv.ThrowNotFoundError(
