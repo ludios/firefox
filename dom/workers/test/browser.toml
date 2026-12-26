@@ -19,6 +19,7 @@ skip-if = [
 support-files = [
   "WorkerDebugger_busy_debugger.js",
   "WorkerDebugger_busy_worker.js",
+  "empty.html",
 ]
 
 ["browser_WorkerDebugger_waiting.initialize.js"]
