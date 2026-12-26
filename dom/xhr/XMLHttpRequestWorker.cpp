@@ -1335,7 +1335,9 @@ void SendRunnable::RunOnMainThread(ErrorResult& aRv) {
 
   MOZ_ASSERT(!mProxy->mSyncLoopTarget);
 
-  if (mHasUploadListeners) {
+  // A synchronous request has no upload events, and it is asynchronous on
+  // the main thread, so never add the upload listeners for it.
+  if (mHasUploadListeners && !mProxy->mIsSyncXHR) {
     // Send() can be called more than once before failure,
     // so don't attach the upload listeners more than once.
     if (!mProxy->mUploadEventListenersAttached &&
@@ -1363,7 +1365,7 @@ void SendRunnable::RunOnMainThread(ErrorResult& aRv) {
   mProxy->mSyncLoopTarget.swap(mSyncXHRSyncLoopTarget);
   mProxy->mOutstandingSendCount++;
 
-  if (!mHasUploadListeners) {
+  if (!mHasUploadListeners && !mProxy->mIsSyncXHR) {
     // Send() can be called more than once before failure,
     // so don't attach the upload listeners more than once.
     if (!mProxy->mUploadEventListenersAttached &&

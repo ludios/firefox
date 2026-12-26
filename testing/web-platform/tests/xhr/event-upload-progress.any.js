@@ -28,3 +28,15 @@ const remote = get_host_info().HTTP_REMOTE_ORIGIN + "/xhr/resources/corsenabled.
     client.upload.onprogress = test.unreached_func(); // registered too late
   }, "Upload events registered too late (" + url + ")");
 });
+
+test(() => {
+  const client = new XMLHttpRequest();
+  const events = [];
+  for (const type of ["loadstart", "progress", "load", "loadend"]) {
+    client.upload.addEventListener(type, e => events.push(e.type));
+  }
+  client.open("POST", "resources/content.py", false);
+  client.send("Synchronous");
+  assert_equals(client.responseText, "Synchronous");
+  assert_array_equals(events, []);
+}, "No upload events for synchronous requests");

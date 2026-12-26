@@ -3245,7 +3245,7 @@ void XMLHttpRequestMainThread::SendInternal(const BodyExtractorBase* aBody,
   ResetResponse();
 
   // Check if we should enable cross-origin upload listeners.
-  if (mUpload && mUpload->HasListeners()) {
+  if (!mFlagSynchronous && uploadStream && mUpload && mUpload->HasListeners()) {
     mFlagHadUploadListenersOnSend = true;
   }
 
