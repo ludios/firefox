@@ -31,8 +31,9 @@ bool nsAHttpConnection::DispatchRelease() {
 
 NS_IMETHODIMP_(MozExternalRefCountType)
 nsAHttpConnection::Release() {
-  nsrefcnt count = mRefCnt - 1;
+  nsrefcnt count = mRefCnt;
   if (DispatchRelease()) {
+    // Nothing is released yet, and subclasses would log a 0 as the destruction.
     return count;
   }
 
