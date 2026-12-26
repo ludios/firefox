@@ -4,6 +4,7 @@
 
 #include <string>
 
+#include "InputData.h"
 #include "MockWidget.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -74,4 +75,11 @@ TEST(APZEventState, LongTapDoesNotRespondForOriginalTouchBlock)
                nsEventStatus_eConsumeNoDefault);
 
   state->Destroy();
+}
+
+TEST(APZEventState, TouchPointerCancelIsTouchCancelForAPZ)
+{
+  RefPtr<MockWidget> widget = new MockWidget();
+  WidgetTouchEvent event(true, eTouchPointerCancel, widget);
+  EXPECT_EQ(MultiTouchInput(event).mType, MultiTouchInput::MULTITOUCH_CANCEL);
 }

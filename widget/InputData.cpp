@@ -124,6 +124,7 @@ MultiTouchInput::MultiTouchInput(const WidgetTouchEvent& aTouchEvent)
       mType = MULTITOUCH_END;
       break;
     case eTouchCancel:
+    case eTouchPointerCancel:
       mType = MULTITOUCH_CANCEL;
       break;
     default:
