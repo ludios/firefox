@@ -20,6 +20,7 @@ const dispositionMap = {
 this.search = class extends ExtensionAPI {
   getAPI(context) {
     function getTarget({ tabId, disposition, defaultDisposition }) {
+      let window = windowTracker.getTopWindow(context);
       let tab, where;
       if (disposition) {
         if (tabId) {
@@ -28,11 +29,11 @@ this.search = class extends ExtensionAPI {
         where = dispositionMap[disposition];
       } else if (tabId) {
         tab = context.extension.tabManager.get(tabId).nativeTab;
+        window = tab.documentGlobal;
       } else {
         where = dispositionMap[defaultDisposition];
       }
 
-      const window = windowTracker.getTopWindow(context);
       if (!window) {
         throw new ExtensionError("No accessible window");
       }

@@ -246,3 +246,53 @@ add_task(async function test_without_private_browsing_access() {
   await BrowserTestUtils.closeWindow(privateWindow);
   await extension.unload();
 });
+
+add_task(async function test_tab_in_private_window_behind_other_window() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["browser.search.separatePrivateDefault.featureGate", true],
+      ["browser.search.separatePrivateDefault.enabled", true],
+    ],
+  });
+  await SearchTestUtils.installSearchExtension(
+    {
+      name: "MozSearchPrivateDefault",
+      search_url: "https://example.org/",
+      search_url_get_params: "private={searchTerms}",
+    },
+    { setAsDefaultPrivate: true }
+  );
+  let extension = ExtensionTestUtils.loadExtension({
+    incognitoOverride: "spanning",
+    manifest: {
+      permissions: ["search"],
+    },
+    background() {
+      browser.test.onMessage.addListener(async () => {
+        let [tab] = (await browser.tabs.query({})).filter(t => t.incognito);
+        await browser.search.query({ text: "tab", tabId: tab.id });
+        browser.test.sendMessage("done");
+      });
+    },
+  });
+  await extension.startup();
+
+  let privateWindow = await BrowserTestUtils.openNewBrowserWindow({
+    private: true,
+  });
+  await SimpleTest.promiseFocus(window);
+
+  let loaded = BrowserTestUtils.browserLoaded(
+    privateWindow.gBrowser.selectedBrowser
+  );
+  extension.sendMessage("query");
+  await extension.awaitMessage("done");
+  is(
+    await loaded,
+    "https://example.org/?private=tab",
+    "Searched with the default engine of private windows"
+  );
+
+  await BrowserTestUtils.closeWindow(privateWindow);
+  await extension.unload();
+});
