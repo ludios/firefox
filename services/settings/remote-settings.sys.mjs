@@ -250,6 +250,71 @@ function remoteSettingsFunction() {
   }
 
   /**
+   * Stores a changeset of the startup bundle, if its signature is valid and it is
+   * newer than the local data.
+   *
+   * @param {object} changeset
+   * @param {object} changeset.metadata
+   * @param {number} changeset.timestamp
+   * @param {Array<object>} changeset.changes
+   * @returns {Promise<?string>} The identifier of the collection, or null if the
+   *   changeset was skipped.
+   * @throws {Error} If the changeset is malformed or could not be stored.
+   */
+  async function importBundledChangeset({ metadata, timestamp, changes }) {
+    const { bucket, id: collection } = metadata;
+    const identifier = `${bucket}/${collection}`;
+
+    if (bucket != lazy.Utils.actualBucketName(bucket)) {
+      // The startup bundles contain both main and preview changesets.
+      // On preview mode, this will skip main, and vice-versa.
+      return null;
+    }
+    if (!Number.isInteger(timestamp)) {
+      throw new Error(`${identifier}: Invalid timestamp ${timestamp}`);
+    }
+
+    const signerName = SIGNERS_BY_BUCKET[bucket] || DEFAULT_SIGNER;
+    // The metadata isn't verified, so a new client must not be registered: it
+    // is what consumers of that collection name would get from then on.
+    let client = _clients.get(collection);
+    if (client?.bucketName != bucket) {
+      client = new lazy.RemoteSettingsClient(collection, {
+        ...defaultOptions,
+        bucketName: bucket,
+        signerName,
+      });
+    }
+    const records = client._mergeChanges([], changes);
+    if (client.verifySignature) {
+      lazy.console.debug(
+        `${identifier}: Verify signature of bundled changeset`
+      );
+      try {
+        await client.validateCollectionSignature(records, timestamp, metadata);
+      } catch (e) {
+        // Bundle content is not valid. Skip import.
+        lazy.console.error(
+          `${identifier}: Signature of bundled changeset is invalid: ${e}.`
+        );
+        return null;
+      }
+    }
+    if (timestamp <= (await client.db.getLastModified())) {
+      // An old changeset keeps its valid signature. Never go back to it.
+      lazy.console.info(
+        `${identifier}: Bundled changeset isn't newer than local data, ignore.`
+      );
+      return null;
+    }
+    // Only import changes if the signature succeeds.
+    await client.db.importChanges(metadata, timestamp, records, {
+      clear: true,
+    });
+    return identifier;
+  }
+
+  /**
    * Pulls the startup changesets bundle if enabled.
    *
    * This function downloads and verifies a bundle of changesets for collections that sync
@@ -290,62 +355,16 @@ function remoteSettingsFunction() {
       extractedAt = new Date();
       const pulled = [];
       for (const changeset of changesets) {
-        const bucket = lazy.Utils.actualBucketName(changeset.metadata.bucket);
-        const collection = changeset.metadata.id;
-        const identifier = `${bucket}/${collection}`;
-
-        if (pulled.includes(identifier)) {
-          // The startup bundles contain both main and preview changesets.
-          // Importing both increases complexity down the line, and brings no value.
-          // On preview mode, this will skip main, and vice-versa.
-          continue;
-        }
-
-        const { metadata, timestamp, changes } = changeset;
-
-        const signerName = SIGNERS_BY_BUCKET[bucket] || DEFAULT_SIGNER;
-        // The metadata isn't verified, so a new client must not be registered: it
-        // is what consumers of that collection name would get from then on.
-        let client = _clients.get(collection);
-        if (client?.bucketName != bucket) {
-          client = new lazy.RemoteSettingsClient(collection, {
-            ...defaultOptions,
-            bucketName: bucket,
-            signerName,
-          });
-        }
-        const records = client._mergeChanges([], changes);
-        if (client.verifySignature) {
-          lazy.console.debug(
-            `${identifier}: Verify signature of bundled changeset`
-          );
-          try {
-            await client.validateCollectionSignature(
-              records,
-              timestamp,
-              metadata
-            );
-          } catch (e) {
-            // Bundle content is not valid. Skip import.
-            lazy.console.error(
-              `${identifier}: Signature of bundled changeset is invalid: ${e}.`
-            );
-            continue;
+        try {
+          const identifier = await importBundledChangeset(changeset);
+          if (identifier) {
+            lazy.console.debug(`${identifier} imported from changesets bundle`);
+            pulled.push(identifier);
           }
+        } catch (e) {
+          // The other changesets can still be good.
+          lazy.console.error(`Bundled changeset could not be imported: ${e}`);
         }
-        if (timestamp <= (await client.db.getLastModified())) {
-          // An old changeset keeps its valid signature. Never go back to it.
-          lazy.console.info(
-            `${identifier}: Bundled changeset isn't newer than local data, ignore.`
-          );
-          continue;
-        }
-        // Only import changes if the signature succeeds.
-        await client.db.importChanges(metadata, timestamp, records, {
-          clear: true,
-        });
-        lazy.console.debug(`${identifier} imported from changesets bundle`);
-        pulled.push(identifier);
       }
       return pulled;
     })();

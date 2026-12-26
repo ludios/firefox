@@ -239,15 +239,19 @@ add_task(async function test_bundle_is_imported_for_other_bucket_than_client() {
       verified.push([this.identifier, this.signerName]);
     };
 
-  const pulled = await pullBundle([
-    {
-      metadata: signedMetadata("security-state", "same-name"),
-      timestamp: 42,
-      changes: [{ id: "a", last_modified: 1 }],
-    },
-  ]);
-  RemoteSettingsClient.prototype.validateCollectionSignature =
-    validateCollectionSignature;
+  let pulled;
+  try {
+    pulled = await pullBundle([
+      {
+        metadata: signedMetadata("security-state", "same-name"),
+        timestamp: 42,
+        changes: [{ id: "a", last_modified: 1 }],
+      },
+    ]);
+  } finally {
+    RemoteSettingsClient.prototype.validateCollectionSignature =
+      validateCollectionSignature;
+  }
 
   Assert.deepEqual(pulled, ["security-state/same-name"]);
   Assert.deepEqual(verified, [
@@ -290,5 +294,51 @@ add_task(async function test_bundle_does_not_replace_newer_local_data() {
     ["main/rollback"]
   );
   Assert.equal(await c.db.getLastModified(), 444);
+});
+add_task(clear_state);
+
+add_task(async function test_malformed_changesets_are_skipped() {
+  const c = RemoteSettings("well-formed");
+  c._verifier = { asyncVerifyContentSignature: async () => true };
+  const metadata = signedMetadata("main", "well-formed");
+  const changes = [{ id: "a", last_modified: 1 }];
+
+  Assert.deepEqual(
+    await pullBundle([
+      null,
+      { timestamp: 42, changes },
+      { metadata, timestamp: 42 },
+      { metadata, timestamp: 42, changes: [null] },
+      { metadata, timestamp: "42", changes },
+      { metadata, changes },
+      { metadata, timestamp: 41, changes },
+    ]),
+    ["main/well-formed"]
+  );
+  Assert.equal(await c.db.getLastModified(), 41);
+});
+add_task(clear_state);
+
+add_task(async function test_preview_changesets_are_skipped() {
+  const c = RemoteSettings("previewed");
+  c.verifySignature = false;
+  await c.db.importChanges({}, 100, [{ id: "a" }]);
+
+  Assert.deepEqual(
+    await pullBundle([
+      {
+        metadata: { bucket: "main", id: "previewed" },
+        timestamp: 100,
+        changes: [{ id: "a" }],
+      },
+      {
+        metadata: { bucket: "main-preview", id: "previewed" },
+        timestamp: 120,
+        changes: [{ id: "unreviewed" }],
+      },
+    ]),
+    []
+  );
+  Assert.deepEqual(await c.db.list(), [{ id: "a" }]);
 });
 add_task(clear_state);
