@@ -1330,12 +1330,6 @@ auto DocumentLoadListener::Open(nsDocShellLoadState* aLoadState,
   mOriginalUriString = aLoadState->GetOriginalURIString();
   if (documentContext) {
     mParentWindowContext = documentContext->GetParentWindowContext();
-  } else {
-    mParentWindowContext =
-        WindowGlobalParent::GetByInnerWindowId(aLoadInfo->GetInnerWindowID());
-    MOZ_RELEASE_ASSERT(mParentWindowContext->GetBrowsingContext() ==
-                           GetLoadingBrowsingContext(),
-                       "mismatched parent window context?");
   }
 
   // For content-initiated loads, this flag is set in nsDocShell::LoadURI.
@@ -1449,6 +1443,7 @@ auto DocumentLoadListener::OpenObject(
       aLoadState, embedder, aContentPolicyType, sandboxFlags);
 
   mObjectUpgradeHandler = aObjectUpgradeHandler;
+  mParentWindowContext = embedder;
 
   return Open(aLoadState, loadInfo, aLoadFlags, aCacheKey, aChannelId,
               aAsyncOpenTime, aTiming, std::move(aInfo), aUrgentStart,
