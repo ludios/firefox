@@ -4,6 +4,7 @@
 
 #include "FilePickerParent.h"
 
+#include "mozilla/FilePreferences.h"
 #include "mozilla/dom/BrowserParent.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
 #include "mozilla/dom/ContentParent.h"
@@ -269,6 +270,20 @@ bool FilePickerParent::CreateFilePicker() {
       mFilePicker->Init(mBrowsingContext, mTitle, mMode, nullptr));
 }
 
+// Windows logs in as the user to the server of a UNC path, even just to check
+// whether the path is a directory. So don't let content name the server.
+static bool IsAllowedDisplayDirectory(const nsAString& aPath) {
+#ifdef XP_WIN
+  using namespace mozilla::FilePreferences;
+  return StartsWithDiskDesignatorAndBackslash(
+      Substring(aPath, StringBeginsWith(aPath, kDevicePathSpecifier)
+                           ? kDevicePathSpecifier.Length()
+                           : 0));
+#else
+  return true;
+#endif
+}
+
 mozilla::ipc::IPCResult FilePickerParent::RecvOpen(
     const int16_t& aSelectedType, const bool& aAddToRecentDocs,
     const nsString& aDefaultFile, const nsString& aDefaultExtension,
@@ -303,7 +318,8 @@ mozilla::ipc::IPCResult FilePickerParent::RecvOpen(
 
   if (!aDisplayDirectory.IsEmpty()) {
     nsCOMPtr<nsIFile> localFile;
-    if (NS_SUCCEEDED(
+    if (IsAllowedDisplayDirectory(aDisplayDirectory) &&
+        NS_SUCCEEDED(
             NS_NewLocalFile(aDisplayDirectory, getter_AddRefs(localFile))) &&
         localFile &&
         nsBaseFilePicker::IsPotentiallyReadableDirectory(*localFile)) {
