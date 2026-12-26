@@ -69,6 +69,12 @@ scheme = "https"
 ["test_track_getNativeSizes.html"]
 scheme = "https"
 
+["test_videoDecoder_h264_timestamps.html"]
+scheme = "https"
+run-if = [
+  "os == 'win'", # Tests the WMF decoder
+]
+
 ["test_videoEncoder_h264_timestamps_gpu.html"]
 scheme = "https"
 tags = "webcodecs media-gpu"

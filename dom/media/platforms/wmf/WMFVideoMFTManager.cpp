@@ -1068,8 +1068,9 @@ WMFVideoMFTManager::Output(int64_t aStreamOffset, RefPtr<MediaData>& aOutData) {
   NS_ENSURE_TRUE(SUCCEEDED(hr), hr);
   NS_ENSURE_TRUE(frame, E_FAIL);
 
-  if (mKeepOriginalPts) {
-    MOZ_ASSERT(!mPTSQueue.IsEmpty());
+  // A sample can hold more than one frame, so there can be fewer times than
+  // frames. A frame without one keeps the time given by the decoder.
+  if (mKeepOriginalPts && !mPTSQueue.IsEmpty()) {
     int64_t originalPts = mPTSQueue[0];
     mPTSQueue.RemoveElementAt(0);
     LOG("Overriding decoded pts of {} with original pts of {}",
@@ -1088,6 +1089,8 @@ WMFVideoMFTManager::Output(int64_t aStreamOffset, RefPtr<MediaData>& aOutData) {
 
 void WMFVideoMFTManager::Flush() {
   MFTManager::Flush();
+  // The frames of the samples still in the decoder never come out.
+  mPTSQueue.Clear();
   mPerformanceRecorder.Record(std::numeric_limits<int64_t>::max());
 }
 

@@ -1,0 +1,72 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<title>Test H264 chunks that don't hold exactly one frame</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+<script type="application/javascript">
+
+// An access unit delimiter, which starts a frame but holds no picture.
+const AUD = [0, 0, 0, 1, 0x09, 0x10];
+
+// The single IDR frame of the test file, preceded by a delimiter.
+async function getFrameData() {
+  const response = await fetch("quadrants-h264.annexb");
+  return [...AUD, ...new Uint8Array(await response.arrayBuffer())];
+}
+
+function createDecoder(frames) {
+  const decoder = new VideoDecoder({
+    output(frame) {
+      frames.push(frame.timestamp);
+      frame.close();
+    },
+    error(e) {
+      ok(false, `decoder error: ${e}`);
+    },
+  });
+  decoder.configure({
+    codec: "avc1.42001E",
+    hardwareAcceleration: "prefer-software",
+  });
+  return decoder;
+}
+
+function decode(decoder, type, timestamp, data) {
+  decoder.decode(
+    new EncodedVideoChunk({ type, timestamp, data: new Uint8Array(data) })
+  );
+}
+
+add_task(async function testTimestampAfterFlush() {
+  const frame = await getFrameData();
+  const frames = [];
+  const decoder = createDecoder(frames);
+  decode(decoder, "key", 1000, frame);
+  // No frame comes out of this chunk.
+  decode(decoder, "delta", 2000, AUD);
+  await decoder.flush();
+  decode(decoder, "key", 3000, frame);
+  await decoder.flush();
+  decoder.close();
+
+  isDeeply(frames, [1000, 3000], "Each frame has the time of its chunk");
+});
+
+add_task(async function testTwoFramesInOneChunk() {
+  const frame = await getFrameData();
+  const frames = [];
+  const decoder = createDecoder(frames);
+  decode(decoder, "key", 1000, [...frame, ...frame]);
+  await decoder.flush();
+  decoder.close();
+
+  is(frames.length, 2, "Both frames are decoded");
+  is(frames[0], 1000, "The first frame has the time of the chunk");
+});
+
+</script>
+</head>
+<body>
+</body>
+</html>
