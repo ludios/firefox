@@ -342,3 +342,22 @@ add_task(async function test_preview_changesets_are_skipped() {
   Assert.deepEqual(await c.db.list(), [{ id: "a" }]);
 });
 add_task(clear_state);
+
+add_task(async function test_bundle_does_not_replace_data_of_parallel_sync() {
+  const c = RemoteSettings("parallel");
+  const metadata = signedMetadata("main", "parallel");
+  const { importChanges } = c.db;
+  c._verifier = { asyncVerifyContentSignature: async () => true };
+  c.db.importChanges = async function (...args) {
+    await importChanges.call(this, metadata, 333, [{ id: "synced" }]);
+    return importChanges.apply(this, args);
+  };
+
+  Assert.deepEqual(
+    await pullBundle([{ metadata, timestamp: 222, changes: [{ id: "old" }] }]),
+    []
+  );
+  Assert.equal(await c.db.getLastModified(), 333);
+  Assert.deepEqual(await c.db.list(), [{ id: "synced" }]);
+});
+add_task(clear_state);

@@ -910,7 +910,9 @@ export class RemoteSettingsClient extends EventEmitter {
                 collectionLastModified,
                 metadata
               );
-              await this.db.importChanges(metadata);
+              await this.db.importChanges(metadata, undefined, [], {
+                onlyIf: timestamp => timestamp === collectionLastModified,
+              });
             } catch (e) {
               // We trust a dump that was just loaded, and still have to notify
               // about its records.

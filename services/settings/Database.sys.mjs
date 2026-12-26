@@ -111,8 +111,22 @@ export class Database {
     return order ? lazy.Utils.sortObjects(order, results) : results;
   }
 
+  /**
+   * Stores records and deletes those of tombstones.
+   *
+   * @param {?object} [metadata] Erased if null, kept if undefined.
+   * @param {?number} [timestamp] Erased if null, kept if undefined.
+   * @param {object[]} [records]
+   * @param {object} [options]
+   * @param {boolean} [options.clear] Whether to delete all other records.
+   * @param {function(?number): boolean} [options.onlyIf]
+   *   Called with the stored timestamp, in the transaction that would write.
+   *   Nothing is changed unless it returns true.
+   * @returns {Promise<boolean>} Whether the changes were stored.
+   */
   async importChanges(metadata, timestamp, records = [], options = {}) {
-    const { clear = false } = options;
+    const { clear = false, onlyIf } = options;
+    let imported = true;
     const _cid = this.identifier;
     const invalid = records.find(r => typeof r.id != "string");
     if (invalid) {
@@ -124,79 +138,98 @@ export class Database {
         (stores, rejectTransaction) => {
           const [storeMetadata, storeTimestamps, storeRecords] = stores;
 
-          if (clear) {
-            // Our index is over the _cid and id fields. We want to remove
-            // all of the items in the collection for which the object was
-            // created, ie with _cid == this.identifier.
-            // We would like to just tell IndexedDB:
-            // store.index(IDBKeyRange.only(this.identifier)).delete();
-            // to delete all records matching the first part of the 2-part key.
-            // Unfortunately such an API does not exist.
-            // While we could iterate over the index with a cursor, we'd do
-            // a roundtrip to PBackground for each item. Once you have 1000
-            // items, the result is very slow because of all the overhead of
-            // jumping between threads and serializing/deserializing.
-            // So instead, we tell the store to delete everything between
-            // "our" _cid identifier, and what would be the next identifier
-            // (via lexicographical sorting). Unfortunately there does not
-            // seem to be a way to specify bounds for all items that share
-            // the same first part of the key using just that first part, hence
-            // the use of the hypothetical [] for the second part of the end of
-            // the bounds.
-            storeRecords.delete(
-              IDBKeyRange.bound([_cid], [_cid, []], false, true)
+          const write = () => {
+            if (clear) {
+              // Our index is over the _cid and id fields. We want to remove
+              // all of the items in the collection for which the object was
+              // created, ie with _cid == this.identifier.
+              // We would like to just tell IndexedDB:
+              // store.index(IDBKeyRange.only(this.identifier)).delete();
+              // to delete all records matching the first part of the 2-part key.
+              // Unfortunately such an API does not exist.
+              // While we could iterate over the index with a cursor, we'd do
+              // a roundtrip to PBackground for each item. Once you have 1000
+              // items, the result is very slow because of all the overhead of
+              // jumping between threads and serializing/deserializing.
+              // So instead, we tell the store to delete everything between
+              // "our" _cid identifier, and what would be the next identifier
+              // (via lexicographical sorting). Unfortunately there does not
+              // seem to be a way to specify bounds for all items that share
+              // the same first part of the key using just that first part, hence
+              // the use of the hypothetical [] for the second part of the end of
+              // the bounds.
+              storeRecords.delete(
+                IDBKeyRange.bound([_cid], [_cid, []], false, true)
+              );
+            }
+
+            // Store or erase metadata.
+            if (metadata === null) {
+              storeMetadata.delete(_cid);
+            } else if (metadata) {
+              storeMetadata.put({ cid: _cid, metadata });
+            }
+            // Store or erase timestamp.
+            if (timestamp === null) {
+              storeTimestamps.delete(_cid);
+            } else if (timestamp) {
+              storeTimestamps.put({ cid: _cid, value: timestamp });
+            }
+
+            if (!records.length) {
+              return;
+            }
+
+            // Separate tombstones from creations/updates.
+            const toDelete = records.filter(r => r.deleted);
+            const toInsert = records.filter(r => !r.deleted);
+            lazy.console.debug(
+              `${_cid} ${toDelete.length} to delete, ${toInsert.length} to insert`
             );
-          }
+            // Delete local records for each tombstone.
+            lazy.IDBHelpers.bulkOperationHelper(
+              storeRecords,
+              {
+                reject: rejectTransaction,
+                completion() {
+                  // Overwrite all other data.
+                  lazy.IDBHelpers.bulkOperationHelper(
+                    storeRecords,
+                    {
+                      reject: rejectTransaction,
+                    },
+                    "put",
+                    toInsert.map(item => ({ ...item, _cid }))
+                  );
+                },
+              },
+              "delete",
+              toDelete.map(item => [_cid, item.id])
+            );
+          };
 
-          // Store or erase metadata.
-          if (metadata === null) {
-            storeMetadata.delete(_cid);
-          } else if (metadata) {
-            storeMetadata.put({ cid: _cid, metadata });
-          }
-          // Store or erase timestamp.
-          if (timestamp === null) {
-            storeTimestamps.delete(_cid);
-          } else if (timestamp) {
-            storeTimestamps.put({ cid: _cid, value: timestamp });
-          }
-
-          if (!records.length) {
+          if (!onlyIf) {
+            write();
             return;
           }
-
-          // Separate tombstones from creations/updates.
-          const toDelete = records.filter(r => r.deleted);
-          const toInsert = records.filter(r => !r.deleted);
-          lazy.console.debug(
-            `${_cid} ${toDelete.length} to delete, ${toInsert.length} to insert`
-          );
-          // Delete local records for each tombstone.
-          lazy.IDBHelpers.bulkOperationHelper(
-            storeRecords,
-            {
-              reject: rejectTransaction,
-              completion() {
-                // Overwrite all other data.
-                lazy.IDBHelpers.bulkOperationHelper(
-                  storeRecords,
-                  {
-                    reject: rejectTransaction,
-                  },
-                  "put",
-                  toInsert.map(item => ({ ...item, _cid }))
-                );
-              },
-            },
-            "delete",
-            toDelete.map(item => [_cid, item.id])
-          );
+          storeTimestamps.get(_cid).onsuccess = e => {
+            try {
+              const entry = e.target.result;
+              imported = onlyIf(entry ? entry.value || 0 : null);
+              if (imported) {
+                write();
+              }
+            } catch (ex) {
+              rejectTransaction(ex);
+            }
+          };
         },
         { desc: "importChanges() in " + _cid }
       );
     } catch (e) {
       throw new lazy.IDBHelpers.IndexedDBError(e, "importChanges()", _cid);
     }
+    return imported;
   }
 
   async getLastModified() {

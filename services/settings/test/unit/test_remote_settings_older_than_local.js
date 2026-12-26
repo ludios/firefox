@@ -68,6 +68,15 @@ add_setup(() => {
         },
         changes: [{ id: "rid5", last_modified: 555 }],
       },
+    // Metadata for local data that is up-to-date.
+    "/v1/buckets/main/collections/some-cid/changeset?_expected=333&_since=333":
+      {
+        timestamp: 333,
+        metadata: {
+          signatures: [{ signature: "abc", x5u: "data:text/plain;base64,pem" }],
+        },
+        changes: [],
+      },
     // Metadata with an invalid signature, when local data is up-to-date.
     "/v1/buckets/main/collections/some-cid/changeset?_expected=666&_since=666":
       {
@@ -356,4 +365,28 @@ add_task(
     );
   }
 );
+add_task(clear_state);
+
+add_task(async function test_metadata_is_not_attached_to_newer_data() {
+  // Eg. records loaded from a packaged dump.
+  await client.db.importChanges(null, 333, [
+    { id: "rid1", last_modified: 11 },
+    { id: "rid2", last_modified: 22 },
+  ]);
+  const { validateCollectionSignature } = client;
+  client.validateCollectionSignature = async function (...args) {
+    await validateCollectionSignature.apply(this, args);
+    // Eg. the startup bundle is imported meanwhile.
+    await this.db.importChanges(null, 444, [{ id: "new" }], { clear: true });
+  };
+
+  try {
+    await client.maybeSync(333);
+  } finally {
+    delete client.validateCollectionSignature;
+  }
+
+  Assert.equal(await client.db.getLastModified(), 444);
+  Assert.equal(await client.db.getMetadata(), null);
+});
 add_task(clear_state);
