@@ -65,7 +65,6 @@ NSIS_CUSTOM_PLUGINS = (
     "CertCheck.dll",
     "CityHash.dll",
     "ExecInExplorer.dll",
-    "HttpPostFile.dll",
     "InetBgDL.dll",
     "InvokeShellVerb.dll",
     "liteFirewallW.dll",

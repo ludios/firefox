@@ -1,6 +1,6 @@
 # "uninstall" ping
 
-This opt-out ping is sent from the Windows uninstaller when the uninstall finishes. Notably it includes `clientId`, `profileGroupId` and the {doc}`Telemetry Environment <environment>`. It follows the {doc}`common ping format <common-ping>`.
+This opt-out ping is sent from the Windows uninstaller of Mozilla's builds when the uninstall finishes. This fork's uninstaller deletes the ping without sending it. Notably it includes `clientId`, `profileGroupId` and the {doc}`Telemetry Environment <environment>`. It follows the {doc}`common ping format <common-ping>`.
 
 Structure:
 
