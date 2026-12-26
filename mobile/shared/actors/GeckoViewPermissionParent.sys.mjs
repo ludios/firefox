@@ -52,13 +52,19 @@ export class GeckoViewPermissionParent extends GeckoViewActorParent {
   }
 
   async getMediaPermission(aData) {
+    const windowGlobal = this.manager;
     const response = await this.eventDispatcher.sendRequestForResult(
       "GeckoView:MediaPermission",
       {
         ...aData,
-        uri: this.manager.documentURI?.spec ?? "",
+        uri: windowGlobal.documentURI?.spec ?? "",
       }
     );
+
+    // The tab might show another page by now.
+    if (!windowGlobal.isActiveInTab) {
+      return null;
+    }
 
     // The sources come from the content process and might not have an id.
     const videoId = response?.video;
