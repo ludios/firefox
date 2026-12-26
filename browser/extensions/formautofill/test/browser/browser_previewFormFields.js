@@ -299,3 +299,51 @@ add_task(async function test_preview_form_fields_on_hover() {
     await removeAllRecords();
   }
 });
+
+add_task(async function test_preview_of_next_entry_replaces_select() {
+  const states = ["CA", undefined, "CA", "TX"];
+  for (const [i, state] of states.entries()) {
+    await setStorage({
+      organization: `Organization ${i}`,
+      ...(state && { "address-level1": state }),
+    });
+  }
+
+  const html = `<form>
+    <input id="organization" autocomplete="organization">
+    <input id="address-level2" autocomplete="address-level2">
+    <select id="address-level1" autocomplete="address-level1">
+      <option value=""></option>
+      <option value="CA">California</option>
+    </select>
+  </form>`;
+  await BrowserTestUtils.withNewTab(
+    "https://example.org/document-builder.sjs?html=" + html,
+    async browser => {
+      await openPopupOn(browser, "#organization");
+      for (const [i, state] of states.entries()) {
+        const previewed = TestUtils.topicObserved(
+          "formautofill-preview-complete"
+        );
+        await BrowserTestUtils.synthesizeKey("VK_DOWN", {}, browser);
+        await previewed;
+        const shown = await SpecialPowers.spawn(browser, [], () =>
+          ["organization", "address-level1"].flatMap(id => {
+            const element = content.document.getElementById(id);
+            return [element.autofillState, element.previewValue];
+          })
+        );
+        Assert.deepEqual(
+          shown,
+          [
+            PREVIEW,
+            `Organization ${i}`,
+            ...(state == "CA" ? [PREVIEW, "California"] : [NORMAL, ""]),
+          ],
+          `The preview of entry ${i} doesn't show values of another one`
+        );
+      }
+    }
+  );
+  await removeAllRecords();
+});

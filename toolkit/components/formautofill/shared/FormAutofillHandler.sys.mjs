@@ -435,11 +435,7 @@ export class FormAutofillHandler {
 
       let value = this.getFilledValueFromProfile(fieldDetail, profile);
       if (!value) {
-        // A field could have been filled by a previous fill, so only
-        // clear when in the preview state.
-        if (element.autofillState == FIELD_STATES.PREVIEW) {
-          this.changeFieldState(fieldDetail, FIELD_STATES.NORMAL);
-        }
+        this.#clearPreviewOfOtherProfile(fieldDetail);
         continue;
       }
 
@@ -454,6 +450,7 @@ export class FormAutofillHandler {
         // the option is already selected.
         const option = this.matchSelectOptions(fieldDetail, profile);
         if (!option) {
+          this.#clearPreviewOfOtherProfile(fieldDetail);
           continue;
         }
         value = option.text ?? "";
@@ -463,6 +460,16 @@ export class FormAutofillHandler {
 
       element.previewValue = value?.toString().replaceAll("*", "•");
       this.changeFieldState(fieldDetail, FIELD_STATES.PREVIEW);
+    }
+  }
+
+  #clearPreviewOfOtherProfile(fieldDetail) {
+    const { element } = fieldDetail;
+    // A field could have been filled by a previous fill, so only
+    // clear when in the preview state.
+    if (element.autofillState == FIELD_STATES.PREVIEW) {
+      element.previewValue = "";
+      this.changeFieldState(fieldDetail, FIELD_STATES.NORMAL);
     }
   }
 
