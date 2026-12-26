@@ -125,6 +125,14 @@ IPCResult FetchParent::RecvFetchOp(FetchOpArgs&& aArgs) {
       return IPC_FAIL(
           this, "RecvFetchOp content policy type not allowed from content");
     }
+
+    if (!mPrincipal->IsSystemPrincipal()) {
+      // Pages can't set the Origin header, and Necko would keep one that is
+      // already set.
+      aArgs.request().headers().RemoveElementsBy([](const auto& aHeader) {
+        return aHeader.name().LowerCaseEqualsLiteral("origin");
+      });
+    }
   }
 
   mRequest = MakeSafeRefPtr<InternalRequest>(std::move(aArgs.request()));
