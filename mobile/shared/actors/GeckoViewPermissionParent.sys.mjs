@@ -70,7 +70,7 @@ export class GeckoViewPermissionParent extends GeckoViewActorParent {
     const videoId = response?.video;
     if (
       videoId &&
-      aData.video.some(
+      aData.video?.some(
         source => source.id === videoId && source.mediaSource === "camera"
       )
     ) {
