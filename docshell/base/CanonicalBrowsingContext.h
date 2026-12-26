@@ -89,6 +89,13 @@ class CanonicalBrowsingContext final : public BrowsingContext {
   uint64_t EmbedderProcessId() const { return mEmbedderProcessId; }
   ContentParent* GetContentParent() const;
 
+  // The sandbox flags that each document in this context has, no matter when it
+  // was loaded (the embedder can change the flags at any time). Except for
+  // error pages, which have none.
+  uint32_t LeastSandboxFlags() const {
+    return GetInitialSandboxFlags() & GetSandboxFlags() & mPastSandboxFlags;
+  }
+
   void GetCurrentRemoteType(nsACString& aRemoteType, ErrorResult& aRv) const;
 
   void SetOwnerProcessId(uint64_t aProcessId);
@@ -764,6 +771,10 @@ class CanonicalBrowsingContext final : public BrowsingContext {
   RefPtr<nsBrowserStatusFilter> mStatusFilter;
 
   Maybe<PermissionsPolicyInfo> mContainerPermissionsPolicyInfo;
+
+  // The flags that all previous values of SandboxFlags have in common, since
+  // InitialSandboxFlags was set.
+  uint32_t mPastSandboxFlags = ~0u;
 
   friend class BrowserSessionStore;
   WeakPtr<SessionStoreFormData>& GetSessionStoreFormDataRef() {

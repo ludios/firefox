@@ -1406,6 +1406,9 @@ class BrowsingContext : public nsILoadContext,
     return CanSetSandboxFlags(GetInitialSandboxFlags(), aFlags, aSource);
   }
 
+  void DidSet(FieldIndex<IDX_SandboxFlags>, uint32_t aOldValue);
+  void DidSet(FieldIndex<IDX_InitialSandboxFlags>);
+
   void DidSet(FieldIndex<IDX_InRDMPane>, bool aOldValue);
   void DidSet(FieldIndex<IDX_HasOrientationOverride>, bool aOldValue);
   MOZ_CAN_RUN_SCRIPT_BOUNDARY void DidSet(FieldIndex<IDX_ForceDesktopViewport>,
@@ -1544,9 +1547,9 @@ class BrowsingContext : public nsILoadContext,
   // to WindowContext or be settable only by the parent process.
   CanSetResult LegacyRevertIfNotOwningOrParentProcess(ContentParent* aSource);
 
-  // The embedder decides about the sandbox flags. The owning process of a
-  // toplevel context can only add flags: window.open() in a sandboxed document
-  // does so.
+  // The embedder decides about the sandbox flags, but can't leave out those of
+  // its own document. The owning process of a toplevel context can only add
+  // flags: window.open() in a sandboxed document does so.
   CanSetResult CanSetSandboxFlags(uint32_t aOldFlags, uint32_t aNewFlags,
                                   ContentParent* aSource);
 

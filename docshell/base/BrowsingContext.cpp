@@ -512,8 +512,11 @@ already_AddRefed<BrowsingContext> BrowsingContext::CreateDetached(
   fields.Get<IDX_IsPopupRequested>() = aOptions.isPopupRequested;
   fields.Get<IDX_TopLevelCreatedByWebContent>() =
       aOptions.topLevelCreatedByWebContent;
-  fields.Get<IDX_SandboxFlags>() = aOptions.sandboxFlags;
-  fields.Get<IDX_InitialSandboxFlags>() = aOptions.sandboxFlags;
+  const uint32_t sandboxFlags = aParent
+                                    ? aParent->GetDocument()->GetSandboxFlags()
+                                    : aOptions.sandboxFlags;
+  fields.Get<IDX_SandboxFlags>() = sandboxFlags;
+  fields.Get<IDX_InitialSandboxFlags>() = sandboxFlags;
 
   if (parentWC) {
     // XXX(farre): Can/Should we check aParent->IsLoading() here? (Bug
@@ -646,7 +649,12 @@ mozilla::ipc::IPCResult BrowsingContext::CreateFromIPC(
                             "validated by RecvCreateBrowsingContext");
     }
     fields = ComputeInitialFields(parent, opener, aGroup, Type::Content);
-    if (!parent) {
+    if (parent) {
+      const uint32_t sandboxFlags =
+          parent->GetBrowsingContext()->Canonical()->LeastSandboxFlags();
+      fields.Get<IDX_SandboxFlags>() = sandboxFlags;
+      fields.Get<IDX_InitialSandboxFlags>() = sandboxFlags;
+    } else {
       // The only content process path creating a toplevel context is
       // ContentChild::ProvideWindowCommon.
       fields.Get<IDX_TopLevelCreatedByWebContent>() = true;
@@ -4064,15 +4072,34 @@ bool BrowsingContext::CheckOnlyOwningProcessCanSet(ContentParent* aSource) {
 auto BrowsingContext::CanSetSandboxFlags(uint32_t aOldFlags, uint32_t aNewFlags,
                                          ContentParent* aSource)
     -> CanSetResult {
-  if (CheckOnlyParentProcessCanSet(aSource) ||
-      CheckOnlyEmbedderCanSet(aSource)) {
+  if (CheckOnlyParentProcessCanSet(aSource)) {
     return CanSetResult::Allow;
+  }
+
+  if (CheckOnlyEmbedderCanSet(aSource)) {
+    const uint32_t inheritedFlags =
+        aSource && GetParent() ? GetParent()->Canonical()->LeastSandboxFlags()
+                               : 0;
+    return inheritedFlags & ~aNewFlags ? CanSetResult::Revert
+                                       : CanSetResult::Allow;
   }
 
   const bool onlyAddsFlags = !(aOldFlags & ~aNewFlags);
   return IsTop() && onlyAddsFlags && CheckOnlyOwningProcessCanSet(aSource)
              ? CanSetResult::Allow
              : CanSetResult::Revert;
+}
+
+void BrowsingContext::DidSet(FieldIndex<IDX_SandboxFlags>, uint32_t aOldValue) {
+  if (XRE_IsParentProcess()) {
+    Canonical()->mPastSandboxFlags &= aOldValue;
+  }
+}
+
+void BrowsingContext::DidSet(FieldIndex<IDX_InitialSandboxFlags>) {
+  if (XRE_IsParentProcess()) {
+    Canonical()->mPastSandboxFlags = ~0u;
+  }
 }
 
 auto BrowsingContext::CanSet(FieldIndex<IDX_ForceEnableTrackingProtection>,
