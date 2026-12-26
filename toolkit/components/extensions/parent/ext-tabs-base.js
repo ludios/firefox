@@ -793,6 +793,40 @@ class TabBase {
   }
 
   /**
+   * Whether code of the extension could run in a window of the tab because of a
+   * message to its process. The process has the exact rules, so this is true in
+   * case of doubt.
+   *
+   * @param {WindowGlobalParent} win
+   * @param {string} message
+   * @param {object} options
+   * @returns {boolean}
+   */
+  #mayRunCodeIn(win, message, options) {
+    if (message !== "Execute" && message !== "ActivateScripts") {
+      return false;
+    }
+    if (
+      win.domProcess === this.browsingContext.currentWindowGlobal?.domProcess
+    ) {
+      return true;
+    }
+    // The other processes have no frames of the same origin as the tab.
+    if (message === "ActivateScripts") {
+      return false;
+    }
+    if (options.hasActiveTabPermission && this.extension.manifestVersion < 3) {
+      return true;
+    }
+    const { documentPrincipal } = win;
+    const { URI } = documentPrincipal.precursorPrincipal ?? documentPrincipal;
+    return (
+      !(URI?.schemeIs("https") || URI?.schemeIs("http")) ||
+      this.extension.allowedOrigins.matches(URI)
+    );
+  }
+
+  /**
    * Query each content process hosting subframes of the tab, return results.
    * Targets all frames in a tab by default, unless options.frameIds or
    * options.documentIds are set. These options are mutually exclusive.
@@ -821,6 +855,9 @@ class TabBase {
       options.hasActiveTabPermission || message === "ActivateScripts";
     const addWindow = win => {
       byProcess.get(win.domProcess).push(win.innerWindowId);
+      if (this.#mayRunCodeIn(win, message, options)) {
+        win.domProcess.aboutToLoadOrigin(this.extension.principal);
+      }
       if (
         activated &&
         activeTabIncludesFrame(
@@ -870,10 +907,6 @@ class TabBase {
           `Invalid frame IDs: [${Array.from(frameIdsSet).join(", ")}].`
         );
       }
-    }
-
-    for (let proc of byProcess.keys()) {
-      proc.aboutToLoadOrigin(this.extension.principal);
     }
 
     let promises = Array.from(byProcess.entries(), ([proc, windows]) =>

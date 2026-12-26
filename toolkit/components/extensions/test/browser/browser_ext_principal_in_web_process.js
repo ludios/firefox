@@ -13,7 +13,7 @@ function contentScript() {
 
 function loadExtension(manifest) {
   return ExtensionTestUtils.loadExtension({
-    manifest: { ...manifest, permissions: ["storage", "<all_urls>"] },
+    manifest: { permissions: ["storage", "<all_urls>"], ...manifest },
     background() {
       browser.runtime.onMessage.addListener(message => {
         browser.test.sendMessage("stored", message);
@@ -26,13 +26,36 @@ function loadExtension(manifest) {
           });
         } else {
           let [tab] = await browser.tabs.query({ active: true });
-          await browser.tabs.executeScript(tab.id, { file: "script.js" });
+          if (message == "detect") {
+            await browser.tabs.detectLanguage(tab.id);
+          } else {
+            await browser.tabs.executeScript(tab.id, {
+              file: "script.js",
+              allFrames: true,
+            });
+          }
         }
         browser.test.sendMessage(message);
       });
     },
     files: { "script.js": contentScript },
   });
+}
+
+function mayUse(browser, extension) {
+  let { principal } = WebExtensionPolicy.getByID(extension.id).extension;
+  let storagePrincipal = Services.scriptSecurityManager.principalWithOA(
+    principal,
+    { userContextId: -1 >>> 0 }
+  );
+  let { domProcess } = browser.browsingContext.currentWindowGlobal;
+  let result = domProcess.validatePrincipal(principal);
+  is(
+    domProcess.validatePrincipal(storagePrincipal),
+    result,
+    "The principal for the storage is treated in the same way"
+  );
+  return result;
 }
 
 // A web process may use the principal of an extension, and thereby open its
@@ -52,22 +75,6 @@ add_task(async function test_principals_of_extensions_in_web_processes() {
   await injecting.startup();
   await otherSchemes.startup();
 
-  function mayUse(browser, extension) {
-    let { principal } = WebExtensionPolicy.getByID(extension.id).extension;
-    let storagePrincipal = Services.scriptSecurityManager.principalWithOA(
-      principal,
-      { userContextId: -1 >>> 0 }
-    );
-    let { domProcess } = browser.browsingContext.currentWindowGlobal;
-    let result = domProcess.validatePrincipal(principal);
-    is(
-      domProcess.validatePrincipal(storagePrincipal),
-      result,
-      "The principal for the storage is treated in the same way"
-    );
-    return result;
-  }
-
   await BrowserTestUtils.withNewTab(
     `https://example.org${EMPTY_PAGE}`,
     async browser => {
@@ -83,6 +90,10 @@ add_task(async function test_principals_of_extensions_in_web_processes() {
     async browser => {
       ok(!mayUse(browser, matching), "Extension with a script for other sites");
       ok(!mayUse(browser, injecting), "Extension without scripts");
+
+      injecting.sendMessage("detect");
+      await injecting.awaitMessage("detect");
+      ok(!mayUse(browser, injecting), "Extension that asked for the language");
 
       injecting.sendMessage("execute");
       is(
@@ -110,6 +121,49 @@ add_task(async function test_principals_of_extensions_in_web_processes() {
   await matching.unload();
   await injecting.unload();
   await otherSchemes.unload();
+});
+
+add_task(async function test_execute_in_frames_of_other_sites() {
+  let extension = loadExtension({
+    permissions: ["storage", "*://example.org/*"],
+  });
+  await extension.startup();
+  await BrowserTestUtils.withNewTab(
+    `https://example.com${EMPTY_PAGE}`,
+    async browser => {
+      let [allowed, other] = await SpecialPowers.spawn(
+        browser,
+        [["org", "net"].map(tld => `https://example.${tld}${EMPTY_PAGE}`)],
+        urls =>
+          Promise.all(
+            urls.map(async url => {
+              let frame = content.document.createElement("iframe");
+              frame.src = url;
+              let loaded = ContentTaskUtils.waitForEvent(frame, "load");
+              content.document.body.append(frame);
+              await loaded;
+              return frame.browsingContext;
+            })
+          )
+      );
+      extension.sendMessage("execute");
+      is(
+        await extension.awaitMessage("stored"),
+        "value",
+        "Script was injected"
+      );
+      await extension.awaitMessage("execute");
+      ok(
+        mayUse({ browsingContext: allowed }, extension),
+        "Frame of a site that the extension may access"
+      );
+      ok(
+        !mayUse({ browsingContext: other }, extension),
+        "Frame of a site that it may not access"
+      );
+    }
+  );
+  await extension.unload();
 });
 
 // An extension without scripts and pages in web processes can still open
