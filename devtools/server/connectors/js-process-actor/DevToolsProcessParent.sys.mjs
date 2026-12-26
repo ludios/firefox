@@ -339,7 +339,10 @@ export class DevToolsProcessParent extends JSProcessActorParent {
     if (targetType == "worker" && sessionContext.type == "browser-element") {
       this.#getDebuggedWindowGlobal(
         relatedDocumentInnerWindowId,
-        sessionContext
+        sessionContext,
+        // The parent process also exposes the workers of content processes,
+        // see dom.worker.remoteDebugger.enabled.
+        { acceptOtherProcess: this.manager.childID == 0 }
       );
     }
     if (isTopLevelTarget && targetType != "frame") {
@@ -353,16 +356,18 @@ export class DevToolsProcessParent extends JSProcessActorParent {
    * Retrieve a WindowGlobal by its ID, and throw if it doesn't run in the JSActor's
    * content process, or if it isn't part of the debugged context.
    */
-  #getDebuggedWindowGlobal(innerWindowId, sessionContext) {
+  #getDebuggedWindowGlobal(
+    innerWindowId,
+    sessionContext,
+    { acceptOtherProcess = false } = {}
+  ) {
     const windowGlobal = WindowGlobalParent.getByInnerWindowId(innerWindowId);
     if (!windowGlobal) {
       throw new Error(
         `Unable to find WindowGlobal in the parent process for ${innerWindowId}`
       );
     }
-    // The parent process also exposes the workers of content processes,
-    // see dom.worker.remoteDebugger.enabled.
-    if (windowGlobal.domProcess != this.manager && this.manager.childID != 0) {
+    if (windowGlobal.domProcess != this.manager && !acceptOtherProcess) {
       throw new Error(
         `The target's window global  ${innerWindowId}' ${windowGlobal.domProcess.osPid} doesn't relate to this process ${this.manager.osPid}`
       );

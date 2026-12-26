@@ -256,6 +256,29 @@ add_task(async function test_messages_about_other_processes() {
     await onException;
   }
 
+  info("Send a target of the top document from the parent process");
+  const parentProcessPrefix = forwardingPrefix.replace(
+    /process\d+/,
+    "process0"
+  );
+  const onException = waitForParentProcessException(
+    "doesn't relate to this process"
+  );
+  ChromeUtils.domProcessChild
+    .getActor("DevToolsProcess")
+    .sendAsyncMessage("DevToolsProcessChild:targetAvailable", {
+      watcherActorID,
+      forwardingPrefix: parentProcessPrefix,
+      targetActorForm: {
+        actor: parentProcessPrefix + "/fakeActorID",
+        targetType: "frame",
+        innerWindowId: topTarget.innerWindowId,
+        browsingContextID: topContext.id,
+        isTopLevelTarget: true,
+      },
+    });
+  await onException;
+
   info("Send a message about each document from its own process");
   await sendProcessActorMessage(topContext, "bf-cache-navigation-pageshow", {
     browsingContextId: topContext.id,
