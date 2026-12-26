@@ -255,25 +255,31 @@ bool PermissionsPolicyUtils::IsFeatureAllowed(WindowGlobalParent* aWindow,
 /* static */
 bool PermissionsPolicyUtils::IsFeatureUnsafeAllowedAll(
     WindowGlobalParent* aWindow, const nsAString& aFeatureName) {
+  nsIPrincipal* origin = aWindow->DocumentPrincipal();
   nsIPrincipal* topPrincipal =
       aWindow->TopWindowContext()->Canonical()->DocumentPrincipal();
-  if (aWindow->DocumentPrincipal()->Equals(topPrincipal)) {
+  if (origin->Equals(topPrincipal)) {
     return false;
   }
 
+  bool isUnsafe = false;
   RefPtr<WindowGlobalParent> window = aWindow;
   while (RefPtr<WindowGlobalParent> parent = GetParentWindow(window)) {
-    RefPtr<PermissionsPolicy> policy = CreatePolicyFromContainer(
-        window->BrowsingContext(), window->DocumentPrincipal());
-    if (policy && policy->HasFeatureUnsafeAllowsAll(aFeatureName) &&
-        !policy->IsSameOriginAsSrc(policy->DefaultOrigin()) &&
-        !policy->AllowsFeatureExplicitlyInAncestorChain(
-            aFeatureName, policy->DefaultOrigin())) {
-      return true;
+    if (RefPtr<PermissionsPolicy> policy = CreatePolicyFromContainer(
+            window->BrowsingContext(), window->DocumentPrincipal())) {
+      if (policy->AllowsFeatureExplicitlyInAncestorChain(aFeatureName,
+                                                         origin)) {
+        // What the frames below allow doesn't matter if this one names the
+        // origin.
+        isUnsafe = false;
+      } else if (policy->HasFeatureUnsafeAllowsAll(aFeatureName) &&
+                 !policy->IsSameOriginAsSrc(policy->DefaultOrigin())) {
+        isUnsafe = true;
+      }
     }
     window = parent;
   }
-  return false;
+  return isUnsafe;
 }
 
 /* static */

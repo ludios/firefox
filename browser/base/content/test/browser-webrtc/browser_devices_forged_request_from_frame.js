@@ -129,3 +129,38 @@ add_task(async function test_forged_requests() {
 
   BrowserTestUtils.removeTab(gBrowser.getTabForBrowser(browser));
 });
+
+add_task(async function test_explicit_allow_list_above_wildcard() {
+  let makeUrl = (host, html) =>
+    `https://${host}/document-builder.sjs?html=${encodeURIComponent(html)}`;
+  let target = makeUrl("test2.example.com", "target");
+  let first = makeUrl("example.org", `<script>location = "${target}"</script>`);
+  let middle = makeUrl(
+    "test1.example.com",
+    `<iframe allow="camera *" src="${first}"></iframe>`
+  );
+
+  for (let [allow, isUnsafe] of [
+    ["camera https://test1.example.com https://test2.example.com", false],
+    ["camera *", true],
+  ]) {
+    let html = `<iframe allow="${allow}" src="${middle}"></iframe>`;
+    await BrowserTestUtils.withNewTab(
+      makeUrl("example.com", html),
+      async ({ browsingContext }) => {
+        let getFrame = () =>
+          browsingContext.children[0]?.children[0]?.currentWindowGlobal;
+        await TestUtils.waitForCondition(
+          () => getFrame()?.documentURI?.spec == target,
+          "Waiting for the inner frame"
+        );
+        ok(getFrame().isFeatureAllowed("camera"), "It may use the camera");
+        is(
+          getFrame().isFeatureUnsafeAllowedAll("camera"),
+          isUnsafe,
+          `The user has to be told of it: ${isUnsafe}`
+        );
+      }
+    );
+  }
+});
