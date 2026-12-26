@@ -294,6 +294,9 @@ nsDocShellLoadState::nsDocShellLoadState(
           mPrincipalToInherit =
               NullPrincipal::Create(mPrincipalToInherit->OriginAttributesRef());
         }
+        if (IsUnrelatedExtension(mPartitionedPrincipalToInherit, cp)) {
+          mPartitionedPrincipalToInherit = mPrincipalToInherit;
+        }
       }
     }
 
