@@ -71,6 +71,11 @@ support-files = [
 
 ["browser_link_preview_aifeature_lifecycle.js"]
 
+["browser_link_preview_image.js"]
+support-files = [
+  "data/pageWithImage.sjs",
+]
+
 ["browser_link_preview_nimbus.js"]
 
 ["browser_link_preview_optin.js"]

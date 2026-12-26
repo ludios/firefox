@@ -1136,6 +1136,7 @@ export const LinkPreview = {
     // more responsive while we wait on fetching page data.
     const browsingContext = win.browsingContext;
     const actor = browsingContext.currentWindowGlobal.getActor("LinkPreview");
+    const { originAttributes } = win.gBrowser.selectedBrowser.browsingContext;
     const fetchTime = Date.now();
     const pageData = await actor.fetchPageData(url);
     // Skip updating content if we've moved on to showing something else.
@@ -1157,6 +1158,9 @@ export const LinkPreview = {
     }
 
     const ogCard = this.createOGCard(doc, pageData);
+    ogCard.imagePrincipal = Services.scriptSecurityManager.principalToJSON(
+      Services.scriptSecurityManager.createNullPrincipal(originAttributes)
+    );
     panel.append(ogCard);
     ogCard.addEventListener("LinkPreviewCard:dismiss", event => {
       panel.hidePopup();

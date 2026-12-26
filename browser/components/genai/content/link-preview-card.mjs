@@ -45,6 +45,8 @@ window.MozXULElement.insertFTLIfNeeded("browser/genai.ftl");
  */
 class LinkPreviewCard extends MozLitElement {
   static AI_ICON = "chrome://global/skin/icons/highlights.svg";
+  // Limits the memory for a huge image. The card is 362px wide.
+  static MAX_IMAGE_SIZE = 1200;
   // Number of placeholder rows to show when loading
   static PLACEHOLDER_COUNT = 3;
 
@@ -53,6 +55,7 @@ class LinkPreviewCard extends MozLitElement {
     generating: { type: Number }, // 0 = off, 1-4 = generating & dots state
     isMissingDataErrorState: { type: Boolean },
     generationError: { type: Object }, // null = no error, otherwise contains error info
+    imagePrincipal: { type: String }, // JSON, has the origin attributes of the link's tab
     keyPoints: { type: Array },
     canShowKeyPoints: { type: Boolean },
     optin: { type: Boolean },
@@ -481,6 +484,9 @@ class LinkPreviewCard extends MozLitElement {
     const colorScheme = inDarkMode ? "dark" : "light";
     const ogImageUrl = lazy.FaviconUtils.getMozRemoteImageURL(imageUrl, {
       colorScheme,
+      principal: this.imagePrincipal,
+      size: LinkPreviewCard.MAX_IMAGE_SIZE,
+      stretch: false,
     });
 
     const readingTimeMinsFast = articleData.readingTimeMinsFast || "";
