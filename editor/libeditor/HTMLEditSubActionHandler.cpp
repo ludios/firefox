@@ -3024,6 +3024,7 @@ HTMLEditor::InsertPaddingBRElementToMakeEmptyLineVisibleIfNeeded(
         NS_WARNING(
             "WhiteSpaceVisibilityKeeper::DeleteInvisibleASCIIWhiteSpaces() "
             "failed");
+        return caretPointOrError.propagateErr();
       }
       caretPointOrError.unwrap().IgnoreCaretPointSuggestion();
       trackPointToInsert.Flush(StopTracking::No);
