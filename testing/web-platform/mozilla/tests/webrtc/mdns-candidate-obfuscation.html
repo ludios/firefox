@@ -305,6 +305,31 @@ promise_test(t => withObfuscation(async () => {
 }), 'Local description: candidate lines and the default candidates carry no ' +
     'IP address');
 
+const localCandidateStats = async pc =>
+  candidateStats(await pc.getStats()).filter(c => c.type == 'local-candidate');
+
+promise_test(t => withObfuscation(async () => {
+  for (let i = 0; i < 10; i++) {
+    const pc = createPeerConnectionWithCleanup(t);
+    pc.createDataChannel('');
+    await pc.setLocalDescription();
+    // A host candidate shows up in stats before it has a name.
+    let hosts;
+    do {
+      hosts = (await localCandidateStats(pc)).filter(
+        c => c.candidateType == 'host');
+      for (const {address} of hosts) {
+        assert_false(containsIP(address),
+          `local host address must not be an IP address (got "${address}")`);
+      }
+    } while (!hosts.length || hosts.some(c => !c.address));
+    for (const {address} of hosts) {
+      assert_regexp_match(address, mdnsName, 'address is an mDNS name');
+    }
+  }
+}), 'Stats during gathering: a host candidate has no address until it has a ' +
+    'name');
+
 // The NAT simulator is configured per connection, when its ICE context is
 // created. Putting only the offerer behind it means the answerer sees the
 // offerer at a mapped port, so the offerer learns a local peer-reflexive
@@ -350,4 +375,49 @@ promise_test(t => withObfuscation(async () => {
   await checkEverything(pc2, exchange, 'answerer');
 }), 'Behind a NAT: a local peer-reflexive candidate does not expose our ' +
     'address either');
+
+// Extensions set this pref to keep the local address from a page, also from
+// one that may use the camera, so obfuscation is off here.
+const withoutHostCandidates = func => withPrefs(
+  [[OBFUSCATE_PREF, false], ['media.peerconnection.ice.no_host', true]], func);
+
+promise_test(t => withoutObfuscation(async () => {
+  const pc2 = createPeerConnectionWithCleanup(t);
+  await waitForIceContext(pc2);
+  await withoutHostCandidates(async () => {
+    const pc1 = createPeerConnectionWithCleanup(t);
+    pc1.addTransceiver('audio');
+    const exchange = exchangeIceCandidates(pc1, pc2);
+    await Promise.all([exchange.complete(), connect(pc1, pc2)]);
+
+    assert_equals(exchange.from(pc1).gathered().length, 0,
+      'offerer trickled no host candidate');
+    assertNoIPIn(selectedPairOf(pc1, 'offerer').local, 'offerer selected local');
+    const report = await pc1.getStats();
+    const pair = [...report.values()].find(
+      s => s.type == 'candidate-pair' && s.selected);
+    assert_true(report.has(pair.localCandidateId),
+      'the selected pair has a local candidate');
+    const locals = await localCandidateStats(pc1);
+    assert_greater_than(locals.length, 0, 'offerer has local candidate stats');
+    for (const {address, candidateType} of locals) {
+      assert_equals(address, null, `local ${candidateType} address is hidden`);
+    }
+  });
+}), 'Host candidates disabled: their address is hidden from stats and from ' +
+    'the selected pair');
+
+promise_test(t => withoutHostCandidates(async () => {
+  const pc = new RTCPeerConnection({
+    iceServers: [{urls: 'stun:stun.invalid:3478'}],
+  });
+  t.add_cleanup(() => pc.close());
+  pc.createDataChannel('');
+  const error = waitUntilEvent(pc, 'icecandidateerror');
+  await pc.setLocalDescription();
+  const {address, port} = await error;
+  assert_equals(address, null, 'address is hidden');
+  assert_equals(port, null, 'port is hidden');
+}), 'Host candidates disabled: their address is hidden from ' +
+    'icecandidateerror');
 </script>

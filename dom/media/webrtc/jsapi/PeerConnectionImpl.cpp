@@ -3567,9 +3567,12 @@ void PeerConnectionImpl::IceConnectionStateChange(
       }
 
       nsCOMPtr<nsIGlobalObject> global = do_QueryInterface(mWindow);
+      const bool hideLocal =
+          GetPrefObfuscateHostAddresses() ||
+          Preferences::GetBool("media.peerconnection.ice.no_host", false);
       RefPtr<RTCIceCandidate> local = RTCIceCandidate::FromAttribute(
-          global, aSelectedPair->local, mid, level,
-          /*aHidePrflx=*/GetPrefObfuscateHostAddresses());
+          global, aSelectedPair->local, mid, level, /*aHidePrflx=*/hideLocal,
+          /*aHideUnnamedHost=*/hideLocal);
       RefPtr<RTCIceCandidate> remote = RTCIceCandidate::FromAttribute(
           global, aSelectedPair->remote, mid, level, /*aHidePrflx=*/true);
       newCandidatePair = new RTCIceCandidatePair(global, local, remote);

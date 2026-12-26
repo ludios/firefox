@@ -367,7 +367,7 @@ class MediaTransportImplNicer final : public MediaTransportImpl,
   // shutdown, but we're going to double-check just in case. If STS has
   // messed up, we'll convert the bug into a safe crash.
   std::atomic<bool> mSTSOnly{false};
-  bool mHideLocalPrflx = false;
+  bool mObfuscateHostAddresses = false;
   bool mTurnDisabled = false;
   uint32_t mMinDtlsVersion = 0;
   uint32_t mMaxDtlsVersion = 0;
@@ -1121,7 +1121,7 @@ void MediaTransportImplNicer::StartIceGathering(
     return;  // Probably due to XPCOM shutdown
   }
 
-  mHideLocalPrflx = aObfuscateHostAddresses;
+  mObfuscateHostAddresses = aObfuscateHostAddresses;
 
   // Belt and suspenders - in e10s mode, the call below to SetStunAddrs
   // needs to have the proper flags set on ice ctx.  For non-e10s,
@@ -1146,7 +1146,7 @@ void MediaTransportImplNicer::SetCandidatePoolSize(
     return;
   }
 
-  mHideLocalPrflx = aObfuscateHostAddresses;
+  mObfuscateHostAddresses = aObfuscateHostAddresses;
   mIceCtx->SetGatheringFlags(aDefaultRouteOnly, aObfuscateHostAddresses);
 
   if (aStunAddrs.Length()) {
@@ -1678,7 +1678,7 @@ static void ToRTCIceCandidateStats(
     const std::vector<NrIceCandidate>& candidates,
     dom::RTCStatsType candidateType, const nsString& transportId,
     DOMHighResTimeStamp now, dom::RTCStatsCollection* stats,
-    bool hideLocalPrflx, const std::set<std::string>& signaledAddresses) {
+    bool hideHostAddresses, const std::set<std::string>& signaledAddresses) {
   MOZ_ASSERT(stats);
   for (const auto& candidate : candidates) {
     dom::RTCIceCandidateStats cand;
@@ -1710,13 +1710,14 @@ static void ToRTCIceCandidateStats(
       // to us from content. In practice this only happens with prflx.
       hideAddress();
     } else if (candidateType == dom::RTCStatsType::Local_candidate &&
-               hideLocalPrflx &&
-               candidate.type == NrIceCandidate::ICE_PEER_REFLEXIVE) {
-      // A local prflx candidate is our address as some peer saw it, and that
-      // peer may be another RTCPeerConnection in the same document. Our host
-      // candidates always carry a name when we are hiding addresses, and srflx
-      // is fine because the STUN/TURN server the origin supplied has already
-      // seen our packets.
+               hideHostAddresses &&
+               (candidate.type == NrIceCandidate::ICE_HOST ||
+                candidate.type == NrIceCandidate::ICE_PEER_REFLEXIVE)) {
+      // A host candidate gets its name when it is trickled, so it has none
+      // before that, or if host candidates are disabled. A local prflx
+      // candidate is our address as some peer saw it, and that peer may be
+      // another RTCPeerConnection in the same document. srflx is fine because
+      // the STUN/TURN server the origin supplied has already seen our packets.
       hideAddress();
     } else {
       // If `domain_name` is not set, this will be an IP address.
@@ -1821,7 +1822,8 @@ void MediaTransportImplNicer::GetIceStats(
   std::vector<NrIceCandidate> candidates;
   if (NS_SUCCEEDED(aStream.GetLocalCandidates(&candidates))) {
     ToRTCIceCandidateStats(candidates, dom::RTCStatsType::Local_candidate,
-                           transportId, aNow, aStats, mHideLocalPrflx,
+                           transportId, aNow, aStats,
+                           mObfuscateHostAddresses || mForceNoHost,
                            std::set<std::string>());
     // add the local candidates unparsed string to a sequence
     for (const auto& candidate : candidates) {
@@ -1840,8 +1842,8 @@ void MediaTransportImplNicer::GetIceStats(
     // Remote addresses are hidden unless content gave them to us, regardless
     // of whether we are hiding our own.
     ToRTCIceCandidateStats(candidates, dom::RTCStatsType::Remote_candidate,
-                           transportId, aNow, aStats, /*hideLocalPrflx=*/false,
-                           mSignaledAddresses);
+                           transportId, aNow, aStats,
+                           /*hideHostAddresses=*/false, mSignaledAddresses);
     // add the remote candidates unparsed string to a sequence
     for (const auto& candidate : candidates) {
       if (!aStats->mRawRemoteCandidates.AppendElement(
@@ -2168,8 +2170,10 @@ void MediaTransportImplNicer::OnCandidateError(NrIceMediaStream* aStream,
                                                uint16_t aErrorCode,
                                                const std::string& aErrorText) {
   IceCandidateErrorInfo info;
-  info.mAddress = aAddress;
-  info.mPort = aPort;
+  if (!mForceNoHost) {
+    info.mAddress = aAddress;
+    info.mPort = aPort;
+  }
   info.mUrl = aUrl;
   info.mErrorCode = aErrorCode;
   info.mErrorText = aErrorText;

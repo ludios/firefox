@@ -50,10 +50,12 @@ class RTCIceCandidate final : public nsISupports, public nsWrapperCache {
   // candidate-attribute string and addresses hidden. webrtc-pc requires this
   // for remote candidates; we also do it for our own when hiding our host
   // addresses, since the peer that saw us may be in the same document.
+  // |aHideUnnamedHost| does the same for a host candidate that has an IP
+  // address instead of an mDNS name.
   static already_AddRefed<RTCIceCandidate> FromAttribute(
       nsIGlobalObject* aGlobal, const nsACString& aAttr,
       const nsAString& aSdpMid, const Nullable<uint16_t>& aSdpMLineIndex,
-      bool aHidePrflx = false);
+      bool aHidePrflx = false, bool aHideUnnamedHost = false);
 
   nsIGlobalObject* GetParentObject() const { return mGlobal; }
   JSObject* WrapObject(JSContext* aCx,

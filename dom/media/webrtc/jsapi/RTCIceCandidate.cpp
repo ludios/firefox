@@ -8,6 +8,7 @@
 #include "mozilla/dom/BindingDeclarations.h"
 #include "mozilla/dom/RTCIceCandidateBinding.h"
 #include "nsIGlobalObject.h"
+#include "nsReadableUtils.h"
 
 namespace mozilla::dom {
 
@@ -64,7 +65,8 @@ already_AddRefed<RTCIceCandidate> RTCIceCandidate::Constructor(
 /* static */
 already_AddRefed<RTCIceCandidate> RTCIceCandidate::FromAttribute(
     nsIGlobalObject* aGlobal, const nsACString& aAttr, const nsAString& aSdpMid,
-    const Nullable<uint16_t>& aSdpMLineIndex, bool aHidePrflx) {
+    const Nullable<uint16_t>& aSdpMLineIndex, bool aHidePrflx,
+    bool aHideUnnamedHost) {
   nsString candidate;
   CopyUTF8toUTF16(aAttr, candidate);
   // usernameFragment is a signaling-layer concept; it has no meaning when the
@@ -78,11 +80,15 @@ already_AddRefed<RTCIceCandidate> RTCIceCandidate::FromAttribute(
   // Note: Spec is a little unclear on whether these obfuscation rules apply to
   // an RTCIceCandidate constructed by JS, as opposed to the PC.
   // See https://github.com/w3c/webrtc-pc/issues/3107
-  if (aHidePrflx && result->mParsed &&
-      result->mParsed->Type() ==
-          NrIceCandidateAttribute::CandidateType::PeerReflexive) {
-    result->mCandidateHidden = true;
-    result->mAddressHidden = true;
+  if (result->mParsed) {
+    using CandidateType = NrIceCandidateAttribute::CandidateType;
+    const CandidateType type = result->mParsed->Type();
+    if ((aHidePrflx && type == CandidateType::PeerReflexive) ||
+        (aHideUnnamedHost && type == CandidateType::Host &&
+         !StringEndsWith(result->mParsed->Address(), ".local"_ns))) {
+      result->mCandidateHidden = true;
+      result->mAddressHidden = true;
+    }
   }
   return result.forget();
 }
