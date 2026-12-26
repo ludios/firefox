@@ -132,6 +132,17 @@ nsCString AboutModuleOrSchemeForCrash(nsIURI* aURI) {
 
 }  // namespace mozilla::dom
 
+// Whether aPrincipal is the one of an extension that has neither a page nor a
+// content script in aProcess.
+static bool IsUnrelatedExtension(nsIPrincipal* aPrincipal,
+                                 ContentParent* aProcess) {
+  nsAutoCString origin;
+  return aPrincipal && aPrincipal->GetIsContentPrincipal() &&
+         NS_SUCCEEDED(aPrincipal->GetOriginNoSuffix(origin)) &&
+         StringBeginsWith(origin, "moz-extension:"_ns) &&
+         !aProcess->ValidatePrincipal(aPrincipal);
+}
+
 nsDocShellLoadState::nsDocShellLoadState(nsIURI* aURI)
     : nsDocShellLoadState(aURI, nsContentUtils::GenerateLoadIdentifier()) {}
 
@@ -265,6 +276,24 @@ nsDocShellLoadState::nsDocShellLoadState(
         aActor->FatalError(
             "nsDocShellLoadState with invalid triggering remote type");
         return;
+      }
+
+      // The checks below accept all extensions. Let the manifest of an
+      // extension decide which sites may load its pages, whatever principal the
+      // process names, and don't let its principal be inherited.
+      if (!GetEffectiveTriggeringRemoteType().IsNotRemote()) {
+        nsCOMPtr<nsIPrincipal> principal =
+            BasePrincipal::CreateContentPrincipal(mURI, {});
+        if (mTriggeringPrincipal && IsUnrelatedExtension(principal, cp) &&
+            !cp->ValidatePrincipal(mTriggeringPrincipal,
+                                   {ValidatePrincipalOptions::AllowExpanded})) {
+          mTriggeringPrincipal = NullPrincipal::Create(
+              mTriggeringPrincipal->OriginAttributesRef());
+        }
+        if (IsUnrelatedExtension(mPrincipalToInherit, cp)) {
+          mPrincipalToInherit =
+              NullPrincipal::Create(mPrincipalToInherit->OriginAttributesRef());
+        }
       }
     }
 

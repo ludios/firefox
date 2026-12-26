@@ -1784,14 +1784,16 @@ bool CanonicalBrowsingContext::ValidateSessionHistoryInfo(
     return false;
   }
 
-  // For a network origin require that its site was loaded in this process.
+  // For a network origin or an extension require that its site was loaded in
+  // this process.
   // A sandboxed document's own site could be held only at the precursor level,
   // so accept down to that level, which also admits the document's own
   // same-site navigations. Opaque and non-network URIs are covered above.
   // Use the innermost URI so a nested URI such as view-source: is checked by
   // the origin it wraps, not the outer scheme.
   nsCOMPtr<nsIURI> innermostURI = NS_GetInnermostURI(aInfo->GetURI());
-  if (innermostURI && net::SchemeIsHttpOrHttps(innermostURI)) {
+  if (innermostURI && (net::SchemeIsHttpOrHttps(innermostURI) ||
+                       innermostURI->SchemeIs("moz-extension"))) {
     nsCOMPtr<nsIPrincipal> uriPrincipal = BasePrincipal::CreateContentPrincipal(
         innermostURI, wgp->DocumentPrincipal()->OriginAttributesRef());
     if (!uriPrincipal ||

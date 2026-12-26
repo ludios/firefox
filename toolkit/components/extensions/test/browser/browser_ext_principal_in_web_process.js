@@ -223,3 +223,96 @@ add_task(async function test_about_blank_of_extension_without_scripts() {
 
   await extension.unload();
 });
+
+// Loads a page like a compromised web process, with a principal of its choice.
+function loadFromContent(browser, url, principalURL, inFrame) {
+  return SpecialPowers.spawn(
+    browser,
+    [url, principalURL, inFrame],
+    async (url, principalURL, inFrame) => {
+      let { document } = content;
+      let { scriptSecurityManager, io } = Services;
+      let window = content;
+      if (inFrame) {
+        let frame = document.createElement("iframe");
+        document.body.append(frame);
+        window = frame.contentWindow;
+      }
+      let webNavigation = window.docShell.QueryInterface(Ci.nsIWebNavigation);
+      let webProgress = webNavigation
+        .QueryInterface(Ci.nsIInterfaceRequestor)
+        .getInterface(Ci.nsIWebProgress);
+      await new Promise(resolve => {
+        this.listener = {
+          QueryInterface: ChromeUtils.generateQI([
+            "nsIWebProgressListener",
+            "nsISupportsWeakReference",
+          ]),
+          onStateChange(progress, request, flags) {
+            if (
+              progress.DOMWindow == window &&
+              flags & Ci.nsIWebProgressListener.STATE_STOP
+            ) {
+              webProgress.removeProgressListener(this);
+              resolve();
+            }
+          },
+        };
+        webProgress.addProgressListener(
+          this.listener,
+          Ci.nsIWebProgress.NOTIFY_STATE_WINDOW
+        );
+        webNavigation.loadURI(io.newURI(url), {
+          triggeringPrincipal: principalURL
+            ? scriptSecurityManager.createContentPrincipal(
+                io.newURI(principalURL),
+                {}
+              )
+            : scriptSecurityManager.getSystemPrincipal(),
+        });
+      });
+      return window.document.documentURI;
+    }
+  );
+}
+
+add_task(async function test_load_extension_page_from_web_process() {
+  let extension = ExtensionTestUtils.loadExtension({
+    manifest: {
+      manifest_version: 3,
+      web_accessible_resources: [
+        { resources: ["accessible.html"], matches: ["*://example.com/*"] },
+      ],
+    },
+    files: { "accessible.html": "", "private.html": "" },
+  });
+  await extension.startup();
+  let baseURL = `moz-extension://${extension.uuid}/`;
+  let ownURL = `https://example.com${EMPTY_PAGE}`;
+
+  await BrowserTestUtils.withNewTab(ownURL, async browser => {
+    for (let inFrame of [true, false]) {
+      for (let principalURL of ["", baseURL, ownURL]) {
+        is(
+          await loadFromContent(
+            browser,
+            `${baseURL}private.html`,
+            principalURL,
+            inFrame
+          ),
+          inFrame ? "about:blank" : ownURL,
+          `The page isn't loaded for ${principalURL || "the system"}`
+        );
+      }
+    }
+    ok(!mayUse(browser, extension), "The process didn't get its principal");
+
+    is(
+      await loadFromContent(browser, `${baseURL}accessible.html`, ownURL, true),
+      `${baseURL}accessible.html`,
+      "A web accessible page is loaded in a frame"
+    );
+    ok(mayUse(browser, extension), "The process has a page of the extension");
+  });
+  await extension.unload();
+});
