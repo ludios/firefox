@@ -601,24 +601,29 @@ where
         } else {
             SubjectOrPseudoElement::No
         };
-        let matches_now = matches_compound_selector(
-            &mut dependency.selector.iter_from(dependency.selector_offset),
-            element,
-            &mut matching_context,
-            is_rightmost,
-        );
+        // As in :has(), where the :active and :hover quirk doesn't apply.
+        let matches_now = matching_context.nest(|context| {
+            matches_compound_selector(
+                &mut dependency.selector.iter_from(dependency.selector_offset),
+                element,
+                context,
+                is_rightmost,
+            )
+        });
 
         let Some(snapshots) = self.snapshots else {
             return matches_now != KleeneValue::False;
         };
         debug_assert!(element.has_snapshot());
         let wrapper = ElementWrapper::new(element, snapshots);
-        let matched_then = matches_compound_selector(
-            &mut dependency.selector.iter_from(dependency.selector_offset),
-            wrapper,
-            &mut matching_context,
-            is_rightmost,
-        );
+        let matched_then = matching_context.nest(|context| {
+            matches_compound_selector(
+                &mut dependency.selector.iter_from(dependency.selector_offset),
+                wrapper,
+                context,
+                is_rightmost,
+            )
+        });
         matched_then != matches_now || matches_now == KleeneValue::Unknown
     }
 

@@ -1,0 +1,31 @@
+<!-- quirks mode -->
+<meta charset=utf-8>
+<title>CSS Selectors Invalidation: :hover in :has() in quirks mode</title>
+<link rel=help href="https://drafts.csswg.org/selectors/#relational">
+<link rel=help href="https://quirks.spec.whatwg.org/#the-active-and-hover-quirk">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-actions.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+<style>
+#subject { color: black; }
+#subject:has(:hover) { color: green; }
+</style>
+<div id=outside>Outside</div>
+<div id=subject><div id=target>Target</div></div>
+<script>
+promise_test(async () => {
+  assert_equals(document.compatMode, "BackCompat");
+  const hover = element =>
+    new test_driver.Actions().pointerMove(0, 0, { origin: element }).send();
+  const color = () => getComputedStyle(subject).color;
+
+  await hover(outside);
+  assert_equals(color(), "rgb(0, 0, 0)", "initially");
+  await hover(target);
+  assert_equals(color(), "rgb(0, 128, 0)", "with a hovered descendant");
+  await hover(outside);
+  assert_equals(color(), "rgb(0, 0, 0)", "after the descendant is no longer hovered");
+}, "An element that isn't a link");
+</script>
