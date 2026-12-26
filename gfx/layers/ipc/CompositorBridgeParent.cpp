@@ -855,19 +855,24 @@ void CompositorBridgeParent::ScheduleForcedComposition(
   MOZ_RELEASE_ASSERT(XRE_GetProcessType() == GeckoProcessType_GPU);
   MOZ_RELEASE_ASSERT(CompositorThreadHolder::IsInCompositorThread());
 
-  StaticMonitorAutoLock lock(sIndirectLayerTreesLock);
-  auto it = sIndirectLayerTrees.find(aLayersId);
-  if (it == sIndirectLayerTrees.end()) {
-    return;
+  RefPtr<WebRenderBridgeParent> wrBridge;
+  {
+    StaticMonitorAutoLock lock(sIndirectLayerTreesLock);
+    auto it = sIndirectLayerTrees.find(aLayersId);
+    if (it == sIndirectLayerTrees.end()) {
+      return;
+    }
+
+    CompositorBridgeParent* cbp = it->second.mParent;
+    if (!cbp || !cbp->mWidget) {
+      return;
+    }
+    wrBridge = cbp->mWrBridge;
   }
 
-  CompositorBridgeParent* cbp = it->second.mParent;
-  if (!cbp || !cbp->mWidget) {
-    return;
-  }
-
-  if (cbp->mWrBridge) {
-    cbp->mWrBridge->ScheduleForcedGenerateFrame(aReasons);
+  // This can wait for the initialization of WebRender, which takes the lock.
+  if (wrBridge) {
+    wrBridge->ScheduleForcedGenerateFrame(aReasons);
   }
 }
 

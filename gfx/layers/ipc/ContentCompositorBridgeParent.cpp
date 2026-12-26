@@ -225,9 +225,9 @@ ContentCompositorBridgeParent::RecvCheckAndClearWRDidRasterize(
         const CompositorBridgeParent::LayerTreeState& rootState =
             CompositorBridgeParent::EnsureLayerTreeStateUnderLock(rootId,
                                                                   aProofOfLock);
-        if (rootState.mWrBridge) {
-          api = rootState.mWrBridge->GetWebRenderAPI();
-        }
+        // Asking the bridge would wait for the initialization of WebRender,
+        // which takes the lock as well.
+        api = rootState.mWebRenderAPI;
       });
 
   if (api) {
