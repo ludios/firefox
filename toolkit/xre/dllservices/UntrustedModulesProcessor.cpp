@@ -582,6 +582,29 @@ RefPtr<ModulesTrustPromise> UntrustedModulesProcessor::GetModulesTrust(
   return p;
 }
 
+RefPtr<UntrustedModulesPromise> UntrustedModulesProcessor::ResolveChildModules(
+    UntrustedModulesData&& aData) {
+  MOZ_ASSERT(XRE_IsParentProcess() && NS_IsMainThread());
+
+  if (!IsReadyForBackgroundProcessing()) {
+    return UntrustedModulesPromise::CreateAndReject(
+        NS_ERROR_ILLEGAL_DURING_SHUTDOWN, __func__);
+  }
+
+  // Clear any background priority in case background processing is running.
+  {
+    MutexAutoLock lock(mThreadHandleMutex);
+    BackgroundPriorityRegion::Clear(mThreadHandle);
+  }
+
+  RefPtr<UntrustedModulesProcessor> self(this);
+  return InvokeAsync(
+      mThread, __func__,
+      [self = std::move(self), data = std::move(aData)]() mutable {
+        return self->ResolveChildModulesInternal(std::move(data));
+      });
+}
+
 RefPtr<UntrustedModulesPromise>
 UntrustedModulesProcessor::GetProcessedDataInternal() {
   AssertRunningOnLazyIdleThread();
@@ -1247,6 +1270,42 @@ RefPtr<ModulesTrustPromise> UntrustedModulesProcessor::GetModulesTrustInternal(
   }
 
   return ModulesTrustPromise::CreateAndResolve(std::move(result), __func__);
+}
+
+RefPtr<UntrustedModulesPromise>
+UntrustedModulesProcessor::ResolveChildModulesInternal(
+    UntrustedModulesData&& aData) {
+  MOZ_ASSERT(XRE_IsParentProcess());
+  AssertRunningOnLazyIdleThread();
+
+  UntrustedModulesData data(std::move(aData));
+
+  ModulesMap modules;
+  {
+    MutexAutoLock lock(mModuleCacheMutex);
+    for (const nsAString& ntPath : data.mModules.Keys()) {
+      if (RefPtr<ModuleRecord> module = mGlobalModuleCache.Get(ntPath)) {
+        modules.LookupOrInsert(module->mResolvedNtName, module);
+      }
+    }
+  }
+  data.mModules = std::move(modules);
+
+  for (auto* item = data.mEvents.getFirst(); item;) {
+    auto* next = item->getNext();
+    RefPtr<ModuleRecord>& module = item->mEvent.mModule;
+    if (module) {
+      module = data.mModules.Get(module->mResolvedNtName);
+    }
+    if (!module) {
+      delete item;
+      --data.mNumEvents;
+    }
+    item = next;
+  }
+
+  return UntrustedModulesPromise::CreateAndResolve(Some(std::move(data)),
+                                                   __func__);
 }
 
 }  // namespace mozilla

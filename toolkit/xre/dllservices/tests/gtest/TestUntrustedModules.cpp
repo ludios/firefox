@@ -2,6 +2,7 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+#include "chrome/common/ipc_message.h"
 #include "gtest/gtest.h"
 
 #include "js/RegExp.h"
@@ -209,6 +210,19 @@ class UntrustedModulesFixture : public TelemetryTestFixture {
 
     // Cannot "return collector.Data()[0]" as copy ctor is deleted.
     return UntrustedModulesData(std::move(collector.Data()[0]));
+  }
+
+  static UntrustedModulesData SendThroughIPC(
+      const UntrustedModulesData& aData) {
+    IPC::Message msg(MSG_ROUTING_NONE, 0);
+    {
+      IPC::MessageWriter writer(msg);
+      IPC::WriteParam(&writer, aData);
+    }
+    UntrustedModulesData received;
+    IPC::MessageReader reader(msg);
+    EXPECT_TRUE(IPC::ReadParam(&reader, &received));
+    return received;
   }
 
   template <typename DataFetcherT>
@@ -460,4 +474,51 @@ TEST_F(UntrustedModulesFixture, Backup) {
     EXPECT_EQ(entry.GetKey(), ProcessHashKey(data.mProcessType, data.mPid));
     ValidateUntrustedModules(data, /*aIsTruncatedData*/ true);
   }
+}
+
+TEST_F(UntrustedModulesFixture, ModulesOfChildProcess) {
+  const UntrustedModulesData own = CollectSingleData();
+  ASSERT_EQ(own.mNumEvents, 1U);
+  const RefPtr<ModuleRecord> ownRecord = own.mEvents.getFirst()->mEvent.mModule;
+
+  UntrustedModulesData received = SendThroughIPC(own);
+  ASSERT_EQ(received.mNumEvents, 1U);
+  const RefPtr<ModuleRecord> sentRecord =
+      received.mEvents.getFirst()->mEvent.mModule;
+  ASSERT_TRUE(!!sentRecord);
+  EXPECT_NE(sentRecord, ownRecord);
+  EXPECT_FALSE(sentRecord->mResolvedDosName);
+  sentRecord->mSanitizedDllName = u"Other.dll"_ns;
+
+  // An event with a module that the parent process never looked at, and one
+  // without a module.
+  UntrustedModulesData unknown = SendThroughIPC(own);
+  const RefPtr<ModuleRecord> unknownRecord =
+      unknown.mEvents.getFirst()->mEvent.mModule;
+  unknownRecord->mResolvedNtName = u"\\Device\\Mup\\host\\share\\x.dll"_ns;
+  received.mModules.InsertOrUpdate(unknownRecord->mResolvedNtName,
+                                   RefPtr{unknownRecord});
+  received.mEvents.extendBack(std::move(unknown.mEvents));
+  received.mEvents.insertBack(new ProcessedModuleLoadEventContainer());
+  received.mNumEvents = 3;
+
+  Maybe<UntrustedModulesData> result;
+  bool done = false;
+  RefPtr<DllServices> dllSvc(DllServices::Get());
+  dllSvc->ResolveChildModules(std::move(received))
+      ->Then(
+          GetMainThreadSerialEventTarget(), __func__,
+          [&](Maybe<UntrustedModulesData>&& aResult) {
+            result = std::move(aResult);
+            done = true;
+          },
+          [&](nsresult) { done = true; });
+  EXPECT_TRUE(SpinEventLoopUntil("xre:ModulesOfChildProcess"_ns,
+                                 [&]() { return done; }));
+
+  ASSERT_TRUE(result.isSome());
+  EXPECT_EQ(result->mModules.Count(), 1U);
+  EXPECT_EQ(result->mNumEvents, 1U);
+  ASSERT_EQ(result->mEvents.length(), 1U);
+  EXPECT_EQ(result->mEvents.getFirst()->mEvent.mModule, ownRecord);
 }

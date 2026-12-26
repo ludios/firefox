@@ -86,7 +86,12 @@ class MOZ_HEAP_CLASS MultiGetUntrustedModulesData final {
     aNewPending->Then(
         GetMainThreadSerialEventTarget(), __func__,
         [self](Maybe<UntrustedModulesData>&& aResult) {
-          self->OnCompletion(std::move(aResult));
+          if (aResult.isSome()) {
+            RefPtr<DllServices> dllSvc(DllServices::Get());
+            self->AddPending(
+                dllSvc->ResolveChildModules(std::move(aResult.ref())));
+          }
+          self->OnCompletion();
         },
         [self](ipc::ResponseRejectReason&& aReason) { self->OnCompletion(); });
   }

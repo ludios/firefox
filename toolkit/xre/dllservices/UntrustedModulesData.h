@@ -78,6 +78,8 @@ class ModuleRecord final {
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(ModuleRecord)
 
   nsString mResolvedNtName;
+  // Not sent over IPC. The parent process opens this file, so it must never
+  // come from a child process.
   nsCOMPtr<nsIFile> mResolvedDosName;
   nsString mSanitizedDllName;
   Maybe<ModuleVersion> mVersion;
@@ -140,7 +142,9 @@ class ProcessedModuleLoadEvent final {
   ProcessedModuleLoadEvent(ProcessedModuleLoadEvent&&) = default;
   ProcessedModuleLoadEvent& operator=(ProcessedModuleLoadEvent&&) = default;
 
-  void SanitizeRequestedDllName();
+  // Pass false for aLengthen if the name comes from another process, because
+  // lengthening a path accesses the file.
+  void SanitizeRequestedDllName(bool aLengthen);
 
  private:
   static Maybe<LONGLONG> ComputeQPCTimeStampForProcessCreation();
@@ -288,15 +292,6 @@ struct ParamTraits<mozilla::ModuleRecord> {
 
   static void Write(MessageWriter* aWriter, const paramType& aParam) {
     WriteParam(aWriter, aParam.mResolvedNtName);
-
-    nsAutoString resolvedDosName;
-    if (aParam.mResolvedDosName) {
-      mozilla::DebugOnly<nsresult> rv =
-          aParam.mResolvedDosName->GetPath(resolvedDosName);
-      MOZ_ASSERT(NS_SUCCEEDED(rv));
-    }
-
-    WriteParam(aWriter, resolvedDosName);
     WriteParam(aWriter, aParam.mSanitizedDllName);
     WriteParam(aWriter, aParam.mVersion);
     WriteParam(aWriter, aParam.mVendorInfo);
@@ -305,19 +300,6 @@ struct ParamTraits<mozilla::ModuleRecord> {
 
   static bool Read(MessageReader* aReader, paramType* aResult) {
     if (!ReadParam(aReader, &aResult->mResolvedNtName)) {
-      return false;
-    }
-
-    nsAutoString resolvedDosName;
-    if (!ReadParam(aReader, &resolvedDosName)) {
-      return false;
-    }
-
-    if (resolvedDosName.IsEmpty()) {
-      aResult->mResolvedDosName = nullptr;
-    } else if (NS_FAILED(NS_NewLocalFile(
-                   resolvedDosName,
-                   getter_AddRefs(aResult->mResolvedDosName)))) {
       return false;
     }
 
@@ -508,7 +490,7 @@ struct ParamTraits<mozilla::UntrustedModulesData> {
 
     // When ProcessedModuleLoadEvent was constructed in a child process, we left
     // mRequestedDllName unsanitized, so now is a good time to sanitize it.
-    aResult->SanitizeRequestedDllName();
+    aResult->SanitizeRequestedDllName(/* aLengthen */ false);
 
     if (!ReadParam(aReader, &aResult->mBaseAddress)) {
       return false;
@@ -530,7 +512,7 @@ struct ParamTraits<mozilla::UntrustedModulesData> {
     // NB: While bad data integrity might for some reason result in a null
     // mModule, we do not fail the deserialization; this is a data error,
     // rather than an IPC error. The error is detected and dealt with in
-    // telemetry.
+    // UntrustedModulesProcessor::ResolveChildModules.
     aResult->mModule = aModulesMap.Get(resolvedNtName);
 
     return true;

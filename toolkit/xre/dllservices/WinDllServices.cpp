@@ -89,6 +89,16 @@ RefPtr<ModulesTrustPromise> DllServices::GetModulesTrust(
                                                      aRunAtNormalPriority);
 }
 
+RefPtr<UntrustedModulesPromise> DllServices::ResolveChildModules(
+    UntrustedModulesData&& aData) {
+  if (!mUntrustedModulesProcessor) {
+    return UntrustedModulesPromise::CreateAndReject(NS_ERROR_NOT_IMPLEMENTED,
+                                                    __func__);
+  }
+
+  return mUntrustedModulesProcessor->ResolveChildModules(std::move(aData));
+}
+
 void DllServices::NotifyDllLoad(glue::EnhancedModuleLoadInfo&& aModLoadInfo) {
   MOZ_ASSERT(NS_IsMainThread());
 

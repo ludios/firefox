@@ -91,6 +91,12 @@ class UntrustedModulesProcessor final : public nsIObserver,
   RefPtr<ModulesTrustPromise> GetModulesTrust(ModuleIdentifiers&& aModIdents,
                                               bool aRunAtNormalPriority);
 
+  // Called by telemetry in the parent process with the data of a child process.
+  // Replaces the module records with the ones that this process made when the
+  // child asked about the modules, and drops the events of other modules.
+  RefPtr<UntrustedModulesPromise> ResolveChildModules(
+      UntrustedModulesData&& aData);
+
   UntrustedModulesProcessor(const UntrustedModulesProcessor&) = delete;
   UntrustedModulesProcessor(UntrustedModulesProcessor&&) = delete;
   UntrustedModulesProcessor& operator=(const UntrustedModulesProcessor&) =
@@ -147,6 +153,9 @@ class UntrustedModulesProcessor final : public nsIObserver,
       ModuleIdentifiers&& aModIdents, bool aRunAtNormalPriority);
   RefPtr<ModulesTrustPromise> GetModulesTrustInternal(
       ModuleIdentifiers&& aModIdents);
+
+  RefPtr<UntrustedModulesPromise> ResolveChildModulesInternal(
+      UntrustedModulesData&& aData);
 
   // This function is only called by the parent process
   RefPtr<ModuleRecord> GetOrAddModuleRecord(const ModuleEvaluator& aModEval,

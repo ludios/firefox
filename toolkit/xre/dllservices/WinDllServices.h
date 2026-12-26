@@ -44,6 +44,9 @@ class DllServices final : public glue::DllServices {
   RefPtr<ModulesTrustPromise> GetModulesTrust(
       nsTArray<ipc::FileDescriptor>&& aModIdents, bool aRunAtNormalPriority);
 
+  RefPtr<UntrustedModulesPromise> ResolveChildModules(
+      UntrustedModulesData&& aData);
+
  private:
   DllServices() = default;
   ~DllServices();

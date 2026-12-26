@@ -11,6 +11,7 @@
 #include "mozilla/DynamicallyLinkedFunctionPtr.h"
 #include "mozilla/FileUtilsWin.h"
 #include "mozilla/Likely.h"
+#include "mozilla/NativeNt.h"
 #include "mozilla/UniquePtr.h"
 #include "mozilla/WinDllServices.h"
 #include "ModuleEvaluator.h"
@@ -142,33 +143,20 @@ void ModuleRecord::GetVersionAndVendorInfo(const nsAString& aPath) {
 }
 
 bool ModuleRecord::IsXUL() const {
-  if (!mResolvedDosName) {
-    return false;
-  }
-
-  nsAutoString leafName;
-  nsresult rv = mResolvedDosName->GetLeafName(leafName);
-  if (NS_FAILED(rv)) {
-    return false;
-  }
-
-  return leafName.EqualsIgnoreCase("xul.dll");
+  return nt::GetLeafName(mResolvedNtName).EqualsIgnoreCase("xul.dll");
 }
 
 int32_t ModuleRecord::GetScoreThreshold() const {
 #ifdef ENABLE_TESTS
   // Check whether we are running as an xpcshell test.
   if (MOZ_UNLIKELY(mozilla::EnvHasValue("XPCSHELL_TEST_PROFILE_DIR"))) {
-    nsAutoString dllLeaf;
-    if (NS_SUCCEEDED(mResolvedDosName->GetLeafName(dllLeaf))) {
-      // During xpcshell tests, this DLL is hard-coded to pass through all
-      // criteria checks and still result in "untrusted" status, so it shows up
-      // in the untrusted modules ping for the test to examine.
-      // Setting the threshold very high ensures the test will cover all
-      // criteria.
-      if (dllLeaf.EqualsIgnoreCase("modules-test.dll")) {
-        return 99999;
-      }
+    // During xpcshell tests, this DLL is hard-coded to pass through all
+    // criteria checks and still result in "untrusted" status, so it shows up
+    // in the untrusted modules ping for the test to examine.
+    // Setting the threshold very high ensures the test will cover all
+    // criteria.
+    if (nt::GetLeafName(mResolvedNtName).EqualsIgnoreCase("modules-test.dll")) {
+      return 99999;
     }
   }
 #endif
@@ -227,13 +215,16 @@ ProcessedModuleLoadEvent::ProcessedModuleLoadEvent(
   // transferring it to the main process.
   // (See ParamTraits<mozilla::UntrustedModulesData>::ReadEvent)
   if (XRE_IsParentProcess()) {
-    SanitizeRequestedDllName();
+    SanitizeRequestedDllName(/* aLengthen */ true);
   }
 }
 
-void ProcessedModuleLoadEvent::SanitizeRequestedDllName() {
+void ProcessedModuleLoadEvent::SanitizeRequestedDllName(bool aLengthen) {
+  using Flags = widget::WinUtils::PathTransformFlags;
+  const Flags flags =
+      aLengthen ? Flags::Default : Flags::Canonicalize | Flags::UnexpandEnvVars;
   if (!mRequestedDllName.IsEmpty() &&
-      !widget::WinUtils::PreparePathForTelemetry(mRequestedDllName)) {
+      !widget::WinUtils::PreparePathForTelemetry(mRequestedDllName, flags)) {
     // If we cannot sanitize a path, we simply do not provide that field to
     // Telemetry.
     mRequestedDllName.Truncate();
