@@ -251,8 +251,10 @@ already_AddRefed<TextureHost> TextureHost::Create(
     if (NS_WARN_IF(aExternalImageId.isNothing())) {
       return nullptr;
     }
-    result = MakeRefPtr<WebRenderTextureHost>(aFlags, result,
-                                              aExternalImageId.ref());
+    // The id decides which buffer WebRender reads, and a misbehaving client may
+    // use its id for more than one texture or shared surface, so use our own.
+    result = MakeRefPtr<WebRenderTextureHost>(
+        aFlags, result, AsyncImagePipelineManager::GetNextExternalImageId());
   }
 
   if (result) {
