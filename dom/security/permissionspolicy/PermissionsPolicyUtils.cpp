@@ -287,7 +287,20 @@ bool PermissionsPolicyUtils::IsFeatureAllowedInContainer(
 
   RefPtr<PermissionsPolicy> policy =
       CreatePolicyFromContainer(aContext, aPrincipal);
-  return policy && policy->AllowsFeatureInternal(aFeatureName, aPrincipal);
+  if (policy && policy->AllowsFeatureInternal(aFeatureName, aPrincipal)) {
+    return true;
+  }
+
+  // A document in a sandbox has an opaque origin. The allow attribute can still
+  // name the origin that the document was loaded from.
+  nsCOMPtr<nsIPrincipal> precursor = aPrincipal->GetPrecursorPrincipal();
+  if (!precursor) {
+    return false;
+  }
+  policy = CreatePolicyFromContainer(aContext, precursor);
+  return policy && policy->AllowsFeatureInternal(aFeatureName, precursor) &&
+         policy->AllowsFeatureExplicitlyInAncestorChain(aFeatureName,
+                                                        precursor);
 }
 
 /* static */

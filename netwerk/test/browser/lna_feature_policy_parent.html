@@ -73,6 +73,26 @@
           }, { once: true });
           break;
 
+        case "sandboxed":
+          iframe.src = crossOriginURL + randParam;
+          iframe.sandbox = "allow-scripts";
+          iframe.allow = "loopback-network";
+          break;
+
+        case "sandboxed-no-allow":
+          iframe.src = sameOriginURL + randParam;
+          iframe.sandbox = "allow-scripts";
+          break;
+
+        case "sandboxed-navigates-cross-origin":
+          iframe.src = sameOriginURL;
+          iframe.sandbox = "allow-scripts";
+          iframe.allow = "loopback-network";
+          iframe.addEventListener("load", () => {
+            iframe.contentWindow.location = crossOriginURL + randParam;
+          }, { once: true });
+          break;
+
         case "cross-origin-navigates-itself":
           iframe.src = crossOriginURL + randParam + "&navigate";
           break;

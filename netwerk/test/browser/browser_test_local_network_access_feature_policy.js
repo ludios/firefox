@@ -616,6 +616,28 @@ add_task(async function test_feature_policy_permission_of_iframe_origin() {
 });
 
 /**
+ * The origin of a sandboxed document is opaque, but the allow attribute applies
+ * to a document from the URL in the src attribute.
+ */
+add_task(async function test_feature_policy_sandboxed_iframe() {
+  await checkWithPermission(
+    "sandboxed",
+    Cr.NS_OK,
+    "Sandboxed iframe with allow=loopback-network should succeed"
+  );
+  await checkWithPermission(
+    "sandboxed-no-allow",
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+    "Sandboxed iframe without allow should be blocked"
+  );
+  await checkWithPermission(
+    "sandboxed-navigates-cross-origin",
+    Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
+    "Document from another origin in the sandboxed iframe should be blocked"
+  );
+});
+
+/**
  * A page may put a local address into an iframe, but a document in the iframe
  * needs the allow attribute to go there.
  */
