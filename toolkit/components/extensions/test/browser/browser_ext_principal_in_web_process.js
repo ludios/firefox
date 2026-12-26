@@ -42,8 +42,15 @@ add_task(async function test_principals_of_extensions_in_web_processes() {
     content_scripts: [{ matches: ["*://example.org/*"], js: ["script.js"] }],
   });
   let injecting = loadExtension({});
+  let otherSchemes = loadExtension({
+    content_scripts: [
+      // eslint-disable-next-line sdl/no-insecure-url
+      { matches: ["file://*/*", "http://example.org/*"], js: ["script.js"] },
+    ],
+  });
   await matching.startup();
   await injecting.startup();
+  await otherSchemes.startup();
 
   function mayUse(browser, extension) {
     let { principal } = WebExtensionPolicy.getByID(extension.id).extension;
@@ -67,6 +74,7 @@ add_task(async function test_principals_of_extensions_in_web_processes() {
       is(await matching.awaitMessage("stored"), "value", "Static script ran");
       ok(mayUse(browser, matching), "Extension with a matching script");
       ok(!mayUse(browser, injecting), "Extension without scripts");
+      ok(!mayUse(browser, otherSchemes), "Extension with http: and file:");
     }
   );
 
@@ -101,6 +109,7 @@ add_task(async function test_principals_of_extensions_in_web_processes() {
 
   await matching.unload();
   await injecting.unload();
+  await otherSchemes.unload();
 });
 
 // An extension without scripts and pages in web processes can still open

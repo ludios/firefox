@@ -1607,8 +1607,11 @@ static bool MayHaveContentScript(nsIPrincipal* aExtensionPrincipal,
   auto patterns = ExtensionPolicyService::ContentScriptPatterns(extensionHost);
 
   bool needsSites = false;
+  bool hasFilePages =
+      aRemoteType.IsFile() ||
+      !StaticPrefs::browser_tabs_remote_separateFileUriProcess();
   for (const auto& pattern : patterns) {
-    if (pattern->ContainsScheme(nsGkAtoms::file) && aRemoteType.IsFile()) {
+    if (pattern->ContainsScheme(nsGkAtoms::file) && hasFilePages) {
       return true;
     }
     if (pattern->ContainsScheme(nsGkAtoms::http) ||
@@ -1617,7 +1620,11 @@ static bool MayHaveContentScript(nsIPrincipal* aExtensionPrincipal,
         return true;
       }
       needsSites = true;
-    } else if (!pattern->ContainsScheme(nsGkAtoms::file)) {
+    } else if (!pattern->ContainsScheme(nsGkAtoms::file) &&
+               !pattern->ContainsScheme(nsGkAtoms::ws) &&
+               !pattern->ContainsScheme(nsGkAtoms::wss) &&
+               !pattern->ContainsScheme(nsGkAtoms::ftp) &&
+               !pattern->ContainsScheme(nsGkAtoms::moz_extension)) {
       // Only privileged add-ons can match about: and similar pages.
       return true;
     }
@@ -1631,13 +1638,15 @@ static bool MayHaveContentScript(nsIPrincipal* aExtensionPrincipal,
     origins.AppendElement(aRemoteType.OriginNoSuffix());
   }
   for (const auto& origin : origins) {
+    bool isHttps = StringBeginsWith(origin, "https:"_ns);
+    const nsAtom* scheme = isHttps ? nsGkAtoms::https : nsGkAtoms::http;
     nsCOMPtr<nsIURI> uri;
     nsAutoCString host;
-    if (StringBeginsWith(origin, "http"_ns) &&
+    if ((isHttps || StringBeginsWith(origin, "http:"_ns)) &&
         NS_SUCCEEDED(NS_NewURI(getter_AddRefs(uri), origin)) &&
         NS_SUCCEEDED(uri->GetHost(host)) &&
         std::any_of(patterns.begin(), patterns.end(), [&](const auto& pattern) {
-          return pattern->OverlapsSite(host);
+          return pattern->ContainsScheme(scheme) && pattern->OverlapsSite(host);
         })) {
       return true;
     }
