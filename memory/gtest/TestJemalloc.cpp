@@ -1505,6 +1505,49 @@ TEST(Jemalloc, EnableDeferredPurge)
   moz_enable_deferred_purge(wasDeferred);
 }
 
+// Counts how many of 64 new blocks start where the previous one ends. The arena
+// must not have used this size class before, so that all of them are in a new
+// run.
+static size_t CountAdjacentBlocks(arena_id_t aArena, size_t aSize) {
+  char* blocks[64];
+  size_t adjacent = 0;
+  for (size_t i = 0; i < std::size(blocks); i++) {
+    blocks[i] = (char*)moz_arena_malloc(aArena, aSize);
+    if (i > 0 && blocks[i] == blocks[i - 1] + aSize) {
+      adjacent++;
+    }
+  }
+  for (char* block : blocks) {
+    moz_arena_free(aArena, block);
+  }
+  return adjacent;
+}
+
+TEST(Jemalloc, ResetSmallAllocRandomization)
+{
+  AutoDisablePHCOnCurrentThread disable;
+
+  jemalloc_stats_t stats;
+  jemalloc_stats(&stats);
+
+  // Like the default arena of the fork server: randomized and already in use.
+  arena_params_t params;
+  params.mFlags = ARENA_FLAG_RANDOMIZE_SMALL_ENABLED;
+  arena_id_t arena = moz_create_arena_with_params(&params);
+  // At random it's about 7, and more than 47 practically never happens.
+  EXPECT_LT(CountAdjacentBlocks(arena, 32), size_t(48));
+
+  // This is what a content process does after the fork.
+  jemalloc_reset_small_alloc_randomization(false);
+  EXPECT_EQ(CountAdjacentBlocks(arena, 48), size_t(63));
+
+  jemalloc_reset_small_alloc_randomization(true);
+  EXPECT_LT(CountAdjacentBlocks(arena, 16), size_t(48));
+
+  jemalloc_reset_small_alloc_randomization(stats.opt_randomize_small);
+  moz_dispose_arena(arena);
+}
+
 TEST(Jemalloc, BaseAlloc)
 {
   // Used to calculate the free list hit rate, see the end of the test.

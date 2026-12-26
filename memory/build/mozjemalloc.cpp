@@ -2256,11 +2256,15 @@ arena_bin_t::arena_bin_t(SizeClass aSizeClass) : mSizeClass(aSizeClass.Size()) {
 }
 
 void arena_t::ResetSmallAllocRandomization() {
-  if (MOZ_UNLIKELY(opt_randomize_small)) {
-    MaybeMutexAutoLock lock(mLock);
-    InitPRNG();
-  }
+  MaybeMutexAutoLock lock(mLock);
   mRandomizeSmallAllocations = opt_randomize_small;
+  if (MOZ_UNLIKELY(mRandomizeSmallAllocations)) {
+    InitPRNG();
+  } else if (mPRNG) {
+    // FindFreeBitInMask() picks a random region whenever there is a PRNG.
+    sBaseAlloc.free(mPRNG);
+    mPRNG = nullptr;
+  }
 }
 
 void arena_t::InitPRNG() {
