@@ -54,7 +54,7 @@ Var RegisterDefaultAgent
 ; into. This will generally be HKLM if running with elevation, otherwise HKCU.
 Var RegHive
 
-; Fields of installation_telemetry.json
+; Variables used for installation_telemetry.json
 Var InstallExisted
 Var ProfDirExisted
 Var DefaultInstDir

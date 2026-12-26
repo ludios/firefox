@@ -98,8 +98,6 @@ Function TestCommonPingHttpDetails
 FunctionEnd
 
 Function Test64BitBuildTelemetryField
-  ; This currently only runs for the stub installer, so the full-installer part
-  ; isn't tested.
   Push $ArchToInstall
 
   StrCpy $ArchToInstall ${ARCH_X86}
