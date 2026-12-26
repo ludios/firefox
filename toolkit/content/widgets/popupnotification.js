@@ -82,7 +82,7 @@
       <hbox align="start" class="popup-notification-body-container">
         <image class="popup-notification-icon"/>
         <vbox pack="start" class="popup-notification-body">
-          <a class="popup-notification-origin header" crop="center"></a>
+          <label class="popup-notification-origin header" crop="center"></label>
           <!-- These need to be on the same line to avoid creating
               whitespace between them (whitespace is added in the
               localization file, if necessary). -->
