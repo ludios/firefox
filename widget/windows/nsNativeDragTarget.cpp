@@ -6,6 +6,7 @@
 
 #include "KeyboardLayout.h"
 #include "mozilla/MouseEvents.h"
+#include "mozilla/ScopeExit.h"
 #include "mozilla/dom/Event.h"
 #include "mozilla/dom/MouseEventBinding.h"
 #include "mozilla/widget/WidgetLogging.h"
@@ -192,6 +193,7 @@ void nsNativeDragTarget::ProcessDrag(EventMessage aEventMessage,
       static_cast<nsDragSession*>(mDragService->GetCurrentSession(mWidget));
   if (!currSession) {
     LOGD("[%p] %s | No active drag session", this, __FUNCTION__);
+    *pdwEffect = DROPEFFECT_NONE;
     return;
   }
 
@@ -334,6 +336,7 @@ nsNativeDragTarget::DragOver(DWORD grfKeyState, POINTL ptl, LPDWORD pdwEffect) {
       static_cast<nsDragSession*>(mDragService->GetCurrentSession(mWidget));
   if (!currentDragSession) {
     LOGD("[%p] %s | No drag session", this, __FUNCTION__);
+    *pdwEffect = DROPEFFECT_NONE;
     return S_OK;  // Drag was canceled.
   }
 
@@ -455,6 +458,18 @@ nsNativeDragTarget::Drop(LPDATAOBJECT pData, DWORD grfKeyState, POINTL aPT,
     return E_FAIL;
   }
 
+  // OLE doesn't call DragLeave after Drop, so release the ref that was taken in
+  // DragEnter on every way out of here. ProcessDrag, further down, spins the
+  // event loop and may drop every other reference to `this` (for example, if
+  // the window is closed), so the guard holds its own strong ref, taken now,
+  // until it has released the DragEnter one.
+  auto releaseOwnRef = MakeScopeExit([self = RefPtr{this}] {
+    if (self->mTookOwnRef) {
+      self->mTookOwnRef = false;
+      self.get()->Release();
+    }
+  });
+
   mEffectsAllowed = *pdwEffect;
   AddLinkSupportIfCanBeGenerated(pData);
 
@@ -469,13 +484,10 @@ nsNativeDragTarget::Drop(LPDATAOBJECT pData, DWORD grfKeyState, POINTL aPT,
       static_cast<nsDragSession*>(mDragService->GetCurrentSession(mWidget));
   if (!currentDragSession) {
     LOGD("[%p] %s | No drag session", this, __FUNCTION__);
+    *pdwEffect = DROPEFFECT_NONE;
     return S_OK;
   }
   currentDragSession->SetIDataObject(pData);
-
-  // NOTE: ProcessDrag spins the event loop which may destroy arbitrary objects.
-  // We use strong refs to prevent it from destroying these:
-  RefPtr<nsNativeDragTarget> kungFuDeathGrip = this;
 
   LOGI(
       "[%p] %s | grfKeyState: %lu | aPT: (%ld, %ld) | *pdwEffect: %lu | "
@@ -512,13 +524,6 @@ nsNativeDragTarget::Drop(LPDATAOBJECT pData, DWORD grfKeyState, POINTL aPT,
       "drag session",
       this, __FUNCTION__, cpos.x, cpos.y, modifierKeyState.GetModifiers());
   currentDragSession->EndDragSession(true, modifierKeyState.GetModifiers());
-
-  // release the ref that was taken in DragEnter
-  NS_ASSERTION(mTookOwnRef, "want to release own ref, but not taken!");
-  if (mTookOwnRef) {
-    this->Release();
-    mTookOwnRef = false;
-  }
 
   return S_OK;
 }

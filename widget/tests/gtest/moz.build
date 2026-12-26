@@ -36,6 +36,7 @@ if CONFIG["OS_ARCH"] == "WINNT":
         "MockWinWidget.cpp",
         "TestWinHeaderOnlyUtils.cpp",
         "TestWinMessageLoggingUtils.cpp",
+        "TestWinNativeDragTarget.cpp",
         "TestWinWindowOcclusionTracker.cpp",
         "TestWinWindowOcclusionTrackerInteractive.cpp",
     ]

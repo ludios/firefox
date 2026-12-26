@@ -31,7 +31,16 @@ class MockWinWidget : public nsIWidget {
   nsSizeMode SizeMode() override;
   void SetSizeMode(nsSizeMode aMode) override {}
 
-  void* GetNativeData(uint32_t aDataType) override { return nullptr; }
+  void* GetNativeData(uint32_t aDataType) override {
+    switch (aDataType) {
+      case NS_NATIVE_WIDGET:
+      case NS_NATIVE_WINDOW:
+      case NS_NATIVE_WINDOW_WEBRTC_DEVICE_ID:
+        return (void*)mWnd;
+      default:
+        return nullptr;
+    }
+  }
 
   nsresult Create(nsIWidget* aParent, const LayoutDeviceIntRect& aRect,
                   const InitData&) override {
