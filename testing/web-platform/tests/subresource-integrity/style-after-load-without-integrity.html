@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<meta charset=utf-8>
+<title>Subresource Integrity: style sheet already loaded without integrity metadata</title>
+<link rel="help" href="https://fetch.spec.whatwg.org/#main-fetch">
+<link rel="help" href="https://html.spec.whatwg.org/#link-type-stylesheet">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<div id="target" class="testdiv"></div>
+<script>
+const matching = "sha256-CzHgdJ7wOccM8L89n4bhcJMz3F+SPLT7YZk7gyCWUV4=";
+const nonMatching = "sha256-deadbeefdeadbeefdeadbeefdeadbeefdeadbeefdead";
+
+function loadSheet(href, integrity, doc = document, media = "") {
+    return new Promise(resolve => {
+        const link = doc.createElement("link");
+        link.rel = "stylesheet";
+        link.href = new URL(href, location);
+        link.media = media;
+        if (integrity !== undefined)
+            link.integrity = integrity;
+        link.onload = () => resolve("load");
+        link.onerror = () => resolve("error");
+        doc.head.appendChild(link);
+    });
+}
+
+async function createFrame(t) {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<!DOCTYPE html>";
+    t.add_cleanup(() => frame.remove());
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        document.body.append(frame);
+    });
+    return frame;
+}
+
+function sheet_test(test, description) {
+    promise_test(async t => {
+        t.add_cleanup(() => {
+            for (const link of document.querySelectorAll("link[rel=stylesheet]"))
+                link.remove();
+        });
+        await test(`style.css?${token()}&pipe=header(Cache-Control,max-age=3600)`, t);
+    }, description);
+}
+
+function assert_applied(applied) {
+    assert_equals(getComputedStyle(target).backgroundColor, applied ? "rgb(255, 255, 0)" : "rgba(0, 0, 0, 0)");
+}
+
+sheet_test(async href => {
+    assert_equals(await loadSheet(href), "load");
+    assert_equals(await loadSheet(href, matching), "load");
+    assert_applied(true);
+}, "A style sheet already loaded without integrity metadata loads again with a matching hash.");
+
+sheet_test(async href => {
+    assert_equals(await loadSheet(href), "load");
+    document.querySelector("link[rel=stylesheet]").remove();
+    assert_equals(await loadSheet(href, nonMatching), "error");
+    assert_applied(false);
+}, "A style sheet already loaded without integrity metadata does not load again with a non-matching hash.");
+
+sheet_test(async href => {
+    assert_equals(await loadSheet(href, matching), "load");
+    document.querySelector("link[rel=stylesheet]").remove();
+    assert_equals(await loadSheet(href, nonMatching), "error");
+    assert_applied(false);
+}, "A style sheet already loaded with a matching hash does not load again with a non-matching hash.");
+
+sheet_test(async (href, t) => {
+    const { contentDocument } = await createFrame(t);
+    assert_equals(await loadSheet(href, undefined, contentDocument), "load");
+    assert_equals(await loadSheet(href, nonMatching), "error");
+    assert_applied(false);
+}, "A style sheet already loaded without integrity metadata by another document does not load with a non-matching hash.");
+
+sheet_test(async href => {
+    const without = loadSheet(href);
+    assert_equals(await loadSheet(href, nonMatching), "error");
+    assert_equals(await without, "load");
+    assert_applied(true);
+}, "A style sheet that is loading without integrity metadata does not load with a non-matching hash.");
+
+sheet_test(async href => {
+    const nonMatchingLoad = loadSheet(href, nonMatching);
+    assert_equals(await loadSheet(href), "load");
+    assert_equals(await nonMatchingLoad, "error");
+    assert_applied(true);
+}, "A style sheet that is loading with a non-matching hash loads without integrity metadata.");
+
+for (const [first, second] of [[matching, undefined], [undefined, matching]]) {
+    sheet_test(async (href, t) => {
+        const { contentDocument } = await createFrame(t);
+        href += "|trickle(d2)";
+        // Browsers can defer loads for other media until the other loads are done.
+        const loads = [
+            loadSheet(`style.css?${token()}&pipe=trickle(d2)`),
+            loadSheet(`style.css?${token()}&pipe=trickle(d1)`, undefined, contentDocument),
+            loadSheet(href, first, document, "print"),
+            loadSheet(href, second, contentDocument, "print"),
+        ];
+        const preload = document.createElement("link");
+        preload.rel = "preload";
+        preload.as = "style";
+        preload.integrity = matching;
+        preload.href = new URL(href, location);
+        t.add_cleanup(() => preload.remove());
+        document.head.append(preload);
+        assert_array_equals(await Promise.all(loads), ["load", "load", "load", "load"]);
+        assert_equals(await loadSheet(href, nonMatching), "error");
+    }, `Style sheets for other media load ${first ? "with and without" : "without and with"} integrity metadata next to a preload with a matching hash.`);
+}
+</script>

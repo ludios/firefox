@@ -583,6 +583,10 @@ void SharedSubResourceCache<Traits, Derived>::Insert(LoadingValue& aValue) {
   }
 #endif
 
+  // InsertOrUpdate() would keep the key of an existing entry, which can be the
+  // one of a preload with integrity metadata that aValue wasn't checked with.
+  while (mComplete.Remove(key)) {
+  }
   mComplete.InsertOrUpdate(key, CompleteSubResource(aValue));
 }
 

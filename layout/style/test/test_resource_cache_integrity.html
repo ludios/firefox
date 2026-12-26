@@ -1,0 +1,60 @@
+<!DOCTYPE HTML>
+<title>Test that SharedStyleSheetCache respects integrity metadata</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css"/>
+<script>
+const SERVER = new URL("file_resource_cache_integrity.sjs", location);
+const RED = "sha256-XeYlw2NVzOfB1UCIJqCyGr+0n7bA4fFslFpvKu84IAw=";
+const BLUE = "sha256-sokadS0efMciREADA7GMJWbN3AjFe0yrFzItCxPq11k=";
+
+// Each load is in a new document, since a document reuses the sheets that it
+// has loaded even if they aren't cacheable.
+async function load(id, attributes) {
+  const frame = document.createElement("iframe");
+  document.body.append(frame);
+  const doc = frame.contentDocument;
+  const link = Object.assign(doc.createElement("link"), {
+    href: `${SERVER}?id=${id}`,
+    ...attributes,
+  });
+  const result = await new Promise(resolve => {
+    link.onload = link.onerror = e => resolve(e.type);
+    doc.head.append(link);
+  });
+  const { color } = frame.contentWindow.getComputedStyle(doc.body);
+  frame.remove();
+  return `${result}, ${color}`;
+}
+
+async function requests(id) {
+  return Number(await (await fetch(`${SERVER}?id=${id}&count`)).text());
+}
+
+const PRELOAD = { rel: "preload", as: "style" };
+const SHEET = { rel: "stylesheet" };
+const NO_COLOR = "rgb(0, 0, 0)";
+
+add_task(async function replaced_preload() {
+  const id = `replaced${Date.now()}`;
+  is(await load(id, { ...PRELOAD, integrity: RED }), `load, ${NO_COLOR}`,
+     "Preload with a matching hash");
+  is(await load(id, SHEET), "load, rgb(0, 0, 255)",
+     "Load without integrity metadata, which replaces the expired preload");
+  is(await load(id, { ...SHEET, integrity: RED }), `error, ${NO_COLOR}`,
+     "The replacement doesn't have the hash of the preload");
+  is(await load(id, { ...SHEET, integrity: BLUE }), "load, rgb(0, 0, 255)",
+     "Load with the hash of the replacement");
+});
+
+add_task(async function sharing() {
+  const id = `sharing${Date.now()}`;
+  is(await load(id, SHEET), "load, rgb(255, 0, 0)", "Not cacheable");
+  for (const integrity of [BLUE, BLUE, `${BLUE} ${RED}`, `${RED} ${BLUE}`]) {
+    // Don't let the HTTP cache hide a load.
+    await SpecialPowers.spawnChrome([], () => Services.cache2.clear());
+    const attributes = { ...SHEET, integrity };
+    is(await load(id, attributes), "load, rgb(0, 0, 255)", integrity);
+  }
+  is(await requests(id), 3, "The same hash is loaded once, a pair of hashes too");
+});
+</script>
