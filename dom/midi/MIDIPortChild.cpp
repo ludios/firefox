@@ -26,7 +26,8 @@ void MIDIPortChild::ActorDestroy(ActorDestroyReason aWhy) {
 mozilla::ipc::IPCResult MIDIPortChild::RecvReceive(
     nsTArray<MIDIMessage>&& aMsgs) {
   if (mDOMPort) {
-    mDOMPort->Receive(aMsgs);
+    RefPtr<MIDIPort> port(mDOMPort);
+    port->Receive(aMsgs);
   }
   return IPC_OK();
 }

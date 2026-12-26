@@ -185,14 +185,18 @@ void MIDIPort::FireStateChangeEvent() {
 
   StateChange();
 
-  MOZ_ASSERT(Port());
-  if (Port()->ConnectionState() == MIDIPortConnectionState::Open ||
-      Port()->ConnectionState() == MIDIPortConnectionState::Pending) {
+  // Settling a promise can run script during which the actor goes away.
+  RefPtr<MIDIPortChild> port = Port();
+  if (!port) {
+    return;
+  }
+  if (port->ConnectionState() == MIDIPortConnectionState::Open ||
+      port->ConnectionState() == MIDIPortConnectionState::Pending) {
     if (mOpeningPromise) {
       mOpeningPromise->MaybeResolve(this);
       mOpeningPromise = nullptr;
     }
-  } else if (Port()->ConnectionState() == MIDIPortConnectionState::Closed) {
+  } else if (port->ConnectionState() == MIDIPortConnectionState::Closed) {
     if (mOpeningPromise) {
       mOpeningPromise->MaybeReject(NS_ERROR_DOM_INVALID_ACCESS_ERR);
       mOpeningPromise = nullptr;
@@ -203,14 +207,14 @@ void MIDIPort::FireStateChangeEvent() {
     }
   }
 
-  if (Port()->DeviceState() == MIDIPortDeviceState::Connected &&
-      Port()->ConnectionState() == MIDIPortConnectionState::Pending) {
-    Port()->SendOpen();
+  if (port->DeviceState() == MIDIPortDeviceState::Connected &&
+      port->ConnectionState() == MIDIPortConnectionState::Pending) {
+    port->SendOpen();
   }
 
-  if (Port()->ConnectionState() == MIDIPortConnectionState::Open ||
-      (Port()->DeviceState() == MIDIPortDeviceState::Connected &&
-       Port()->ConnectionState() == MIDIPortConnectionState::Pending)) {
+  if (port->ConnectionState() == MIDIPortConnectionState::Open ||
+      (port->DeviceState() == MIDIPortDeviceState::Connected &&
+       port->ConnectionState() == MIDIPortConnectionState::Pending)) {
     KeepAliveOnStatechange();
   } else {
     DontKeepAliveOnStatechange();
