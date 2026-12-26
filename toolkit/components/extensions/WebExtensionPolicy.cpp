@@ -23,6 +23,7 @@
 #include "nsIConsoleService.h"
 #include "nsIObserver.h"
 #include "nsISubstitutingProtocolHandler.h"
+#include "nsIURIMutator.h"
 #include "nsLiteralString.h"
 #include "nsNetUtil.h"
 #include "nsPIDOMWindowInlines.h"
@@ -415,6 +416,17 @@ bool WebExtensionPolicyCore::PrivateBrowsingAllowed() const {
 
 Maybe<dom::ExtensionGuardSource> WebExtensionPolicyCore::CheckGuarded(
     const URLInfo& aURI) const {
+  // A trailing dot doesn't make it another host.
+  const nsCString& host = aURI.Host();
+  if (StringEndsWith(host, "."_ns)) {
+    nsCOMPtr<nsIURI> uri;
+    if (NS_SUCCEEDED(NS_MutateURI(aURI.URI())
+                         .SetHost(StringHead(host, host.Length() - 1))
+                         .Finalize(uri))) {
+      return CheckGuarded(uri.get());
+    }
+  }
+
   AutoReadLock lock(mLock);
   for (const auto& guard : mGuardSets) {
     if (guard->Denies(aURI)) {

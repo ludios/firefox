@@ -178,7 +178,9 @@ const nsCString& URLInfo::Host() const {
 
 const nsAtom* URLInfo::HostAtom() const {
   if (!mHostAtom) {
-    mHostAtom = NS_Atomize(Host());
+    nsAutoCString host(Host());
+    host.Trim(".", /* aTrimLeading */ false);
+    mHostAtom = NS_Atomize(host);
   }
   return mHostAtom;
 }

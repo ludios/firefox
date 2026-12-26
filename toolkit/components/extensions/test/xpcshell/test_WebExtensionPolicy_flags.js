@@ -133,6 +133,10 @@ add_task(function test_default_no_flags() {
   ok(policy.canAccessURI(WS_URI), "ws is part of <all_urls>");
   ok(policy.canAccessURI(DATA_URI), "data: is part of <all_urls>");
   ok(!policy.canAccessURI(RESTRICTED_URI), "restricted domain is denied");
+  ok(
+    !policy.canAccessURI(newURI("https://restricted./page")),
+    "restricted domain with a trailing dot is denied"
+  );
   ok(!policy.canAccessURI(FILE_URI), "file: is denied without a file: flag");
   ok(!policy.canAccessURI(ABOUT_BLANK_URI), "about: is not matched");
   ok(!policy.canAccessURI(RESOURCE_URI), "resource: is not matched");

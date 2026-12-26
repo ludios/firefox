@@ -101,6 +101,7 @@ class URLInfo final {
 
   nsAtom* Scheme() const;
   const nsCString& Host() const;
+  // Without a trailing dot, which doesn't make it another host.
   const nsAtom* HostAtom() const;
   const nsCString& Path() const;
   const nsCString& FilePath() const;

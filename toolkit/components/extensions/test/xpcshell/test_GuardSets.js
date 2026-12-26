@@ -284,6 +284,16 @@ add_task(async function test_except_overrides_deny() {
     policy.canAccessURI(newURI("https://allowed.example.com/")),
     "canAccessURI returns true for URL carved out by except"
   );
+  strictEqual(
+    policy.checkGuarded(newURI("https://blocked.example.com./")),
+    "enterprise-global",
+    "A trailing dot in the host doesn't avoid the guard"
+  );
+  strictEqual(
+    policy.checkGuarded(newURI("https://allowed.example.com./")),
+    null,
+    "The host in except is the same one with a trailing dot"
+  );
 
   policy.active = false;
   setEnterpriseGuards({});

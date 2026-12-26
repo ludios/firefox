@@ -235,7 +235,7 @@ add_task(async function test_QuarantinedDomains() {
 
   expectHost("host with a port", "test.example.com:1025", true);
 
-  expectHost("FQDN", "test.example.com.", false);
+  expectHost("FQDN", "test.example.com.", true);
   expectHost("subdomain", "subdomain.test.example.com", false);
   expectHost("domain with prefix", "pretest.example.com", false);
   expectHost("domain with suffix", "test.example.comsuf", false);
