@@ -79,6 +79,40 @@ describe("Link unfurling in an ai-chat-message", () => {
     );
   });
 
+  it("only skips the disclosure when the text is the link's own URL", async () => {
+    const url = "https://example.com/article";
+    const misleading = [
+      "https://bank.example/login",
+      "Source: Mozilla",
+      "https://example.com/other",
+      "https://ex\u0430mple.com/article",
+    ];
+    await renderAssistantMessage(tab.linkedBrowser, {
+      messageId: "test-raw-urls",
+      message: [
+        ...misleading.map(label => `[${label}](${url})`),
+        `[${url}](${url})`,
+        "[https://example.com](https://example.com)",
+      ].join("\n\n"),
+    });
+
+    const { anchors, labels } = await waitForRenderedLinks(
+      tab.linkedBrowser,
+      "test-raw-urls",
+      { anchors: 6, labels: misleading.length }
+    );
+    Assert.deepEqual(
+      labels,
+      misleading,
+      "Text that names something else than the link's target is not clickable"
+    );
+    Assert.deepEqual(
+      anchors.map(anchor => anchor.text),
+      [...misleading.map(() => url), url, "https://example.com"],
+      "Every link shows where it goes"
+    );
+  });
+
   it("stops disclosing a link once its URL is seen", async () => {
     const url = "https://example.com/article";
     await renderAssistantMessage(tab.linkedBrowser, {
