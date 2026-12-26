@@ -21,6 +21,9 @@ XPCOMUtils.defineLazyServiceGetter(
   Ci.nsIOSPermissionRequest
 );
 
+// How long the page may take to open a device after it was allowed to.
+const OPENING_TIMEOUT_MS = 60000;
+
 // Open screen share pickers: a Map of callID to dialog for each browser.
 const gScreenSharePickers = new WeakMap();
 
@@ -423,10 +426,10 @@ export class WebRTCParent extends JSWindowActorParent {
     }
 
     let { perms } = Services;
-    for (let type of ["MediaManagerVideo", "MediaManagerScreen"]) {
-      if (perms.testExactPermissionFromPrincipal(aPrincipal, type)) {
-        perms.removeFromPrincipal(aPrincipal, type);
-      }
+    if (
+      perms.testExactPermissionFromPrincipal(aPrincipal, "MediaManagerVideo")
+    ) {
+      perms.removeFromPrincipal(aPrincipal, "MediaManagerVideo");
     }
 
     // Don't use persistent permissions from the top-level principal
@@ -490,12 +493,6 @@ export class WebRTCParent extends JSWindowActorParent {
     }
     let devices = [];
     if (camera) {
-      perms.addFromPrincipal(
-        aPrincipal,
-        "MediaManagerVideo",
-        perms.ALLOW_ACTION,
-        perms.EXPIRE_SESSION
-      );
       devices.push(camera.deviceIndex);
       this.activateDevicePerm(windowID, camera.mediaSource, camera.rawId);
     }
@@ -510,6 +507,9 @@ export class WebRTCParent extends JSWindowActorParent {
     this.checkOSPermission(!!camera, !!microphone, false).then(
       havePermission => {
         if (havePermission) {
+          if (camera) {
+            allowOpeningOnce(aPrincipal, "MediaManagerVideo");
+          }
           this.sendAsyncMessage("webrtc:Allow", { callID, windowID, devices });
         } else {
           this.denyRequestNoPermission(aRequest);
@@ -518,6 +518,24 @@ export class WebRTCParent extends JSWindowActorParent {
     );
     return true;
   }
+}
+
+/**
+ * Lets the page open one camera, or capture one screen, window or tab. The
+ * permission is removed when that happens, or if it doesn't happen soon.
+ *
+ * @param {nsIPrincipal} principal
+ * @param {string} type "MediaManagerVideo" or "MediaManagerScreen"
+ */
+function allowOpeningOnce(principal, type) {
+  let { perms } = Services;
+  perms.addFromPrincipal(
+    principal,
+    type,
+    perms.ALLOW_ACTION,
+    perms.EXPIRE_SESSION,
+    Date.now() + OPENING_TIMEOUT_MS
+  );
 }
 
 function osSilencesNotifications(videoInputDevices) {
@@ -1217,23 +1235,15 @@ function prompt(aActor, aBrowser, aRequest) {
         }
 
         let allowedDevices = [];
-        let perms = Services.perms;
+        let allowVideoDevice = false;
         if (reqVideoInput) {
           let listId = sharingScreen
             ? "webRTC-selectWindow-menulist"
             : "webRTC-selectCamera-menulist";
           let videoDeviceIndex = doc.getElementById(listId).value;
-          let allowVideoDevice = videoDeviceIndex != "-1";
+          allowVideoDevice = videoDeviceIndex != "-1";
           if (allowVideoDevice) {
             allowedDevices.push(videoDeviceIndex);
-            // Session permission will be removed after use
-            // (it's really one-shot, not for the entire session)
-            perms.addFromPrincipal(
-              principal,
-              sharingScreen ? "MediaManagerScreen" : "MediaManagerVideo",
-              perms.ALLOW_ACTION,
-              perms.EXPIRE_SESSION
-            );
             let { mediaSource, rawId } = videoInputDevices.find(
               ({ deviceIndex }) => deviceIndex == videoDeviceIndex
             );
@@ -1298,6 +1308,12 @@ function prompt(aActor, aBrowser, aRequest) {
           return;
         }
 
+        if (allowVideoDevice) {
+          allowOpeningOnce(
+            principal,
+            sharingScreen ? "MediaManagerScreen" : "MediaManagerVideo"
+          );
+        }
         aActor.sendAsyncMessage("webrtc:Allow", {
           callID: aRequest.callID,
           windowID: aRequest.windowID,

@@ -113,13 +113,19 @@ add_task(async function test_forged_requests() {
   ok(hasOneShotPermission("MediaManagerScreen"), "The screen can be captured");
   ok(!hasOneShotPermission(), "The camera can't be opened");
 
-  info("The next request, if the screen wasn't captured");
+  let { expireTime } = PermissionTestUtils.getPermissionObject(
+    principal,
+    "MediaManagerScreen"
+  );
+  isfuzzy(expireTime, Date.now() + 60000, 60000, "Only for a short time");
+
+  info("A request for the camera before the screen is captured");
   answer = promiseAnswer(bc);
   await forgeRequest(bc);
   is(await answer, "webrtc:Allow", "The stored permission is used");
   ok(
-    !hasOneShotPermission("MediaManagerScreen"),
-    "The screen can't be captured"
+    hasOneShotPermission("MediaManagerScreen"),
+    "The screen can still be captured"
   );
 
   BrowserTestUtils.removeTab(gBrowser.getTabForBrowser(browser));
