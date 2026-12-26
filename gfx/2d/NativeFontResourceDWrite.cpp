@@ -96,14 +96,11 @@ class DWriteFontFileStream final : public IDWriteFontFileStream {
   IFACEMETHOD_(ULONG, AddRef)() { return ++mRefCnt; }
 
   IFACEMETHOD_(ULONG, Release)() {
+    // Hold the lock from the decrement to the deletion, so that
+    // CreateStreamFromKey can't hand out this stream in between.
+    StaticMutexAutoLock lock(sFontFileStreamsMutex);
     uint32_t count = --mRefCnt;
     if (count == 0) {
-      // Avoid locking unless necessary. Verify the refcount hasn't changed
-      // while locked. Delete within the scope of the lock when zero.
-      StaticMutexAutoLock lock(sFontFileStreamsMutex);
-      if (0 != mRefCnt) {
-        return mRefCnt;
-      }
       delete this;
     }
     return count;
