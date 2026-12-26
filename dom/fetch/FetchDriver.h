@@ -163,6 +163,9 @@ class FetchDriver final : public nsIChannelEventSink,
     mIsOn3PCBExceptionList = aIsOn3PCBExceptionList;
   }
 
+  // The response goes to a content process, unfiltered.
+  void SetIsForChild() { mIsForChild = true; }
+
  private:
   nsCOMPtr<nsIPrincipal> mPrincipal;
   nsCOMPtr<nsILoadGroup> mLoadGroup;
@@ -207,6 +210,8 @@ class FetchDriver final : public nsIChannelEventSink,
 
   // Indicates whether the fetch request is on the 3PCB exception list.
   bool mIsOn3PCBExceptionList;
+
+  bool mIsForChild = false;
 
   RefPtr<AlternativeDataStreamListener> mAltDataListener;
   bool mOnStopRequestCalled;

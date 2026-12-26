@@ -624,6 +624,7 @@ class HttpBaseChannel : public nsHashPropertyBag,
   bool CachedOpaqueResponseBlockingPref() const {
     return mCachedOpaqueResponseBlockingPref;
   }
+  bool ShouldBlockOpaqueResponse() const;
 
   TimeStamp GetOnStartRequestStartTime() const {
     return mOnStartRequestStartTime;
@@ -728,7 +729,6 @@ class HttpBaseChannel : public nsHashPropertyBag,
   nsresult ValidateMIMEType();
 
   bool ShouldFilterOpaqueResponse(OpaqueResponseFilterFetch aFilterType) const;
-  bool ShouldBlockOpaqueResponse() const;
   OpaqueResponse BlockOrFilterOpaqueResponse(
       OpaqueResponseBlocker* aORB, const nsAString& aReason,
       const OpaqueResponseBlockedTelemetryReason aTelemetryReason,

@@ -278,6 +278,10 @@ RefPtr<FetchServicePromises> FetchService::FetchInstance::Fetch() {
     mFetchDriver->SetIsThirdPartyContext(Some(args.mIsThirdPartyContext));
   }
 
+  if (mArgsType != FetchArgsType::NavigationPreload) {
+    mFetchDriver->SetIsForChild();
+  }
+
   mFetchDriver->EnableNetworkInterceptControl();
   mPromises = MakeRefPtr<FetchServicePromises>();
 

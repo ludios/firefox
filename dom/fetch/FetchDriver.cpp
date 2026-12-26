@@ -37,6 +37,7 @@
 #include "mozilla/net/InterceptionInfo.h"
 #include "mozilla/net/NeckoChannelParams.h"
 #include "nsContentPolicyUtils.h"
+#include "nsContentSecurityManager.h"
 #include "nsDataChannel.h"
 #include "nsDataHandler.h"
 #include "nsHttpChannel.h"
@@ -1068,6 +1069,20 @@ void FetchDriver::FailWithNetworkError(nsresult rv) {
   Unfollow();
 }
 
+// An opaque response must have been subject to opaque response blocking, unless
+// a service worker made it, which could read it already.
+static bool ChildMayGetUnfilteredResponse(nsIHttpChannel* aChannel) {
+  nsCOMPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
+  if (loadInfo->GetTainting() == LoadTainting::Opaque &&
+      !loadInfo->GetServiceWorkerTaintingSynthesized()) {
+    RefPtr<net::HttpBaseChannel> channel = do_QueryObject(aChannel);
+    if (!channel || !channel->ShouldBlockOpaqueResponse()) {
+      return false;
+    }
+  }
+  return nsContentSecurityManager::ChildMayReadResponse(aChannel);
+}
+
 NS_IMETHODIMP
 FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
   FETCH_LOG(
@@ -1131,6 +1146,11 @@ FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
                 contentLength == InternalResponse::UNKNOWN_BODY_SIZE);
 
   if (httpChannel) {
+    if (mIsForChild && !ChildMayGetUnfilteredResponse(httpChannel)) {
+      FailWithNetworkError(NS_ERROR_DOM_BAD_URI);
+      return NS_ERROR_DOM_BAD_URI;
+    }
+
     // Streaming uploads require HTTP/2 or HTTP/3 on the wire. A response
     // synthesized by a service worker never touched the network, so its
     // protocol version carries no information about the upload; only check
