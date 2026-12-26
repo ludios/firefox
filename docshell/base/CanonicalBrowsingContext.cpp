@@ -1432,6 +1432,7 @@ void CanonicalBrowsingContext::SessionHistoryCommit(
         innerWindowId = wgp->InnerWindowId();
       }
       newActiveEntry->SharedInfo()->SetInnerWindowId(innerWindowId);
+      newActiveEntry->SharedInfo()->SetProcessId(mProcessId);
 
       if (aCacheKey != 0) {
         newActiveEntry->SetCacheKey(aCacheKey);
@@ -1740,6 +1741,7 @@ bool CanonicalBrowsingContext::CreateSharedState(
       aNewState.mContentType);
   sharedState->ChangeId(aNewState.mId);
   sharedState->SetInnerWindowId(wgp->InnerWindowId());
+  sharedState->SetProcessId(wgp->GetContentParent()->ChildID());
   aInfo->SetSharedState(sharedState);
   if (aWasCreated) {
     *aWasCreated = true;
@@ -3439,7 +3441,8 @@ void CanonicalBrowsingContext::SynchronizeLayoutHistoryState() {
           mActiveEntry->SetLayoutHistoryState(state);
         }
       }
-    } else if (ContentParent* cp = GetContentParent()) {
+    } else if (ContentParent* cp = GetContentParent();
+               cp && mActiveEntry->SharedInfo()->ProcessId() == mProcessId) {
       cp->SendGetLayoutHistoryState(this)->Then(
           GetCurrentSerialEventTarget(), __func__,
           [activeEntry = mActiveEntry](

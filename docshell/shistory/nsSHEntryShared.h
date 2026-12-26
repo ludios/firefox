@@ -103,6 +103,10 @@ class SHEntrySharedParentState : public SHEntrySharedState {
     mInnerWindowId = aInnerWindowId;
   }
 
+  // The process that loaded the document this state belongs to.
+  uint64_t ProcessId() const { return mProcessId; }
+  void SetProcessId(uint64_t aProcessId) { mProcessId = aProcessId; }
+
   void SetFrameLoader(nsFrameLoader* aFrameLoader);
 
   nsFrameLoader* GetFrameLoader();
@@ -146,6 +150,8 @@ class SHEntrySharedParentState : public SHEntrySharedState {
   RefPtr<nsFrameLoader> mFrameLoader;
 
   uint64_t mInnerWindowId = 0;
+
+  uint64_t mProcessId = 0;
 
   nsExpirationState mExpirationState;
 

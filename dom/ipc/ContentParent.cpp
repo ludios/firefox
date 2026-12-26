@@ -7819,6 +7819,18 @@ mozilla::ipc::IPCResult ContentParent::RecvNavigationTraverse(
   return IPC_OK();
 }
 
+// The active entry of aContext, if that process loaded its document. From a
+// process switch to the next commit, it's still the previous document's.
+static SessionHistoryEntry* GetActiveEntryLoadedBy(
+    uint64_t aProcessId, CanonicalBrowsingContext* aContext) {
+  if (!aContext->IsOwnedByProcess(aProcessId)) {
+    return nullptr;
+  }
+  SessionHistoryEntry* entry = aContext->GetActiveSessionHistoryEntry();
+  return entry && entry->SharedInfo()->ProcessId() == aProcessId ? entry
+                                                                 : nullptr;
+}
+
 mozilla::ipc::IPCResult ContentParent::RecvSynchronizeLayoutHistoryState(
     const MaybeDiscarded<BrowsingContext>& aContext,
     nsILayoutHistoryState* aState) {
@@ -7827,11 +7839,8 @@ mozilla::ipc::IPCResult ContentParent::RecvSynchronizeLayoutHistoryState(
   }
 
   BrowsingContext* bc = aContext.GetMaybeDiscarded();
-  if (!bc || !bc->Canonical()->IsOwnedByProcess(ChildID())) {
-    return IPC_OK();
-  }
-  SessionHistoryEntry* entry = bc->Canonical()->GetActiveSessionHistoryEntry();
-  if (entry) {
+  if (SessionHistoryEntry* entry =
+          bc ? GetActiveEntryLoadedBy(ChildID(), bc->Canonical()) : nullptr) {
     entry->SetLayoutHistoryState(aState);
   }
   return IPC_OK();
@@ -7843,13 +7852,8 @@ mozilla::ipc::IPCResult ContentParent::RecvSessionHistoryEntryTitle(
     return IPC_OK();
   }
 
-  if (!aContext.get_canonical()->IsOwnedByProcess(ChildID())) {
-    return IPC_OK();
-  }
-
-  SessionHistoryEntry* entry =
-      aContext.get_canonical()->GetActiveSessionHistoryEntry();
-  if (entry) {
+  if (SessionHistoryEntry* entry =
+          GetActiveEntryLoadedBy(ChildID(), aContext.get_canonical())) {
     entry->SetTitle(aTitle);
   }
   return IPC_OK();
@@ -7862,13 +7866,8 @@ ContentParent::RecvSessionHistoryEntryScrollRestorationIsManual(
     return IPC_OK();
   }
 
-  if (!aContext.get_canonical()->IsOwnedByProcess(ChildID())) {
-    return IPC_OK();
-  }
-
-  SessionHistoryEntry* entry =
-      aContext.get_canonical()->GetActiveSessionHistoryEntry();
-  if (entry) {
+  if (SessionHistoryEntry* entry =
+          GetActiveEntryLoadedBy(ChildID(), aContext.get_canonical())) {
     entry->SetScrollRestorationIsManual(aIsManual);
   }
   return IPC_OK();
@@ -7881,13 +7880,8 @@ mozilla::ipc::IPCResult ContentParent::RecvSessionHistoryEntryScrollPosition(
     return IPC_OK();
   }
 
-  if (!aContext.get_canonical()->IsOwnedByProcess(ChildID())) {
-    return IPC_OK();
-  }
-
-  SessionHistoryEntry* entry =
-      aContext.get_canonical()->GetActiveSessionHistoryEntry();
-  if (entry) {
+  if (SessionHistoryEntry* entry =
+          GetActiveEntryLoadedBy(ChildID(), aContext.get_canonical())) {
     entry->SetScrollPosition(aX, aY);
   }
   return IPC_OK();
@@ -7927,13 +7921,8 @@ mozilla::ipc::IPCResult ContentParent::RecvSessionHistoryEntryCacheKey(
     return IPC_OK();
   }
 
-  if (!aContext.get_canonical()->IsOwnedByProcess(ChildID())) {
-    return IPC_OK();
-  }
-
-  SessionHistoryEntry* entry =
-      aContext.get_canonical()->GetActiveSessionHistoryEntry();
-  if (entry) {
+  if (SessionHistoryEntry* entry =
+          GetActiveEntryLoadedBy(ChildID(), aContext.get_canonical())) {
     entry->SetCacheKey(aCacheKey);
   }
   return IPC_OK();
@@ -7947,12 +7936,8 @@ mozilla::ipc::IPCResult ContentParent::RecvSessionHistoryEntryWireframe(
   }
 
   BrowsingContext* bc = aContext.GetMaybeDiscarded();
-  if (!bc || !bc->Canonical()->IsOwnedByProcess(ChildID())) {
-    return IPC_OK();
-  }
-
-  SessionHistoryEntry* entry = bc->Canonical()->GetActiveSessionHistoryEntry();
-  if (entry) {
+  if (SessionHistoryEntry* entry =
+          bc ? GetActiveEntryLoadedBy(ChildID(), bc->Canonical()) : nullptr) {
     entry->SetWireframe(Some(aWireframe));
   }
   return IPC_OK();
@@ -7983,11 +7968,10 @@ mozilla::ipc::IPCResult ContentParent::RecvSynchronizeNavigationAPIState(
     return IPC_OK();
   }
 
-  if (!aContext.get_canonical()->IsOwnedByProcess(ChildID())) {
-    return IPC_OK();
+  if (SessionHistoryEntry* entry =
+          GetActiveEntryLoadedBy(ChildID(), aContext.get_canonical())) {
+    entry->SetNavigationAPIState(aState);
   }
-
-  aContext.get_canonical()->SynchronizeNavigationAPIState(aState);
   return IPC_OK();
 }
 
