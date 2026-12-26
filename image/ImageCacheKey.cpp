@@ -84,8 +84,8 @@ void ImageCacheKey::EnsureHash() const {
   // sync availability check and the actual cache lookup). nsIURI::SpecHash()
   // lets implementations cache the hash so we don't rescan a potentially very
   // large spec (such as a data: URI) more than once.
-  mHash.emplace(
-      AddToHash(mURI->SpecHash(), mControllerId, mAppType, mCORSMode));
+  mHash.emplace(AddToHash(mURI->SpecHash(), mControllerId, mAppType, mCORSMode,
+                          mEmbedderPolicy));
 }
 
 /* static */
