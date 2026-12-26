@@ -198,6 +198,22 @@ nsDirectoryIndexStream::Read(char* aBuf, uint32_t aCount,
       }
 #endif
 
+      bool isFile = true;
+      bool isDir = false;
+      bool isLink = false;
+      rv = current->IsFile(&isFile);
+      if (!isFile) {
+        rv = current->IsDirectory(&isDir);
+        if (NS_SUCCEEDED(rv) && !isDir) {
+          rv = current->IsSymlink(&isLink);
+        }
+      }
+      if (rv == NS_ERROR_FILE_NOT_FOUND) {
+        // Deleted since Init().
+        continue;
+      }
+      if (!isFile && NS_FAILED(rv)) return rv;
+
       int64_t fileSize = 0;
       current->GetFileSize(&fileSize);
 
@@ -205,7 +221,6 @@ nsDirectoryIndexStream::Read(char* aBuf, uint32_t aCount,
       current->GetLastModifiedTime(&fileInfoModifyTime);
       fileInfoModifyTime *= PR_USEC_PER_MSEC;
 
-      const size_t entryStart = mBuf.Length();
       mBuf.AppendLiteral("201: ");
 
       // The "filename" field
@@ -247,29 +262,12 @@ nsDirectoryIndexStream::Read(char* aBuf, uint32_t aCount,
       }
 
       // The "file-type" field
-      bool isFile = true;
-      current->IsFile(&isFile);
       if (isFile) {
         mBuf.AppendLiteral("FILE ");
-      } else {
-        bool isDir;
-        rv = current->IsDirectory(&isDir);
-        if (rv == NS_ERROR_FILE_NOT_FOUND) {
-          // Deleted since Init().
-          mBuf.Truncate(entryStart);
-          continue;
-        }
-        if (NS_FAILED(rv)) return rv;
-        if (isDir) {
-          mBuf.AppendLiteral("DIRECTORY ");
-        } else {
-          bool isLink;
-          rv = current->IsSymlink(&isLink);
-          if (NS_FAILED(rv)) return rv;
-          if (isLink) {
-            mBuf.AppendLiteral("SYMBOLIC-LINK ");
-          }
-        }
+      } else if (isDir) {
+        mBuf.AppendLiteral("DIRECTORY ");
+      } else if (isLink) {
+        mBuf.AppendLiteral("SYMBOLIC-LINK ");
       }
 
       mBuf.Append('\n');
