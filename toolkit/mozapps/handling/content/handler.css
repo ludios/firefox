@@ -8,6 +8,12 @@
   font-weight: var(--font-weight-bold);
 }
 
+/* The site picks its host name, which may be long and without a place to wrap. */
+#description,
+#remember-label {
+  overflow-wrap: anywhere;
+}
+
 #remember-text:not([visible]) {
   visibility: hidden;
 }

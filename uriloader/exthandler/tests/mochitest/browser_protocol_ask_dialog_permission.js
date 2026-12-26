@@ -723,6 +723,68 @@ add_task(async function test_change_app_checkbox_cancel() {
 });
 
 /**
+ * Tests that a long host wraps, instead of making the dialog wider than the
+ * window.
+ */
+add_task(async function test_long_host() {
+  const host = `${Array(4).fill("a".repeat(58)).join(".")}.example.org`;
+
+  for (let scheme of [TEST_PROTOS[0], WALLET_PROTO]) {
+    await BrowserTestUtils.withNewTab(ORIGIN1, async browser => {
+      await testOpenProto(browser, scheme, {
+        triggerLoad: () => {
+          Cc["@mozilla.org/content-dispatch-chooser;1"]
+            .createInstance(Ci.nsIContentDispatchChooser)
+            .handleURI(
+              HandlerServiceTestUtils.getHandlerInfo(scheme),
+              Services.io.newURI(`${scheme}://test`),
+              Services.scriptSecurityManager.createContentPrincipalFromOrigin(
+                `https://${host}`
+              ),
+              browser.browsingContext
+            );
+        },
+        permDialogOptions: {
+          hasCheckbox: true,
+          chooserIsNext: true,
+          hasChangeApp: false,
+          actionConfirm: false,
+          hasWalletWarning: scheme == WALLET_PROTO,
+          checkContents: dialogEl => {
+            let doc = dialogEl.ownerDocument;
+            let win = doc.defaultView;
+            let { left, right } = win.frameElement.getBoundingClientRect();
+            Assert.greaterOrEqual(left, 0, "The dialog starts in the window");
+            Assert.lessOrEqual(
+              right,
+              window.innerWidth,
+              "The dialog ends in the window"
+            );
+
+            let elements = [
+              doc.getElementById("remember-label"),
+              scheme == WALLET_PROTO
+                ? doc.getElementById("warning-bar").messageEl
+                : doc.getElementById("description"),
+            ];
+            for (let element of elements) {
+              ok(element.textContent.includes(host), "The host is there");
+              let range = doc.createRange();
+              range.selectNodeContents(element);
+              Assert.lessOrEqual(
+                range.getBoundingClientRect().right,
+                win.innerWidth,
+                "The text ends in the dialog"
+              );
+            }
+          },
+        },
+      });
+    });
+  }
+});
+
+/**
  * Tests that the external protocol dialogs behave correctly when a null
  * principal is passed.
  */
