@@ -48,7 +48,6 @@ TEST(Moz2D, FontDescriptorsAreLocalFiles)
   EXPECT_FALSE(isValid(L"\\\\server\\share\\a.ttf\0"s));
   EXPECT_FALSE(isValid(L"//server/share/a.ttf\0"s));
   EXPECT_FALSE(isValid(L"\\\\?\\C:\\a.ttf\0"s));
-  EXPECT_FALSE(isValid(L"C:\\COM1\0"s));
   EXPECT_FALSE(isValid(L"C:\\WINDOWS\\FONTS\\NUL\0"s));
   EXPECT_FALSE(isValid(L"C:a.ttf\0"s));
   EXPECT_FALSE(isValid(L"C:\\a.ttf"s));

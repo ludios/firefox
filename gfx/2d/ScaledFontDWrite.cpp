@@ -306,8 +306,9 @@ bool UnscaledFontDWrite::ValidateFontDescriptor(const uint8_t* aData,
       (path[2] != L'\\' && path[2] != L'/')) {
     return false;
   }
-  // Names like COM1 stand for a device in any directory. Windows expands them
-  // to \\.\COM1, and other paths don't get longer.
+  // Names like NUL stand for a device in any directory, and up to Windows 10
+  // also names like COM1. Windows expands them to \\.\NUL, and other paths
+  // don't get longer.
   std::vector<WCHAR> fullPath(pathLen);
   DWORD fullLen = ::GetFullPathNameW(path, pathLen, fullPath.data(), nullptr);
   return fullLen > 0 && fullLen < pathLen && fullPath[1] == L':';
