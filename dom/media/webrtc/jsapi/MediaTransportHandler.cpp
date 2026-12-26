@@ -2179,10 +2179,8 @@ void MediaTransportImplNicer::OnCandidateError(NrIceMediaStream* aStream,
                                                uint16_t aErrorCode,
                                                const std::string& aErrorText) {
   IceCandidateErrorInfo info;
-  if (!mForceNoHost) {
-    info.mAddress = aAddress;
-    info.mPort = aPort;
-  }
+  info.mAddress = aAddress;
+  info.mPort = aPort;
   info.mUrl = aUrl;
   info.mErrorCode = aErrorCode;
   info.mErrorText = aErrorText;
