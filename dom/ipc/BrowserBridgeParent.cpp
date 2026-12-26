@@ -181,6 +181,10 @@ IPCResult BrowserBridgeParent::RecvScrollbarPreferenceChanged(
 }
 
 IPCResult BrowserBridgeParent::RecvLoadURL(nsDocShellLoadState* aLoadState) {
+  if (aLoadState->GetLoadingSessionHistoryInfo()) {
+    return IPC_FAIL(this, "Illegal session history load attempt");
+  }
+  aLoadState->SetNavigationAPIState(nullptr);
   (void)mBrowserParent->SendLoadURL(WrapNotNull(aLoadState),
                                     mBrowserParent->GetShowInfo());
   return IPC_OK();

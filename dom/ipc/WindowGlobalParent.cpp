@@ -436,6 +436,13 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvLoadURI(
     return IPC_FAIL(this, "Illegal cross-process javascript: load attempt");
   }
 
+  // The checks of the load state are skipped for a load from session history,
+  // which only the parent process may start.
+  if (aLoadState->GetLoadingSessionHistoryInfo()) {
+    return IPC_FAIL(this, "Illegal session history load attempt");
+  }
+  aLoadState->SetNavigationAPIState(nullptr);
+
   RefPtr<CanonicalBrowsingContext> targetBC = aTargetBC.get_canonical();
 
   if (targetBC->Group() != BrowsingContext()->Group()) {
@@ -471,6 +478,13 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvInternalLoad(
   if (aLoadState->URI()->SchemeIs("javascript")) {
     return IPC_FAIL(this, "Illegal cross-process javascript: load attempt");
   }
+
+  // The checks of the load state are skipped for a load from session history,
+  // which only the parent process may start.
+  if (aLoadState->GetLoadingSessionHistoryInfo()) {
+    return IPC_FAIL(this, "Illegal session history load attempt");
+  }
+  aLoadState->SetNavigationAPIState(nullptr);
 
   RefPtr<CanonicalBrowsingContext> targetBC =
       aLoadState->TargetBrowsingContext().get_canonical();
