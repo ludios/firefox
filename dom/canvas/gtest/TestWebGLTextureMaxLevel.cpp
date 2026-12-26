@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <bit>
 #include <vector>
 
 #include "GLContext.h"
@@ -172,6 +173,27 @@ TEST_F(WebGLTextureMaxLevel, MutableStorage2DCopyTexImage) {
                          {0, 0}, {size, size});
     ExpectDriverMaxLevel(GLint(level));
   }
+}
+
+TEST_F(WebGLTextureMaxLevel, MutableStorage2DEmptyLevel) {
+  mWebGL->BindTexture(LOCAL_GL_TEXTURE_2D, mTex);
+  SetLevel(LOCAL_GL_TEXTURE_2D, 0, {8, 8, 1});
+  SetLevel(LOCAL_GL_TEXTURE_2D, 1, {4, 4, 1});
+  ExpectDriverMaxLevel(1);
+  SetLevel(LOCAL_GL_TEXTURE_2D, 1, {0, 0, 1});
+  ExpectDriverMaxLevel(0);
+}
+
+TEST_F(WebGLTextureMaxLevel, MutableStorage2DBaseLevelAboveMaxLevel) {
+  if (!BaseLevel()) {
+    GTEST_SKIP() << "Other base levels than 0 are not supported.";
+  }
+  mWebGL->BindTexture(LOCAL_GL_TEXTURE_2D, mTex);
+  mWebGL->TexParameter_base(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_BASE_LEVEL,
+                            FloatOrInt{BaseLevel()});
+  mWebGL->TexParameter_base(LOCAL_GL_TEXTURE_2D, LOCAL_GL_TEXTURE_MAX_LEVEL,
+                            FloatOrInt{1});
+  ExpectDriverMaxLevel(1);
 }
 
 TEST_F(WebGLTextureMaxLevel, ImmutableStorage2D) {

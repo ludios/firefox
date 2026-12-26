@@ -744,7 +744,8 @@ GLint WebGLTexture::MaxMipmapLevelForDriver(uint32_t maxLevel) const {
   while (level <= clampedMaxLevel) {
     bool allFacesDefined = true;
     for (uint8_t face = 0; face < mFaceCount; ++face) {
-      if (!ImageInfoAtFace(face, level).IsDefined()) {
+      const auto& info = ImageInfoAtFace(face, level);
+      if (!info.IsDefined() || !info.mWidth || !info.mHeight || !info.mDepth) {
         allFacesDefined = false;
         break;
       }
@@ -754,7 +755,7 @@ GLint WebGLTexture::MaxMipmapLevelForDriver(uint32_t maxLevel) const {
     }
     ++level;
   }
-  return std::max(level - 1, clampedBaseLevel);
+  return std::min(std::max(level - 1, clampedBaseLevel), clampedMaxLevel);
 }
 
 void WebGLTexture::RefreshDriverMaxMipmapLevel() const {
