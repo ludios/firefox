@@ -292,13 +292,19 @@ add_task(async function test_reuse_after_transfer_coding() {
   const response = codings =>
     `HTTP/1.1 200 OK\r\n${codings}Content-Length: 5\r\n\r\nhello`;
   Assert.ok(await isConnectionReused(response(""), "hello"));
-  for (const coding of ["gzip", "xchunked", "chunked;q=1", "identity"]) {
+  for (const coding of [
+    "gzip",
+    "xchunked",
+    "chunked;q=1",
+    "identity",
+    "\rchunked",
+  ]) {
     Assert.ok(
       !(await isConnectionReused(
         response(`Transfer-Encoding: ${coding}\r\n`),
         "hello"
       )),
-      `not reused after ${coding}`
+      `not reused after ${JSON.stringify(coding)}`
     );
   }
   const chunked = "5\r\nhello\r\n0\r\n\r\n";

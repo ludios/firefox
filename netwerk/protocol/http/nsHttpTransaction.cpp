@@ -2951,7 +2951,8 @@ nsresult nsHttpTransaction::HandleContentStart() {
       // a coding that we don't know, because some servers send that and keep
       // the connection open, but what follows can't be the next response.
       if (mResponseHead->HasHeader(nsHttp::Transfer_Encoding) &&
-          !IsChunkedFinalCoding(mResponseHead) && mConnection) {
+          !(mChunkedDecoder && IsChunkedFinalCoding(mResponseHead)) &&
+          mConnection) {
         LOG(("nsHttpTransaction %p chunked is not the final coding\n", this));
         mConnection->DontReuse();
       }
