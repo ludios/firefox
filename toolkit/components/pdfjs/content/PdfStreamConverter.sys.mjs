@@ -996,7 +996,9 @@ class RangedChromeActions extends ChromeActions {
         this.setOriginAttributes(self.getWindowOriginAttributes());
         // The parent process finds the HTTP credentials of the original request
         // by the partition key in its settings.
-        netChannel.loadInfo.cookieJarSettings = cookieJarSettings;
+        if (cookieJarSettings) {
+          netChannel.loadInfo.cookieJarSettings = cookieJarSettings;
+        }
         if (
           "nsIPrivateBrowsingChannel" in Ci &&
           netChannel instanceof Ci.nsIPrivateBrowsingChannel
