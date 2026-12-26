@@ -131,7 +131,7 @@ function makeChannel(url, body = null, headers = {}) {
     stream.setByteStringData(body);
     channel
       .QueryInterface(Ci.nsIUploadChannel2)
-      .explicitSetUploadStream(stream, "text/plain", body.length, "POST", false);
+      .explicitSetUploadStream(stream, "text/plain", body.length, "POST");
   }
   for (const [name, value] of Object.entries(headers)) {
     channel.setRequestHeader(name, value, false);
