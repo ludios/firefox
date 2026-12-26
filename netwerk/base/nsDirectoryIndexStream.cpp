@@ -205,6 +205,7 @@ nsDirectoryIndexStream::Read(char* aBuf, uint32_t aCount,
       current->GetLastModifiedTime(&fileInfoModifyTime);
       fileInfoModifyTime *= PR_USEC_PER_MSEC;
 
+      const size_t entryStart = mBuf.Length();
       mBuf.AppendLiteral("201: ");
 
       // The "filename" field
@@ -253,6 +254,11 @@ nsDirectoryIndexStream::Read(char* aBuf, uint32_t aCount,
       } else {
         bool isDir;
         rv = current->IsDirectory(&isDir);
+        if (rv == NS_ERROR_FILE_NOT_FOUND) {
+          // Deleted since Init().
+          mBuf.Truncate(entryStart);
+          continue;
+        }
         if (NS_FAILED(rv)) return rv;
         if (isDir) {
           mBuf.AppendLiteral("DIRECTORY ");

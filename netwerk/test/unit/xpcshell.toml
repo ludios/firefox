@@ -779,6 +779,9 @@ prefs = [
 ["test_fetch_streaming_upload.js"]
 prefs = ["dom.fetch.streaming_upload=true"] # nightly-only by default
 
+["test_file_directory_race.js"]
+skip-if = ["os == 'win'"] # the deleted file is still listed
+
 ["test_file_proc.js"]
 run-if = ["os == 'linux'"]
 
