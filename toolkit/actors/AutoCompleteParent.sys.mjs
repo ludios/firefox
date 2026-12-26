@@ -540,7 +540,10 @@ export class AutoCompleteParent extends JSWindowActorParent {
     win.addEventListener("keydown", this, true);
     win.windowRoot.addEventListener("MozUpdateWindowPos", this);
     this.openedPopup.invalidate();
-    this.openedPopup.selectedIndex = selectedIndex;
+    // Only the user selects a row that uses saved data.
+    this.openedPopup.selectedIndex = usesSavedData(results[selectedIndex])
+      ? -1
+      : selectedIndex;
     this._maybeRecordTelemetryEvents(results, inputElementIdentifier);
     this.#recordDropdownShown(
       results,
