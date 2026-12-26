@@ -19,7 +19,6 @@
 #include "mozilla/dom/SVGSwitchElement.h"
 #include "mozilla/dom/SVGSymbolElement.h"
 #include "mozilla/dom/SVGUseElementBinding.h"
-#include "mozilla/dom/ShadowIncludingTreeIterator.h"
 #include "nsContentUtils.h"
 #include "nsGkAtoms.h"
 #include "nsIReferrerInfo.h"
@@ -346,8 +345,6 @@ enum class ForbiddenUseNodeMode {
   ForeignObjectOnly,
 };
 
-enum class RootRemoved : bool { No, Yes };
-
 static bool IsForbiddenUseNode(const nsINode& aNode,
                                ForbiddenUseNodeMode aMode) {
   if (!aNode.IsElement()) {
@@ -366,24 +363,32 @@ static bool IsForbiddenUseNode(const nsINode& aNode,
   return !svg->IsSVGGraphicsElement();
 }
 
-[[nodiscard]]
-static RootRemoved CollectForbiddenNodes(Element& aRoot,
-                                         ForbiddenUseNodeMode aMode,
-                                         nsTArray<RefPtr<nsINode>>& aNodes) {
-  auto iter = dom::ShadowIncludingTreeIterator(aRoot);
-  while (iter) {
-    nsINode* node = *iter;
-    if (IsForbiddenUseNode(*node, aMode)) {
-      if (node == &aRoot) {
-        return RootRemoved::Yes;
-      }
-      aNodes.AppendElement(node);
-      iter.SkipChildren();
+static already_AddRefed<nsINode> CloneAllowedNodes(
+    nsINode& aNode, nsINode* aCloneParent, ForbiddenUseNodeMode aMode,
+    nsNodeInfoManager* aNodeInfoManager, ErrorResult& aError) {
+  nsCOMPtr<nsINode> clone = aNode.Clone(false, aNodeInfoManager, aError);
+  if (aError.Failed()) {
+    return nullptr;
+  }
+  if (aCloneParent) {
+    aCloneParent->AppendChildTo(clone->AsContent(), /* aNotify = */ true,
+                                aError);
+    if (aError.Failed()) {
+      return nullptr;
+    }
+  }
+  for (nsIContent* child = aNode.GetFirstChild(); child;
+       child = child->GetNextSibling()) {
+    if (IsForbiddenUseNode(*child, aMode)) {
       continue;
     }
-    ++iter;
+    nsCOMPtr<nsINode> childClone =
+        CloneAllowedNodes(*child, clone, aMode, aNodeInfoManager, aError);
+    if (aError.Failed()) {
+      return nullptr;
+    }
   }
-  return RootRemoved::No;
+  return clone.forget();
 }
 
 // SVG1 restricted <use> trees to SVGGraphicsElements.
@@ -410,12 +415,16 @@ static RootRemoved CollectForbiddenNodes(Element& aRoot,
 // So, fairly confusing, all-in-all. So for now by default we allow
 // everything-but-foreign-content same document, and are more restrictive
 // cross-document.
-[[nodiscard]]
-static RootRemoved RemoveForbiddenNodes(Element& aRoot, bool aIsCrossDocument) {
+//
+// The forbidden nodes must not even be cloned, because some of them, e.g.
+// <img>, load something and fire events without being in the document.
+static already_AddRefed<nsINode> CloneForUse(
+    Element& aTarget, bool aIsCrossDocument,
+    nsNodeInfoManager* aNodeInfoManager) {
   ForbiddenUseNodeMode mode = ForbiddenUseNodeMode::Strict;
   switch (StaticPrefs::svg_use_element_graphics_element_restrictions()) {
     case 0:
-      return RootRemoved::No;
+      return aTarget.Clone(true, aNodeInfoManager, IgnoreErrors());
     case 1:
       mode = aIsCrossDocument ? ForbiddenUseNodeMode::Strict
                               : ForbiddenUseNodeMode::ForeignObjectOnly;
@@ -424,14 +433,11 @@ static RootRemoved RemoveForbiddenNodes(Element& aRoot, bool aIsCrossDocument) {
       break;
   }
 
-  AutoTArray<RefPtr<nsINode>, 10> unsafeNodes;
-  if (CollectForbiddenNodes(aRoot, mode, unsafeNodes) == RootRemoved::Yes) {
-    return RootRemoved::Yes;
+  if (IsForbiddenUseNode(aTarget, mode)) {
+    return nullptr;
   }
-  for (auto& unsafeNode : unsafeNodes) {
-    unsafeNode->Remove();
-  }
-  return RootRemoved::No;
+  return CloneAllowedNodes(aTarget, nullptr, mode, aNodeInfoManager,
+                           IgnoreErrors());
 }
 
 void SVGUseElement::UpdateShadowTree() {
@@ -483,18 +489,13 @@ void SVGUseElement::UpdateShadowTree() {
         isCrossDocument ? NodeInfoManager() : nullptr;
 
     nsCOMPtr<nsINode> newNode =
-        targetElement->Clone(true, nodeInfoManager, IgnoreErrors());
+        CloneForUse(*targetElement, isCrossDocument, nodeInfoManager);
     if (!newNode) {
       return;
     }
 
     MOZ_ASSERT(newNode->IsElement());
     newElement = newNode.forget().downcast<Element>();
-    if (RemoveForbiddenNodes(*newElement, isCrossDocument) ==
-        RootRemoved::Yes) {
-      newElement = nullptr;
-      return;
-    }
   }
 
   if (newElement->IsAnyOfSVGElements(nsGkAtoms::svg, nsGkAtoms::symbol)) {

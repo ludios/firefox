@@ -1,0 +1,69 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Nodes which svg:use forbids aren't cloned</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<div id="container"></div>
+<script>
+"use strict";
+
+const container = document.getElementById("container");
+let ranFor = [];
+
+async function rendered(use) {
+  while (!use.getBoundingClientRect().width) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+}
+
+async function brokenImagesHaveFired() {
+  for (let i = 0; i < 3; i++) {
+    await new Promise(resolve => {
+      const img = new Image();
+      img.onerror = resolve;
+      img.src = "data:image/png,broken";
+    });
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+}
+
+add_setup(async function() {
+  // The nodes must not depend on this pref.
+  await SpecialPowers.pushPrefEnv({
+    set: [["svg.use-element.block-inline-event-handlers", false]],
+  });
+});
+
+add_task(async function sameDocument() {
+  ranFor = [];
+  container.innerHTML = `
+    <svg>
+      <g id="g">
+        <rect width="20" height="20"/>
+        <foreignObject width="10" height="10">
+          <img src="data:image/png,broken" onerror="ranFor.push(this.id)" id="original">
+        </foreignObject>
+        <rect id="last" x="20" width="20" height="20"/>
+      </g>
+      <use href="#g" y="50"/>
+    </svg>`;
+  const use = container.querySelector("use");
+  await rendered(use);
+  is(use.getBoundingClientRect().width, 40, "What follows a forbidden node is cloned");
+  await brokenImagesHaveFired();
+  SimpleTest.isDeeply(ranFor, ["original"], "The image wasn't cloned");
+});
+
+add_task(async function otherDocument() {
+  ranFor = [];
+  container.innerHTML = `<svg><use href="use_forbidden_nodes.svg#g"/></svg>`;
+  await rendered(container.querySelector("use"));
+  await brokenImagesHaveFired();
+  SimpleTest.isDeeply(ranFor, [], "The image wasn't cloned");
+});
+</script>
+</body>
+</html>

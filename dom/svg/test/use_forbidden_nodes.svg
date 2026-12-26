@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <g id="g">
+    <rect width="20" height="20"/>
+    <foreignObject width="10" height="10">
+      <img xmlns="http://www.w3.org/1999/xhtml" src="data:image/png,broken" onerror="ranFor.push('external')"/>
+    </foreignObject>
+  </g>
+</svg>

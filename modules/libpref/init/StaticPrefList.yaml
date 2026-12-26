@@ -20467,7 +20467,7 @@
   mirror: always
 
 # Tweak which elements are allowed in <svg:use> subtrees, and in which
-# circumstances. See RemoveForbiddenNodes in SVGUseElement.cpp for the spec
+# circumstances. See CloneForUse in SVGUseElement.cpp for the spec
 # text.
 #
 # - 0: Don't restrict anything.
