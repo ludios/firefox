@@ -100,7 +100,7 @@ class MPRISServiceHandler final : public dom::MediaControlKeySource {
   // This is for the interface org.mpris.MediaPlayer2.Player
   guint mPlayerRegistrationId = 0;
   RefPtr<GDBusNodeInfo> mIntrospectionData;
-  GDBusConnection* mConnection = nullptr;
+  RefPtr<GDBusConnection> mConnection;
   bool mInitialized = false;
   nsAutoCString mIdentity;
   nsAutoCString mDesktopEntry;
@@ -156,14 +156,8 @@ class MPRISServiceHandler final : public dom::MediaControlKeySource {
   void InitIdentity();
 
   // non-public API, called from events
-  void OnNameAcquired(GDBusConnection* aConnection, const gchar* aName);
-  void OnNameLost(GDBusConnection* aConnection, const gchar* aName);
   void OnBusAcquired(GDBusConnection* aConnection, const gchar* aName);
 
-  static void OnNameAcquiredStatic(GDBusConnection* aConnection,
-                                   const gchar* aName, gpointer aUserData);
-  static void OnNameLostStatic(GDBusConnection* aConnection, const gchar* aName,
-                               gpointer aUserData);
   static void OnBusAcquiredStatic(GDBusConnection* aConnection,
                                   const gchar* aName, gpointer aUserData);
 

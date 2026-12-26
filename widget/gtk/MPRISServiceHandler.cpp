@@ -288,21 +288,6 @@ static gboolean HandleSetProperty(GDBusConnection* aConnection,
 static const GDBusInterfaceVTable gInterfaceVTable = {
     HandleMethodCall, HandleGetProperty, HandleSetProperty};
 
-void MPRISServiceHandler::OnNameAcquiredStatic(GDBusConnection* aConnection,
-                                               const gchar* aName,
-                                               gpointer aUserData) {
-  MOZ_ASSERT(aUserData);
-  static_cast<MPRISServiceHandler*>(aUserData)->OnNameAcquired(aConnection,
-                                                               aName);
-}
-
-void MPRISServiceHandler::OnNameLostStatic(GDBusConnection* aConnection,
-                                           const gchar* aName,
-                                           gpointer aUserData) {
-  MOZ_ASSERT(aUserData);
-  static_cast<MPRISServiceHandler*>(aUserData)->OnNameLost(aConnection, aName);
-}
-
 void MPRISServiceHandler::OnBusAcquiredStatic(GDBusConnection* aConnection,
                                               const gchar* aName,
                                               gpointer aUserData) {
@@ -311,51 +296,14 @@ void MPRISServiceHandler::OnBusAcquiredStatic(GDBusConnection* aConnection,
                                                               aName);
 }
 
-void MPRISServiceHandler::OnNameAcquired(GDBusConnection* aConnection,
-                                         const gchar* aName) {
-  LOGMPRIS("OnNameAcquired: %s", aName);
-  mConnection = aConnection;
-}
-
-void MPRISServiceHandler::OnNameLost(GDBusConnection* aConnection,
-                                     const gchar* aName) {
-  LOGMPRIS("OnNameLost: %s", aName);
-  mConnection = nullptr;
-  if (!mRootRegistrationId) {
-    return;
-  }
-
-  if (!aConnection) {
-    return;
-  }
-
-  if (g_dbus_connection_unregister_object(aConnection, mRootRegistrationId)) {
-    mRootRegistrationId = 0;
-  } else {
-    // Note: Most code examples in the internet probably dont't even check the
-    // result here, but
-    // according to the spec it _can_ return false.
-    LOGMPRIS("Unable to unregister root object from within onNameLost!");
-  }
-
-  if (!mPlayerRegistrationId) {
-    return;
-  }
-
-  if (g_dbus_connection_unregister_object(aConnection, mPlayerRegistrationId)) {
-    mPlayerRegistrationId = 0;
-  } else {
-    // Note: Most code examples in the internet probably dont't even check the
-    // result here, but
-    // according to the spec it _can_ return false.
-    LOGMPRIS("Unable to unregister object from within onNameLost!");
-  }
-}
-
 void MPRISServiceHandler::OnBusAcquired(GDBusConnection* aConnection,
                                         const gchar* aName) {
   GUniquePtr<GError> error;
   LOGMPRIS("OnBusAcquired: %s", aName);
+
+  // The objects can receive calls from now on, whether or not we get the bus
+  // name, so keep the connection until Close() unregisters them.
+  mConnection = aConnection;
 
   mRootRegistrationId = g_dbus_connection_register_object(
       aConnection, DBUS_MPRIS_OBJECT_PATH, mIntrospectionData->interfaces[0],
@@ -429,8 +377,9 @@ void MPRISServiceHandler::OwnName(GDBusConnection* aConnection) {
       aConnection, GetServiceName(),
       // Enter a waiting queue until this service name is free
       // (likely another FF instance is running/has been crashed)
-      G_BUS_NAME_OWNER_FLAGS_NONE, OnNameAcquiredStatic, OnNameLostStatic, this,
-      nullptr);
+      G_BUS_NAME_OWNER_FLAGS_NONE, nullptr, /* name_acquired_handler */
+      nullptr,                              /* name_lost_handler */
+      nullptr, nullptr);
 
   /* parse introspection data */
   mIntrospectionData = dont_AddRef(
@@ -466,7 +415,15 @@ void MPRISServiceHandler::Close() {
   SetPlaybackState(dom::MediaSessionPlaybackState::None);
   ClearMetadata();
 
-  OnNameLost(mConnection, GetServiceName());
+  for (guint* id : {&mRootRegistrationId, &mPlayerRegistrationId}) {
+    // Note: Most code examples in the internet probably don't even check the
+    // result here, but according to the spec it _can_ return false.
+    if (*id && !g_dbus_connection_unregister_object(mConnection, *id)) {
+      LOGMPRIS("Unable to unregister object %u!", *id);
+    }
+    *id = 0;
+  }
+  mConnection = nullptr;
 
   if (mDBusGetCancellable) {
     g_cancellable_cancel(mDBusGetCancellable);
@@ -475,6 +432,7 @@ void MPRISServiceHandler::Close() {
 
   if (mOwnerId != 0) {
     g_bus_unown_name(mOwnerId);
+    mOwnerId = 0;
   }
 
   mIntrospectionData = nullptr;

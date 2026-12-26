@@ -47,6 +47,7 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
     UNIFIED_SOURCES += [
         "TestDMABufSurface.cpp",
         "TestGtkDragDrop.cpp",
+        "TestMPRISServiceHandler.cpp",
         "TestSourceSurfaceToPixbuf.cpp",
     ]
 
@@ -70,6 +71,7 @@ if CONFIG["MOZ_WIDGET_TOOLKIT"] == "cocoa":
 if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
     LOCAL_INCLUDES += [
         "/gfx/layers",
+        "/widget/gtk",
     ]
 
     CXXFLAGS += CONFIG["MOZ_GTK3_CFLAGS"]
