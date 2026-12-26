@@ -617,7 +617,12 @@ export class NetErrorParent extends EscapablePageParent {
   }
 
   receiveMessage(message) {
-    if (FAILED_LOAD_MESSAGES.has(message.name) && !this.manager.failedChannel) {
+    // The page's process chooses the failed channel among those of its loads.
+    let failure = this.manager.failedChannel?.status ?? Cr.NS_OK;
+    if (
+      FAILED_LOAD_MESSAGES.has(message.name) &&
+      Components.isSuccessCode(failure)
+    ) {
       return undefined;
     }
 
@@ -681,6 +686,9 @@ export class NetErrorParent extends EscapablePageParent {
         }
         break;
       case "Browser:AddTRRExcludedDomain": {
+        if (failure != Cr.NS_ERROR_UNKNOWN_HOST) {
+          break;
+        }
         let uri = getFailedURI(this.manager);
         if (uri instanceof Ci.nsINestedURI) {
           uri = uri.QueryInterface(Ci.nsINestedURI).innermostURI;
