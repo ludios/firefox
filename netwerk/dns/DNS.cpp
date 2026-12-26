@@ -6,8 +6,12 @@
 
 #include <string.h>
 
+#include <algorithm>
+
 #include "mozilla/Assertions.h"
+#include "mozilla/StaticMutex.h"
 #include "mozilla/StaticPrefs_network.h"
+#include "mozilla/StaticPtr.h"
 #include "mozilla/mozalloc.h"
 #include "nsContentUtils.h"
 #include "nsIOService.h"
@@ -355,6 +359,24 @@ static bool isSharedIPv4(uint32_t networkEndianIP) {
   return ntohl(networkEndianIP) >> 22 == 0x644 >> 2;  // 100.64/10 (RFC 6598).
 }
 
+static StaticMutex sNAT64PrefixesMutex;
+static StaticAutoPtr<nsTArray<NetAddr>> sNAT64Prefixes
+    MOZ_GUARDED_BY(sNAT64PrefixesMutex);
+
+void SetNAT64Prefixes(const nsTArray<NetAddr>& aPrefixes) {
+  StaticMutexAutoLock lock(sNAT64PrefixesMutex);
+  sNAT64Prefixes = new nsTArray<NetAddr>(aPrefixes.Clone());
+}
+
+static bool hasPrefixOfNetwork(const IPv6Addr& ip) {
+  StaticMutexAutoLock lock(sNAT64PrefixesMutex);
+  return sNAT64Prefixes &&
+         std::any_of(sNAT64Prefixes->begin(), sNAT64Prefixes->end(),
+                     [&](const NetAddr& prefix) {
+                       return memcmp(&ip, &prefix.inet6.ip, 96 / 8) == 0;
+                     });
+}
+
 // Returns the IPv4 address in an address of 64:ff9b:1::/48 (RFC 8215). The
 // length of the gateway's prefix isn't known, but section 2.2 of RFC 6052 only
 // allows /48, /56, /64 and /96 here. The IPv4 address follows the prefix, skips
@@ -384,7 +406,9 @@ static uint32_t localUseNAT64ToIPv4(const IPv6Addr& ip) {
 static bool isTranslatedToNonPublicIPv4(const IPv6Addr& ip) {
   uint32_t networkEndianIP;
   const bool isNAT64 = ntohl(ip.u32[0]) == 0x0064ff9b;
-  if (isNAT64 && ip.u32[1] == 0 && ip.u32[2] == 0) {  // RFC 6052.
+  if (
+      // 64:ff9b::/96 (RFC 6052).
+      (isNAT64 && ip.u32[1] == 0 && ip.u32[2] == 0) || hasPrefixOfNetwork(ip)) {
     networkEndianIP = ip.u32[3];
   } else if (isNAT64 && ntohs(ip.u16[2]) == 1) {
     networkEndianIP = localUseNAT64ToIPv4(ip);

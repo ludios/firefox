@@ -224,6 +224,7 @@ void NetworkConnectivityService::PerformChecks() {
     if (havePrefix) {
       mNAT64Prefixes.AppendElement(priorityPrefix);
       mNAT64 = OK;
+      SetNAT64Prefixes(mNAT64Prefixes);
     }
   }
 
@@ -343,6 +344,8 @@ NetworkConnectivityService::OnLookupComplete(nsICancelable* aRequest,
   } else if (aRequest == mNAT64Request) {
     mNAT64Request = nullptr;
     SaveNAT64Prefixes(aRecord);
+    MutexAutoLock lock(mLock);
+    SetNAT64Prefixes(mNAT64Prefixes);
   }
 
   if (!mDNSv4Request && !mDNSv6Request && !mDNS_HTTPSRequest &&

@@ -269,6 +269,11 @@ bool IsLoopbackHostname(const nsACString& aAsciiHost);
 
 bool HostIsIPLiteral(const nsACString& aAsciiHost);
 
+// Sets the /96 prefixes that the NAT64 gateway of the network uses, so that
+// NetAddr can tell what kind of IPv4 address is behind an address with one of
+// them. Can be called on any thread.
+void SetNAT64Prefixes(const nsTArray<NetAddr>& aPrefixes);
+
 }  // namespace net
 }  // namespace mozilla
 

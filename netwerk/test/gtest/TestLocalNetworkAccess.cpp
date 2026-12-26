@@ -124,6 +124,30 @@ TEST(TestNetAddrLNAUtil, IPAddressSpaceCategorization)
   }
 }
 
+TEST(TestNetAddrLNAUtil, NAT64PrefixOfNetwork)
+{
+  using namespace mozilla::net;
+
+  NetAddr prefix, privateAddr, publicAddr, otherPrefix;
+  prefix.InitFromString("2001:db8:0:64::192.0.0.170"_ns);
+  privateAddr.InitFromString("2001:db8:0:64::192.168.1.1"_ns);
+  publicAddr.InitFromString("2001:db8:0:64::8.8.8.8"_ns);
+  otherPrefix.InitFromString("2001:db8:0:64:0:1:192.168.1.1"_ns);
+
+  EXPECT_EQ(privateAddr.GetIpAddressSpace(),
+            nsILoadInfo::IPAddressSpace::Public);
+  SetNAT64Prefixes({prefix});
+  EXPECT_EQ(privateAddr.GetIpAddressSpace(),
+            nsILoadInfo::IPAddressSpace::Private);
+  EXPECT_EQ(publicAddr.GetIpAddressSpace(),
+            nsILoadInfo::IPAddressSpace::Public);
+  EXPECT_EQ(otherPrefix.GetIpAddressSpace(),
+            nsILoadInfo::IPAddressSpace::Public);
+  SetNAT64Prefixes({});
+  EXPECT_EQ(privateAddr.GetIpAddressSpace(),
+            nsILoadInfo::IPAddressSpace::Public);
+}
+
 TEST(TestNetAddrLNAUtil, DefaultAndOverrideTransitions)
 {
   using mozilla::Preferences;

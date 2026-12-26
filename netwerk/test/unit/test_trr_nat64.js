@@ -117,5 +117,22 @@ add_task(async function test_add_nat64_prefix_to_trr() {
     `Checking that the NAT64-prefixed address is appended at the back.`
   );
 
+  // The IPv4 address behind the prefix decides whether an answer is accepted.
+  for (const [name, address, accepted] of [
+    ["public.foo", "ae80::3b1b:808:808", true],
+    ["private.foo", "ae80::3b1b:c0a8:101", false],
+  ]) {
+    await trrServer.registerDoHAnswers(name, "AAAA", {
+      answers: [{ name, ttl: 55, type: "AAAA", flush: false, data: address }],
+    });
+    ({ inRecord } = await new TRRDNSListener(name, { expectedSuccess: false }));
+    inRecord?.QueryInterface(Ci.nsIDNSAddrRecord);
+    const addresses = [];
+    while (inRecord?.hasMore()) {
+      addresses.push(inRecord.getNextAddrAsString());
+    }
+    Assert.equal(addresses.includes(address), accepted, `${name}: ${addresses}`);
+  }
+
   await trrServer.stop();
 });
