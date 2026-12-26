@@ -395,7 +395,8 @@ bool UnscaledFontMac::GetFontDescriptor(FontDescriptorOutput aCb,
   AutoRelease<CFURLRef> fontUrl(
       (CFURLRef)CTFontCopyAttribute(ctFont, kCTFontURLAttribute));
   if (fontUrl) {
-    CFStringRef urlStr(CFURLCopyFileSystemPath(fontUrl, kCFURLPOSIXPathStyle));
+    AutoRelease<CFStringRef> urlStr(
+        CFURLCopyFileSystemPath(fontUrl, kCFURLPOSIXPathStyle));
     cstr = CFStringGetCStringPtr(urlStr, kCFStringEncodingUTF8);
     if (!cstr) {
       if (!CFStringGetCString(urlStr, buf, sizeof(buf),
