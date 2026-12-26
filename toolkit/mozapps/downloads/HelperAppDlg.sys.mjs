@@ -55,6 +55,15 @@ function isUsableDirectory(aDirectory) {
   }
 }
 
+async function isExistingDirectory(aDirectory) {
+  try {
+    let { type } = await IOUtils.stat(aDirectory.path);
+    return type == "directory";
+  } catch {
+    return false;
+  }
+}
+
 let gDownloadSavePickerQueues = new WeakMap();
 
 // Run download save pickers one at a time per macOS window, including the
@@ -407,12 +416,13 @@ export class nsUnknownContentTypeDialog {
           Downloads.getPreferredDownloadsDirectory(),
           gDownloadLastDir.getFileAsync(aLauncher.source),
         ]);
+        let useLastDir = lastDir && (await isExistingDirectory(lastDir));
         // The parent may have closed while the directory lookup was pending.
         if (signal.aborted) {
           return null;
         }
         picker.displayDirectory = new FileUtils.File(preferredDir);
-        if (lastDir && isUsableDirectory(lastDir)) {
+        if (useLastDir) {
           picker.displayDirectory = lastDir;
         }
 

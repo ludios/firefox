@@ -132,7 +132,22 @@ export class DownloadLastDir {
     if (gDownloadLastDirFile && !gDownloadLastDirFile.exists()) {
       gDownloadLastDirFile = null;
     }
+    return this.#readLastFile();
+  }
 
+  async #getLastFileAsync() {
+    let file = gDownloadLastDirFile;
+    if (
+      file &&
+      !(await IOUtils.exists(file.path)) &&
+      gDownloadLastDirFile === file
+    ) {
+      gDownloadLastDirFile = null;
+    }
+    return this.#readLastFile();
+  }
+
+  #readLastFile() {
     if (this.isPrivate()) {
       if (!gDownloadLastDirFile) {
         gDownloadLastDirFile = readLastDirPref();
@@ -143,7 +158,7 @@ export class DownloadLastDir {
   }
 
   async getFileAsync(aURI) {
-    let plainPrefFile = this.#getLastFile();
+    let plainPrefFile = await this.#getLastFileAsync();
     if (!aURI || !lazy.isContentPrefEnabled) {
       return plainPrefFile;
     }

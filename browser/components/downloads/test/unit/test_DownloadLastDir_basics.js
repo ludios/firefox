@@ -175,3 +175,30 @@ add_task(
     );
   }
 );
+
+add_task(async function test_private_dir_removed_falls_back_to_pref() {
+  let prefDir = FileUtils.getDir("TmpD", ["prefDir"]);
+  prefDir.create(Ci.nsIFile.DIRECTORY_TYPE, FileUtils.PERMS_DIRECTORY);
+  let downloadLastDir = new DownloadLastDir(null);
+  downloadLastDir.setFile(null, prefDir);
+
+  let privateLastDir = new DownloadLastDir(null, true);
+  let privateDir = FileUtils.getDir("TmpD", ["privateDir"]);
+  privateDir.create(Ci.nsIFile.DIRECTORY_TYPE, FileUtils.PERMS_DIRECTORY);
+  privateLastDir.setFile(null, privateDir);
+  Assert.equal(
+    (await privateLastDir.getFileAsync(null)).path,
+    privateDir.path,
+    "Private dir is returned while it exists"
+  );
+
+  await IOUtils.remove(privateDir.path, { recursive: true });
+  Assert.equal(
+    (await privateLastDir.getFileAsync(null)).path,
+    prefDir.path,
+    "Removed private dir falls back to the pref"
+  );
+
+  privateLastDir.cleanupPrivateFile();
+  Services.prefs.clearUserPref(SAVE_PER_SITE_PREF_BRANCH);
+});
