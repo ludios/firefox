@@ -14294,6 +14294,48 @@ LayoutDeviceIntMargin nsContentUtils::GetWindowSafeAreaInsets(
   return windowSafeAreaInsets;
 }
 
+// Whether the request header aName, which a Vary header lists, has the same
+// value for all the requests that can use one entry of a subresource cache.
+static bool IsSameForSubresourceCacheEntry(const nsACString& aName,
+                                           nsILoadInfo* aLoadInfo) {
+  // These only select the coding of the body, and the caches keep it decoded.
+  if (aName.IsEmpty() || aName.EqualsIgnoreCase("accept-encoding") ||
+      aName.EqualsIgnoreCase("available-dictionary")) {
+    return true;
+  }
+
+  // An image document shares its entry with the images of pages, but these
+  // headers are the ones of a navigation.
+  switch (aLoadInfo->GetExternalContentPolicyType()) {
+    case ExtContentPolicy::TYPE_DOCUMENT:
+    case ExtContentPolicy::TYPE_SUBDOCUMENT:
+    case ExtContentPolicy::TYPE_OBJECT:
+      return false;
+    default:
+      break;
+  }
+
+  // These depend on the kind of the cache and on the principal of the document
+  // and the CORS mode, which are in the key. The access-control ones are only
+  // sent in preflights.
+  if (aName.EqualsIgnoreCase("accept") || aName.EqualsIgnoreCase("origin") ||
+      aName.EqualsIgnoreCase("sec-fetch-dest") ||
+      aName.EqualsIgnoreCase("sec-fetch-mode") ||
+      aName.EqualsIgnoreCase("access-control-request-headers") ||
+      aName.EqualsIgnoreCase("access-control-request-method")) {
+    return true;
+  }
+
+  // The triggering principal isn't in the key.
+  if (aName.EqualsIgnoreCase("sec-fetch-site")) {
+    nsIPrincipal* loadingPrincipal = aLoadInfo->GetLoadingPrincipal();
+    return loadingPrincipal &&
+           loadingPrincipal->Equals(aLoadInfo->TriggeringPrincipal());
+  }
+
+  return false;
+}
+
 /* static */
 nsContentUtils::SubresourceCacheValidationInfo
 nsContentUtils::GetSubresourceCacheValidationInfo(nsIRequest* aRequest,
@@ -14320,13 +14362,11 @@ nsContentUtils::GetSubresourceCacheValidationInfo(nsIRequest* aRequest,
     if (!info.mMustRevalidate) {
       nsAutoCString vary;
       (void)httpChannel->GetResponseHeader("vary"_ns, vary);
+      nsCOMPtr<nsILoadInfo> loadInfo = httpChannel->LoadInfo();
       info.mMustRevalidate = [&] {
         for (const nsACString& token :
              nsCCharSeparatedTokenizer(vary, ',').ToRange()) {
-          if (token.EqualsLiteral("*")) {
-            return true;
-          }
-          if (token.EqualsIgnoreCase("cookie")) {
+          if (!IsSameForSubresourceCacheEntry(token, loadInfo)) {
             return true;
           }
         }

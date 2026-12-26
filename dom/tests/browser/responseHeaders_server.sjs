@@ -25,8 +25,13 @@ function handleRequest(request, response) {
 
   response.setStatusLine(request.httpVersion, 200, "OK");
   response.setHeader("Cache-Control", "max-age=10000", false);
-  if (request.queryString == "vary") {
-    response.setHeader("Vary", "Cookie", false);
+  const vary = {
+    vary: "Cookie",
+    varyReferer: "Accept-Encoding, Referer",
+    varySame: "accept-encoding, Origin, Accept,, Sec-Fetch-Site",
+  }[request.queryString];
+  if (vary) {
+    response.setHeader("Vary", vary, false);
   }
   response.setHeader("Content-Type", "text/javascript", false);
   const body = `

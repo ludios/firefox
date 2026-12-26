@@ -1,0 +1,30 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>An image must not be taken from an image document if it varies on Accept</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<script>
+"use strict";
+
+add_task(async function() {
+  const url = "vary_accept.sjs?" + Math.random().toString(36).slice(2);
+
+  const iframe = document.createElement("iframe");
+  iframe.src = url;
+  document.body.append(iframe);
+  await new Promise(resolve => { iframe.onload = resolve; });
+
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+
+  const accepts = await (await fetch(url + "&list")).json();
+  is(accepts.length, 2, "The document and the image made a request each");
+  isnot(accepts[0], accepts[1], "Their Accept headers are different");
+});
+</script>
+</body>
+</html>

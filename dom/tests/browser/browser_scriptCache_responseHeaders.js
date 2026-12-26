@@ -77,3 +77,47 @@ add_task(async function test_redirectCache() {
     BrowserTestUtils.removeTab(tab);
   }
 });
+
+add_task(async function test_varyInOtherDocument() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["dom.script_loader.experimental.navigation_cache", true]],
+  });
+
+  const tests = [
+    // The other document has another URL, so it sends another Referer.
+    { query: "?varyReferer", expected: 1, clearDiskCache: false },
+    // Without the disk cache, only the in-memory cache can avoid a request.
+    { query: "?varySame", expected: 0, clearDiskCache: true },
+  ];
+
+  for (const { query, expected, clearDiskCache } of tests) {
+    ChromeUtils.clearResourceCache();
+    Services.cache2.clear();
+    await fetch(TEST_SCRIPT_URL + "?reset");
+
+    const tab = await BrowserTestUtils.openNewForegroundTab({
+      gBrowser,
+      url: TEST_URL,
+    });
+    is(await getCounter(tab, query), 0, "First load of " + query);
+
+    if (clearDiskCache) {
+      Services.cache2.clear();
+    }
+
+    const url = TEST_URL + "?other";
+    const loaded = BrowserTestUtils.browserLoaded(
+      tab.linkedBrowser,
+      false,
+      url
+    );
+    BrowserTestUtils.startLoadingURIString(tab.linkedBrowser, url);
+    await loaded;
+    is(await getCounter(tab, query), expected, "Second load of " + query);
+
+    BrowserTestUtils.removeTab(tab);
+  }
+
+  Services.cookies.removeCookiesFromExactHost("example.com", "{}");
+  await SpecialPowers.popPrefEnv();
+});

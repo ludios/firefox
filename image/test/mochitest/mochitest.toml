@@ -103,6 +103,7 @@ support-files = [
   "transparent.gif",
   "transparent.png",
   "over.png",
+  "vary_accept.sjs",
   "webcam-simulacrum.sjs",
   "6M-pixels.png",
   "12M-pixels-1.png",
@@ -273,6 +274,8 @@ skip-if = [
 ]
 
 ["test_undisplayed_iframe.html"]
+
+["test_vary_image_document.html"]
 
 ["test_webcam.html"]
 
