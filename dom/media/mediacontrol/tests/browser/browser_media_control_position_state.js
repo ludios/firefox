@@ -144,6 +144,46 @@ add_task(async function testClearPositionStateFallsBackToGuessedState() {
 });
 
 /**
+ * The position state set by the page holds still while the media is paused,
+ * and moves on from there when the media plays again.
+ */
+add_task(async function testPositionStateHoldsWhilePaused() {
+  info(`open media page`);
+  const tab = await createLoadedTabWrapper(PAGE_URL);
+  logPositionStateChangeEvents(tab);
+
+  info(`apply position state and start media`);
+  await applyPositionState(tab, { duration: 60, position: 10 });
+  await emitsPositionState(() => playMedia(tab, testVideoId), tab, {
+    duration: 60,
+    position: 10,
+  });
+
+  info(`pause media`);
+  const held = nextPositionState(tab);
+  await pauseMedia(tab, testVideoId);
+  const heldState = await held;
+  isPositionState(heldState, { duration: 60, position: null, playbackRate: 0 });
+  Assert.greater(heldState.position, 10, "held where playback paused");
+
+  info(`play media`);
+  const resumed = BrowserTestUtils.waitForEvent(
+    tab.linkedBrowser.browsingContext.mediaController,
+    "positionstatechange",
+    false,
+    event => event.playbackRate == 1
+  );
+  await playMedia(tab, testVideoId);
+  isPositionState(await resumed, {
+    duration: 60,
+    position: heldState.position,
+  });
+
+  info(`remove tab`);
+  await tab.close();
+});
+
+/**
  *
  * @param {boolean} withMetadata
  *                  Specifies if the tab should set metadata for the playing video

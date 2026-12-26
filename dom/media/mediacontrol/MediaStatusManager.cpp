@@ -429,10 +429,32 @@ void MediaStatusManager::UpdateActualPlaybackState() {
   if (mActualPlaybackState == newState) {
     return;
   }
+  const bool wasPaused =
+      mActualPlaybackState == MediaSessionPlaybackState::Paused;
   mActualPlaybackState = newState;
   LOG("UpdateActualPlaybackState : '{}'",
       ToMediaSessionPlaybackStateStr(mActualPlaybackState));
   mPlaybackStateChangedEvent.Notify(mActualPlaybackState);
+
+  // The actual playback rate is zero while paused, so the position state of
+  // the active media session stops where it is when playback pauses, and moves
+  // on from there when it resumes.
+  // https://w3c.github.io/mediasession/#actual-playback-rate
+  const bool isPaused = newState == MediaSessionPlaybackState::Paused;
+  if (wasPaused == isPaused || !mActiveMediaSessionContextId) {
+    return;
+  }
+  auto info = mMediaSessionInfoMap.Lookup(*mActiveMediaSessionContextId);
+  if (!info || !info->mPositionState) {
+    return;
+  }
+  PositionState& state = *info->mPositionState;
+  const TimeStamp now = TimeStamp::Now();
+  if (isPaused) {
+    state.mLastReportedPlaybackPosition = state.CurrentPlaybackPosition(now);
+  }
+  state.mPositionUpdatedTime = now;
+  mPositionStateChangedEvent.Notify(GetCurrentPositionState());
 }
 
 void MediaStatusManager::EnableAction(uint64_t aBrowsingContextId,
@@ -561,7 +583,11 @@ Maybe<PositionState> MediaStatusManager::GetCurrentPositionState() const {
   if (mActiveMediaSessionContextId) {
     auto info = mMediaSessionInfoMap.Lookup(*mActiveMediaSessionContextId);
     if (info && info->mPositionState) {
-      return info->mPositionState;
+      Maybe<PositionState> state = info->mPositionState;
+      if (mActualPlaybackState == MediaSessionPlaybackState::Paused) {
+        state->mPlaybackRate = 0.0;
+      }
+      return state;
     }
   }
 
