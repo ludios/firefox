@@ -433,6 +433,9 @@ class CanonicalBrowsingContext final : public BrowsingContext {
 
   void StartUnloadingHost(uint64_t aChildID);
   void ClearUnloadingHost(uint64_t aChildID);
+  bool IsUnloadingHost(uint64_t aChildID) {
+    return FindUnloadingHost(aChildID) != mUnloadingHosts.end();
+  }
 
   bool AllowedInBFCache(const Maybe<uint64_t>& aChannelId, nsIURI* aNewURI);
 

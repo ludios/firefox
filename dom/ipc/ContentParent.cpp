@@ -8078,8 +8078,15 @@ mozilla::ipc::IPCResult ContentParent::RecvReplaceActiveSessionHistoryEntry(
 mozilla::ipc::IPCResult
 ContentParent::RecvRemoveDynEntriesFromActiveSessionHistoryEntry(
     const MaybeDiscarded<BrowsingContext>& aContext) {
-  if (!aContext.IsNullOrDiscarded()) {
-    aContext.get_canonical()->RemoveDynEntriesFromActiveSessionHistoryEntry();
+  if (aContext.IsNullOrDiscarded()) {
+    return IPC_OK();
+  }
+  // After a process switch, the old process sends this when it unloads its
+  // document.
+  auto* canonical = aContext.get_canonical();
+  if (canonical->IsOwnedByProcess(ChildID()) ||
+      canonical->IsUnloadingHost(ChildID())) {
+    canonical->RemoveDynEntriesFromActiveSessionHistoryEntry();
   }
   return IPC_OK();
 }
