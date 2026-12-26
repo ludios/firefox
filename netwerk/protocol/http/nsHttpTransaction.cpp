@@ -2458,11 +2458,6 @@ nsresult nsHttpTransaction::ParseLineSegment(char* segment, uint32_t len) {
     }
   }
 
-  // the carriage return of a line ending that came in two segments
-  if (*segment == '\n' && !mLineBuf.IsEmpty() && mLineBuf.Last() == '\r') {
-    mLineBuf.Truncate(mLineBuf.Length() - 1);
-  }
-
   // append segment to mLineBuf...
   mLineBuf.Append(segment, len);
 
@@ -2650,7 +2645,12 @@ nsresult nsHttpTransaction::ParseHead(char* buf, uint32_t count,
     *countRead += len;
 
     // actually, the line is in the range [buf:eol-1]
-    if ((eol > buf) && (*(eol - 1) == '\r')) len--;
+    if (eol > buf) {
+      if (*(eol - 1) == '\r') len--;
+    } else if (!mLineBuf.IsEmpty() && mLineBuf.Last() == '\r') {
+      // the carriage return came with the previous read
+      mLineBuf.Truncate(mLineBuf.Length() - 1);
+    }
 
     buf[len - 1] = '\n';
     rv = ParseLineSegment(buf, len);

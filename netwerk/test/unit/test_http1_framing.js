@@ -333,7 +333,7 @@ add_task(async function test_carriage_return_at_the_end_of_a_read() {
     return headers;
   }
 
-  for (const eol of ["\r\n", "\r"]) {
+  for (const eol of ["\r\n", "\r", "\r\r\n"]) {
     const whole =
       `HTTP/1.1 200 OK\r\nX-Header: 5${eol}0: 1\r\n` +
       "Content-Length: 2\r\n\r\nOK";
