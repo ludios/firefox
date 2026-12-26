@@ -4136,10 +4136,10 @@ auto BrowsingContext::CanSet(FieldIndex<IDX_OnePermittedSandboxedNavigatorId>,
 auto BrowsingContext::CanSet(FieldIndex<IDX_CurrentInnerWindowId>,
                              const uint64_t& aValue, ContentParent* aSource)
     -> CanSetResult {
-  // Generally allow clearing this. We may want to be more precise about this
-  // check in the future.
+  // Only CanonicalBrowsingContext::ShowSubframeCrashedUI clears this.
   if (aValue == 0) {
-    return CanSetResult::Allow;
+    return CheckOnlyParentProcessCanSet(aSource) ? CanSetResult::Allow
+                                                 : CanSetResult::Revert;
   }
 
   // We must have access to the specified context.
