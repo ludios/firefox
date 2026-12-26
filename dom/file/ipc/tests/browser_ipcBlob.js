@@ -249,7 +249,11 @@ add_task(async function test_CtoPsize_multipart() {
 
 // Slices of a file childA-parent-childB.
 add_task(async function test_CtoPtoC_file_slice() {
-  let path = PathUtils.join(PathUtils.tempDir, "ipcBlob_slice.txt");
+  let path = await IOUtils.createUniqueFile(
+    PathUtils.tempDir,
+    "ipcBlob_slice.txt"
+  );
+  registerCleanupFunction(() => IOUtils.remove(path, { ignoreAbsent: true }));
   await IOUtils.writeUTF8(path, "0123456789");
   let file = await File.createFromFileName(path);
 
@@ -285,5 +289,4 @@ add_task(async function test_CtoPtoC_file_slice() {
 
   BrowserTestUtils.removeTab(tab1);
   BrowserTestUtils.removeTab(tab2);
-  await IOUtils.remove(path);
 });
