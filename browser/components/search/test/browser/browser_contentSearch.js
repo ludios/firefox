@@ -211,6 +211,49 @@ add_task(async function searchInBackgroundTab() {
   gBrowser.removeTab(newTab);
 });
 
+add_task(async function searchInContainerTab() {
+  const { SearchSuggestionController } = ChromeUtils.importESModule(
+    "moz-src:///toolkit/components/search/SearchSuggestionController.sys.mjs"
+  );
+  let { browser } = await addTab({ userContextId: 1 });
+  let engine = await SearchService.getDefault();
+
+  let fetchSpy = sinon.spy(SearchSuggestionController.prototype, "fetch");
+  let suggestionsPromise = await waitForTestMsg(browser, "Suggestions");
+  sendEventToContent(browser, {
+    type: "GetSuggestions",
+    data: { engineName: engine.name, searchString: "container" },
+  });
+  await suggestionsPromise.donePromise;
+  fetchSpy.restore();
+  Assert.equal(
+    fetchSpy.firstCall.args[0].userContextId,
+    1,
+    "Suggestions are fetched in the tab's container"
+  );
+
+  let newTabPromise = BrowserTestUtils.waitForNewTab(
+    gBrowser,
+    engine.getSubmission("container", "").uri.spec
+  );
+  sendEventToContent(browser, {
+    type: "Search",
+    data: {
+      engineName: engine.name,
+      searchString: "container",
+      healthReportKey: "ContentSearchTest",
+      originalEvent: { button: 1 },
+    },
+  });
+  let newTab = await newTabPromise;
+  Assert.equal(
+    newTab.linkedBrowser.browsingContext.originAttributes.userContextId,
+    1,
+    "The search opens in the tab's container"
+  );
+  gBrowser.removeTab(newTab);
+});
+
 add_task(async function badImage() {
   let { browser } = await addTab();
   // If the bad image URI caused an exception to be thrown within ContentSearch,
@@ -455,11 +498,17 @@ async function waitForNewEngine(browser, basename) {
   return [engine, await statePromise.donePromise];
 }
 
-async function addTab() {
-  let tab = await BrowserTestUtils.openNewForegroundTab(
+async function addTab(options) {
+  let tab = await BrowserTestUtils.openNewForegroundTab({
     gBrowser,
-    "about:newtab"
-  );
+    opening: () => {
+      gBrowser.selectedTab = BrowserTestUtils.addTab(
+        gBrowser,
+        "about:newtab",
+        options
+      );
+    },
+  });
   registerCleanupFunction(() => gBrowser.removeTab(tab));
 
   let { linkedBrowser } = tab;

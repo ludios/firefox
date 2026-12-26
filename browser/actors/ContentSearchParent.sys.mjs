@@ -251,6 +251,7 @@ export let ContentSearch = {
       });
     } else {
       let params = {
+        userContextId: browser.browsingContext.originAttributes.userContextId,
         postData: submission.postData,
         inBackground: Services.prefs.getBoolPref(
           "browser.tabs.loadInBackground"
@@ -287,6 +288,7 @@ export let ContentSearch = {
     let suggestions = await controller.fetch({
       searchString,
       inPrivateBrowsing: lazy.PrivateBrowsingUtils.isBrowserPrivate(browser),
+      userContextId: browser.browsingContext.originAttributes.userContextId,
       engine,
       maxLocalResults,
       maxRemoteResults,
