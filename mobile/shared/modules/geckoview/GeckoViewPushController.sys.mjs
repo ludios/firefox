@@ -37,7 +37,7 @@ export const GeckoViewPushController = {
         const [url, principal] = createScopeAndPrincipal(scope);
 
         if (
-          Services.perms.testPermissionFromPrincipal(
+          Services.perms.testExactPermissionFromPrincipal(
             principal,
             "desktop-notification"
           ) != Services.perms.ALLOW_ACTION
