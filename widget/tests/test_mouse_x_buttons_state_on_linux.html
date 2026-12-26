@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Test that `buttons` of pointer events includes the X1 and X2 buttons on GTK</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<script src="/tests/SimpleTest/EventUtils.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css"/>
+<style>
+#target {
+  width: 100px;
+  height: 100px;
+  background-color: blue;
+}
+</style>
+<script>
+"use strict";
+
+const events = [];
+let waiter = null;
+
+function record(event) {
+  // pointermove without a button change (button == -1) isn't interesting here.
+  if (event.type == "pointermove" && event.button == -1) {
+    return;
+  }
+  events.push(`${event.type} ${event.button}/${event.buttons}`);
+  if (waiter && events.length >= waiter.count) {
+    waiter.resolve();
+    waiter = null;
+  }
+}
+
+function waitForEventCount(count) {
+  if (events.length >= count) {
+    return Promise.resolve();
+  }
+  return new Promise(resolve => {
+    waiter = { count, resolve };
+  });
+}
+
+async function nativeButton(type, button) {
+  await promiseNativeMouseEvent({
+    type,
+    target: document.getElementById("target"),
+    offsetX: 50,
+    offsetY: 50,
+    button,
+  });
+}
+
+// Synthesize the given native button sequence and compare the resulting
+// pointer events with the expected ones.
+async function check(description, steps, expected) {
+  events.length = 0;
+  for (const [type, button] of steps) {
+    await nativeButton(type, button);
+  }
+  await waitForEventCount(expected.length);
+  // Let any unexpected trailing event arrive before comparing.
+  await new Promise(resolve => SimpleTest.executeSoon(resolve));
+  info(`${description}: ${JSON.stringify(events)}`);
+  isDeeply(events, expected, description);
+}
+
+add_setup(async () => {
+  await SimpleTest.promiseFocus();
+  const target = document.getElementById("target");
+  for (const type of ["pointerdown", "pointermove", "pointerup"]) {
+    target.addEventListener(type, record);
+  }
+  // The X1 and X2 buttons' default actions are going back and forward in
+  // history, which mouseup's preventDefault() suppresses.
+  target.addEventListener("mouseup", event => event.preventDefault());
+  await promiseNativeMouseEvent({
+    type: "mousemove",
+    target,
+    offsetX: 50,
+    offsetY: 50,
+  });
+});
+
+add_task(async function test_x1_alone() {
+  await check(
+    "X1 alone",
+    [["mousedown", 3], ["mouseup", 3]],
+    ["pointerdown 3/8", "pointerup 3/0"]
+  );
+});
+
+add_task(async function test_x2_alone() {
+  await check(
+    "X2 alone",
+    [["mousedown", 4], ["mouseup", 4]],
+    ["pointerdown 4/16", "pointerup 4/0"]
+  );
+});
+
+// While X1 is held, the primary button's press and release only change the
+// buttons of the active pointer, so they're pointermove events.
+add_task(async function test_primary_while_x1_held() {
+  await check(
+    "Primary button pressed and released while X1 is held",
+    [
+      ["mousedown", 3],
+      ["mousedown", 0],
+      ["mouseup", 0],
+      ["mouseup", 3],
+    ],
+    ["pointerdown 3/8", "pointermove 0/9", "pointermove 0/8", "pointerup 3/0"]
+  );
+});
+
+add_task(async function test_x2_while_x1_held() {
+  await check(
+    "X2 pressed and released while X1 is held",
+    [
+      ["mousedown", 3],
+      ["mousedown", 4],
+      ["mouseup", 4],
+      ["mouseup", 3],
+    ],
+    ["pointerdown 3/8", "pointermove 4/24", "pointermove 4/8", "pointerup 3/0"]
+  );
+});
+</script>
+</head>
+<body>
+<div id="target"></div>
+</body>
+</html>

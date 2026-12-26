@@ -361,6 +361,23 @@ static GdkCursor* gCursorCache[eCursorCount];
 // only the button state bits are used.
 static guint gButtonState;
 
+static guint ButtonMaskFromGDKButton(guint button) {
+  return GDK_BUTTON1_MASK << (button - 1);
+}
+
+// KeymapWrapper::InitInputEvent() takes only the first three buttons from
+// GDK's event state, which on X11 has no bits for the X1 and X2 buttons (GDK
+// buttons 8 and 9 or 10) anyway, so take those from gButtonState instead.
+static void AddNavigationButtonsMask(WidgetMouseEvent& aEvent) {
+  if (gButtonState & ButtonMaskFromGDKButton(8)) {
+    aEvent.mButtons |= MouseButtonsFlag::e4thFlag;
+  }
+  if (gButtonState &
+      (ButtonMaskFromGDKButton(9) | ButtonMaskFromGDKButton(10))) {
+    aEvent.mButtons |= MouseButtonsFlag::e5thFlag;
+  }
+}
+
 static inline bool TimestampIsNewerThan(guint32 a, guint32 b) {
   // Timestamps are just the least significant bits of a monotonically
   // increasing function, and so the use of unsigned overflow arithmetic.
@@ -2650,6 +2667,7 @@ void nsWindow::OnMotionNotifyEvent(GdkEventMotion* aEvent) {
   }
 
   KeymapWrapper::InitInputEvent(event, aEvent->state, isEraser);
+  AddNavigationButtonsMask(event);
 
   if (isPenEvent) {
     FetchAndAdjustPenData(event, (GdkEvent*)aEvent);
@@ -2734,6 +2752,8 @@ void nsWindow::InitButtonEvent(WidgetMouseEvent& aEvent,
   }
 
   KeymapWrapper::InitInputEvent(aEvent, modifierState, isEraser);
+  // The callers have already updated gButtonState for aGdkEvent's button.
+  AddNavigationButtonsMask(aEvent);
 
   aEvent.AssignEventTime(GetWidgetEventTime(aGdkEvent->time));
 
@@ -2748,10 +2768,6 @@ void nsWindow::InitButtonEvent(WidgetMouseEvent& aEvent,
     default:
       aEvent.mClickCount = 1;
   }
-}
-
-static guint ButtonMaskFromGDKButton(guint button) {
-  return GDK_BUTTON1_MASK << (button - 1);
 }
 
 void nsWindow::DispatchContextMenuEventFromMouseEvent(

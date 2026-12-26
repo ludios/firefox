@@ -121,6 +121,14 @@ run-if = [
 ]
 support-files = ["!/gfx/layers/apz/test/mochitest/apz_test_utils.js"]
 
+["test_mouse_x_buttons_state_on_linux.html"]
+run-if = [
+  "os == 'linux'",
+]
+skip-if = [
+  "headless", # headless widget doesn't set buttons of synthesized mouse events.
+]
+
 ["test_paragraph_selection_with_alt_arrow_on_mac.html"]
 run-if = [
   "os == 'mac'",
