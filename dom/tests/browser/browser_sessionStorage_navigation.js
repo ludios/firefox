@@ -11,6 +11,7 @@ const ORIGIN2 = "https://example.org";
 const URL1 = `${ORIGIN1}/${PATH}`;
 const URL2 = `${ORIGIN2}/${PATH}`;
 const URL1_WITH_COOP_COEP = `${ORIGIN1}/${DIRPATH}file_coop_coep.html`;
+const URL2_WITH_COOP_COEP = `${ORIGIN2}/${DIRPATH}file_coop_coep.html`;
 
 add_task(async function () {
   await BrowserTestUtils.withNewTab(URL1, async function (browser) {
@@ -246,5 +247,40 @@ add_task(async function () {
         );
       }
     );
+  });
+});
+
+add_task(async function test_clear_after_process_forgot_tab() {
+  // The bfcache would keep the first page in its process.
+  await SpecialPowers.pushPrefEnv({
+    set: [["fission.bfcacheInParent", false]],
+  });
+
+  await BrowserTestUtils.withNewTab(URL1, async function (browser) {
+    await SpecialPowers.spawn(browser, [], () => {
+      content.sessionStorage.setItem("key", "value");
+    });
+
+    const oldContext = browser.browsingContext;
+    const discarded = TestUtils.topicObserved(
+      "browsing-context-discarded",
+      context => context == oldContext
+    );
+    BrowserTestUtils.startLoadingURIString(browser, URL2_WITH_COOP_COEP);
+    await BrowserTestUtils.browserLoaded(browser);
+    await discarded;
+
+    Services.obs.notifyObservers(
+      null,
+      "browser:purge-sessionStorage",
+      "example.com"
+    );
+
+    BrowserTestUtils.startLoadingURIString(browser, URL1);
+    await BrowserTestUtils.browserLoaded(browser);
+    const value = await SpecialPowers.spawn(browser, [], () =>
+      content.sessionStorage.getItem("key")
+    );
+    is(value, null, "sessionStorage was cleared without a page of the site");
   });
 });

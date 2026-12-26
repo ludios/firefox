@@ -1431,14 +1431,6 @@ BackgroundSessionStorageManager* SessionStorageManagerParent::GetManager()
   return mBackgroundManager;
 }
 
-mozilla::ipc::IPCResult SessionStorageManagerParent::RecvClearStorages(
-    const OriginAttributesPattern& aPattern, const nsACString& aOriginScope,
-    const DomainMatchingMode& aMode) {
-  ::mozilla::ipc::AssertIsOnBackgroundThread();
-  mBackgroundManager->ClearStorages(aPattern, aOriginScope, aMode);
-  return IPC_OK();
-}
-
 mozilla::ipc::IPCResult SessionStorageManagerParent::RecvDeleteMe() {
   ::mozilla::ipc::AssertIsOnBackgroundThread();
   MOZ_ASSERT(mBackgroundManager);

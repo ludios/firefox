@@ -10,12 +10,6 @@ include "mozilla/dom/quota/SerializationHelpers.h";
 
 [RefCounted, Tainted] using class nsIPrincipal from "nsIPrincipal.h";
 
-using mozilla::OriginAttributesPattern
-  from "mozilla/OriginAttributes.h";
-
-using mozilla::dom::DomainMatchingMode
-  from "mozilla/dom/SessionStorageManager.h";
-
 namespace mozilla {
 namespace dom {
 
@@ -27,8 +21,6 @@ sync protocol PBackgroundSessionStorageManager
 
  parent:
   async PBackgroundSessionStorageCache(nsIPrincipal aPrincipal, nsCString aOriginKey);
-
-  async ClearStorages(OriginAttributesPattern aPattern, nsCString aOriginScope, DomainMatchingMode aMode);
 
   async DeleteMe();
 

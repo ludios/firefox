@@ -21,7 +21,6 @@
 #include "mozilla/dom/PBackgroundStorageParent.h"
 #include "mozilla/dom/PSessionStorageObserverChild.h"
 #include "mozilla/dom/PSessionStorageObserverParent.h"
-#include "mozilla/ipc/PBackgroundSharedTypes.h"
 #include "nsTHashSet.h"
 
 namespace mozilla {
@@ -556,10 +555,6 @@ class SessionStorageManagerParent final
       const nsACString& aOriginKey) override;
 
   BackgroundSessionStorageManager* GetManager() const;
-
-  mozilla::ipc::IPCResult RecvClearStorages(
-      const OriginAttributesPattern& aPattern, const nsACString& aOriginScope,
-      const DomainMatchingMode& aMode) override;
 
  private:
   ~SessionStorageManagerParent();

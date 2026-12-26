@@ -6,7 +6,7 @@
 #define mozilla_dom_SessionStorageManager_h
 
 #include "StorageObserver.h"
-#include "ipc/EnumSerializer.h"
+#include "mozilla/Maybe.h"
 #include "mozilla/dom/FlippedOnce.h"
 #include "mozilla/ipc/PBackgroundChild.h"
 #include "mozilla/ipc/PBackgroundParent.h"
@@ -42,14 +42,10 @@ bool RecvLoadSessionStorageData(
 bool RecvClearStoragesForOrigin(const nsACString& aOriginAttrs,
                                 const nsACString& aOriginKey);
 
-// DomainMatchingMode is used to allow ClearStorages to mimic one of
-// the LSNG behaviours - exact domain match.
-// When ClearStorages is invoked with EXACT_MATCH, it clears only the
-// data for a given domain, and would not affect any subdomains.
-// Currently EXACT_MATCH is only passed when browser:purge-sessionStorage event
-// is triggered. By default, ClearStorages is called with PREFIX_MATCH, which
-// clears data for a given domain and all the subdomains. This ensures that the
-// behaviour of other events that call ClearStorages remain unchanged.
+// EXACT_MATCH mimics one of the LSNG behaviours: it only matches the given
+// domain and none of its subdomains. It's only used for
+// extension:purge-sessionStorage. PREFIX_MATCH matches the given domain and all
+// its subdomains.
 enum class DomainMatchingMode { PREFIX_MATCH, EXACT_MATCH };
 
 class BrowsingContext;
@@ -99,9 +95,12 @@ class SessionStorageManagerBase {
     FlippedOnce<false> mLoaded;
   };
 
-  void ClearStoragesInternal(
-      const OriginAttributesPattern& aPattern, const nsACString& aOriginScope,
-      DomainMatchingMode aMode = DomainMatchingMode::PREFIX_MATCH);
+  // Returns nothing if aTopic isn't about clearing sessionStorage.
+  static Maybe<DomainMatchingMode> ClearingModeForTopic(const char* aTopic);
+
+  void ClearStoragesInternal(const OriginAttributesPattern& aPattern,
+                             const nsACString& aOriginScope,
+                             DomainMatchingMode aMode);
 
   void ClearStoragesForOriginInternal(const nsACString& aOriginAttrs,
                                       const nsACString& aOriginKey);
@@ -163,10 +162,6 @@ class SessionStorageManager final : public SessionStorageManagerBase,
                                         SessionStorageCache* aCloneFrom,
                                         RefPtr<SessionStorageCache>* aRetVal);
 
-  void ClearStorages(
-      const OriginAttributesPattern& aPattern, const nsACString& aOriginScope,
-      DomainMatchingMode aMode = DomainMatchingMode::PREFIX_MATCH);
-
   SessionStorageCacheChild* EnsureCache(nsIPrincipal& aPrincipal,
                                         const nsACString& aOriginKey,
                                         SessionStorageCache& aCache);
@@ -206,6 +201,12 @@ class BackgroundSessionStorageManager final : public SessionStorageManagerBase {
       uint64_t aTopContextId,
       const nsTArray<mozilla::dom::SSCacheCopy>& aCacheCopyList);
 
+  // Clears the matching data of all tabs if aTopic asks for that. Called on the
+  // main thread, for each notification of the StorageObserver.
+  static void ClearStoragesForNotification(
+      const char* aTopic, const nsAString& aOriginAttributesPattern,
+      const nsACString& aOriginScope);
+
   using DataPromise =
       ::mozilla::ipc::PBackgroundChild::GetSessionStorageManagerDataPromise;
   static RefPtr<DataPromise> GetData(BrowsingContext* aContext,
@@ -223,10 +224,6 @@ class BackgroundSessionStorageManager final : public SessionStorageManagerBase {
 
   void UpdateData(const nsACString& aOriginAttrs, const nsACString& aOriginKey,
                   const nsTArray<SSSetItemInfo>& aData);
-
-  void ClearStorages(
-      const OriginAttributesPattern& aPattern, const nsACString& aOriginScope,
-      DomainMatchingMode aMode = DomainMatchingMode::PREFIX_MATCH);
 
   void ClearStoragesForOrigin(const nsACString& aOriginAttrs,
                               const nsACString& aOriginKey);
@@ -291,16 +288,5 @@ class BackgroundSessionStorageManager final : public SessionStorageManagerBase {
 
 }  // namespace dom
 }  // namespace mozilla
-
-namespace IPC {
-
-template <>
-struct ParamTraits<mozilla::dom::DomainMatchingMode>
-    : public ContiguousEnumSerializerInclusive<
-          mozilla::dom::DomainMatchingMode,
-          mozilla::dom::DomainMatchingMode::PREFIX_MATCH,
-          mozilla::dom::DomainMatchingMode::EXACT_MATCH> {};
-
-}  // namespace IPC
 
 #endif  // mozilla_dom_SessionStorageManager_h

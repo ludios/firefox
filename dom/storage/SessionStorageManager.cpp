@@ -182,6 +182,14 @@ void SessionStorageManagerBase::ClearStoragesInternal(
         const auto cache = originKeyEntry.GetData()->mCache;
         cache->Clear(false);
         cache->ResetWriteInfos();
+
+        // The parent process clears its copy itself, but may do so before it
+        // receives what this process has already sent.
+        if (SessionStorageCacheChild* actor = cache->Actor()) {
+          nsTArray<SSWriteInfo> writeInfos;
+          writeInfos.AppendElement(SSClearInfo());
+          (void)actor->SendCheckpoint(writeInfos);
+        }
       }
     }
   }
@@ -632,24 +640,54 @@ SessionStorageManager::CheckStorage(nsIPrincipal* aPrincipal, Storage* aStorage,
   return NS_OK;
 }
 
-void SessionStorageManager::ClearStorages(
-    const OriginAttributesPattern& aPattern, const nsACString& aOriginScope,
-    DomainMatchingMode aMode) {
-  if (CanLoadData()) {
-    nsresult rv = EnsureManager();
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      return;
-    }
-
-    mActor->SendClearStorages(aPattern, nsCString(aOriginScope), aMode);
+// static
+Maybe<DomainMatchingMode> SessionStorageManagerBase::ClearingModeForTopic(
+    const char* aTopic) {
+  // Clear everything, caches + database
+  if (!strcmp(aTopic, "cookie-cleared")) {
+    return Some(DomainMatchingMode::PREFIX_MATCH);
   }
 
-  ClearStoragesInternal(aPattern, aOriginScope, aMode);
+  // Clear from caches everything that has been stored
+  // while in session-only mode
+  if (!strcmp(aTopic, "session-only-cleared")) {
+    return Some(DomainMatchingMode::PREFIX_MATCH);
+  }
+
+  // Clear everything (including so and pb data) from caches and database
+  // for the given domain and subdomains.
+  if (!strcmp(aTopic, "browser:purge-sessionStorage")) {
+    return Some(DomainMatchingMode::PREFIX_MATCH);
+  }
+
+  // Clear everything (including so and pb data) from caches and database
+  // for the given domain.
+  if (!strcmp(aTopic, "extension:purge-sessionStorage")) {
+    return Some(DomainMatchingMode::EXACT_MATCH);
+  }
+
+  // Clear entries which match an OriginAttributesPattern.
+  if (!strcmp(aTopic, "dom-storage:clear-origin-attributes-data") ||
+      !strcmp(aTopic, "session-storage:clear-origin-attributes-data")) {
+    return Some(DomainMatchingMode::PREFIX_MATCH);
+  }
+
+  // For case caches are still referenced - clear them completely
+  if (!strcmp(aTopic, "profile-change")) {
+    return Some(DomainMatchingMode::PREFIX_MATCH);
+  }
+
+  return Nothing();
 }
 
 nsresult SessionStorageManager::Observe(
     const char* aTopic, const nsAString& aOriginAttributesPattern,
     const nsACString& aOriginScope) {
+  const Maybe<DomainMatchingMode> mode = ClearingModeForTopic(aTopic);
+  if (!mode) {
+    return NS_OK;
+  }
+
   // StorageObserver only holds a weak pointer to us. Parsing the pattern can
   // GC, which can finish an in-progress cycle collection and destroy this
   // manager if its BrowsingContext has been discarded.
@@ -661,45 +699,10 @@ nsresult SessionStorageManager::Observe(
     return NS_ERROR_FAILURE;
   }
 
-  // Clear everything, caches + database
-  if (!strcmp(aTopic, "cookie-cleared")) {
-    ClearStorages(pattern, ""_ns);
-    return NS_OK;
-  }
-
-  // Clear from caches everything that has been stored
-  // while in session-only mode
-  if (!strcmp(aTopic, "session-only-cleared")) {
-    ClearStorages(pattern, aOriginScope);
-    return NS_OK;
-  }
-
-  // Clear everything (including so and pb data) from caches and database
-  // for the given domain and subdomains.
-  if (!strcmp(aTopic, "browser:purge-sessionStorage")) {
-    ClearStorages(pattern, aOriginScope);
-    return NS_OK;
-  }
-
-  // Clear everything (including so and pb data) from caches and database
-  // for the given domain.
-  if (!strcmp(aTopic, "extension:purge-sessionStorage")) {
-    ClearStorages(pattern, aOriginScope, DomainMatchingMode::EXACT_MATCH);
-    return NS_OK;
-  }
-
-  // Clear entries which match an OriginAttributesPattern.
-  if (!strcmp(aTopic, "dom-storage:clear-origin-attributes-data") ||
-      !strcmp(aTopic, "session-storage:clear-origin-attributes-data")) {
-    ClearStorages(pattern, aOriginScope);
-    return NS_OK;
-  }
+  ClearStoragesInternal(pattern, aOriginScope, *mode);
 
   if (!strcmp(aTopic, "profile-change")) {
-    // For case caches are still referenced - clear them completely
-    ClearStorages(pattern, ""_ns);
     mOATable.Clear();
-    return NS_OK;
   }
 
   return NS_OK;
@@ -907,12 +910,44 @@ void BackgroundSessionStorageManager::UpdateData(
   originRecord->mCache->DeserializeData(aData);
 }
 
-void BackgroundSessionStorageManager::ClearStorages(
-    const OriginAttributesPattern& aPattern, const nsACString& aOriginScope,
-    DomainMatchingMode aMode) {
+// static
+void BackgroundSessionStorageManager::ClearStoragesForNotification(
+    const char* aTopic, const nsAString& aOriginAttributesPattern,
+    const nsACString& aOriginScope) {
   MOZ_ASSERT(XRE_IsParentProcess());
-  ::mozilla::ipc::AssertIsOnBackgroundThread();
-  ClearStoragesInternal(aPattern, aOriginScope, aMode);
+  AssertIsOnMainThread();
+
+  const Maybe<DomainMatchingMode> mode = ClearingModeForTopic(aTopic);
+  if (!mode) {
+    return;
+  }
+
+  OriginAttributesPattern pattern;
+  if (!pattern.Init(aOriginAttributesPattern)) {
+    NS_ERROR("Cannot parse origin attributes pattern");
+    return;
+  }
+
+  // Without the thread there are no managers either.
+  nsCOMPtr<nsISerialEventTarget> backgroundThread =
+      ::mozilla::ipc::BackgroundParent::GetBackgroundThread();
+  if (!backgroundThread) {
+    return;
+  }
+
+  (void)backgroundThread->Dispatch(
+      NS_NewRunnableFunction(
+          __func__,
+          [pattern, originScope = nsCString(aOriginScope), mode = *mode] {
+            if (!sManagers) {
+              return;
+            }
+            for (auto& entry : *sManagers) {
+              entry.GetData()->ClearStoragesInternal(pattern, originScope,
+                                                     mode);
+            }
+          }),
+      NS_DISPATCH_NORMAL);
 }
 
 void BackgroundSessionStorageManager::ClearStoragesForOrigin(

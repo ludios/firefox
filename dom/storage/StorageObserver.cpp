@@ -5,6 +5,7 @@
 #include "StorageObserver.h"
 
 #include "LocalStorageCache.h"
+#include "SessionStorageManager.h"
 #include "StorageCommon.h"
 #include "StorageDBThread.h"
 #include "StorageIPC.h"
@@ -146,6 +147,13 @@ void StorageObserver::Notify(const char* aTopic,
   AssertIsOnMainThread();
 
   MOZ_ASSERT(sSelf);
+
+  // Do this before any content process is told, so that what a content process
+  // reads after it has cleared its own copy has been cleared here.
+  if (XRE_IsParentProcess()) {
+    BackgroundSessionStorageManager::ClearStoragesForNotification(
+        aTopic, aOriginAttributesPattern, aOriginScope);
+  }
 
   for (auto const& sink : mSinks.ForwardRange()) {
     sink->Observe(aTopic, aOriginAttributesPattern, aOriginScope);
