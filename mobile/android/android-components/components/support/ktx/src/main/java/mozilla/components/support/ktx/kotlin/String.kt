@@ -297,11 +297,12 @@ fun String.sanitizeFileName(): String {
 }
 
 /**
- * Replaces <, >, *, ", :, ?, \, |, and control characters from ASCII 0 to ASCII 19 with '_' so the file name is valid
- * and is correctly displayed.
+ * Replaces <, >, *, ", :, ?, \, |, control characters and invisible format characters such as U+202E RIGHT-TO-LEFT
+ * OVERRIDE, which could make another file extension appear, with '_' so the file name is valid and is correctly
+ * displayed.
  */
 private fun String.replaceEscapedCharacters(): String {
-    val escapedCharactersRegex = "[\\x00-\\x13*\"?<>:|\\\\]".toRegex()
+    val escapedCharactersRegex = "[\\p{Cc}\\p{Cf}*\"?<>:|\\\\]".toRegex()
     return replace(escapedCharactersRegex, UNDERSCORE)
 }
 
