@@ -2816,14 +2816,11 @@ static bool ExecuteAsyncModule(JSContext* cx, Handle<ModuleObject*> module) {
 
 // https://tc39.es/ecma262/#sec-gather-available-ancestors
 // ES2023 16.2.1.5.2.3 GatherAvailableAncestors
-static bool GatherAvailableModuleAncestors(
-    JSContext* cx, Handle<ModuleObject*> module,
-    MutableHandle<ModuleVector> execList) {
-  AutoCheckRecursionLimit recursion(cx);
-  if (!recursion.check(cx)) {
-    return false;
-  }
-
+//
+// Doesn't recurse in step 1.a.vi.2.
+static bool GatherAvailableModuleParents(JSContext* cx,
+                                         Handle<ModuleObject*> module,
+                                         MutableHandle<ModuleVector> execList) {
   MOZ_ASSERT(module->status() == ModuleStatus::EvaluatingAsync);
 
   // Step 1. For each Cyclic Module Record m of module.[[AsyncParentModules]],
@@ -2862,18 +2859,34 @@ static bool GatherAvailableModuleAncestors(
         if (!execList.append(m)) {
           return false;
         }
-
-        // Step 1.a.vi.2. If m.[[HasTLA]] is false, perform
-        //                GatherAvailableAncestors(m, execList).
-        if (!m->hasTopLevelAwait() &&
-            !GatherAvailableModuleAncestors(cx, m, execList)) {
-          return false;
-        }
       }
     }
   }
 
   // Step 2. Return unused.
+  return true;
+}
+
+static bool GatherAvailableModuleAncestors(
+    JSContext* cx, Handle<ModuleObject*> module,
+    MutableHandle<ModuleVector> execList) {
+  if (!GatherAvailableModuleParents(cx, module, execList)) {
+    return false;
+  }
+
+  // Step 1.a.vi.2. If m.[[HasTLA]] is false, perform
+  //                GatherAvailableAncestors(m, execList).
+  //
+  // The caller sorts execList, so it can grow in any order.
+  Rooted<ModuleObject*> m(cx);
+  for (size_t i = 0; i < execList.length(); i++) {
+    m = execList[i];
+    if (!m->hasTopLevelAwait() &&
+        !GatherAvailableModuleParents(cx, m, execList)) {
+      return false;
+    }
+  }
+
   return true;
 }
 

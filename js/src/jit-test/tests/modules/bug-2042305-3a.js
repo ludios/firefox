@@ -9,9 +9,4 @@ for (var i = N - 2; i >= 0; i--) {
 }
 for (var i = N - 1; i >= 0; i--) moduleLoadAndLink(mods[i]);
 for (var i = N - 1; i >= 0; i--) moduleEvaluate(mods[i]).catch(() => {});  // shallow: dep is EvaluatingAsync
-try {
-  drainJobQueue();   // leaf fulfills -> GatherAvailableModuleAncestors recurses N deep
-} catch(e) {
-  assertEq(e instanceof InternalError, true);
-  assertEq(e.message, "too much recursion");
-}
+drainJobQueue();   // leaf fulfills -> GatherAvailableModuleAncestors visits N modules
