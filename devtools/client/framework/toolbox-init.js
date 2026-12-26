@@ -184,7 +184,7 @@ async function initToolbox(url, host, bypassPrefCheck = false) {
     ) {
       showErrorPage(
         host.contentDocument,
-        `Can't open multiprocess browser toolbox without chrome.devtools.enabled pref set to true.`
+        `Can't open multiprocess browser toolbox without devtools.chrome.enabled pref set to true.`
       );
       return;
     }

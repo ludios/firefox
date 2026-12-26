@@ -104,7 +104,7 @@ add_task(async function test_urls_not_used_by_about_debugging() {
     document.querySelector(".qa-error-page")
   );
   ok(
-    errorPage.textContent.includes("without chrome.devtools.enabled pref"),
+    errorPage.textContent.includes("without devtools.chrome.enabled pref"),
     "The error page is displayed"
   );
   await removeTab(tab);
