@@ -1353,7 +1353,7 @@ class CanOfAPIs {
       if (!(key in obj) && i < parts.length - 1) {
         obj[key] = {};
       }
-      obj = obj[key];
+      obj = Object.hasOwn(obj, key) ? obj[key] : undefined;
     }
 
     this.apiPaths.set(path, obj);
@@ -1394,11 +1394,9 @@ class CanOfAPIs {
         obj[key] = {};
       }
 
-      if (typeof obj[key] === "function") {
-        obj = obj[key].bind(obj);
-      } else {
-        obj = obj[key];
-      }
+      // A content process chooses the path. It must not lead to a prototype.
+      let value = Object.hasOwn(obj, key) ? obj[key] : undefined;
+      obj = typeof value === "function" ? value.bind(obj) : value;
     }
 
     this.apiPaths.set(path, obj);

@@ -133,6 +133,14 @@ add_task(async function test_apis_of_content_scripts() {
   equal(extension.extension.uninstallURL, null, "There is no uninstall URL");
 
   const LOCAL = "storage.local.callMethodInParentProcess";
+  for (let path of ["storage.local.toString", `${LOCAL}.constructor`]) {
+    equal(
+      await forgeCall(page, path),
+      UNAVAILABLE,
+      `${path} doesn't lead to a prototype`
+    );
+  }
+
   equal(
     await forgeCall(page, LOCAL, "get", [null]),
     "Unexpected method: get",
