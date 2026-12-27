@@ -8,6 +8,7 @@
 #define nsCSSPropertyIDSet_h_
 
 #include <limits.h>  // for CHAR_BIT
+#include <stdint.h>
 
 #include <initializer_list>
 #include <ostream>
@@ -181,7 +182,9 @@ class nsCSSPropertyIDSet {
   }
 
  private:
-  typedef unsigned long property_set_type;
+  // Must stay uint32_t: Servo's LonghandIdSet uses the same bit numbering and
+  // the same u32 chunking, so its storage can be copied over wholesale.
+  typedef uint32_t property_set_type;
 
  public:
   // number of bits in |property_set_type|.

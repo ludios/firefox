@@ -1411,6 +1411,12 @@ impl<Id: IndexedId, const W: usize> IdSet<Id, W> {
         }
     }
 
+    /// Returns the raw bitfield storage, with bit `Id::to_index()` set for each member.
+    #[inline]
+    pub fn storage(&self) -> &[u32; W] {
+        &self.storage
+    }
+
     /// Insert an id in the set.
     #[inline]
     pub fn insert(&mut self, id: Id) {

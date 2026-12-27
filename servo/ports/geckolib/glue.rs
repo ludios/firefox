@@ -1268,6 +1268,23 @@ pub extern "C" fn Servo_ComputedValues_ShouldTransition(
     }
 }
 
+/// Writes the animatable longhands whose computed values differ between `old` and `new`
+/// into `set` and returns true. Returns false, leaving `set` untouched, if `new` has no
+/// `all` transition-property entry that would expand to every longhand.
+#[unsafe(no_mangle)]
+pub extern "C" fn Servo_ComputedValues_GetChangedAnimatableLonghands(
+    old: &ComputedValues,
+    new: &ComputedValues,
+    set: &mut structs::nsCSSPropertyIDSet,
+) -> bool {
+    if !new.has_active_all_transition() {
+        return false;
+    }
+    set.mProperties =
+        structs::__BindgenOpaqueArray(*old.changed_animatable_longhands(new).storage());
+    true
+}
+
 #[unsafe(no_mangle)]
 pub extern "C" fn Servo_ComputedValues_TransitionValueMatches(
     style: &ComputedValues,

@@ -46,8 +46,8 @@ use crate::gecko_bindings::structs::{nsAtom, nsIContent, nsINode_BooleanFlag};
 use crate::global_style_data::GLOBAL_STYLE_DATA;
 use crate::invalidation::element::restyle_hints::RestyleHint;
 use crate::properties::{
-    ComputedValues, OwnedPropertyDeclarationId, PropertyDeclarationBlock, PropertyDeclarationId,
-    PropertyDeclarationIdSet,
+    ComputedValues, LonghandIdSet, OwnedPropertyDeclarationId, PropertyDeclarationBlock,
+    PropertyDeclarationId, PropertyDeclarationIdSet,
     animated_properties::{AnimationValue, AnimationValueMap},
 };
 use crate::rule_tree::CascadeLevel as ServoCascadeLevel;
@@ -1044,6 +1044,7 @@ impl<'le> GeckoElement<'le> {
         before_change_style: &ComputedValues,
         after_change_style: &ComputedValues,
         existing_transitions: &FxHashMap<OwnedPropertyDeclarationId, Arc<AnimationValue>>,
+        changed_longhands: Option<&LonghandIdSet>,
     ) -> bool {
         debug_assert!(!property_declaration_id.is_logical());
 
@@ -1065,6 +1066,12 @@ impl<'le> GeckoElement<'le> {
 
         if combined_duration_seconds <= 0.0f32 {
             return false;
+        }
+
+        if let Some(changed_longhands) = changed_longhands {
+            if let PropertyDeclarationId::Longhand(id) = property_declaration_id {
+                return changed_longhands.contains(id);
+            }
         }
 
         AnimationValue::is_different_for(
@@ -1667,6 +1674,15 @@ impl<'le> TElement for GeckoElement<'le> {
             return !existing_transitions.is_empty();
         }
 
+        // When an `all` entry is about to expand to every animatable longhand,
+        // precompute which of them actually changed, so the per-longhand check
+        // below is a set lookup rather than a value comparison.
+        let changed_longhands = if after_change_style.has_active_all_transition() {
+            Some(before_change_style.changed_animatable_longhands(after_change_style))
+        } else {
+            None
+        };
+
         let mut transitions_to_keep = PropertyDeclarationIdSet::default();
         for transition_property in after_change_style.transition_properties() {
             let physical_property = transition_property
@@ -1682,6 +1698,7 @@ impl<'le> TElement for GeckoElement<'le> {
                 before_change_style,
                 after_change_style,
                 &existing_transitions,
+                changed_longhands.as_ref(),
             ) {
                 return true;
             }

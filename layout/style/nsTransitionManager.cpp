@@ -74,9 +74,15 @@ bool nsTransitionManager::UpdateTransitions(
 // This function expands the shorthands and "all" keyword specified in
 // transition-property, and then execute |aHandler| on the expanded longhand.
 // |aHandler| should be a lamda function which accepts NonCustomCSSPropertyId.
+// When |aPropertiesToConsider| is non-null, subproperties of `all` outside
+// that set are skipped without calling |aHandler|. The set holds only
+// physical longhands, so every logical subproperty of `all` is skipped;
+// `all` lists each one's physical counterparts too, and ToPhysical maps
+// both to the same property.
 template <typename T>
-static void ExpandTransitionProperty(const StyleTransitionProperty& aProperty,
-                                     T aHandler) {
+static void ExpandTransitionProperty(
+    const StyleTransitionProperty& aProperty,
+    const nsCSSPropertyIDSet* aPropertiesToConsider, T aHandler) {
   switch (aProperty.tag) {
     case StyleTransitionProperty::Tag::Unsupported:
       break;
@@ -92,6 +98,13 @@ static void ExpandTransitionProperty(const StyleTransitionProperty& aProperty,
       if (nsCSSProps::IsShorthand(id)) {
         CSSPROPS_FOR_SHORTHAND_SUBPROPERTIES(subprop, id,
                                              CSSEnabledState::ForAllContent) {
+          // Only `all` is filtered: other shorthands can expand to logical
+          // longhands with no physical entry to carry the skipped work, and are
+          // short enough that filtering them cannot pay for itself.
+          if (id == eCSSProperty_all && aPropertiesToConsider &&
+              !aPropertiesToConsider->HasProperty(*subprop)) {
+            continue;
+          }
           CSSPropertyId property(*subprop);
           aHandler(property);
         }
@@ -118,6 +131,24 @@ bool nsTransitionManager::DoUpdateTransitions(
   // ones (tracked using |propertiesChecked|).
   bool startedAny = false;
   AnimatedPropertyIDSet propertiesChecked;
+
+  // If an `all` entry is about to expand to every animatable longhand,
+  // precompute the only properties that can need any work: those whose
+  // computed value changed plus those with an existing transition object.
+  // Expanding `all` skips every other longhand as a provable no-op.
+  nsCSSPropertyIDSet propertiesToConsider;
+  const bool filterProperties =
+      Servo_ComputedValues_GetChangedAnimatableLonghands(&aOldStyle, &aNewStyle,
+                                                         &propertiesToConsider);
+  if (filterProperties && aElementTransitions) {
+    for (const auto& transition : aElementTransitions->mAnimations) {
+      const CSSPropertyId& property = transition->TransitionProperty();
+      if (!property.IsCustom()) {
+        propertiesToConsider.AddProperty(property.mId);
+      }
+    }
+  }
+
   for (uint32_t i = aStyle.mTransitionPropertyCount; i--;) {
     const float delay = aStyle.GetTransitionDelay(i).ToMilliseconds();
 
@@ -133,16 +164,18 @@ bool nsTransitionManager::DoUpdateTransitions(
     }
 
     const auto behavior = aStyle.GetTransitionBehavior(i);
-    ExpandTransitionProperty(
-        aStyle.GetTransitionProperty(i), [&](const CSSPropertyId& aProperty) {
-          // We might have something to transition.  See if
-          // any of the properties in question changed and
-          // are animatable.
-          startedAny |= ConsiderInitiatingTransition(
-              aProperty, aStyle, i, delay, duration, behavior, aElement,
-              aPseudoRequest, aElementTransitions, aOldStyle, aNewStyle,
-              propertiesChecked);
-        });
+    ExpandTransitionProperty(aStyle.GetTransitionProperty(i),
+                             filterProperties ? &propertiesToConsider : nullptr,
+                             [&](const CSSPropertyId& aProperty) {
+                               // We might have something to transition.  See if
+                               // any of the properties in question changed and
+                               // are animatable.
+                               startedAny |= ConsiderInitiatingTransition(
+                                   aProperty, aStyle, i, delay, duration,
+                                   behavior, aElement, aPseudoRequest,
+                                   aElementTransitions, aOldStyle, aNewStyle,
+                                   propertiesChecked);
+                             });
   }
 
   // Stop any transitions for properties that are no longer in
@@ -157,7 +190,7 @@ bool nsTransitionManager::DoUpdateTransitions(
     AnimatedPropertyIDSet allTransitionProperties;
     if (checkProperties) {
       for (uint32_t i = aStyle.mTransitionPropertyCount; i-- != 0;) {
-        ExpandTransitionProperty(aStyle.GetTransitionProperty(i),
+        ExpandTransitionProperty(aStyle.GetTransitionProperty(i), nullptr,
                                  [&](const CSSPropertyId& aProperty) {
                                    allTransitionProperties.AddProperty(
                                        aProperty.ToPhysical(aNewStyle));

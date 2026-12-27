@@ -1877,6 +1877,43 @@ impl ComputedValues {
         set
     }
 
+    /// Returns which animatable, non-logical longhand properties have different computed
+    /// values in the two ComputedValues, skipping the value comparisons for every style
+    /// struct the two styles share (pointer-equal structs cannot contain differing values).
+    #[cfg(feature = "gecko")]
+    pub fn changed_animatable_longhands(&self, other: &ComputedValues) -> LonghandIdSet {
+        let mut set = LonghandIdSet::new();
+        % for style_struct in data.style_structs:
+        <% animatable = [p for p in style_struct.longhands if p.animatable and not p.logical] %>
+        % if animatable:
+        if !ptr::eq(
+            self.get_${style_struct.name_lower}(),
+            other.get_${style_struct.name_lower}(),
+        ) {
+            % for prop in animatable:
+            if !self.${prop.ident}_equals(other) {
+                set.insert(LonghandId::${prop.camel_case});
+            }
+            % endfor
+        }
+        % endif
+        % endfor
+        set
+    }
+
+    /// Returns whether any transition-property entry with a positive combined duration is
+    /// `all`, i.e. will expand to every animatable longhand when deciding which transitions
+    /// to start. Other shorthands expand to few enough longhands that filtering them isn't
+    /// worth the set construction.
+    #[cfg(feature = "gecko")]
+    pub fn has_active_all_transition(&self) -> bool {
+        let ui = self.get_ui();
+        (0..ui.transition_property_count()).any(|index| {
+            ui.transition_property_at(index).is_all() &&
+                ui.transition_combined_duration_at(index).seconds() > 0.0
+        })
+    }
+
     /// Create a `TransitionPropertyIterator` for this styles transition properties.
     pub fn transition_properties<'a>(&'a self) -> TransitionPropertyIterator<'a> {
         TransitionPropertyIterator::from_style(self)
