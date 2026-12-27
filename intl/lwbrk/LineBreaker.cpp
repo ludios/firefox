@@ -10,14 +10,19 @@
 #include "icu4x/LineSegmenter.hpp"
 #include "icu4x/Locale.hpp"
 #include "LineBreakCache.h"
+#include "nsExpirationTracker.h"
+#include "nsString.h"
 #include "nsTArray.h"
 #include "nsThreadUtils.h"
+#include "mozilla/Array.h"
 #include "mozilla/CheckedInt.h"
-#include "mozilla/ClearOnShutdown.h"
+#include "mozilla/EnumeratedArray.h"
+#include "mozilla/StaticPtr.h"
 #include "mozilla/intl/Segmenter.h"
 #include "mozilla/intl/UnicodeProperties.h"
 
-#include <mutex>
+#include <memory>
+#include <utility>
 
 using namespace icu4x;
 using namespace mozilla;
@@ -26,7 +31,6 @@ using namespace mozilla::intl;
 static LineBreakStrictness ConvertLineBreakRuleToICU4X(LineBreakRule aLevel) {
   switch (aLevel) {
     case LineBreakRule::Auto:
-      return LineBreakStrictness::Strict;
     case LineBreakRule::Strict:
       return LineBreakStrictness::Strict;
     case LineBreakRule::Loose:
@@ -54,60 +58,94 @@ static LineBreakWordOption ConvertWordBreakRuleToICU4X(
   return LineBreakWordOption::Normal;
 }
 
-static capi::LineSegmenter* sLineSegmenter = nullptr;
-static capi::Locale* sZhLocale = nullptr;
+namespace {
 
-static capi::LineSegmenter* GetDefaultLineSegmenter() {
-  static std::once_flag sOnce;
+struct CachedLineSegmenter {
+  nsExpirationState* GetExpirationState() { return &mExpirationState; }
 
-  std::call_once(sOnce, [] {
-    sLineSegmenter = capi::icu4x_LineSegmenter_create_auto_mv1();
-  });
+  nsExpirationState mExpirationState;
+  std::unique_ptr<LineSegmenter> mSegmenter;
+};
 
-  return sLineSegmenter;
-}
+class LineSegmenterCache final
+    : public nsExpirationTracker<CachedLineSegmenter, 2> {
+ public:
+  // Expire each non-default segmenter after 1-2 minutes of inactivity.
+  LineSegmenterCache() : nsExpirationTracker(60'000, "LineSegmenterCache"_ns) {}
 
-static bool UseDefaultLineSegmenter(WordBreakRule aWordBreak,
-                                    LineBreakRule aLevel,
-                                    bool aIsChineseOrJapanese) {
-  return aWordBreak == WordBreakRule::Normal &&
-         (aLevel == LineBreakRule::Strict || aLevel == LineBreakRule::Auto) &&
-         !aIsChineseOrJapanese;
-}
-
-static void InitDefaultLocale() {
-  static std::once_flag sOnce;
-  std::call_once(sOnce, [] {
-    auto locale = capi::icu4x_Locale_from_string_mv1(
-        diplomat::capi::DiplomatStringView{"zh", 2});
-    if (locale.is_ok) {
-      sZhLocale = locale.ok;
+  const LineSegmenter* Get(LineBreakWordOption aWordOption,
+                           LineBreakStrictness aStrictness,
+                           bool aIsChineseOrJapanese,
+                           std::unique_ptr<LineSegmenter>& aUncached) {
+    auto& entry = mEntries[aWordOption][aStrictness][aIsChineseOrJapanese];
+    nsresult rv;
+    if (entry.mSegmenter) {
+      rv = MarkUsed(&entry);
+    } else {
+      entry.mSegmenter =
+          CreateLineSegmenter(aWordOption, aStrictness, aIsChineseOrJapanese);
+      rv = AddObject(&entry);
     }
-  });
-}
 
-static capi::LineSegmenter* GetLineSegmenter(bool aUseDefault,
-                                             WordBreakRule aWordBreak,
-                                             LineBreakRule aLevel,
-                                             bool aIsChineseOrJapanese) {
-  if (aUseDefault) {
-    MOZ_ASSERT(
-        UseDefaultLineSegmenter(aWordBreak, aLevel, aIsChineseOrJapanese));
-    return GetDefaultLineSegmenter();
+    if (NS_FAILED(rv)) {
+      // Keep an untracked segmenter alive only for this iterator.
+      aUncached = std::move(entry.mSegmenter);
+      return aUncached.get();
+    }
+    return entry.mSegmenter.get();
   }
 
-  if (!sZhLocale && aIsChineseOrJapanese) {
-    InitDefaultLocale();
+ private:
+  static std::unique_ptr<LineSegmenter> CreateLineSegmenter(
+      LineBreakWordOption aWordOption, LineBreakStrictness aStrictness,
+      bool aIsChineseOrJapanese) {
+    std::unique_ptr<icu4x::Locale> locale;
+    if (aIsChineseOrJapanese) {
+      locale = icu4x::Locale::from_string("zh").ok().value_or(nullptr);
+    }
+    return LineSegmenter::create_lstm_with_options_v2(
+        locale.get(), {.strictness = aStrictness, .word_option = aWordOption});
   }
 
-  LineBreakOptionsV2 options;
-  options.word_option = ConvertWordBreakRuleToICU4X(aWordBreak);
-  options.strictness = ConvertLineBreakRuleToICU4X(aLevel);
-  auto locale = aIsChineseOrJapanese ? sZhLocale : nullptr;
+  void NotifyExpired(CachedLineSegmenter* aEntry) override {
+    RemoveObject(aEntry);
+    aEntry->mSegmenter.reset();
+  }
 
-  return capi::icu4x_LineSegmenter_create_lstm_with_options_v2_mv1(
-      locale, options.AsFFI());
+  using ByLanguage = Array<CachedLineSegmenter, 2>;
+  using ByStrictness = EnumeratedArray<LineBreakStrictness::Value, ByLanguage,
+                                       LineBreakStrictness::Anywhere + 1>;
+  EnumeratedArray<LineBreakWordOption::Value, ByStrictness,
+                  LineBreakWordOption::KeepAll + 1>
+      mEntries;
+};
+
+StaticAutoPtr<LineSegmenter> sDefaultLineSegmenter;
+StaticAutoPtr<LineSegmenterCache> sLineSegmenterCache;
+
+const LineSegmenter* GetLineSegmenter(
+    WordBreakRule aWordBreak, LineBreakRule aLevel, bool aIsChineseOrJapanese,
+    std::unique_ptr<LineSegmenter>& aUncached) {
+  MOZ_RELEASE_ASSERT(NS_IsMainThread());
+  const LineBreakWordOption wordOption =
+      ConvertWordBreakRuleToICU4X(aWordBreak);
+  const LineBreakStrictness strictness = ConvertLineBreakRuleToICU4X(aLevel);
+  if (wordOption == LineBreakWordOption::Normal &&
+      strictness == LineBreakStrictness::Strict && !aIsChineseOrJapanese) {
+    if (!sDefaultLineSegmenter) {
+      sDefaultLineSegmenter = LineSegmenter::create_auto().release();
+    }
+    return sDefaultLineSegmenter;
+  }
+
+  if (!sLineSegmenterCache) {
+    sLineSegmenterCache = new LineSegmenterCache();
+  }
+  return sLineSegmenterCache->Get(wordOption, strictness, aIsChineseOrJapanese,
+                                  aUncached);
 }
+
+}  // namespace
 
 void LineBreaker::ComputeBreakPositions(Span<const char16_t> aText,
                                         WordBreakRule aWordBreak,
@@ -154,11 +192,9 @@ void LineBreaker::ComputeBreakPositions(Span<const char16_t> aText,
 
   CheckedInt<int32_t> checkedLength = length;
   if (checkedLength.isValid()) {
-    const bool useDefault =
-        UseDefaultLineSegmenter(aWordBreak, aLevel, aIsChineseOrJapanese);
-    auto lineSegmenter =
-        GetLineSegmenter(useDefault, aWordBreak, aLevel, aIsChineseOrJapanese);
-    auto segmenter = LineSegmenter::FromFFI(lineSegmenter);
+    std::unique_ptr<LineSegmenter> uncached;
+    auto* segmenter =
+        GetLineSegmenter(aWordBreak, aLevel, aIsChineseOrJapanese, uncached);
     auto iterator =
         segmenter->segment16(std::u16string_view{aText.Elements(), length});
 
@@ -168,10 +204,6 @@ void LineBreaker::ComputeBreakPositions(Span<const char16_t> aText,
         break;
       }
       aBreakBefore[nextPos] = 1;
-    }
-
-    if (!useDefault) {
-      capi::icu4x_LineSegmenter_destroy_mv1(lineSegmenter);
     }
   }
 
@@ -217,11 +249,9 @@ void LineBreaker::ComputeBreakPositions(Span<const uint8_t> aText,
     return;
   }
 
-  const bool useDefault =
-      UseDefaultLineSegmenter(aWordBreak, aLevel, aIsChineseOrJapanese);
-  auto lineSegmenter =
-      GetLineSegmenter(useDefault, aWordBreak, aLevel, aIsChineseOrJapanese);
-  auto segmenter = icu4x::LineSegmenter::FromFFI(lineSegmenter);
+  std::unique_ptr<LineSegmenter> uncached;
+  auto* segmenter =
+      GetLineSegmenter(aWordBreak, aLevel, aIsChineseOrJapanese, uncached);
   auto iterator = segmenter->segment_latin1(
       diplomat::span<const uint8_t>{aText.Elements(), length});
 
@@ -232,20 +262,10 @@ void LineBreaker::ComputeBreakPositions(Span<const uint8_t> aText,
     }
     aBreakBefore[nextPos] = 1;
   }
-
-  if (!useDefault) {
-    capi::icu4x_LineSegmenter_destroy_mv1(lineSegmenter);
-  }
 }
 
 void LineBreaker::Shutdown() {
-  if (sLineSegmenter) {
-    capi::icu4x_LineSegmenter_destroy_mv1(sLineSegmenter);
-  }
-  if (sZhLocale) {
-    capi::icu4x_Locale_destroy_mv1(sZhLocale);
-  }
-
-  sLineSegmenter = nullptr;
-  sZhLocale = nullptr;
+  MOZ_ASSERT(NS_IsMainThread());
+  sLineSegmenterCache = nullptr;
+  sDefaultLineSegmenter = nullptr;
 }
