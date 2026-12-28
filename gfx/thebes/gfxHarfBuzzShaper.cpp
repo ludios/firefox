@@ -1396,14 +1396,17 @@ static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
   }
   if (aAfter) {
     // The glyphs of the last space, the sentinel after it, the space for
-    // comparison and its sentinel.
+    // comparison and its sentinel. If only the second sentinel has the flag, the
+    // lookup has a rule that starts at a space but skipped the last one, because
+    // another of its rules matched that space together with a letter.
     const uint32_t space = count - 4, sentinel = count - 3, plain = count - 2;
     const uint32_t cluster = aLength + aBefore;
     if (info[space - 1].cluster >= cluster - 1 ||
         info[space].cluster != cluster - 1 ||
         info[sentinel].cluster != cluster ||
         info[plain].cluster != cluster + 1 ||
-        (flags(sentinel) & HB_GLYPH_FLAG_UNSAFE_TO_CONCAT)) {
+        ((flags(sentinel) | flags(count - 1)) &
+         HB_GLYPH_FLAG_UNSAFE_TO_CONCAT)) {
       return true;
     }
     // The text after the last space comes with a glyph of its own for that
@@ -1537,7 +1540,7 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
   hb_buffer_set_language(mBuffer, language);
 
   // In place of the unknown text beyond a space, use a noncharacter, for which
-  // fonts have no rules. HarfBuzz flags its glyph if a rule looked at it.
+  // fonts have no glyph. HarfBuzz flags it if a rule had to look at it.
   const hb_codepoint_t sentinel = 0xFFFF;
   auto isSpace = [&](uint32_t aIndex) {
     return aEncoding == TextEncoding::Latin1

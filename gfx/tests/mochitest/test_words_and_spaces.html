@@ -17,21 +17,23 @@ div {
 "use strict";
 
 // See make_words_and_spaces_font.py. Letters are 50px wide and spaces 25px; each
-// feature adds this number of pixels wherever this text occurs.
+// feature adds this number of pixels wherever this text occurs. Occurrences don't
+// overlap: the leftmost one counts.
 const FEATURES = {
-  ss01: ["a ", 15],
-  ss02: [" b", 10],
-  ss03: ["a ", 25],
-  ss04: [" b", 25],
-  ss05: ["a b", 50],
-  ss06: ["a b", 50],
-  ss07: ["a c b", 50],
-  ss08: ["a c b", 50],
-  ss09: ["a ", 75],
-  ss10: [" b", 75],
-  ss11: ["a b", 50],
-  ss12: ["a b ", 50],
-  ss13: ["a b", 50],
+  ss01: { "a ": 15 },
+  ss02: { " b": 10 },
+  ss03: { "a ": 25 },
+  ss04: { " b": 25 },
+  ss05: { "a b": 50 },
+  ss06: { "a b": 50 },
+  ss07: { "a c b": 50 },
+  ss08: { "a c b": 50 },
+  ss09: { "a ": 75 },
+  ss10: { " b": 75 },
+  ss11: { "a b": 50 },
+  ss12: { "a b ": 50 },
+  ss13: { "a b": 50 },
+  ss14: { "a ": 50, " b": 75 },
 };
 
 const WORDS = ["a", "b", "c", "dd"];
@@ -60,35 +62,50 @@ function* texts() {
   }
 }
 
-function expectedWidth(text, [pattern, added]) {
-  const spaces = text.split(" ").length - 1;
-  const letters = text.length - spaces;
-  return letters * 50 + spaces * 25 + (text.split(pattern).length - 1) * added;
+function expectedWidth(text, feature) {
+  let width = 0;
+  for (const char of text) {
+    width += char == " " ? 25 : 50;
+  }
+  for (const [match] of text.matchAll(Object.keys(feature).join("|"))) {
+    width += feature[match];
+  }
+  return width;
+}
+
+function checkWidths(name, feature) {
+  const spans = Array.from(texts(), text => {
+    const span = document.createElement("span");
+    span.textContent = text;
+    return span;
+  });
+  const div = document.createElement("div");
+  div.style.fontFeatureSettings = `"${name}"`;
+  div.append(...spans.flatMap(span => [span, document.createElement("br")]));
+  document.body.append(div);
+
+  const wrong = [];
+  for (const span of spans) {
+    const text = span.textContent;
+    const { width } = span.getBoundingClientRect();
+    const expected = expectedWidth(text, feature);
+    if (width != expected) {
+      wrong.push({ text, width, expected });
+    }
+  }
+  is(
+    JSON.stringify(wrong),
+    "[]",
+    `Widths of ${spans.length} texts with ${name}`
+  );
+  div.remove();
 }
 
 add_task(async function test_words_and_spaces() {
   await document.fonts.load('100px "Words and spaces"', "a");
 
-  for (const [name, rule] of Object.entries(FEATURES)) {
-    const spans = Array.from(texts(), text => {
-      const span = document.createElement("span");
-      span.textContent = text;
-      return span;
-    });
-    const div = document.createElement("div");
-    div.style.fontFeatureSettings = `"${name}"`;
-    div.append(...spans.flatMap(span => [span, document.createElement("br")]));
-    document.body.append(div);
-
-    const wrong = spans
-      .map(span => ({
-        text: span.textContent,
-        width: span.getBoundingClientRect().width,
-        expected: expectedWidth(span.textContent, rule),
-      }))
-      .filter(({ width, expected }) => width != expected);
-    is(JSON.stringify(wrong), "[]", `Widths of ${spans.length} texts with ${name}`);
-    div.remove();
+  for (const [name, feature] of Object.entries(FEATURES)) {
+    checkWidths(name, feature);
   }
 });
 </script>

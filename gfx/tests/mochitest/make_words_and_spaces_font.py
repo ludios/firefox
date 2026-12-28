@@ -29,6 +29,7 @@ feature ss10 { sub space' lookup widen b; } ss10;
 feature ss11 { rsub a' space b by wide; } ss11;
 feature ss12 { sub a' lookup widen space' b' space; } ss12;
 feature ss13 { rsub a space b' by wide; } ss13;
+feature ss14 { sub a' lookup widen space'; sub space' lookup widen b'; } ss14;
 """
 
 font = FontBuilder(1000, isTTF=True)
