@@ -5,6 +5,8 @@
 #ifndef mozilla_AnimationEventDispatcher_h
 #define mozilla_AnimationEventDispatcher_h
 
+#include <algorithm>
+
 #include "mozilla/AnimationComparator.h"
 #include "mozilla/Attributes.h"
 #include "mozilla/EventDispatcher.h"
@@ -165,6 +167,8 @@ struct AnimationEventInfo {
 
   bool IsWebAnimationEvent() const { return mData.is<WebAnimationData>(); }
 
+  bool MayHaveListeners() const;
+
   // TODO: Convert this to MOZ_CAN_RUN_SCRIPT (bug 1415230)
   MOZ_CAN_RUN_SCRIPT_BOUNDARY void Dispatch(nsPresContext* aPresContext);
 };
@@ -186,6 +190,15 @@ class AnimationEventDispatcher final {
   // called.
   void DispatchEvents() {
     if (!mPresContext || mPendingEvents.IsEmpty()) {
+      return;
+    }
+
+    // Sorting many events is slow. If none of them has a listener, no script
+    // can add one meanwhile.
+    if (std::none_of(
+            mPendingEvents.begin(), mPendingEvents.end(),
+            [](const auto& info) { return info.MayHaveListeners(); })) {
+      ClearEventQueue();
       return;
     }
 

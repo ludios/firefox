@@ -235,14 +235,32 @@ void AnimationEventInfo::MaybeAddMarker() const {
       onCompositor, message == eTransitionCancel);
 }
 
+bool AnimationEventInfo::MayHaveListeners() const {
+  if (mData.is<WebAnimationData>()) {
+    EventListenerManager* elm = mAnimation->GetExistingListenerManager();
+    return elm && elm->HasListenersFor(mData.as<WebAnimationData>().mOnEvent);
+  }
+
+  if (mData.is<CssTransitionData>()) {
+    const auto& data = mData.as<CssTransitionData>();
+    MOZ_ASSERT(
+        data.mMessage == eTransitionStart || data.mMessage == eTransitionRun ||
+        data.mMessage == eTransitionEnd || data.mMessage == eTransitionCancel);
+    nsPIDOMWindowInner* win =
+        data.mTarget.mElement->OwnerDoc()->GetInnerWindow();
+    return !win || win->HasTransitionEventListeners();
+  }
+
+  return true;
+}
+
 void AnimationEventInfo::Dispatch(nsPresContext* aPresContext) {
+  if (!MayHaveListeners()) {
+    return;
+  }
+
   if (mData.is<WebAnimationData>()) {
     const auto& data = mData.as<WebAnimationData>();
-    EventListenerManager* elm = mAnimation->GetExistingListenerManager();
-    if (!elm || !elm->HasListenersFor(data.mOnEvent)) {
-      return;
-    }
-
     dom::AnimationPlaybackEventInit init;
     const bool progressBased = mAnimation->AcceptsPercentageBasedTime();
     nsIGlobalObject* global = mAnimation->GetParentObject();
@@ -274,16 +292,6 @@ void AnimationEventInfo::Dispatch(nsPresContext* aPresContext) {
 
   if (mData.is<CssTransitionData>()) {
     const auto& data = mData.as<CssTransitionData>();
-    nsPIDOMWindowInner* win =
-        data.mTarget.mElement->OwnerDoc()->GetInnerWindow();
-    if (win && !win->HasTransitionEventListeners()) {
-      MOZ_ASSERT(data.mMessage == eTransitionStart ||
-                 data.mMessage == eTransitionRun ||
-                 data.mMessage == eTransitionEnd ||
-                 data.mMessage == eTransitionCancel);
-      return;
-    }
-
     InternalTransitionEvent event(true, data.mMessage);
     data.mProperty.ToString(event.mPropertyName);
     event.mElapsedTime = data.mElapsedTime;
