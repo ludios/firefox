@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 #include "CacheFile.h"
 #include "CacheFileContextEvictor.h"
@@ -1870,6 +1871,7 @@ nsresult CacheFileIOManager::OpenFileInternal(const SHA1Sum::Hash* aHash,
     NS_ENSURE_SUCCESS(rv, rv);
 
     handle->mFileSize = fileSize;
+    handle->mPhysicalSize = fileSize;
     handle->mFileExists = true;
 
     CacheIndex::EnsureEntryExists(aHash);
@@ -1970,6 +1972,7 @@ nsresult CacheFileIOManager::OpenSpecialFileInternal(
     NS_ENSURE_SUCCESS(rv, rv);
 
     handle->mFileSize = fileSize;
+    handle->mPhysicalSize = fileSize;
     handle->mFileExists = true;
   } else {
     handle->mFileSize = 0;
@@ -2371,6 +2374,7 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
   int32_t count = aCount;
   UniquePtr<char[]> bufWithTrailer;
   int64_t dataEnd = aOffset + aCount;
+  int64_t physicalSize = std::exchange(aHandle->mPhysicalSize, -1);
   if (!aValidate && !aHandle->IsSpecialFile()) {
     MOZ_ASSERT(!aTruncate);
     if (dataEnd < aHandle->mFileSize) {
@@ -2378,6 +2382,11 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
         rv = WriteInvalidTrailer(aHandle->mFD, aHandle->mFileSize);
         NS_ENSURE_SUCCESS(rv, rv);
         aHandle->mInvalidTrailerOffset = aHandle->mFileSize;
+        if (physicalSize != -1) {
+          physicalSize =
+              std::max(physicalSize,
+                       aHandle->mFileSize + int64_t(sizeof(kInvalidTrailer)));
+        }
       }
     } else if (aHandle->mInvalidTrailerOffset < dataEnd) {
       count += sizeof(kInvalidTrailer);
@@ -2406,6 +2415,7 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
       if (NS_SUCCEEDED(TruncFile(aHandle->mFD, 0))) {
         aHandle->mFileSize = 0;
         aHandle->mInvalidTrailerOffset = -1;
+        aHandle->mPhysicalSize = 0;
         if (oldSizeInK && !aHandle->IsDoomed()) {
           uint32_t sizeInK = 0;
           CacheIndex::UpdateEntry(aHandle->Hash(), nullptr, nullptr, nullptr,
@@ -2423,8 +2433,12 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
     int64_t writeEnd = aOffset + bytesWritten;
 
     if (aTruncate) {
-      rv = TruncFile(aHandle->mFD, writeEnd);
-      NS_ENSURE_SUCCESS(rv, rv);
+      // The metadata usually covers the end of the file already.
+      if (physicalSize == -1 || physicalSize > writeEnd) {
+        rv = TruncFile(aHandle->mFD, writeEnd);
+        NS_ENSURE_SUCCESS(rv, rv);
+      }
+      physicalSize = writeEnd;
 
       aHandle->mFileSize = writeEnd;
       aHandle->mInvalidTrailerOffset = -1;
@@ -2451,6 +2465,10 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
 
   if (written != count) {
     return NS_ERROR_FAILURE;
+  }
+
+  if (physicalSize != -1) {
+    aHandle->mPhysicalSize = std::max(physicalSize, aOffset + count);
   }
 
   // Write was successful and this write validates the entry (i.e. metadata)
@@ -2988,6 +3006,7 @@ nsresult CacheFileIOManager::TruncateSeekSetEOFInternal(
   // This operation always invalidates the entry
   aHandle->mInvalid = true;
 
+  aHandle->mPhysicalSize = -1;
   rv = TruncFile(aHandle->mFD, aTruncatePos);
   NS_ENSURE_SUCCESS(rv, rv);
   aHandle->mInvalidTrailerOffset = -1;
@@ -2996,6 +3015,7 @@ nsresult CacheFileIOManager::TruncateSeekSetEOFInternal(
   rv = WriteInvalidTrailer(aHandle->mFD, aEOFPos);
   NS_ENSURE_SUCCESS(rv, rv);
   aHandle->mInvalidTrailerOffset = aEOFPos;
+  aHandle->mPhysicalSize = aEOFPos + sizeof(kInvalidTrailer);
 
   uint32_t oldSizeInK = aHandle->FileSizeInK();
   aHandle->mFileSize = aEOFPos;
@@ -4122,6 +4142,7 @@ nsresult CacheFileIOManager::CreateFile(CacheFileHandle* aHandle) {
 
   aHandle->mFileSize = 0;
   aHandle->mInvalidTrailerOffset = -1;
+  aHandle->mPhysicalSize = 0;
   return NS_OK;
 }
 

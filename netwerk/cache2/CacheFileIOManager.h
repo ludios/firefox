@@ -146,6 +146,9 @@ class CacheFileHandle final : public nsISupports {
   // Offset of the invalid trailer written past mFileSize while the entry's
   // data is being written, or -1.  Only accessed on the IO thread.
   int64_t mInvalidTrailerOffset{-1};
+  // Where the file on the disk ends, including the invalid trailer, or -1 after
+  // a write or truncation that failed.  Only accessed on the IO thread.
+  int64_t mPhysicalSize{-1};
   PRFileDesc* mFD;  // if null then the file doesn't exists on the disk
   nsCString mKey;
 #if defined(MOZ_CACHE_ASYNC_IO)
