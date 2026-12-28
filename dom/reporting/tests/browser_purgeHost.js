@@ -5,8 +5,8 @@
 
 const SJS_PATH = "/browser/dom/reporting/tests/reporting_endpoints.sjs";
 
-async function registerEndpointsFor(origin) {
-  await BrowserTestUtils.withNewTab(origin + SJS_PATH, async () => {});
+async function registerEndpointsFor(origin, query = "") {
+  await BrowserTestUtils.withNewTab(origin + SJS_PATH + query, async () => {});
   ok(
     ChromeUtils.hasReportingHeaderForOrigin(origin),
     `Reporting header was stored for ${origin}`
@@ -80,5 +80,22 @@ add_task(async function purgeHostRequiresADomainBoundary() {
     "purge-host did not remove an origin whose host merely ends with the purged host"
   );
 
+  purgeHost("example.com");
+});
+
+add_task(async function repeatedReportToHeader() {
+  const origin = "https://example.com";
+  await registerEndpointsFor(origin, "?report-to");
+  await registerEndpointsFor(origin, "?report-to");
+  await registerEndpointsFor(origin);
+  await registerEndpointsFor(origin, "?report-to");
+
+  purgeHost("example.com");
+  ok(
+    !ChromeUtils.hasReportingHeaderForOrigin(origin),
+    "purge-host removed the origin that sent the same header several times"
+  );
+
+  await registerEndpointsFor(origin, "?report-to");
   purgeHost("example.com");
 });

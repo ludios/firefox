@@ -6,6 +6,7 @@
 #include "mozilla/dom/ReportingHeader.h"
 #include "nsIURI.h"
 #include "nsNetUtil.h"
+#include "nsPrintfCString.h"
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -477,4 +478,43 @@ TEST(ReportToEndpoint, EachReportGetsAnEndpoint)
   EXPECT_GT(counts[1], 650u);
   EXPECT_EQ(counts[2], 0u);
   EXPECT_EQ(counts[3], 0u);
+}
+
+TEST(ReportToParser, KeepsCompletelyValidHeader)
+{
+  nsCOMPtr<nsIURI> uri;
+  ASSERT_EQ(NS_OK, NS_NewURI(getter_AddRefs(uri), "https://example.com"));
+
+  auto group = [](const char* aName, const char* aEndpoints) {
+    return nsPrintfCString(
+        "{\"group\": \"%s\", \"max_age\": 42, \"endpoints\": [%s]}", aName,
+        aEndpoints);
+  };
+  auto keeps = [&](const nsCString& aHeader, size_t aGroups) {
+    UniquePtr<ReportingHeader::Client> client =
+        ReportingHeader::ParseReportToHeader(nullptr, uri, aHeader);
+    if (!client) {
+      ADD_FAILURE() << aHeader.get();
+      return false;
+    }
+    EXPECT_EQ(aGroups, client->mGroups.Length());
+    EXPECT_TRUE(client->mReportToHeader.IsEmpty() ||
+                client->mReportToHeader == aHeader);
+    return !client->mReportToHeader.IsEmpty();
+  };
+
+  const char* one = "{\"url\": \"https://example.com\"}";
+  const char* two =
+      "{\"url\": \"https://example.com\"}, "
+      "{\"url\": \"https://example.org\"}";
+  const char* invalidURL =
+      "{\"url\": \"https://example.com\"}, {\"url\": \"example\"}";
+
+  EXPECT_TRUE(keeps(group("a", one), 1));
+  EXPECT_TRUE(keeps(group("a", one) + ", "_ns + group("b", two), 2));
+
+  // These have something to report to the console for each response.
+  EXPECT_FALSE(keeps(group("a", invalidURL), 1));
+  EXPECT_FALSE(keeps(group("a", one) + ", "_ns + group("a", one), 1));
+  EXPECT_FALSE(keeps(group("a", one) + ", "_ns + group("b", ""), 1));
 }

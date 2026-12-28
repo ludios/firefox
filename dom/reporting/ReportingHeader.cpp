@@ -211,6 +211,14 @@ void ReportingHeader::ReportingFromChannel(nsIHttpChannel* aChannel) {
     }
   } else if (NS_SUCCEEDED(
                  aChannel->GetResponseHeader("Report-To"_ns, header))) {
+    Client* known = mOrigins.Get(origin);
+    if (known && !header.IsEmpty() && known->mReportToHeader == header) {
+      TimeStamp now = TimeStamp::Now();
+      for (Group& group : known->mGroups.ForwardRange()) {
+        group.mCreationTime = now;
+      }
+      return;
+    }
     client = ParseReportToHeader(aChannel, uri, header);
   }
 
@@ -386,6 +394,7 @@ ReportingHeader::ParseReportToHeader(nsIHttpChannel* aChannel, nsIURI* aURI,
   }
 
   auto client = std::make_unique<Client>();
+  bool complete = true;
 
   for (const dom::ReportingItem& item : data.mItems.Value()) {
     nsAutoCString groupName;
@@ -488,10 +497,15 @@ ReportingHeader::ParseReportToHeader(nsIHttpChannel* aChannel, nsIURI* aURI,
       ep->mWeight =
           endpoint.mWeight.isUndefined() ? 1 : endpoint.mWeight.toNumber();
     }
+    complete &= group->mEndpoints.Length() == endpointsLength;
   }
 
   if (client->mGroups.IsEmpty()) {
     return nullptr;
+  }
+
+  if (complete && client->mGroups.Length() == data.mItems.Value().Length()) {
+    client->mReportToHeader = aHeaderValue;
   }
 
   return client;
@@ -771,6 +785,7 @@ void ReportingHeader::RemoveEndpoint(const nsACString& aGroupName,
 
           if (equal) {
             endpointIter.Remove();
+            client->mReportToHeader.Truncate();
             break;
           }
         }
@@ -861,6 +876,7 @@ void ReportingHeader::RemoveOriginsForTTL() {
         TimeDuration diff = now - group.mCreationTime;
         if (diff.ToSeconds() > group.mTTL) {
           groupIter.Remove();
+          client->mReportToHeader.Truncate();
           return;
         }
       }
