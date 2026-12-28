@@ -877,7 +877,6 @@ void ReportingHeader::RemoveOriginsForTTL() {
         if (diff.ToSeconds() > group.mTTL) {
           groupIter.Remove();
           client->mReportToHeader.Truncate();
-          return;
         }
       }
     }
