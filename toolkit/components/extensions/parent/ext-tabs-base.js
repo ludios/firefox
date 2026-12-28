@@ -673,12 +673,14 @@ class TabBase {
    *        Matches against the exact value of the tab's `groupId` attribute.
    * @param {integer} [queryInfo.splitViewId]
    *        Matches against the exact value of the tab's `splitViewId` attribute.
+   * @param {string[]} [props]
+   *        Those of `MATCHED_PROPS` which `queryInfo` sets, if known.
    *
    * @returns {boolean}
    *        True if the tab matches the query.
    */
-  matches(queryInfo) {
-    for (let prop of MATCHED_PROPS) {
+  matches(queryInfo, props = MATCHED_PROPS) {
+    for (let prop of props) {
       if (queryInfo[prop] != null && queryInfo[prop] !== this[prop]) {
         return false;
       }
@@ -2441,10 +2443,11 @@ class TabManagerBase {
       }
       yield* windowWrapper.getTabs();
     }
+    let props = MATCHED_PROPS.filter(prop => queryInfo?.[prop] != null);
     let windowWrappers = this.extension.windowManager.query(queryInfo, context);
     for (let windowWrapper of windowWrappers) {
       for (let tabWrapper of candidates(windowWrapper)) {
-        if (!queryInfo || tabWrapper.matches(queryInfo)) {
+        if (!queryInfo || tabWrapper.matches(queryInfo, props)) {
           yield tabWrapper;
         }
       }

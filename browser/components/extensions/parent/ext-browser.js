@@ -1195,14 +1195,17 @@ class Window extends WindowBase {
     // A new window is being opened and it is adopting an existing tab, we return
     // an empty iterator here because there should be no other tabs to return during
     // that duration (See Bug 1458918 for a rationale).
-    if (this.window.gBrowserInit.isAdoptingTab()) {
+    if (
+      this.window.gBrowserInit.isAdoptingTab() ||
+      !this.extension.canAccessWindow(this.window)
+    ) {
       return;
     }
 
     let { tabManager } = this.extension;
 
     for (let nativeTab of this.window.gBrowser.tabs) {
-      let tab = tabManager.getWrapper(nativeTab);
+      let tab = tabManager.getWrapperInWindow(nativeTab);
       if (tab) {
         yield tab;
       }
@@ -1298,17 +1301,18 @@ class TabManager extends TabManagerBase {
   }
 
   canAccessTab(nativeTab) {
-    // Check private browsing access at browser window level.
-    if (!this.extension.canAccessWindow(nativeTab.documentGlobal)) {
-      return false;
-    }
-    if (
-      this.extension.userContextIsolation &&
-      !this.extension.canAccessContainer(nativeTab.userContextId)
-    ) {
-      return false;
-    }
-    return true;
+    return (
+      // Check private browsing access at browser window level.
+      this.extension.canAccessWindow(nativeTab.documentGlobal) &&
+      this.#canAccessContainerOf(nativeTab)
+    );
+  }
+
+  #canAccessContainerOf(nativeTab) {
+    return (
+      !this.extension.userContextIsolation ||
+      this.extension.canAccessContainer(nativeTab.userContextId)
+    );
   }
 
   wrapTab(nativeTab) {
@@ -1318,6 +1322,19 @@ class TabManager extends TabManagerBase {
   getWrapper(nativeTab) {
     if (!nativeTab.documentGlobal.gBrowserInit.isAdoptingTab()) {
       return super.getWrapper(nativeTab);
+    }
+  }
+
+  /**
+   * Same as getWrapper(), but for callers that have checked that the extension
+   * can access the tab's window and that the window isn't adopting a tab.
+   *
+   * @param {NativeTab} nativeTab
+   * @returns {Tab|undefined}
+   */
+  getWrapperInWindow(nativeTab) {
+    if (this.#canAccessContainerOf(nativeTab)) {
+      return this._tabs.get(nativeTab);
     }
   }
 }
