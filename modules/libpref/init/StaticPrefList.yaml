@@ -9174,6 +9174,15 @@
   value: 512
   mirror: always
 
+# How long WebRender keeps the texture of a tile for reuse after the tile was
+# freed. It always keeps a quarter as many textures as are in use; more are kept
+# for this time, up to the area of the textures in use. Read at startup.
+- name: gfx.webrender.picture-texture-retention-ms
+  type: uint32_t
+  value: 5000
+  mirror: once
+  rust: true
+
 # WebRender upper bound for shared surface size
 # According to apitrace, textures larger than 2048 break fast clear
 # optimizations on some intel drivers. We sometimes need to go larger, but

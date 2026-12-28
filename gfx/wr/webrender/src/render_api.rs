@@ -8,6 +8,7 @@ use std::cell::Cell;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 use derive_more::AddAssign;
 use api::{MinimapData, SnapshotImageKey};
 use crate::api::channel::{Sender, SyncSender, single_msg_channel, unbounded_channel};
@@ -1091,6 +1092,8 @@ pub struct ResourceCacheInit {
     pub picture_tile_size: api::units::DeviceIntSize,
     /// Filter used for picture-cache textures.
     pub picture_texture_filter: TextureFilter,
+    /// See `WebRenderOptions::picture_texture_retention`.
+    pub picture_texture_retention: Duration,
     /// Worker thread pool used by the glyph rasterizer.
     pub workers: Arc<ThreadPool>,
     /// Optional dedicated glyph raster thread handle.
@@ -1124,8 +1127,8 @@ pub enum ApiMsg {
     AddDocument(DocumentId, DeviceIntSize, RenderBackendId),
     /// A message targeted at a particular document.
     UpdateDocuments(Vec<Box<TransactionMsg>>),
-    /// Releases inactive render targets and, optionally, transient upload
-    /// buffers without clearing persistent caches.
+    /// Releases inactive render targets, unused picture textures and,
+    /// optionally, transient upload buffers without clearing persistent caches.
     TrimTransientResources {
         /// Window whose transient resources should be released.
         backend_id: RenderBackendId,

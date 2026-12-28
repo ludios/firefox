@@ -51,6 +51,9 @@ use std::os::raw::c_void;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Instant;
+#[cfg(test)]
+use std::time::Duration;
 use crate::texture_cache::{TextureCache, TextureCacheHandle, Eviction, TargetShader};
 use crate::picture_textures::PictureTextures;
 use peek_poke::PeekPoke;
@@ -577,6 +580,7 @@ impl ResourceCache {
         let picture_textures = PictureTextures::new(
             crate::tile_cache::TILE_SIZE_DEFAULT,
             TextureFilter::Nearest,
+            Duration::ZERO,
         );
 
         ResourceCache::new(
@@ -1919,10 +1923,18 @@ impl ResourceCache {
 
         self.texture_cache.end_frame(profile);
         self.picture_textures.gc(
+            Instant::now(),
             &mut self.texture_cache.pending_updates,
         );
 
         self.picture_textures.update_profile(profile);
+    }
+
+    /// Free the render targets and picture textures that are only kept for
+    /// reuse.
+    pub fn trim_transient_resources(&mut self) {
+        self.clear(ClearCache::RENDER_TARGETS);
+        self.picture_textures.free_unused_textures(&mut self.texture_cache.pending_updates);
     }
 
     pub fn set_debug_flags(&mut self, flags: DebugFlags) {
@@ -2522,6 +2534,7 @@ impl ResourceCache {
                 self.picture_textures = PictureTextures::new(
                     self.picture_textures.default_tile_size(),
                     self.picture_textures.filter(),
+                    self.picture_textures.retention(),
                 );
             }
         }

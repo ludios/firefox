@@ -39,7 +39,8 @@ use crate::hit_test::{HitTest, HitTester, SharedHitTester};
 use crate::intern::DataStore;
 #[cfg(any(feature = "capture", feature = "replay"))]
 use crate::internal_types::DebugOutput;
-use crate::internal_types::{FastHashMap, FrameId, FrameStamp, RenderedDocument, ResultMsg};
+use crate::internal_types::{FastHashMap, FrameId, FrameStamp, RenderedDocument};
+use crate::internal_types::{ResourceUpdateList, ResultMsg, TextureUpdateList};
 use malloc_size_of::{MallocSizeOf, MallocSizeOfOps};
 use crate::picture::{PictureScratchBuffer, RasterConfig};
 use crate::surface::SurfaceInfo;
@@ -79,6 +80,8 @@ use std::path::PathBuf;
 #[cfg(feature = "replay")]
 use crate::frame_builder::Frame;
 use core::time::Duration;
+use std::sync::mpsc::{RecvError, RecvTimeoutError};
+use std::time::Instant;
 use crate::util::{MaxRect, Recycler, VecHelper, drain_filter};
 #[cfg(feature = "debugger")]
 use crate::debugger::DebugQueryKind;
@@ -1020,6 +1023,7 @@ fn build_resource_cache(init: ResourceCacheInit) -> ResourceCache {
         texture_cache_config,
         picture_tile_size,
         picture_texture_filter,
+        picture_texture_retention,
         workers,
         dedicated_glyph_raster_thread,
         supports_r8_texture_upload,
@@ -1038,6 +1042,7 @@ fn build_resource_cache(init: ResourceCacheInit) -> ResourceCache {
     let picture_textures = PictureTextures::new(
         picture_tile_size,
         picture_texture_filter,
+        picture_texture_retention,
     );
     let glyph_rasterizer = GlyphRasterizer::new(
         workers,
@@ -1191,7 +1196,7 @@ impl RenderBackend {
         // `sampler.register()` is now called inside `register_window`.
 
         while let RenderBackendStatus::Continue = status {
-            status = match self.api_rx.recv() {
+            status = match self.recv_api_msg() {
                 Ok(msg) => self.process_api_msg(msg, &mut frame_counter),
                 Err(..) => RenderBackendStatus::ShutDown(None),
             };
@@ -1240,6 +1245,63 @@ impl RenderBackend {
 
         if let RenderBackendStatus::ShutDown(Some(sender)) = status {
             let _ = sender.send(());
+        }
+    }
+
+    /// Wait for the next message. Meanwhile free the picture textures that
+    /// have been kept for reuse long enough in windows that build no frames.
+    fn recv_api_msg(&mut self) -> Result<ApiMsg, RecvError> {
+        loop {
+            let next_gc = self.windows.values()
+                .filter(|win| !win.stopped)
+                .filter_map(|win| win.resource_cache.picture_textures.next_gc())
+                .min();
+            let Some(next_gc) = next_gc else {
+                return self.api_rx.recv();
+            };
+
+            // Not left to recv_timeout, which prefers a message to a timeout, so
+            // that messages for other windows can't delay this forever.
+            let timeout = next_gc.saturating_duration_since(Instant::now());
+            if timeout.is_zero() {
+                self.gc_picture_textures();
+                continue;
+            }
+
+            match self.api_rx.recv_timeout(timeout) {
+                Ok(msg) => return Ok(msg),
+                Err(RecvTimeoutError::Disconnected) => return Err(RecvError),
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+        }
+    }
+
+    fn gc_picture_textures(&mut self) {
+        let now = Instant::now();
+
+        for win in self.windows.values_mut().filter(|win| !win.stopped) {
+            let picture_textures = &mut win.resource_cache.picture_textures;
+            if !picture_textures.next_gc().is_some_and(|next_gc| next_gc <= now) {
+                continue;
+            }
+
+            // The frame that the renderer currently has doesn't use these
+            // textures, so it can still be drawn again. That may not be true
+            // for other pending updates of the resource cache, so they have to
+            // wait for the next frame.
+            let mut texture_updates = TextureUpdateList::new();
+            picture_textures.gc(now, &mut texture_updates);
+
+            win.send(ResultMsg::UpdateResources {
+                resource_updates: ResourceUpdateList {
+                    native_surface_updates: Vec::new(),
+                    texture_updates,
+                },
+                memory_pressure: false,
+                discard_active_documents: false,
+                trim_upload_buffers: false,
+            });
+            win.notifier.wake_up(false);
         }
     }
 
@@ -1528,7 +1590,7 @@ impl RenderBackend {
                 backend_id,
                 trim_upload_buffers,
             } => {
-                // Render targets in this pool are inactive and can be freed
+                // Pooled render targets and picture textures are inactive and can be freed
                 // without clearing persistent caches. The last published frame
                 // may still reference them, so the renderer discards that frame
                 // before applying the resulting texture frees.
@@ -1544,7 +1606,7 @@ impl RenderBackend {
                 }
 
                 if let Some(win) = self.windows.get_mut(&backend_id) {
-                    win.resource_cache.clear(ClearCache::RENDER_TARGETS);
+                    win.resource_cache.trim_transient_resources();
 
                     // A paused renderer may not produce another frame, so
                     // forward the texture frees and wake it immediately.

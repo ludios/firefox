@@ -44,6 +44,7 @@ use std::{
     sync::{Arc, atomic::{AtomicBool, Ordering}},
     num::NonZeroUsize,
     path::PathBuf,
+    time::Duration,
 };
 
 use tracy_rs::register_thread_with_profiler;
@@ -210,6 +211,9 @@ pub struct WebRenderOptions {
     pub compositor_config: CompositorConfig,
     pub enable_gpu_markers: bool,
     pub picture_tile_size: Option<DeviceIntSize>,
+    /// How long picture cache textures are kept for reuse after their tile was
+    /// freed, beyond the few that are always kept.
+    pub picture_texture_retention: Duration,
     pub texture_cache_config: TextureCacheConfig,
     /// If true, we'll use instanced vertex attributes. Each instace is a quad.
     /// If false, we'll duplicate the instance attributes per vertex and issue
@@ -298,6 +302,7 @@ impl Default for WebRenderOptions {
             compositor_config: CompositorConfig::default(),
             enable_gpu_markers: true,
             picture_tile_size: None,
+            picture_texture_retention: Duration::ZERO,
             texture_cache_config: TextureCacheConfig::DEFAULT,
             // Disabling instancing means more vertex data to upload and potentially
             // process by the vertex shaders.
@@ -679,6 +684,7 @@ pub fn create_webrender_instance(
         texture_cache_config,
         picture_tile_size,
         picture_texture_filter,
+        picture_texture_retention: options.picture_texture_retention,
         workers,
         dedicated_glyph_raster_thread: options.dedicated_glyph_raster_thread.take(),
         supports_r8_texture_upload,

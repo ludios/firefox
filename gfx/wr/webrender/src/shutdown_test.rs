@@ -3,14 +3,16 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 use api::channel::{unbounded_channel, Receiver};
-use api::units::{DeviceIntSize, LayoutRect, LayoutSize, WorldPoint};
+use api::units::{DeviceIntSize, LayoutPoint, LayoutRect, LayoutSize, WorldPoint};
 use api::{Checkpoint, ColorF, CommonItemProperties, DebugFlags, DisplayListBuilder};
 use api::{DocumentId, Epoch, FontRenderMode, FramePublishId, FrameReadyParams};
 use api::{ImageFormat, NotificationHandler, NotificationRequest, PipelineId};
 use api::{PrimitiveFlags, RenderBackendId, RenderNotifier, RenderReasons, SpaceAndClipInfo};
+use api::TextureCacheCategory;
 use glyph_rasterizer::SharedFontResources;
 use rayon::{ThreadPool, ThreadPoolBuilder};
 use std::sync::mpsc::{channel, Receiver as StdReceiver, Sender as StdSender};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,8 +20,8 @@ use crate::bump_allocator::ChunkPool;
 use crate::composite::CompositorKind;
 use crate::device::{TextureFilter, TextureFormatPair};
 use crate::frame_builder::FrameBuilderConfig;
-use crate::internal_types::ResultMsg;
-use crate::render_api::{ApiMsg, RenderApi, RenderApiSender, ResourceCacheInit};
+use crate::internal_types::{ResultMsg, TextureCacheAllocationKind};
+use crate::render_api::{ApiMsg, DebugCommand, RenderApi, RenderApiSender, ResourceCacheInit};
 use crate::render_api::{Transaction, WindowRegistration};
 use crate::render_backend::RenderBackend;
 use crate::render_backend_pool::{PoolMemberSetup, RenderBackendPool};
@@ -94,6 +96,7 @@ fn test_frame_config() -> FrameBuilderConfig {
 /// destroying a `Renderer` does to the backend.
 struct TestWindow {
     api: RenderApi,
+    size: DeviceIntSize,
     document_id: DocumentId,
     pipeline_id: PipelineId,
     result_rx: Option<Receiver<ResultMsg>>,
@@ -118,7 +121,10 @@ impl TestWindow {
         let mut builder = DisplayListBuilder::new(self.pipeline_id);
         builder.begin(AU_PER_DEV_PX);
         let space_and_clip = SpaceAndClipInfo::root_scroll(self.pipeline_id);
-        let rect = LayoutRect::from_size(LayoutSize::new(32.0, 32.0));
+        let rect = LayoutRect::from_size(LayoutSize::new(
+            self.size.width as f32 / 2.0,
+            self.size.height as f32 / 2.0,
+        ));
         builder.push_rect(
             &CommonItemProperties {
                 clip_rect: rect,
@@ -129,6 +135,25 @@ impl TestWindow {
             rect,
             ColorF::new(1.0, 0.0, 0.0, 1.0),
         );
+
+        // A tile that is covered by a single color has no texture.
+        let step = rect.width() / 8.0;
+        for i in 0 .. 64 {
+            let square = LayoutRect::from_origin_and_size(
+                LayoutPoint::new((i % 8) as f32 * step, (i / 8) as f32 * step),
+                LayoutSize::new(step / 2.0, step / 2.0),
+            );
+            builder.push_rect(
+                &CommonItemProperties {
+                    clip_rect: square,
+                    clip_chain_id: space_and_clip.clip_chain_id,
+                    spatial_id: space_and_clip.spatial_id,
+                    flags: PrimitiveFlags::default(),
+                },
+                square,
+                ColorF::new(0.0, 1.0, 0.0, 1.0),
+            );
+        }
 
         let mut txn = Transaction::new();
         txn.use_scene_builder_thread();
@@ -206,6 +231,14 @@ impl TestHarness {
     }
 
     fn add_window(&mut self) -> TestWindow {
+        self.add_window_with(WINDOW_SIZE, Duration::ZERO)
+    }
+
+    fn add_window_with(
+        &mut self,
+        size: DeviceIntSize,
+        picture_texture_retention: Duration,
+    ) -> TestWindow {
         let backend_id = RenderBackendId(self.next_id);
         self.next_id += 1;
 
@@ -228,6 +261,7 @@ impl TestHarness {
                     texture_cache_config: TextureCacheConfig::DEFAULT,
                     picture_tile_size: DeviceIntSize::new(512, 512),
                     picture_texture_filter: TextureFilter::Nearest,
+                    picture_texture_retention,
                     workers: self.workers.clone(),
                     dedicated_glyph_raster_thread: None,
                     supports_r8_texture_upload: false,
@@ -260,11 +294,12 @@ impl TestHarness {
         )
         .create_api();
 
-        let document_id = api.add_document(WINDOW_SIZE);
+        let document_id = api.add_document(size);
         let pipeline_id = PipelineId(backend_id.0, 0);
 
         TestWindow {
             api,
+            size,
             document_id,
             pipeline_id,
             result_rx: Some(result_rx),
@@ -379,4 +414,67 @@ fn memory_pressure_with_stopped_window() {
 
     win_b.api.shut_down(true);
     win_a.api.shut_down(true);
+}
+
+/// Picture textures that are kept for reuse must be freed in time even if the
+/// window builds no further frame.
+#[test]
+fn idle_window_frees_retained_picture_textures() {
+    const RETENTION: Duration = Duration::from_millis(300);
+
+    let mut harness = TestHarness::new();
+    let mut win = harness.add_window_with(DeviceIntSize::new(2048, 2048), RETENTION);
+
+    let set_tile_size = |win: &TestWindow, size: i32| {
+        win.api.send_debug_cmd(DebugCommand::SetPictureTileSize(Some(
+            DeviceIntSize::new(size, size),
+        )));
+        // The command reaches the scene builder through the backend, but a
+        // transaction goes there directly. Don't let it overtake the command.
+        win.round_trip();
+    };
+
+    set_tile_size(&win, 256);
+    assert_eq!(win.build_scene().wait(), Checkpoint::FrameBuilt);
+
+    // The second frame after the change frees the 16 small tiles.
+    set_tile_size(&win, 512);
+    for _ in 0 .. 2 {
+        assert_eq!(win.build_scene().wait(), Checkpoint::FrameBuilt);
+    }
+
+    let rx = win.result_rx.as_ref().unwrap();
+    let mut picture_textures = HashSet::new();
+    let mut idle_updates = 0;
+    while let Ok(msg) = rx.recv_timeout(RETENTION * 5) {
+        let (updates, is_idle) = match msg {
+            ResultMsg::PublishDocument(_, _, _, _, updates) => (updates, false),
+            ResultMsg::UpdateResources { resource_updates, .. } => (resource_updates, true),
+            _ => continue,
+        };
+
+        let count_before = picture_textures.len();
+        for allocation in &updates.texture_updates.allocations {
+            match allocation.kind {
+                TextureCacheAllocationKind::Alloc(ref info) => {
+                    if info.category == TextureCacheCategory::PictureTile {
+                        picture_textures.insert(allocation.id);
+                    }
+                }
+                TextureCacheAllocationKind::Free => {
+                    picture_textures.remove(&allocation.id);
+                }
+            }
+        }
+
+        if is_idle {
+            idle_updates += 1;
+            assert_eq!(count_before, 16 + 4);
+            // One of them is always kept for the four that are in use.
+            assert_eq!(picture_textures.len(), 4 + 1);
+        }
+    }
+    assert_eq!(idle_updates, 1, "{} picture textures", picture_textures.len());
+
+    win.api.shut_down(true);
 }

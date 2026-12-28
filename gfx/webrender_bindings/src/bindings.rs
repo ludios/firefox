@@ -2058,6 +2058,9 @@ pub extern "C" fn wr_window_new(
         compositor_config,
         enable_gpu_markers,
         picture_tile_size,
+        picture_texture_retention: Duration::from_millis(
+            static_prefs::pref!("gfx.webrender.picture-texture-retention-ms").into(),
+        ),
         texture_cache_config,
         low_quality_pinch_zoom,
         max_shared_surface_size,
