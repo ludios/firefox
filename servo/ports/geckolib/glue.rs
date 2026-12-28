@@ -4832,7 +4832,7 @@ pub unsafe extern "C" fn Servo_ComputedValues_Inherit(
     parent_style_context: Option<&ComputedValues>,
     target: structs::InheritTarget,
 ) -> Strong<ComputedValues> {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
 
     let for_text = target == structs::InheritTarget::Text;
     let pseudo = PseudoElement::from_pseudo_type(pseudo, None).unwrap();
@@ -8252,7 +8252,7 @@ pub extern "C" fn Servo_StyleSet_MightHaveNthOfIDDependency(
     old_id: *mut nsAtom,
     new_id: *mut nsAtom,
 ) -> bool {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let element = GeckoElement(element);
 
     data.stylist.any_applicable_rule_data(element, |data| {
@@ -8272,7 +8272,7 @@ pub extern "C" fn Servo_StyleSet_MightHaveNthOfClassDependency(
     element: &RawGeckoElement,
     snapshots: &ServoElementSnapshotTable,
 ) -> bool {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let element = GeckoElement(element);
 
     data.stylist.any_applicable_rule_data(element, |data| {
@@ -8289,7 +8289,7 @@ pub extern "C" fn Servo_StyleSet_MightHaveNthOfAttributeDependency(
     element: &RawGeckoElement,
     local_name: *mut nsAtom,
 ) -> bool {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let element = GeckoElement(element);
 
     unsafe {
@@ -8428,7 +8428,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorIDDependency(
     new_id: *mut nsAtom,
     snapshots: &ServoElementSnapshotTable,
 ) {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let element = GeckoElement(element);
 
     let quirks_mode: QuirksMode = data.stylist.quirks_mode();
@@ -8471,7 +8471,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorClassDependency(
     element: &RawGeckoElement,
     snapshots: &ServoElementSnapshotTable,
 ) {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let element = GeckoElement(element);
     let quirks_mode: QuirksMode = data.stylist.quirks_mode();
     let snapshot_table = snapshots;
@@ -8515,7 +8515,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorAttributeDepende
     local_name: *mut nsAtom,
     snapshots: &ServoElementSnapshotTable,
 ) {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let element = GeckoElement(element);
 
     let quirks_mode: QuirksMode = data.stylist.quirks_mode();
@@ -8559,7 +8559,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorStateDependency(
         Some(state) => state,
         None => return,
     };
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let quirks_mode: QuirksMode = data.stylist.quirks_mode();
 
     let snapshots = Snapshots::new(snapshots);
@@ -8595,7 +8595,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorCustomStateDepen
     state: *mut nsAtom,
     snapshots: &ServoElementSnapshotTable,
 ) {
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let element = GeckoElement(element);
 
     let quirks_mode: QuirksMode = data.stylist.quirks_mode();
@@ -8709,8 +8709,9 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorEmptyDependency(
     raw_data: &PerDocumentStyleData,
     element: &RawGeckoElement,
 ) {
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     invalidate_relative_selector_ts_dependency(
-        &raw_data.borrow().stylist,
+        &data.stylist,
         GeckoElement(element),
         TSStateForInvalidation::EMPTY,
     );
@@ -8729,8 +8730,9 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorNthEdgeDependenc
     element: &RawGeckoElement,
     invalidate_for: RelativeSelectorNthEdgeInvalidateFor,
 ) {
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     invalidate_relative_selector_ts_dependency(
-        &raw_data.borrow().stylist,
+        &data.stylist,
         GeckoElement(element),
         match invalidate_for {
             RelativeSelectorNthEdgeInvalidateFor::First => TSStateForInvalidation::NTH_EDGE_FIRST,
@@ -8769,7 +8771,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorForInsertion(
     element: &RawGeckoElement,
 ) {
     let element = GeckoElement(element);
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let quirks_mode: QuirksMode = data.stylist.quirks_mode();
 
     let inherited = inherit_relative_selector_search_direction(
@@ -8870,7 +8872,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorForAppend(
     } else {
         return;
     };
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let quirks_mode: QuirksMode = data.stylist.quirks_mode();
 
     let mut element = Some(first_element);
@@ -8924,7 +8926,7 @@ pub extern "C" fn Servo_StyleSet_MaybeInvalidateRelativeSelectorForRemoval(
         sibling.apply_selector_flags(search_direction);
     }
 
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     let quirks_mode = data.stylist.quirks_mode();
     // Same comment as insertion applies.
     match (prev_sibling, next_sibling) {
@@ -8977,7 +8979,7 @@ pub extern "C" fn Servo_StyleSet_HasStateDependency(
     let element = GeckoElement(element);
 
     let state = ElementState::from_bits_retain(state);
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
 
     data.stylist
         .any_applicable_rule_data(element, |data| data.has_state_dependency(state))
@@ -8990,7 +8992,7 @@ pub extern "C" fn Servo_StyleSet_HasNthOfCustomStateDependency(
     state: *mut nsAtom,
 ) -> bool {
     let element = GeckoElement(element);
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
     data.stylist
         .any_applicable_rule_data(element, |data| unsafe {
             AtomIdent::with(state, |atom| data.has_nth_of_custom_state_dependency(atom))
@@ -9006,7 +9008,7 @@ pub extern "C" fn Servo_StyleSet_HasNthOfStateDependency(
     let element = GeckoElement(element);
 
     let state = ElementState::from_bits_retain(state);
-    let data = raw_data.borrow();
+    let data = unsafe { borrow_assert_main_thread(raw_data) };
 
     data.stylist
         .any_applicable_rule_data(element, |data| data.has_nth_of_state_dependency(state))
