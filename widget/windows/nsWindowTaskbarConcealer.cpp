@@ -371,7 +371,7 @@ bool TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark,
   //
   // [0] https://web.archive.org/web/20211223073250/https://docs.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-itaskbarlist2-markfullscreenwindow
 
-  const char* const sMark = aMark ? "false" : "true";
+  const char* const sMark = aMark ? "true" : "false";
 
   bool const useNonRudeHWND = !!(mMarkingMethod & MarkingMethod::NonRudeHwnd);
   bool const usePrepareFullScreen =
@@ -405,7 +405,7 @@ bool TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark,
   if (useNonRudeHWND || forceUseNonRudeHWND) {
     MOZ_LOG(sTaskbarConcealerLog, LogLevel::Info,
             ("Setting %p[L\"NonRudeHWND\"] to %s (forceUseNonRudeHWND is %d)",
-             aWnd, sMark, forceUseNonRudeHWND ? 1 : 0));
+             aWnd, aMark ? "false" : "true", forceUseNonRudeHWND ? 1 : 0));
 
     // (setting the property to `FALSE` is not known to be functionally distinct
     // from removing it)
