@@ -120,7 +120,8 @@ class StreamFilterChild final : public PStreamFilterChild,
     return mNextState == State::Closing || mNextState == State::Disconnecting;
   }
 
-  // Sends the buffered data to the extension while CanFlushData().
+  // Sends the buffered data to the extension while CanFlushData(), and then
+  // "stop" if that was all.
   void FlushBufferedData();
   void WriteBufferedData();
 

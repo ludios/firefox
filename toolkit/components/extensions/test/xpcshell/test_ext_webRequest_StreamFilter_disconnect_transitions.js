@@ -243,6 +243,46 @@ add_task(async function test_suspend_keeps_body_intact() {
   }
 });
 
+add_task(async function test_stop_during_ondata() {
+  server.registerPathHandler("/slow", (request, response) => {
+    response.processAsync();
+    do_timeout(500, () => response.finish());
+  });
+
+  let extension = ExtensionTestUtils.loadExtension({
+    manifest: {
+      permissions: ["webRequest", "webRequestBlocking", "http://example.com/*"],
+    },
+    background() {
+      browser.webRequest.onBeforeRequest.addListener(
+        details => {
+          let filter = browser.webRequest.filterResponseData(details.requestId);
+          filter.ondata = event => {
+            // The notification about the end of the response arrives meanwhile.
+            const xhr = new XMLHttpRequest();
+            xhr.open("GET", "http://example.com/slow", false);
+            xhr.send();
+            filter.write(event.data);
+          };
+          filter.onstop = () => filter.close();
+        },
+        { urls: ["http://example.com/dummy?filtered"] },
+        ["blocking"]
+      );
+    },
+  });
+  await extension.startup();
+  equal(
+    await ExtensionTestUtils.fetch(
+      "http://example.com/dummy",
+      "http://example.com/dummy?filtered"
+    ),
+    "<!DOCTYPE html>Dummy",
+    "The stop event waited for the data listener"
+  );
+  await extension.unload();
+});
+
 add_task(async function test_close_while_suspended() {
   const finished = new Set();
   const observer = subject => {

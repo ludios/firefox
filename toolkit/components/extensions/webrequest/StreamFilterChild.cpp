@@ -222,7 +222,6 @@ void StreamFilterChild::SetNextState() {
 
     case State::TransferringData:
       FlushBufferedData();
-      MaybeStopRequest();
       break;
 
     case State::Closed:
@@ -237,7 +236,7 @@ void StreamFilterChild::SetNextState() {
 }
 
 void StreamFilterChild::MaybeStopRequest() {
-  if (!mReceivedOnStop || !mBufferedData.isEmpty()) {
+  if (!mReceivedOnStop || mFlushing || !mBufferedData.isEmpty()) {
     return;
   }
 
@@ -439,24 +438,25 @@ void StreamFilterChild::EmitData(const Data& aData) {
   if (mStreamFilter) {
     mStreamFilter->FireDataEvent(aData);
   }
-
-  MaybeStopRequest();
 }
 
 void StreamFilterChild::FlushBufferedData() {
   if (mFlushing) {
-    // The extension called resume() while it handled data from the loop below,
-    // which goes on after that.
+    // The extension is handling data from the loop below, which goes on after
+    // that. It called resume(), or a nested event loop received more data.
     return;
   }
-  AutoRestore<bool> flushing(mFlushing);
-  mFlushing = true;
+  {
+    AutoRestore<bool> flushing(mFlushing);
+    mFlushing = true;
 
-  while (!mBufferedData.isEmpty() && CanFlushData()) {
-    UniquePtr<BufferedData> data(mBufferedData.popFirst());
+    while (!mBufferedData.isEmpty() && CanFlushData()) {
+      UniquePtr<BufferedData> data(mBufferedData.popFirst());
 
-    EmitData(data->mData);
+      EmitData(data->mData);
+    }
   }
+  MaybeStopRequest();
 }
 
 void StreamFilterChild::WriteBufferedData() {
