@@ -1,0 +1,15 @@
+diff --git a/src/hb-buffer.hh b/src/hb-buffer.hh
+--- a/src/hb-buffer.hh
++++ b/src/hb-buffer.hh
+@@ -494,7 +494,10 @@ struct hb_buffer_t
+ 			 bool interior = false,
+ 			 bool from_out_buffer = false)
+   {
+-    if (unlikely (end != (unsigned) -1 && end - start > 255))
++    /* After an expansion, start can be larger than end. */
++    unsigned count = from_out_buffer && have_output ?
++		     (out_len - start) + (end - idx) : end - start;
++    if (unlikely (end != (unsigned) -1 && count > 255))
+       return;
+ 
+     end = hb_min (end, len);

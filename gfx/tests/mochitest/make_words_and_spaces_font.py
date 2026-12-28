@@ -16,6 +16,7 @@ WIDTHS = {".notdef": 500, "space": 250, "wide": 1000} | dict.fromkeys("abcde", 5
 
 FEATURES = """
 lookup widen { sub a by wide; sub b by wide; sub space by wide; } widen;
+lookup expand { sub d by d d d d; } expand;
 feature ss01 { pos a <0 0 100 0> space <0 0 50 0>; } ss01;
 feature ss02 { pos space b 100; } ss02;
 feature ss03 { sub a space by wide; } ss03;
@@ -31,6 +32,7 @@ feature ss12 { sub a' lookup widen space' b' space; } ss12;
 feature ss13 { rsub a space b' by wide; } ss13;
 feature ss14 { sub a' lookup widen space'; sub space' lookup widen b'; } ss14;
 feature ss15 { sub space b' space' lookup widen; } ss15;
+feature ss16 { sub d' lookup expand; sub b' lookup widen space [a .notdef]; } ss16;
 """
 
 font = FontBuilder(1000, isTTF=True)
