@@ -724,7 +724,9 @@ nsresult StreamFilterParent::EmitStopRequest(nsresult aStatusCode) {
 void StreamFilterParent::DoSendData(Data&& aData) {
   AssertIsActorThread();
 
-  if (mState == State::TransferringData) {
+  // Data that was on its way here when the state changed to Suspended has to be
+  // sent too. The child buffers it.
+  if (mState == State::TransferringData || mState == State::Suspended) {
     CheckResult(SendData(aData));
     // TODO bug 1965710: If SendData(aData) fails, this chunk is dropped, but
     // any later data may be forwarded to the listener. This can result in

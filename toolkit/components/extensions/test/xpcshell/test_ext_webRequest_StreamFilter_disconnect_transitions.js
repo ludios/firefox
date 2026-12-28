@@ -92,28 +92,12 @@ function describeCorruption(text, expected) {
   );
 }
 
-add_task(async function test_disconnect_keeps_body_intact() {
+async function checkFilteredBody(background, expected) {
   let extension = ExtensionTestUtils.loadExtension({
     manifest: {
       permissions: ["webRequest", "webRequestBlocking", "http://example.com/*"],
     },
-    background() {
-      const prefix = new TextEncoder().encode("/*PREFIX_FROM_FILTER_WRITE*/");
-      browser.webRequest.onBeforeRequest.addListener(
-        details => {
-          let filter = browser.webRequest.filterResponseData(details.requestId);
-          filter.onstart = () => {
-            filter.write(prefix);
-            filter.disconnect();
-          };
-          filter.onerror = () => {
-            browser.test.fail(`Unexpected filter error: ${filter.error}`);
-          };
-        },
-        { urls: ["http://example.com/big.js*"] },
-        ["blocking"]
-      );
-    },
+    background,
   });
 
   await extension.startup();
@@ -123,7 +107,6 @@ add_task(async function test_disconnect_keeps_body_intact() {
   // the "reordered" failure reproduced quite reliably, but the "lost data"
   // race condition was more rare, resulting in the need for many iterations:
   const REQUESTS = 32;
-  const expected = "/*PREFIX_FROM_FILTER_WRITE*/" + BODY;
   let corrupted = [];
   for (let i = 0; i < REQUESTS; ++i) {
     const text = await ExtensionTestUtils.fetch(
@@ -149,4 +132,62 @@ add_task(async function test_disconnect_keeps_body_intact() {
     0,
     `${corrupted.length}/${REQUESTS} responses were corrupted`
   );
+}
+
+add_task(async function test_disconnect_keeps_body_intact() {
+  await checkFilteredBody(() => {
+    const prefix = new TextEncoder().encode("/*PREFIX_FROM_FILTER_WRITE*/");
+    browser.webRequest.onBeforeRequest.addListener(
+      details => {
+        let filter = browser.webRequest.filterResponseData(details.requestId);
+        filter.onstart = () => {
+          filter.write(prefix);
+          filter.disconnect();
+        };
+        filter.onerror = () => {
+          browser.test.fail(`Unexpected filter error: ${filter.error}`);
+        };
+      },
+      { urls: ["http://example.com/big.js*"] },
+      ["blocking"]
+    );
+  }, "/*PREFIX_FROM_FILTER_WRITE*/" + BODY);
+});
+
+add_task(async function test_suspend_keeps_body_intact() {
+  const background = ondata => {
+    browser.webRequest.onBeforeRequest.addListener(
+      details => {
+        let filter = browser.webRequest.filterResponseData(details.requestId);
+        filter.ondata = event => ondata(filter, event.data);
+        filter.onstop = () => filter.close();
+        filter.onerror = () => {
+          browser.test.fail(`Unexpected filter error: ${filter.error}`);
+        };
+      },
+      { urls: ["http://example.com/big.js*"] },
+      ["blocking"]
+    );
+  };
+
+  for (const ondata of [
+    (filter, data) => {
+      filter.write(data);
+      filter.suspend();
+      setTimeout(() => filter.resume(), 0);
+    },
+    (filter, data) => {
+      filter.suspend();
+      filter.write(data);
+      filter.resume();
+    },
+    (filter, data) => {
+      filter.write(data);
+      filter.suspend();
+      filter.disconnect();
+    },
+  ]) {
+    info(`Checking ${ondata}`);
+    await checkFilteredBody(`(${background})(${ondata})`, BODY);
+  }
 });
