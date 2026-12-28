@@ -35,7 +35,7 @@ origin:
 
   notes: >
     To test the upstream's main branch tip, one can
-    run `./mach vendor --revision tip gfx/harfbuzz/moz.yaml`
+    run `./mach vendor --revision tip --stage fetch gfx/harfbuzz/moz.yaml`
 
 vendoring:
   url: https://github.com/harfbuzz/harfbuzz
