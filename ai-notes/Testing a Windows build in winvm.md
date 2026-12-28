@@ -19,9 +19,15 @@ A Firefox started over ssh needs `TEMP=/tmp TMP=/tmp` in front of its command in
 
 ## PGO training in the VM (2026-12-28)
 
-`~/tmp/pgomin/run.py BUILD visible|min|cover` (on xclank; uses a VM of its own in `~/vm/winvm-pgo`) runs the training page, prefs and add-ons of this checkout with `~/ffperfwin/BUILD` in the guest, and prints each item, the window's state and the CPU time per process type. `min` minimizes the window after a few items (with Marionette), `cover` covers it. It takes about 3 minutes. Needed when changing what throttles pages, since most of that differs on Windows.
+`~/tmp/pgomin/run.py BUILD MODE` (on xclank; `MODE` is `visible`, `min` or `cover`; uses a VM of its own in `~/vm/winvm-pgo`) runs the training page, prefs and add-ons of this checkout with `~/ffperfwin/BUILD` in the guest, and prints each item, the window's state and the CPU time per process type. `min` minimizes the window after a few items (with Marionette), `cover` covers it. It takes about 3 minutes. Needed when changing what throttles pages, since most of that differs on Windows.
 
-With `docshell.testing.app-windows-always-active`, which the training profile sets, a covered or minimized window trains as fast as a visible one. But the client area of a minimized window is 144x20, and WebRender leaves out what is outside of it: the GPU process then used 3.8 s of CPU time instead of the 9.1 s of a covered window. So a minimized window gives a worse profile for rendering code, a covered one doesn't.
+With `docshell.testing.app-windows-always-active`, which the training profile sets, training also finishes in a covered or minimized window. But the client area of a minimized window was 144x20, and WebRender leaves out what is outside of it, so rendering code gets a worse profile. Measured with ordinary builds, once per row except for the two minimized runs; nobody has compared the PGO profiles:
+
+| Window | Speedometer 2 | Speedometer 3 | CPU time of the GPU process |
+|---|---|---|---|
+| visible (build without the pref) | 42 s | 42 s | 11 s |
+| covered | 36 s | 42 s | 9 s |
+| minimized | 34 s, 34 s | 66 s, 39 s | 5 s, 4 s |
 
 ## Cross-building on Linux and testing the result (2026-12-25)
 
