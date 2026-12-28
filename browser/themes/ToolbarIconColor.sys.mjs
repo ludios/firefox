@@ -108,7 +108,11 @@ export const ToolbarIconColor = {
     // two loops to avoid flushing layout and making it dirty repeatedly.
     let cachedLuminances = state.toolbarLuminanceCache;
     let luminances = new Map();
-    for (let toolbar of window.document.querySelectorAll(toolbarSelector)) {
+    // document.querySelectorAll() would visit all tabs, too.
+    for (let toolbar of window.gNavToolbox.children) {
+      if (!toolbar.matches(toolbarSelector)) {
+        continue;
+      }
       // toolbars *should* all have ids, but guard anyway to avoid blowing up
       let cacheKey = toolbar.id && toolbar.id + JSON.stringify(state);
       // lookup cached luminance value for this toolbar in this window state
