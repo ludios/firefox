@@ -68,6 +68,9 @@ vendoring:
     - "src/test*"
     - src/hb-ucdn
 
+  patches:
+    - chain-rule-unsafe-to-concat.patch
+
 updatebot:
   maintainer-phab: jfkthame
   maintainer-bz: jfkthame@gmail.com
