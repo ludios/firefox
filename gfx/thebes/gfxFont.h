@@ -2269,8 +2269,8 @@ class gfxFont {
                                      gfxTextRun* aTextRun);
 
   // How many more characters ShapeFragmentWithSpaceFeatures has shaped by now
-  // than if it had shaped all fragments as a whole. Shaping takes as long as the
-  // text is, no matter in how many calls.
+  // than if it had shaped all fragments as a whole. Shaping takes as long as
+  // the text is, no matter in how many calls.
   mozilla::Atomic<int32_t, mozilla::Relaxed> mExtraShaping{0};
 
   void CheckForFeaturesInvolvingSpace() const;

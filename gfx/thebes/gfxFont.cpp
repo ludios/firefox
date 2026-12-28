@@ -3921,8 +3921,8 @@ bool gfxFont::ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
   }
 
   // Words that depend on the text around them take more work than the whole
-  // fragment. If the words that come from the word cache don't make up for that,
-  // limit the extra work to a sixteenth of the text.
+  // fragment. If the words that come from the word cache don't make up for
+  // that, limit the extra work to a sixteenth of the text.
   if (mExtraShaping > kMaxExtraShaping) {
     mExtraShaping -= static_cast<int32_t>(1 + aLength / 16);
     return shapeAsWhole();

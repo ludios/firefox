@@ -11436,7 +11436,8 @@
   value: true
   mirror: always
 
-# Whether the system-ui generic family is enabled.
+# Whether the system-ui generic family is enabled. User-agent style sheets can
+# always use it.
 - name: layout.css.system-ui.enabled
   type: RelaxedAtomicBool
   value: true

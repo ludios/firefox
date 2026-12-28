@@ -2003,9 +2003,9 @@ class Parser {
     uint32_t mTokenIndex;
   };
   StartTag mStartTags[kStartTagCacheSize] = {};
-  // By the same index as mStartTags, the last elements whose attributes were set
-  // from the tokens and can be copied. Their ancestors keep them alive, since no
-  // script can run while building.
+  // By the same index as mStartTags, the last elements whose attributes were
+  // set from the tokens and can be copied. Their ancestors keep them alive,
+  // since no script can run while building.
   struct CreatedElement {
     // Token::mOffset
     uint32_t mOffset;
