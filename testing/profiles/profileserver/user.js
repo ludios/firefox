@@ -6,10 +6,9 @@
 /* globals user_pref */
 // Turn off budget throttling for the profile server
 user_pref("dom.timeout.enable_budget_timer_throttling", false);
-// Don't throttle training on Windows when other windows cover the browser or
-// the screen is locked
-user_pref("widget.windows.window_occlusion_tracking.enabled", false);
-// Don't throttle training when the browser is minimized
+// Don't throttle training when the browser is minimized, other windows cover it
+// or the screen is locked. On Windows, a minimized browser still paints little of
+// its pages, because its client area is tiny, so covering it is better.
 user_pref("docshell.testing.app-windows-always-active", true);
 // Turn off update
 user_pref("app.update.disabledForTesting", true);
