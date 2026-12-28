@@ -3912,8 +3912,11 @@ bool gfxFont::ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
   // Only HarfBuzz can tell what the glyphs depend on, and only for OpenType's
   // tables. The word cache may have words of a Graphite font from a worker,
   // where HarfBuzz shapes them.
-  gfxHarfBuzzShaper* shaper = GetHarfBuzzShaper();
-  if (UsesGraphiteShaping(aParams) || !shaper || shaper->UsesAATLayout()) {
+  if (UsesGraphiteShaping(aParams)) {
+    return shapeAsWhole();
+  }
+  const gfxHarfBuzzShaper* shaper = GetHarfBuzzShaper();
+  if (!shaper || !shaper->CanShapeParts(aParams, aTextRun)) {
     return shapeAsWhole();
   }
 

@@ -1431,10 +1431,31 @@ static bool DependsOnSentinels(hb_buffer_t* aBuffer, const gfxFont* aFont,
   return false;
 }
 
-bool gfxHarfBuzzShaper::UsesAATLayout() const {
+static hb_script_t GetScriptTag(const gfxFontShaper::ShapingParams& aParams,
+                                const gfxShapedText* aText) {
+  return aText->GetFlags() & gfx::ShapedTextFlags::TEXT_USE_MATH_SCRIPT
+             ? sMathScript
+             : gfxHarfBuzzShaper::GetHBScriptUsedForShaping(aParams.mScript);
+}
+
+bool gfxHarfBuzzShaper::CanShapeParts(const ShapingParams& aParams,
+                                      const gfxShapedText* aText) const {
+  // HarfBuzz doesn't set the flags for all rules of AAT tables.
   hb_face_t* face = hb_font_get_face(mHBFont);
-  return hb_aat_layout_has_substitution(face) ||
-         hb_aat_layout_has_positioning(face);
+  if (hb_aat_layout_has_substitution(face) ||
+      hb_aat_layout_has_positioning(face)) {
+    return false;
+  }
+  if (aParams.mVertical) {
+    return true;
+  }
+  // HarfBuzz reverses a run against its script's direction before it applies
+  // the rules (except for numbers in a right-to-left script), so a rule that
+  // starts in a word can change the space before it.
+  const hb_direction_t direction =
+      hb_script_get_horizontal_direction(GetScriptTag(aParams, aText));
+  return !HB_DIRECTION_IS_VALID(direction) ||
+         (direction == HB_DIRECTION_RTL) == aText->IsRightToLeft();
 }
 
 bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
@@ -1524,24 +1545,8 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
       mBuffer, aParams.mVertical
                    ? HB_DIRECTION_TTB
                    : (isRightToLeft ? HB_DIRECTION_RTL : HB_DIRECTION_LTR));
-  hb_script_t scriptTag;
-  if (aShapedText->GetFlags() & gfx::ShapedTextFlags::TEXT_USE_MATH_SCRIPT) {
-    scriptTag = sMathScript;
-  } else {
-    scriptTag = GetHBScriptUsedForShaping(aParams.mScript);
-  }
+  const hb_script_t scriptTag = GetScriptTag(aParams, aShapedText);
   hb_buffer_set_script(mBuffer, scriptTag);
-
-  const hb_direction_t direction =
-      hb_script_get_horizontal_direction(scriptTag);
-  if (aNeedsContext && !aParams.mVertical && HB_DIRECTION_IS_VALID(direction) &&
-      direction != hb_buffer_get_direction(mBuffer)) {
-    // HarfBuzz reverses such a run before it applies the rules (except for
-    // numbers in a right-to-left script), so a rule that starts in a word can
-    // change the space before it.
-    *aNeedsContext = true;
-    return true;
-  }
 
   hb_language_t language;
   if (style->languageOverride._0) {
@@ -1606,7 +1611,7 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
   }
 
   if (sentinelBefore || sentinelAfter) {
-    MOZ_ASSERT(!UsesAATLayout());
+    MOZ_ASSERT(CanShapeParts(aParams, aShapedText));
     if (DependsOnSentinels(mBuffer, mFont, sentinelBefore, sentinelAfter,
                            aLength)) {
       *aNeedsContext = true;
