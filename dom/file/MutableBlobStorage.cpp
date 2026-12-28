@@ -371,7 +371,9 @@ void MutableBlobStorage::CreateBlobFromMemory(
 
   RefPtr<BlobImpl> blobImpl;
 
-  if (mData) {
+  if (NS_FAILED(mErrorResult)) {
+    // The data is incomplete.
+  } else if (mData) {
     blobImpl = new MemoryBlobImpl(mData, mDataLen,
                                   NS_ConvertUTF8toUTF16(aContentType));
 
@@ -383,7 +385,7 @@ void MutableBlobStorage::CreateBlobFromMemory(
   }
 
   RefPtr<BlobCreationDoneRunnable> runnable =
-      new BlobCreationDoneRunnable(this, aCallback, blobImpl, NS_OK);
+      new BlobCreationDoneRunnable(this, aCallback, blobImpl, mErrorResult);
 
   nsresult error =
       EventTarget()->Dispatch(runnable.forget(), NS_DISPATCH_NORMAL);
@@ -406,6 +408,11 @@ nsresult MutableBlobStorage::Append(const void* aData, uint32_t aLength) {
     return NS_OK;
   }
 
+  // If a previous operation failed, let's return that error now.
+  if (NS_FAILED(mErrorResult)) {
+    return mErrorResult;
+  }
+
   // If eInMemory is the current Storage state, we could maybe migrate to
   // a temporary file.
   if (mStorageState == eInMemory && ShouldBeTemporaryStorage(lock, aLength) &&
@@ -416,11 +423,6 @@ nsresult MutableBlobStorage::Append(const void* aData, uint32_t aLength) {
   // If we are already in the temporaryFile mode, we have to dispatch a
   // runnable.
   if (mStorageState == eInTemporaryFile) {
-    // If a previous operation failed, let's return that error now.
-    if (NS_FAILED(mErrorResult)) {
-      return mErrorResult;
-    }
-
     RefPtr<WriteRunnable> runnable =
         WriteRunnable::CopyBuffer(this, aData, aLength);
     if (NS_WARN_IF(!runnable)) {
@@ -441,7 +443,9 @@ nsresult MutableBlobStorage::Append(const void* aData, uint32_t aLength) {
   uint64_t offset = mDataLen;
 
   if (!ExpandBufferSize(lock, aLength)) {
-    return NS_ERROR_OUT_OF_MEMORY;
+    // Not every caller notices the error, so make sure that the blob fails too.
+    mErrorResult = NS_ERROR_OUT_OF_MEMORY;
+    return mErrorResult;
   }
 
   memcpy((char*)mData + offset, aData, aLength);
@@ -559,9 +563,11 @@ void MutableBlobStorage::TemporaryFileCreated(PRFileDesc* aFD) {
   MOZ_ASSERT(mActor);
   MOZ_ASSERT(aFD);
 
-  // If the object has been already closed and we don't need to execute a
-  // callback, we need just to close the file descriptor in the correct thread.
-  if (mStorageState == eClosed && !mPendingCallback) {
+  // If an Append() failed, or if the object has been already closed and we
+  // don't need to execute a callback, we don't need the file: just close the
+  // file descriptor in the correct thread.
+  if (NS_FAILED(mErrorResult) ||
+      (mStorageState == eClosed && !mPendingCallback)) {
     RefPtr<Runnable> runnable = new CloseFileRunnable(aFD);
 
     // If this dispatching fails, CloseFileRunnable will close the FD in the
@@ -570,7 +576,7 @@ void MutableBlobStorage::TemporaryFileCreated(PRFileDesc* aFD) {
 
     // Let's inform the parent that we have nothing else to do.
     mActor->SendOperationFailed();
-    mActor = nullptr;
+    StayInMemory(lock);
     return;
   }
 
@@ -623,12 +629,18 @@ void MutableBlobStorage::TemporaryFileFailed() {
   MOZ_ASSERT_IF(mPendingCallback, mStorageState == eClosed);
   MOZ_ASSERT(mActor);
 
+  StayInMemory(lock);
+}
+
+void MutableBlobStorage::StayInMemory(const MutexAutoLock& aProofOfLock) {
+  MOZ_ASSERT(NS_IsMainThread());
+
   mActor = nullptr;
 
   if (mStorageState == eWaitingForTemporaryFile) {
     mStorageState = eKeepInMemory;
   } else if (mPendingCallback) {
-    CreateBlobFromMemory(lock, mPendingContentType, mPendingCallback);
+    CreateBlobFromMemory(aProofOfLock, mPendingContentType, mPendingCallback);
     mPendingCallback = nullptr;
   }
 }

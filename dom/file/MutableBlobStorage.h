@@ -90,6 +90,9 @@ class MutableBlobStorage final {
   bool MaybeCreateTemporaryFile(const MutexAutoLock& aProofOfLock);
   void MaybeCreateTemporaryFileOnMainThread(const MutexAutoLock& aProofOfLock);
 
+  // Stops waiting for the temporary file.
+  void StayInMemory(const MutexAutoLock& aProofOfLock);
+
   void CreateBlobFromMemory(const MutexAutoLock& aProofOfLock,
                             const nsACString& aContentType,
                             MutableBlobStorageCallback* aCallback);

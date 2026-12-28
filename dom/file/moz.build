@@ -57,6 +57,8 @@ MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]
 
 XPCSHELL_TESTS_MANIFESTS += ["tests/xpcshell.toml"]
 
+TEST_DIRS += ["tests/gtest"]
+
 include("/ipc/chromium/chromium-config.mozbuild")
 
 FINAL_LIBRARY = "xul"
