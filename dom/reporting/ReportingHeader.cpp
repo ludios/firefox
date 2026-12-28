@@ -461,6 +461,7 @@ ReportingHeader::ParseReportToHeader(nsIHttpChannel* aChannel, nsIURI* aURI,
 
       RootedDictionary<ReportingEndpoint> endpoint(cx);
       if (!endpoint.Init(cx, element)) {
+        JS_ClearPendingException(cx);
         LogToConsoleIncompleteEndpoint(aChannel, aURI, groupName);
         continue;
       }

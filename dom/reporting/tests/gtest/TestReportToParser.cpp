@@ -318,6 +318,20 @@ TEST(ReportToParser, Basic)
   ASSERT_EQ((uint32_t)2,
             client->mGroups.ElementAt(0).mEndpoints.ElementAt(0).mWeight);
 
+  // 2 endpoints, the first one isn't an object
+  client = ReportingHeader::ParseReportToHeader(
+      nullptr, uri,
+      nsLiteralCString("{\"max_age\": 51, \"endpoints\": [42,"
+                       " {\"url\": \"https://example.com\", \"priority\": 1, "
+                       "\"weight\": 2}]}"));
+  ASSERT_TRUE(!!client);
+  ASSERT_EQ((uint32_t)1, client->mGroups.Length());
+  ASSERT_EQ((uint32_t)1, client->mGroups.ElementAt(0).mEndpoints.Length());
+  ASSERT_EQ((uint32_t)1,
+            client->mGroups.ElementAt(0).mEndpoints.ElementAt(0).mPriority);
+  ASSERT_EQ((uint32_t)2,
+            client->mGroups.ElementAt(0).mEndpoints.ElementAt(0).mWeight);
+
   // 2 endpoints, the first incomplete: missing priority
   client = ReportingHeader::ParseReportToHeader(
       nullptr, uri,
