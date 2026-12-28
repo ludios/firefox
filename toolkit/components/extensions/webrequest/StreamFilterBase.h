@@ -23,7 +23,7 @@ class StreamFilterBase {
     Data mData;
   };
 
-  LinkedList<BufferedData> mBufferedData;
+  AutoCleanLinkedList<BufferedData> mBufferedData;
 
   inline void BufferData(Data&& aData) {
     mBufferedData.insertBack(new BufferedData(std::move(aData)));

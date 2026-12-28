@@ -6,6 +6,7 @@
 #include "StreamFilter.h"
 
 #include "mozilla/Assertions.h"
+#include "mozilla/AutoRestore.h"
 #include "mozilla/UniquePtr.h"
 
 namespace mozilla {
@@ -28,7 +29,7 @@ void StreamFilterChild::Cleanup() {
       break;
 
     default:
-      ErrorResult rv;
+      IgnoredErrorResult rv;
       Disconnect(rv);
       break;
   }
@@ -105,9 +106,11 @@ void StreamFilterChild::Resume(ErrorResult& aRv) {
       break;
 
     case State::Resuming:
-      if (mNextState == State::Suspending) {
-        mNextState = State::TransferringData;
+      if (IsEndPending()) {
+        aRv.Throw(NS_ERROR_FAILURE);
+        return;
       }
+      mNextState = State::TransferringData;
       break;
 
     case State::TransferringData:
@@ -165,6 +168,10 @@ void StreamFilterChild::Close(ErrorResult& aRv) {
 
     case State::Suspending:
     case State::Resuming:
+      if (mNextState == State::Disconnecting) {
+        aRv.Throw(NS_ERROR_FAILURE);
+        return;
+      }
       mNextState = State::Closing;
       break;
 
@@ -199,6 +206,7 @@ void StreamFilterChild::SetNextState() {
     case State::Resuming:
       mNextState = State::TransferringData;
       SendResume();
+      FlushBufferedData();
       break;
 
     case State::Closing:
@@ -212,18 +220,9 @@ void StreamFilterChild::SetNextState() {
       SendDisconnect();
       break;
 
-    case State::FinishedTransferringData:
-      if (mStreamFilter) {
-        mStreamFilter->FireEvent(u"stop"_ns);
-        // We don't need access to the stream filter after this point, so break
-        // our reference cycle, so that it can be collected if we're the last
-        // reference.
-        mStreamFilter = nullptr;
-      }
-      break;
-
     case State::TransferringData:
       FlushBufferedData();
+      MaybeStopRequest();
       break;
 
     case State::Closed:
@@ -248,10 +247,9 @@ void StreamFilterChild::MaybeStopRequest() {
 
   switch (mState) {
     case State::Suspending:
+    case State::Suspended:
     case State::Resuming:
-      if (!IsEndPending()) {
-        mNextState = State::FinishedTransferringData;
-      }
+      // SetNextState() calls this again once the filter has been resumed.
       return;
 
     case State::Disconnecting:
@@ -446,6 +444,14 @@ void StreamFilterChild::EmitData(const Data& aData) {
 }
 
 void StreamFilterChild::FlushBufferedData() {
+  if (mFlushing) {
+    // The extension called resume() while it handled data from the loop below,
+    // which goes on after that.
+    return;
+  }
+  AutoRestore<bool> flushing(mFlushing);
+  mFlushing = true;
+
   while (!mBufferedData.isEmpty() && CanFlushData()) {
     UniquePtr<BufferedData> data(mBufferedData.popFirst());
 
@@ -470,22 +476,16 @@ IPCResult StreamFilterChild::RecvData(Data&& aData) {
 
   switch (mState) {
     case State::TransferringData:
+    case State::Suspending:
+    case State::Suspended:
     case State::Resuming:
-      if (CanFlushData() && mBufferedData.isEmpty()) {
-        EmitData(aData);
-      } else {
-        BufferData(std::move(aData));
-      }
+      BufferData(std::move(aData));
+      FlushBufferedData();
       break;
 
     case State::FinishedTransferringData:
       MOZ_ASSERT_UNREACHABLE("Received data in unexpected state");
       EmitData(aData);
-      break;
-
-    case State::Suspending:
-    case State::Suspended:
-      BufferData(std::move(aData));
       break;
 
     case State::Disconnecting:

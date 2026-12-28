@@ -18,6 +18,8 @@
 //    detail), the race scenario was: actor thread sets state to Disconnected
 //    (in StreamFilterParent::FinishDisconnect) while the IO thread runs Read()
 //    (in StreamFilterParent::OnDataAvailable).
+//
+// The later tests do the same for filter.suspend() and filter.resume().
 
 const server = createHttpServer({ hosts: ["example.com"] });
 
@@ -154,12 +156,18 @@ add_task(async function test_disconnect_keeps_body_intact() {
   }, "/*PREFIX_FROM_FILTER_WRITE*/" + BODY);
 });
 
-add_task(async function test_suspend_keeps_body_intact() {
-  const background = ondata => {
+// Checks the body with an extension that calls ondata(filter, data, encoder) for
+// each piece of the response, and close() at its end.
+async function checkBodyWithDataListener(ondata, expected) {
+  const background = listener => {
+    window.addEventListener("error", event => {
+      browser.test.fail(`Unexpected exception: ${event.message}`);
+    });
+    const encoder = new TextEncoder();
     browser.webRequest.onBeforeRequest.addListener(
       details => {
         let filter = browser.webRequest.filterResponseData(details.requestId);
-        filter.ondata = event => ondata(filter, event.data);
+        filter.ondata = event => listener(filter, event.data, encoder);
         filter.onstop = () => filter.close();
         filter.onerror = () => {
           browser.test.fail(`Unexpected filter error: ${filter.error}`);
@@ -169,8 +177,21 @@ add_task(async function test_suspend_keeps_body_intact() {
       ["blocking"]
     );
   };
+  info(`Checking ${ondata}`);
+  await checkFilteredBody(`(${background})(${ondata})`, expected);
+}
 
+// The parent's answers to suspend() and resume() arrive while there is more data
+// on its way, and at the end of the response after the notification about that.
+add_task(async function test_suspend_keeps_body_intact() {
   for (const ondata of [
+    (filter, data) => {
+      filter.suspend();
+      setTimeout(() => {
+        filter.write(data);
+        filter.resume();
+      }, 0);
+    },
     (filter, data) => {
       filter.write(data);
       filter.suspend();
@@ -182,12 +203,37 @@ add_task(async function test_suspend_keeps_body_intact() {
       filter.resume();
     },
     (filter, data) => {
+      filter.suspend();
+      filter.resume();
+      filter.write(data);
+    },
+    (filter, data) => {
+      filter.suspend();
+      filter.resume();
+      filter.suspend();
+      filter.resume();
+      filter.write(data);
+    },
+    (filter, data) => {
       filter.write(data);
       filter.suspend();
       filter.disconnect();
     },
+    (filter, data) => {
+      if (filter.done) {
+        filter.write(data);
+        return;
+      }
+      filter.suspend();
+      setTimeout(() => {
+        filter.write(data);
+        filter.done = true;
+        // This can call ondata before it returns.
+        filter.resume();
+        filter.disconnect();
+      }, 0);
+    },
   ]) {
-    info(`Checking ${ondata}`);
-    await checkFilteredBody(`(${background})(${ondata})`, BODY);
+    await checkBodyWithDataListener(ondata, BODY);
   }
 });
