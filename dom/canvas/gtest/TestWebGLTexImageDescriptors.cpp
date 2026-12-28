@@ -23,7 +23,7 @@ class WebGLTexImageDescriptors : public ::testing::Test {
     webgl::InitContextDesc desc;
     desc.isWebgl2 = true;
     desc.size = {kSize, kSize};
-    mParent = new dom::WebGLParent(nullptr, dom::ContentParentId());
+    mParent = new dom::WebGLParent(nullptr, dom::ContentParentId(), 0);
     mHost = HostWebGLContext::Create(mParent, desc, &mInitResult);
     if (!mHost) {
       GTEST_SKIP() << "No usable WebGL context in this environment: "
