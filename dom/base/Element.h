@@ -967,6 +967,20 @@ class Element : public FragmentOrElement {
       const nsAutoScriptBlocker& aGuard);
 
   /**
+   * Gives this element, for which the same preconditions hold, the attributes
+   * that aSource got from SetNoNameSpaceAttrOnNewlyCreatedElement(). They must
+   * not include `style` or `contenteditable`, and this must not be an <option>.
+   */
+  MOZ_CAN_RUN_SCRIPT void CopyAttrsToNewlyCreatedElement(
+      const Element& aSource, const nsAutoScriptBlocker& aGuard);
+
+ private:
+  MOZ_CAN_RUN_SCRIPT void AddAttrToNewlyCreatedElement(
+      RefPtr<nsAtom>& aName, nsAttrValue& aValue,
+      bool& aIsPendingMappedAttributeEvaluation);
+
+ public:
+  /**
    * Get the current value of the attribute. This returns a form that is
    * suitable for passing back into SetAttr.
    *

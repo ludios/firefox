@@ -4139,12 +4139,47 @@ nsresult Element::SetNoNameSpaceAttrOnNewlyCreatedElement(
     }
   }
 
+  AddAttrToNewlyCreatedElement(nameRef, value,
+                               aIsPendingMappedAttributeEvaluation);
+  return NS_OK;
+}
+
+void Element::CopyAttrsToNewlyCreatedElement(
+    const Element& aSource, const nsAutoScriptBlocker& aGuard) {
+  MOZ_ASSERT(NodeInfo() == aSource.NodeInfo());
+  MOZ_ASSERT(!GetParentNode());
+  MOZ_ASSERT(!GetAttrCount());
+  MOZ_ASSERT(!IsHTMLElement(nsGkAtoms::option));
+  const uint32_t count = aSource.mAttrs.AttrCount();
+  ReserveAttributeCount(count);
+  bool isPendingMappedAttributeEvaluation = false;
+  for (uint32_t i = 0; i < count; ++i) {
+    const BorrowedAttrInfo info = aSource.mAttrs.AttrInfoAt(i);
+    RefPtr<nsAtom> name = info.mName->Atom();
+    MOZ_ASSERT(name != nsGkAtoms::style && name != nsGkAtoms::contenteditable);
+    nsAttrValue value(*info.mValue);
+    if (name == nsGkAtoms::_class &&
+        (value.Type() == nsAttrValue::eAtom ||
+         value.Type() == nsAttrValue::eAtomArray)) {
+      SetMayHaveClass();
+      UpdateSubtreeBloomFilterForClass(&value);
+    }
+    AddAttrToNewlyCreatedElement(name, value,
+                                 isPendingMappedAttributeEvaluation);
+  }
+}
+
+void Element::AddAttrToNewlyCreatedElement(
+    RefPtr<nsAtom>& aName, nsAttrValue& aValue,
+    bool& aIsPendingMappedAttributeEvaluation) {
+  nsAtom* const namePtr = aName;
+
   // No call to `BeforeSetAttr`, since it deals with attribute _changes_,
   // except for setting the flags for `contenteditable`, `style`, and `selected`
   // on `option`.
 
   const nsAttrValue* valuePtr =
-      mAttrs.AddNewAttributeAssumeAvailableSlot(nameRef, value);
+      mAttrs.AddNewAttributeAssumeAvailableSlot(aName, aValue);
   UpdateSubtreeBloomFilterForAttribute(namePtr);
   if (!aIsPendingMappedAttributeEvaluation &&
       IsNoNamespaceAttrMapped(namePtr)) {
@@ -4169,7 +4204,6 @@ nsresult Element::SetNoNameSpaceAttrOnNewlyCreatedElement(
 
   // No `dir` handling; see above.
   // No notification.
-  return NS_OK;
 }
 
 nsresult Element::SetAttrAndNotify(

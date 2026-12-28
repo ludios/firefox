@@ -420,6 +420,151 @@ add_task(async function test_domparser_matches_full_parser() {
   is(mismatches, 0, `${cases.length} DOMParser cases match`);
 });
 
+// The fast path copies the attributes of a start tag that repeats an earlier
+// one.
+add_task(async function test_repeated_start_tags() {
+  const START_TAGS = [
+    "<div>", "<div class=a>", "<div class='a'>", "<div  class=a >",
+    "<div CLASS='a b'>", "<div class=' a  b '>", "<div class='b a' id=x>",
+    "<div class='' id='' name='' title=''>", "<div class=' '>", "<div class>",
+    "<div id=x>", "<div name=n>", "<div id=1 title=2 data-x=3>",
+    "<div style='color: red'>", "<div class=a style='color: blue; width: 9px'>",
+    "<div contenteditable>", "<div contenteditable=true id=x>",
+    "<div contenteditable=false>", "<div dir=rtl>", "<div dir=auto>",
+    "<div dir=x lang=he>", "<div hidden>", "<div tabindex=1>", "<div tabindex=-7>",
+    "<div tabindex=99999999999>", "<div align=center>", "<div selected>", "<div popover>",
+    "<div popover=manual inert>", "<div part='a b' exportparts='a: b, c'>",
+    "<div onclick='clicks.push(1)'>", "<div onclick='clicks.push(2)' onfoo=1>",
+    "<div title='&lt;&amp;&#x5D0;' class='&#97;'>", "<div title='a\nb>c'>",
+    "<div data-\u05d0=\u05d0 title=\u05d0\u05d0>", "<div slot=s role=button aria-label=l>",
+    "<details open name=d>", "<details name=d open class=a>", "<details name=d>",
+    "<dialog open>", "<fieldset disabled>", "<h1 align=right>", "<hr size=3 color=red/>",
+    "<a href=x name=n class=a>", "<a href='?a&b=1' rel='noopener x' ping=y target=z>",
+    "<span class=a>", "<span name=n lang=de>", "<span is-x=1>", "<label for=x>",
+    "<font color=red size=5>", "<font color='#123' size=+1 face=f>",
+    "<button>", "<button type=submit form=form name=n>", "<button type=reset disabled>",
+    "<button popovertarget=x command=show-popover commandfor=x>",
+    "<input>", "<input class=a type=checkbox checked>", "<input class=a type=checkbox>",
+    "<input class=b value=5>", "<input value=5 type=number min=6>",
+    "<input type=number min=6 value=5>", "<input type=radio name=r checked>",
+    "<input type=radio name=r>", "<input type=RADIO name=r required>",
+    "<input type=text maxlength=2 value='&quot;x&quot;'>", "<input type=date value=2020-01-02>",
+    "<input type=x required>", "<input type=image width=10 height=20% alt=a>",
+    "<input type=color value='#ff0000'>", "<input type=range min=1 max=9 value=99>",
+    "<input form=form name=n readonly>",
+    "<img width=30 height='20%' border=2 alt=a>", "<img src='x.png' loading=lazy width=5>",
+    "<img alt=a hspace=3 usemap='#m' crossorigin>", "<br clear=all>", "<br/>",
+    "<meter value=0.5 min=.1>", "<progress value=1 max=2>", "<canvas width=10>",
+    "<video controls muted>", "<slot name=s>", "<area href=x shape=rect coords=1,2,3,4>",
+    "<map name=m>", "<time datetime=2020>", "<source srcset=a media=print width=3>",
+  ];
+  const isVoid = tag => /^<(hr|input|img|br|area|source)\b/.test(tag);
+  const isPhrasing = tag =>
+    isVoid(tag) ? !tag.startsWith("<hr") : !/^<(div|details|dialog|fieldset|h1|hr)\b/.test(tag);
+
+  let seed = 1;
+  const random = n => (seed = (seed * 48271) % 2147483647) % n;
+  function createMarkup() {
+    const pool = Array.from({ length: 2 + random(8) }, () => START_TAGS[random(START_TAGS.length)]);
+    let markup = "";
+    const append = (depth, ancestors, phrasing) => {
+      for (let i = 1 + random(6); i; i--) {
+        const tag = pool[random(pool.length)];
+        const [, name] = tag.match(/^<(\w+)/);
+        if ((phrasing && !isPhrasing(tag)) ||
+            (["a", "button"].includes(name) && ancestors.includes(name))) {
+          markup += "t";
+          continue;
+        }
+        markup += tag;
+        if (isVoid(tag)) {
+          continue;
+        }
+        if (depth && random(2)) {
+          append(depth - 1, [...ancestors, name],
+                 name == "a" ? phrasing : isPhrasing(tag) || name == "h1");
+        } else if (random(2)) {
+          markup += random(4) ? "text" : "\u05d0";
+        }
+        markup += `</${name}>`;
+      }
+    };
+    append(3, [], false);
+    return markup;
+  }
+
+  window.clicks = [];
+  // Debug builds assert in the layout of some out-of-flow dialogs in <details>.
+  const sheet = document.createElement("style");
+  sheet.textContent = "dialog { position: static }";
+  document.head.append(sheet);
+  const container = document.getElementById("contexts");
+  function describeAll(markup) {
+    const el = document.createElement("div");
+    container.append(el);
+    const before = utils.innerHTMLFastPathCount;
+    el.innerHTML = markup;
+    const fast = utils.innerHTMLFastPathCount != before;
+    const describeElement = e => {
+      clicks.length = 0;
+      e.onclick?.();
+      const style = getComputedStyle(e);
+      return [
+        e.outerHTML, [...e.classList], e.className, style.color, style.width,
+        style.fontSize, style.textAlign, style.direction, style.borderTopWidth,
+        e.style.cssText, e.isContentEditable, e.matches(":dir(rtl)"),
+        e.matches(":read-write"), e.matches(":enabled"), e.matches(":invalid"),
+        e.matches(":checked"), e.matches("[open]"), e.matches("[class~=a]"),
+        e.tabIndex, e.form?.id, e.type, e.value, e.checked, e.width, e.name,
+        e.labels?.length, e.control?.tagName, clicks.join(),
+      ];
+    };
+    const describeTree = () => [
+      [...el.querySelectorAll("*")].map(describeElement),
+      ["[id]", ".a", ".b", ".a.b", "#x", "[name]", "[name=n]", "[title]", "[style]"].map(
+        s => el.querySelectorAll(s).length),
+      document.getElementsByName("n").length, el.getElementsByClassName("a").length,
+      document.getElementById("x")?.outerHTML, document.getElementById("form").length,
+      document.links.length, document.anchors.length,
+    ];
+    const result = [JSON.stringify(describeTree())];
+    // Changes to the first element must not reach the ones that copied it.
+    const first = el.querySelector("*");
+    if (first) {
+      first.classList.toggle("b");
+      first.style.color = "green";
+      first.title += "x";
+      for (const name of first.getAttributeNames()) {
+        first.setAttribute(name, first.getAttribute(name) + (name == "onclick" ? ";clicks.push(3)" : "1"));
+      }
+      result.push(JSON.stringify(describeTree()));
+    }
+    el.remove();
+    return { result, fast };
+  }
+
+  const cases = Array.from({ length: 1500 }, createMarkup);
+  await SpecialPowers.pushPrefEnv({ set: [[PREF, false]] });
+  const expected = cases.map(describeAll);
+  await SpecialPowers.popPrefEnv();
+  await SpecialPowers.pushPrefEnv({ set: [[PREF, true]] });
+  const actual = cases.map(describeAll);
+  await SpecialPowers.popPrefEnv();
+
+  let mismatches = 0;
+  let fast = 0;
+  for (const [i, markup] of cases.entries()) {
+    fast += actual[i].fast;
+    if (String(actual[i].result) !== String(expected[i].result) && ++mismatches < 5) {
+      is(String(actual[i].result), String(expected[i].result), JSON.stringify(markup));
+    }
+  }
+  is(mismatches, 0, "Repeated start tags give the same elements");
+  is(fast, cases.length, "The fast path parsed all cases");
+  sheet.remove();
+  delete window.clicks;
+});
+
 add_task(async function test_mutation_records() {
   const markup = "<div id=rec>x</div><span>y</span><input value=x><img src='x.png'>";
   // Template contents belong to the template contents owner, a document of

@@ -380,6 +380,9 @@ constexpr size_t kMaxPresizedLength = 16 * 1024;
 // Most attribute values are shorter than this, and scanning them a character
 // at a time is faster than starting a SIMD scan.
 constexpr ptrdiff_t kScanAttributeValueAfter = 16;
+constexpr size_t kStartTagCacheSize = 32;
+// In `<input class="toggle"`, the first character of the class.
+constexpr size_t kStartTagHashOffset = 8;
 
 char16_t ToLower(char16_t aChar) {
   return IsAsciiUppercaseAlpha(aChar) ? char16_t(aChar + ('a' - 'A')) : aChar;
@@ -394,8 +397,10 @@ struct Token {
   // Whether the data is in Parser::mDecodedData rather than in the source.
   bool mDecoded;
   // For text and comments, the offset of their data in the source. For start
-  // tags, the index of their first attribute.
+  // tags, the index of their first attribute. A start tag that repeats an
+  // earlier one shares its attributes.
   uint32_t mOffset;
+  // For start tags with attributes, the index into Parser::mStartTags.
   uint32_t mLength;
 };
 
@@ -1245,12 +1250,9 @@ class Parser {
                               uint32_t(mAttributes.length()), 0})) {
       return false;
     }
-    SkipWhitespace();
-    uint8_t attributeCount;
-    if (!ParseAttributes(attributeCount)) {
+    if (!ParseOrReuseAttributes(tokenIndex)) {
       return false;
     }
-    mTokens[tokenIndex].mAttributeCount = attributeCount;
     if (tag.mVoid) {
       --mDepth;
       return true;
@@ -1438,6 +1440,42 @@ class Parser {
     }
     ++mPos;
     return mTokens.append(Token{Token::Kind::EndTag, 0, 0, false, 0, 0});
+  }
+
+  // Tokenizes the attributes of the start tag aTokenIndex, or takes over those
+  // of an earlier start tag with the same source.
+  bool ParseOrReuseAttributes(size_t aTokenIndex) {
+    if (*mPos == '>') {
+      ++mPos;
+      return true;
+    }
+    const char16_t* const start = mPos;
+    const size_t available = mEnd - start;
+    const uint8_t tagIndex = mTokens[aTokenIndex].mTagIndex;
+    const uint32_t slot =
+        available > kStartTagHashOffset
+            ? (tagIndex + start[kStartTagHashOffset]) % kStartTagCacheSize
+            : 0;
+    StartTag& cached = mStartTags[slot];
+    if (cached.mLength && cached.mLength <= available &&
+        mTokens[cached.mTokenIndex].mTagIndex == tagIndex &&
+        !memcmp(mStart + cached.mStart, start,
+                cached.mLength * sizeof(char16_t))) {
+      mTokens[aTokenIndex] = mTokens[cached.mTokenIndex];
+      mPos += cached.mLength;
+      return true;
+    }
+    SkipWhitespace();
+    uint8_t count;
+    if (!ParseAttributes(count)) {
+      return false;
+    }
+    if (count) {
+      mTokens[aTokenIndex].mAttributeCount = count;
+      mTokens[aTokenIndex].mLength = slot;
+      cached = {Offset(start), uint32_t(mPos - start), uint32_t(aTokenIndex)};
+    }
+    return true;
   }
 
   // Tokenizes the attributes and the end of a start tag. A carriage return in
@@ -1854,11 +1892,20 @@ class Parser {
   // nsHtml5TreeOperation::SetHTMLElementAttributesFast() does.
   MOZ_CAN_RUN_SCRIPT_BOUNDARY nsresult SetAttributes(Element* aElement,
                                                      const Token& aToken) {
-    aElement->ReserveAttributeCount(aToken.mAttributeCount);
     // Element::SetNoNameSpaceAttrOnNewlyCreatedElement() may call AfterSetAttr
     // and its callers assume that the script is blocked.
     const nsAutoScriptBlocker scriptBlocker;
+    CreatedElement& created = mCreatedElements[aToken.mLength];
+    // Setting an attribute can remove another one, see HTMLDetailsElement.
+    if (created.mElement && created.mOffset == aToken.mOffset &&
+        created.mElement->GetAttrCount() == aToken.mAttributeCount) {
+      aElement->CopyAttrsToNewlyCreatedElement(MOZ_KnownLive(*created.mElement),
+                                               scriptBlocker);
+      return NS_OK;
+    }
+    aElement->ReserveAttributeCount(aToken.mAttributeCount);
     bool isPendingMappedAttributeEvaluation = false;
+    bool canCopy = true;
     for (const AttributeToken& attribute :
          Span(mAttributes.begin() + aToken.mOffset, aToken.mAttributeCount)) {
       nsHtml5String value = MakeValue(attribute);
@@ -1869,6 +1916,12 @@ class Parser {
           MakeName(attribute), value, isPendingMappedAttributeEvaluation,
           scriptBlocker);
       value.Release();
+      canCopy &=
+          attribute.mKnownName != nsHtml5AttributeName::ATTR_STYLE &&
+          attribute.mKnownName != nsHtml5AttributeName::ATTR_CONTENTEDITABLE;
+    }
+    if (canCopy) {
+      created = {aToken.mOffset, aElement};
     }
     return NS_OK;
   }
@@ -1941,6 +1994,23 @@ class Parser {
   const char16_t* mScanned = mStart;
   Vector<Token, 64> mTokens;
   Vector<AttributeToken, 32> mAttributes;
+  // The attributes of a start tag, from the end of the tag name to after the
+  // ">".
+  struct StartTag {
+    uint32_t mStart;
+    uint32_t mLength;
+    uint32_t mTokenIndex;
+  };
+  StartTag mStartTags[kStartTagCacheSize] = {};
+  // The last elements created for start tags that didn't repeat an earlier one,
+  // by the same index as mStartTags. Their ancestors keep them alive, since no
+  // script can run while building.
+  struct CreatedElement {
+    // Token::mOffset
+    uint32_t mOffset;
+    Element* mElement;
+  };
+  CreatedElement mCreatedElements[kStartTagCacheSize] = {};
   // The node infos of the elements created so far, by index into kTags.
   RefPtr<NodeInfo> mNodeInfos[kTagCount];
   // Text and attribute values with character references, decoded.
