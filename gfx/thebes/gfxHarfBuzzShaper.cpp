@@ -1377,7 +1377,7 @@ void gfxHarfBuzzShaper::InitializeVertical() {
 // Whether the glyphs of a text that ShapeText has put between sentinels could
 // be others with another text in place of the sentinels.
 static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
-                               uint32_t aLength) {
+                               uint32_t aLength, hb_codepoint_t aSpaceGlyph) {
   uint32_t count;
   const hb_glyph_info_t* info = hb_buffer_get_glyph_infos(aBuffer, &count);
   const hb_glyph_position_t* pos =
@@ -1399,15 +1399,12 @@ static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
     // comparison and its sentinel. If only the second sentinel has the flag,
     // the lookup has a rule that starts at a space but skipped the last one,
     // because another of its rules matched that space together with a letter.
-    // The last space's own flag matters even if it looks like the other space
-    // in the end: a rule may have seen a difference before another removed it.
     const uint32_t space = count - 4, sentinel = count - 3, plain = count - 2;
     const uint32_t cluster = aLength + aBefore;
     if (info[space - 1].cluster >= cluster - 1 ||
         info[space].cluster != cluster - 1 ||
         info[sentinel].cluster != cluster ||
         info[plain].cluster != cluster + 1 ||
-        (flags(space) & HB_GLYPH_FLAG_UNSAFE_TO_BREAK) ||
         ((flags(sentinel) | flags(count - 1)) &
          HB_GLYPH_FLAG_UNSAFE_TO_CONCAT)) {
       return true;
@@ -1419,6 +1416,14 @@ static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
         pos[space].y_advance != pos[plain].y_advance ||
         pos[space].x_offset != pos[plain].x_offset ||
         pos[space].y_offset != pos[plain].y_offset) {
+      return true;
+    }
+    // The two spaces may have differed until a later rule made them equal, and
+    // another rule may have seen that. If the glyph is still the usual one,
+    // assume that the flag comes from kerning. The only known font with rules
+    // that turn a replaced space back is Playpen Sans.
+    if (info[space].codepoint != aSpaceGlyph &&
+        (flags(space) & HB_GLYPH_FLAG_UNSAFE_TO_BREAK)) {
       return true;
     }
   }
@@ -1601,7 +1606,8 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
 
   if (sentinelBefore || sentinelAfter) {
     MOZ_ASSERT(!UsesAATLayout());
-    if (DependsOnSentinels(mBuffer, sentinelBefore, sentinelAfter, aLength)) {
+    if (DependsOnSentinels(mBuffer, sentinelBefore, sentinelAfter, aLength,
+                           GetNominalGlyph(' '))) {
       *aNeedsContext = true;
       hb_buffer_clear_contents(mBuffer);
       return true;

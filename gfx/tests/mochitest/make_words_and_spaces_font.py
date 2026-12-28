@@ -35,8 +35,8 @@ feature ss15 { sub space b' space' lookup widen; } ss15;
 feature ss16 { sub d' lookup expand; sub b' lookup widen space [a .notdef]; } ss16;
 feature ss17 {
     lookup first { sub a space' lookup widen; } first;
-    lookup second { sub space d' lookup expand; } second;
-    lookup third { sub wide by space; } third;
+    lookup second { sub space b' lookup widen; } second;
+    lookup third { sub space by wide; } third;
 } ss17;
 """
 

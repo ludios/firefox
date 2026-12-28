@@ -19,7 +19,7 @@ div {
 
 // See make_words_and_spaces_font.py. Letters are 50px wide and spaces 25px; each
 // feature adds this number of pixels wherever this text occurs. Occurrences don't
-// overlap: the leftmost one counts.
+// overlap: the leftmost one counts, and there the first in the list.
 const FEATURES = {
   ss01: { "a ": 15 },
   ss02: { " b": 10 },
@@ -37,7 +37,7 @@ const FEATURES = {
   ss14: { "a ": 50, " b": 75 },
   ss15: { " b ": 75 },
   ss16: { d: 150, "b a": 50 },
-  ss17: { "a d": 0, " d": 150 },
+  ss17: { "a b": 75, " b": 125, " ": 75 },
 };
 
 const WORDS = ["a", "b", "c", "dd", "ddb"];
