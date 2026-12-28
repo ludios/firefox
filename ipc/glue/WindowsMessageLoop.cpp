@@ -616,6 +616,8 @@ void InitUIThread() {
   }
 }
 
+bool HasDeferredMessages() { return !!gDeferredMessages; }
+
 }  // namespace windows
 }  // namespace ipc
 }  // namespace mozilla

@@ -9,6 +9,7 @@
 
 #include <vector>
 
+#include "WinUtils.h"
 #include "mozilla/Mutex.h"
 #include "mozilla/TimeStamp.h"
 #include "nsBaseAppShell.h"
@@ -57,6 +58,8 @@ class nsAppShell final : public nsBaseAppShell {
   nsresult InitEventWindow();
   HWND mEventWnd;
   bool mNativeCallbackPending;
+
+  mozilla::widget::WaitWaker mWaitWaker;
 
   Mutex mLastNativeEventScheduledMutex MOZ_UNANNOTATED;
   TimeStamp mLastNativeEventScheduled;

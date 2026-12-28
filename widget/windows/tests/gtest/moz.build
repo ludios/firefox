@@ -4,6 +4,7 @@
 
 UNIFIED_SOURCES += [
     "TestAclAceRange.cpp",
+    "TestAppShell.cpp",
     "TestJumpListBuilder.cpp",
     "TestNativePointerLock.cpp",
     "TestTaskbarConcealer.cpp",

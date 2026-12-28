@@ -30,6 +30,7 @@
 #ifdef MOZ_PLACES
 #  include "nsIFaviconService.h"
 #endif
+#include "mozilla/Atomics.h"
 #include "mozilla/EventForwards.h"
 #include "mozilla/LazyIdleThread.h"
 #include "mozilla/MozPromise.h"
@@ -202,6 +203,36 @@ class myDownloadObserver final : public nsIDownloadObserver {
 };
 #endif
 
+/**
+ * Lets other threads wake a thread from WinUtils::WaitForMessage() without the
+ * cost of posting a message.
+ */
+class WaitWaker final {
+ public:
+  WaitWaker() { MOZ_RELEASE_ASSERT(mEvent); }
+
+  /**
+   * May be called on any thread. Returns false if the thread isn't waiting in
+   * WaitForMessage(). Then the caller has to post a message, because the thread
+   * may be running a native event loop, which only looks at those.
+   */
+  bool Wake();
+
+ private:
+  friend class WinUtils;
+
+  enum class State : uint32_t { NotWaiting, Waiting, Woken };
+
+  // The thread has to call DidWait() before it does anything that could
+  // dispatch messages. If it returns true, Wake() was called meanwhile, and the
+  // event is set or is about to be.
+  void WillWait() { mState = State::Waiting; }
+  bool DidWait() { return mState.exchange(State::NotWaiting) == State::Woken; }
+
+  const nsAutoHandle mEvent{::CreateEventW(nullptr, FALSE, FALSE, nullptr)};
+  Atomic<State> mState{State::NotWaiting};
+};
+
 class WinUtils {
   // Function pointers for APIs that may not be available depending on
   // the Win10 update version -- will be set up in Initialize().
@@ -328,8 +359,11 @@ class WinUtils {
    * Note that this method may cause sync dispatch of sent (as opposed to
    * posted) messages.
    * @param aTimeoutMs Timeout for waiting in ms, defaults to INFINITE
+   * @param aWaker Can end the wait too, if not null
+   * @return Whether aWaker ended the wait. Nothing was dispatched since then.
    */
-  static void WaitForMessage(DWORD aTimeoutMs = INFINITE);
+  static bool WaitForMessage(DWORD aTimeoutMs = INFINITE,
+                             WaitWaker* aWaker = nullptr);
 
   /**
    * GetTopLevelHWND() returns a window handle of the top level window which

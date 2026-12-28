@@ -674,14 +674,20 @@ void nsAppShell::ScheduleNativeEventCallback() {
   MOZ_ASSERT(mEventWnd,
              "We should have created mEventWnd in Init, if this is called.");
 
-  // Post a message to the hidden message window
-  ++sOutstandingNativeEventCallbacks;
   {
     MutexAutoLock lock(mLastNativeEventScheduledMutex);
     // Time stamp this event so we can detect cases where the event gets
     // dropping in sub classes / modal loops we do not control.
     mLastNativeEventScheduled = TimeStamp::NowLoRes();
   }
+
+  // ProcessNextNativeEvent calls NativeEventCallback if this succeeds.
+  if (mWaitWaker.Wake()) {
+    return;
+  }
+
+  // Post a message to the hidden message window
+  ++sOutstandingNativeEventCallbacks;
   ::PostMessage(mEventWnd, sAppShellGeckoMsgId, 0,
                 reinterpret_cast<LPARAM>(this));
 }
@@ -750,9 +756,20 @@ bool nsAppShell::ProcessNextNativeEvent(bool mayWait) {
     } else if (mayWait) {
       // Block and wait for any posted application message
       mozilla::BackgroundHangMonitor().NotifyWait();
+      bool woken;
       {
         AUTO_PROFILER_LABEL("nsAppShell::ProcessNextNativeEvent::Wait", IDLE);
-        WinUtils::WaitForMessage();
+        // Deferred messages run when the next message arrives, so let that be
+        // the one from ScheduleNativeEventCallback.
+        woken = WinUtils::WaitForMessage(
+            INFINITE, mozilla::ipc::windows::HasDeferredMessages()
+                          ? nullptr
+                          : &mWaitWaker);
+      }
+      if (woken) {
+        mozilla::BackgroundHangMonitor().NotifyActivity();
+        NativeEventCallback();
+        gotMessage = true;
       }
     }
   } while (!gotMessage && mayWait);

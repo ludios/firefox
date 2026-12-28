@@ -16,6 +16,10 @@ namespace windows {
 
 void InitUIThread();
 
+// Whether messages that arrived during a synchronous IPC message have yet to
+// run. The next message that the UI thread retrieves makes them run.
+bool HasDeferredMessages();
+
 class DeferredMessage {
  public:
   MOZ_COUNTED_DEFAULT_CTOR(DeferredMessage)

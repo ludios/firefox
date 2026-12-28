@@ -395,8 +395,16 @@ static DWORD GetWaitFlags() {
 }
 #endif
 
+bool WaitWaker::Wake() {
+  if (!mState.compareExchange(State::Waiting, State::Woken)) {
+    return false;
+  }
+  ::SetEvent(mEvent);
+  return true;
+}
+
 /* static */
-void WinUtils::WaitForMessage(DWORD aTimeoutMs) {
+bool WinUtils::WaitForMessage(DWORD aTimeoutMs, WaitWaker* aWaker) {
 #if defined(ACCESSIBILITY)
   static const DWORD waitFlags = GetWaitFlags();
 #else
@@ -412,13 +420,26 @@ void WinUtils::WaitForMessage(DWORD aTimeoutMs) {
     if (elapsed >= aTimeoutMs) {
       break;
     }
+    const HANDLE event = aWaker ? aWaker->mEvent.get() : nullptr;
     DWORD result;
     {
       AUTO_PROFILER_THREAD_SLEEP;
-      result = ::MsgWaitForMultipleObjectsEx(0, NULL, aTimeoutMs - elapsed,
+      if (aWaker) {
+        aWaker->WillWait();
+      }
+      result = ::MsgWaitForMultipleObjectsEx(aWaker ? 1 : 0, &event,
+                                             aTimeoutMs - elapsed,
                                              MOZ_QS_ALLEVENT, waitFlags);
+      if (aWaker && aWaker->DidWait()) {
+        return true;
+      }
     }
     NS_WARNING_ASSERTION(result != WAIT_FAILED, "Wait failed");
+    if (aWaker && result == WAIT_OBJECT_0) {
+      // The event was set too late for the previous wait, which has returned
+      // true already.
+      continue;
+    }
     if (result == WAIT_TIMEOUT) {
       break;
     }
@@ -454,6 +475,7 @@ void WinUtils::WaitForMessage(DWORD aTimeoutMs) {
     // to another thread's message.
     ::SwitchToThread();
   }
+  return false;
 }
 
 /* static */
