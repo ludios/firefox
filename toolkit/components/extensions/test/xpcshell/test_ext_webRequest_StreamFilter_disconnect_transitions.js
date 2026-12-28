@@ -327,3 +327,97 @@ add_task(async function test_close_while_suspended() {
 
   Services.obs.removeObserver(observer, "http-on-stop-request");
 });
+
+// The request has to finish when the extension's process is gone.
+add_task(
+  { skip_if: () => !WebExtensionPolicy.useRemoteWebExtensions },
+  async function test_kill_process() {
+    const processTools = Cc["@mozilla.org/processtools-service;1"].getService(
+      Ci.nsIProcessToolsService
+    );
+
+    let unfinished;
+    server.registerPathHandler("/unfinished", (request, response) => {
+      response.processAsync();
+      response.setHeader("Content-Type", "text/plain", false);
+      response.write("unfinished");
+      unfinished = response;
+    });
+    const page = await ExtensionTestUtils.loadContentPage(
+      "http://example.com/dummy"
+    );
+
+    for (const onstart of [
+      // The channel is suspended.
+      filter => {
+        filter.suspend();
+        setTimeout(() => browser.test.sendMessage("ready"), 200);
+      },
+      // The call of suspend() arrives, but the page's main thread is too busy to
+      // suspend the channel.
+      filter => {
+        browser.test.sendMessage("ready");
+        setTimeout(() => filter.suspend(), 200);
+      },
+      // The call of disconnect() arrives, but this process never answers with
+      // StreamFilterChild::SendFlushedData().
+      filter => {
+        setTimeout(() => {
+          filter.disconnect();
+          browser.test.sendMessage("ready");
+          while (true) {
+            // Wait for the end of the process.
+          }
+        }, 0);
+      },
+    ]) {
+      info(`Checking ${onstart}`);
+      const background = listener => {
+        browser.webRequest.onBeforeRequest.addListener(
+          details => {
+            const filter = browser.webRequest.filterResponseData(
+              details.requestId
+            );
+            filter.onstart = () => listener(filter);
+          },
+          { urls: ["http://example.com/unfinished"] },
+          ["blocking"]
+        );
+      };
+      let extension = ExtensionTestUtils.loadExtension({
+        manifest: {
+          permissions: [
+            "webRequest",
+            "webRequestBlocking",
+            "http://example.com/*",
+          ],
+        },
+        background: `(${background})(${onstart})`,
+      });
+      await extension.startup();
+      const { osPid } =
+        extension.extension.backgroundContext.xulBrowser.browsingContext
+          .currentWindowGlobal;
+
+      const rejected = Assert.rejects(
+        page.fetch("http://example.com/unfinished"),
+        /AbortError/,
+        "The request finished"
+      );
+      await extension.awaitMessage("ready");
+      const unblocked = page.spawn([], () => {
+        const end = Date.now() + 1200;
+        while (Date.now() < end) {
+          // Wait.
+        }
+      });
+      do_timeout(600, () => processTools.kill(osPid));
+      await unblocked;
+      await rejected;
+
+      unfinished.finish();
+      await extension.unload();
+    }
+    await page.close();
+  }
+);

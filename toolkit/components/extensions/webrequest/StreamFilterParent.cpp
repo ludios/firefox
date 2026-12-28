@@ -253,6 +253,13 @@ void StreamFilterParent::Broken() {
   AssertIsActorThread();
 
   switch (mState) {
+    case State::Disconnecting:
+      if (!mAwaitingFlushedData) {
+        break;
+      }
+      mAwaitingFlushedData = false;
+      [[fallthrough]];
+
     case State::Initialized:
     case State::TransferringData:
     case State::Suspended: {
@@ -338,6 +345,9 @@ IPCResult StreamFilterParent::RecvSuspend() {
         if (self->IPCActive()) {
           self->mState = State::Suspended;
           self->CheckResult(self->SendSuspended());
+        } else {
+          // Broken() was called before the channel was known to be suspended.
+          self->RunOnMainThread(FUNC, [=] { self->mChannel->Resume(); });
         }
       });
     });
@@ -376,9 +386,8 @@ IPCResult StreamFilterParent::RecvDisconnect() {
     return IPC_OK();
   }
 
-  // TODO bug 1965711: If SendFlushData() fails or if the child never sends
-  // SendFlushData(), we stay stuck in Disconnecting forever!
   mState = State::Disconnecting;
+  mAwaitingFlushedData = true;
   CheckResult(SendFlushData());
   return IPC_OK();
 }
@@ -388,6 +397,7 @@ IPCResult StreamFilterParent::RecvFlushedData() {
 
   MOZ_ASSERT(mState == State::Disconnecting);
 
+  mAwaitingFlushedData = false;
   Destroy();
 
   // An OnDataAvailable() that began before mState became Disconnecting may not

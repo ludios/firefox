@@ -183,6 +183,10 @@ class StreamFilterParent final : public PStreamFilterParent,
   // When no more DoSendData() calls are expected, it is set to -1.
   int mPrependedBufferCount = 0;
 
+  // Whether RecvFlushedData() has to follow before mState can become
+  // Disconnected. Only used on the actor thread.
+  bool mAwaitingFlushedData = false;
+
   bool mReceivedStop;
   bool mSentStop;
   bool mDisconnected = false;
