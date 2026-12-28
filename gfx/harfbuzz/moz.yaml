@@ -68,10 +68,13 @@ vendoring:
     - "src/test*"
     - src/hb-ucdn
 
-  patches:
-    - chain-rule-unsafe-to-concat.patch
-    - reverse-chain-rule-unsafe-to-concat.patch
-    - expansion-glyph-flags.patch
+  stages:
+    - name: fetch
+    - name: patches
+      patches:
+        - chain-rule-unsafe-to-concat.patch
+        - reverse-chain-rule-unsafe-to-concat.patch
+        - expansion-glyph-flags.patch
 
 updatebot:
   maintainer-phab: jfkthame
