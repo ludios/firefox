@@ -4029,11 +4029,16 @@ void XMLHttpRequestMainThread::BlobStoreCompleted(
     MutableBlobStorage* aBlobStorage, BlobImpl* aBlobImpl, nsresult aRv) {
   DEBUG_WORKERREFS;
   // Ok, the state is changed...
-  if (mBlobStorage != aBlobStorage || NS_FAILED(aRv)) {
+  if (mBlobStorage != aBlobStorage) {
     return;
   }
 
   MOZ_ASSERT(mState != XMLHttpRequest_Binding::DONE);
+
+  if (NS_FAILED(aRv)) {
+    mErrorLoad = ErrorType::eUnreachable;
+    mErrorLoadDetail = aRv;
+  }
 
   mResponseBlobImpl = aBlobImpl;
   mBlobStorage = nullptr;
