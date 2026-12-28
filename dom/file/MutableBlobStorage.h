@@ -87,7 +87,7 @@ class MutableBlobStorage final {
   bool ShouldBeTemporaryStorage(const MutexAutoLock& aProofOfLock,
                                 uint64_t aSize) const;
 
-  bool MaybeCreateTemporaryFile(const MutexAutoLock& aProofOfLock);
+  void MaybeCreateTemporaryFile(const MutexAutoLock& aProofOfLock);
   void MaybeCreateTemporaryFileOnMainThread(const MutexAutoLock& aProofOfLock);
 
   // Stops waiting for the temporary file.

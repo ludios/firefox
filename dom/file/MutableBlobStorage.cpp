@@ -415,9 +415,8 @@ nsresult MutableBlobStorage::Append(const void* aData, uint32_t aLength) {
 
   // If eInMemory is the current Storage state, we could maybe migrate to
   // a temporary file.
-  if (mStorageState == eInMemory && ShouldBeTemporaryStorage(lock, aLength) &&
-      !MaybeCreateTemporaryFile(lock)) {
-    return NS_ERROR_FAILURE;
+  if (mStorageState == eInMemory && ShouldBeTemporaryStorage(lock, aLength)) {
+    MaybeCreateTemporaryFile(lock);
   }
 
   // If we are already in the temporaryFile mode, we have to dispatch a
@@ -497,7 +496,7 @@ bool MutableBlobStorage::ShouldBeTemporaryStorage(
   return bufferSize.value() >= mMaxMemory;
 }
 
-bool MutableBlobStorage::MaybeCreateTemporaryFile(
+void MutableBlobStorage::MaybeCreateTemporaryFile(
     const MutexAutoLock& aProofOfLock) {
   mStorageState = eWaitingForTemporaryFile;
 
@@ -507,16 +506,12 @@ bool MutableBlobStorage::MaybeCreateTemporaryFile(
         "MutableBlobStorage::MaybeCreateTemporaryFile", [self]() {
           MutexAutoLock lock(self->mMutex);
           self->MaybeCreateTemporaryFileOnMainThread(lock);
-          if (!self->mActor) {
-            self->mErrorResult = NS_ERROR_FAILURE;
-          }
         });
     EventTarget()->Dispatch(r.forget(), NS_DISPATCH_NORMAL);
-    return true;
+    return;
   }
 
   MaybeCreateTemporaryFileOnMainThread(aProofOfLock);
-  return !!mActor;
 }
 
 void MutableBlobStorage::MaybeCreateTemporaryFileOnMainThread(
@@ -527,6 +522,7 @@ void MutableBlobStorage::MaybeCreateTemporaryFileOnMainThread(
   mozilla::ipc::PBackgroundChild* actorChild =
       mozilla::ipc::BackgroundChild::GetOrCreateForCurrentThread();
   if (NS_WARN_IF(!actorChild)) {
+    StayInMemory(aProofOfLock);
     return;
   }
 
@@ -545,6 +541,7 @@ void MutableBlobStorage::MaybeCreateTemporaryFileOnMainThread(
     // Constructor failed synchronously (e.g. PBackground link already dead).
     // IPDL has already called DeallocPTemporaryIPCBlobChild and released the
     // manual ref; our local RefPtr holds the last reference and will clean up.
+    StayInMemory(aProofOfLock);
     return;
   }
 
