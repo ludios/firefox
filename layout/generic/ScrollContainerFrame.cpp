@@ -4766,7 +4766,8 @@ bool ScrollContainerFrame::DecideScrollableLayer(
       nsRect* rect = GetProperty(
           nsDisplayListBuilder::DisplayListBuildingDisplayPortRect());
       if (rect) {
-        OverrideDirtyRect(*rect);
+        // The property is relative to the scroll port.
+        OverrideDirtyRect(*rect + mScrollPort.TopLeft());
       }
     }
   } else if (mIsRoot) {

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<!-- The changed box must come out on top of the blue one. The part where they
+     overlap is narrower than the scroller's border. That is invisible, because
+     reftests mark frames with border items as changed. -->
+<html class="reftest-wait">
+<head>
+<style>
+body {
+  margin: 0;
+}
+
+div {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+}
+
+#scroller {
+  width: 300px;
+  height: 300px;
+  border: 50px solid;
+  overflow: auto;
+  scrollbar-width: none;
+  visibility: hidden;
+}
+
+#scroller > div {
+  visibility: visible;
+}
+</style>
+</head>
+<body>
+<div id="scroller">
+  <div style="height: 1000px;"></div>
+  <div style="left: 100px; top: 100px; z-index: 1; background-color: blue;"></div>
+  <div id="changed" style="left: 20px; top: 20px; z-index: 0; background-color: green;"></div>
+</div>
+</body>
+<script>
+function doTest() {
+  document.getElementById("changed").style.zIndex = 2;
+  document.documentElement.removeAttribute("class");
+}
+
+window.addEventListener("MozReftestInvalidate", doTest);
+</script>
+</html>
