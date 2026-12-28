@@ -14,6 +14,7 @@
 #include "mozilla/Attributes.h"
 #include "mozilla/DataMutex.h"
 #include "mozilla/HalTypes.h"
+#include "mozilla/HashTable.h"
 #include "mozilla/IdleTaskRunner.h"
 #include "mozilla/LinkedList.h"
 #include "mozilla/Maybe.h"
@@ -765,6 +766,10 @@ class ContentParent final : public PContentParent,
       const nsCString& aPartitionKey, BlobURLDataRequestResolver&& aResolver);
 
   bool WasA11yEverActivated() const { return mWasA11yEverActivated; }
+
+  // Whether the process may have a link to aURI, so that it has to be told if
+  // that gets visited.
+  bool MayHaveLinkTo(nsIURI* aURI) const;
 
  protected:
   bool CheckBrowsingContextEmbedder(CanonicalBrowsingContext* aBC,
@@ -1690,6 +1695,10 @@ class ContentParent final : public PContentParent,
 #endif
 
   nsTHashSet<RefPtr<BrowsingContextGroup>> mGroups;
+
+  // Hashes of the URIs that the process has asked the history about, or Nothing
+  // if there were too many to remember.
+  Maybe<HashSet<HashNumber>> mURIsOfLinks{std::in_place};
 
   // Whether aOpener, which is still in a tab of the same site, opened a window
   // that had a document in this process.

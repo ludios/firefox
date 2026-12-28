@@ -275,6 +275,7 @@
 #include "nsThread.h"
 #include "nsThreadUtils.h"
 #include "nsToolkitCompsCID.h"
+#include "nsURIHashKey.h"
 #include "nsURLHelper.h"
 #include "nsWidgetsCID.h"
 #include "nsWindowWatcher.h"
@@ -4747,9 +4748,22 @@ mozilla::ipc::IPCResult ContentParent::RecvStartVisitedQueries(
     if (NS_WARN_IF(!uri)) {
       continue;
     }
+    // This many hashes take 256 KB.
+    constexpr uint32_t kMaxURIsOfLinks = 24576;
+    if (mURIsOfLinks && (mURIsOfLinks->count() >= kMaxURIsOfLinks ||
+                         !mURIsOfLinks->put(nsURIHashKey::HashKey(uri)))) {
+      mURIsOfLinks.reset();
+    }
     history->ScheduleVisitedQuery(uri, this);
   }
   return IPC_OK();
+}
+
+bool ContentParent::MayHaveLinkTo(nsIURI* aURI) const {
+  // The history isn't asked about URIs with a password.
+  bool hasUserPass;
+  return !mURIsOfLinks || mURIsOfLinks->has(nsURIHashKey::HashKey(aURI)) ||
+         NS_FAILED(aURI->GetHasUserPass(&hasUserPass)) || hasUserPass;
 }
 
 mozilla::ipc::IPCResult ContentParent::RecvSetURITitle(nsIURI* uri,

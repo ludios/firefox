@@ -613,7 +613,15 @@ class NotifyManyVisitsObservers : public Runnable {
     if (aNow - aPlace.visitTime < RECENTLY_VISITED_URIS_MAX_AGE) {
       mHistory->AppendToRecentlyVisitedURIs(aURI, aPlace.hidden);
     }
-    mHistory->NotifyVisited(aURI, IHistory::VisitedStatus::Visited);
+
+    // A process that asks about the URI from now on learns of the visit then.
+    IHistory::ContentParentSet processes;
+    for (auto* cp : ContentParent::AllProcesses(ContentParent::eLive)) {
+      if (cp->MayHaveLinkTo(aURI)) {
+        processes.Insert(cp);
+      }
+    }
+    mHistory->NotifyVisited(aURI, IHistory::VisitedStatus::Visited, &processes);
 
     aNavHistory->UpdateDaysOfHistory(aPlace.visitTime);
 

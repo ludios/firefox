@@ -93,6 +93,9 @@ support-files = [
 
 ["browser_visited_invalid_punycode_host.js"]
 
+["browser_visited_links_in_processes.js"]
+support-files = ["empty_page.html"]
+
 ["browser_visited_notfound.js"]
 
 ["browser_visited_status_after_history_clear.js"]
