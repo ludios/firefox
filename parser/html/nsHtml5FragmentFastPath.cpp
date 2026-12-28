@@ -470,6 +470,7 @@ class Parser {
   // holds a whole run of character tokens, and is never preceded by a text
   // node in the same parent, so it becomes one text node.
   nsresult Build(nsIContent* aTarget) {
+    MOZ_ASSERT(!nsContentUtils::IsSafeToRunScript());
     nsIContent* parents[kMaxDepth + 1];
     uint32_t depth = 0;
     parents[0] = aTarget;
@@ -1896,7 +1897,7 @@ class Parser {
     // and its callers assume that the script is blocked.
     const nsAutoScriptBlocker scriptBlocker;
     CreatedElement& created = mCreatedElements[aToken.mLength];
-    // Setting an attribute can remove another one, see HTMLDetailsElement.
+    // Inserting the element may have removed one, see HTMLDetailsElement.
     if (created.mElement && created.mOffset == aToken.mOffset &&
         created.mElement->GetAttrCount() == aToken.mAttributeCount) {
       aElement->CopyAttrsToNewlyCreatedElement(MOZ_KnownLive(*created.mElement),
@@ -2002,8 +2003,8 @@ class Parser {
     uint32_t mTokenIndex;
   };
   StartTag mStartTags[kStartTagCacheSize] = {};
-  // The last elements created for start tags that didn't repeat an earlier one,
-  // by the same index as mStartTags. Their ancestors keep them alive, since no
+  // By the same index as mStartTags, the last elements whose attributes were set
+  // from the tokens and can be copied. Their ancestors keep them alive, since no
   // script can run while building.
   struct CreatedElement {
     // Token::mOffset
