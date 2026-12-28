@@ -2311,7 +2311,8 @@ void nsBlockFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aMetrics,
         // branch below? That's a bit more subtle / risky, since I don't see
         // what would reflow them in that case if they depended on our size.
         for (nsIFrame* kid : absoluteContainer->GetChildList()) {
-          ConsiderChildOverflow(aMetrics.mOverflowAreas, kid);
+          ConsiderChildOverflow(aMetrics.mOverflowAreas, kid,
+                                OverflowAreaUnionFlags::ChildIsAbsPos);
         }
       }
     } else {

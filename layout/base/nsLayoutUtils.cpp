@@ -570,9 +570,16 @@ void nsLayoutUtils::UnionChildOverflow(nsIFrame* aFrame,
     if (aSkipChildLists.contains(listID)) {
       continue;
     }
+    const bool isAbsPosList = listID == FrameChildListID::Absolute ||
+                              listID == FrameChildListID::PushedAbsolute;
     for (nsIFrame* child : list) {
-      aOverflowAreas.UnionWith(
-          child->GetActualAndNormalOverflowAreasRelativeToParent());
+      const OverflowAreas childOverflows =
+          child->GetActualAndNormalOverflowAreasRelativeToParent();
+      if (isAbsPosList) {
+        aOverflowAreas.UnionWithAbsoluteOverflowAreas(childOverflows);
+      } else {
+        aOverflowAreas.UnionWith(childOverflows);
+      }
     }
   }
 }

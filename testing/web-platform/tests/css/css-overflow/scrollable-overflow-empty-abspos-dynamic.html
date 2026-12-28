@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Overflow: absolutely positioned boxes without area aren't scrollable overflow after a change</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#scrollable">
+<link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=2025540">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.scroller {
+  position: relative;
+  width: 100px;
+  height: 100px;
+  overflow: auto;
+}
+
+.scroller div {
+  position: absolute;
+}
+
+.scroller .sibling {
+  position: static;
+}
+</style>
+<div class="scroller" data-property="width">
+  <div style="width: 100px; height: 0">
+    <div class="empty" style="left: 100px; top: 1px; width: 100px; height: 0"></div>
+    <div class="sibling"></div>
+  </div>
+</div>
+<div class="scroller" data-property="height">
+  <div style="width: 0; height: 100px">
+    <div class="empty" style="left: 1px; top: 100px; width: 0; height: 100px"></div>
+    <div class="sibling"></div>
+  </div>
+</div>
+<script>
+for (const scroller of document.querySelectorAll(".scroller")) {
+  const property = scroller.dataset.property;
+  const offset = property == "width" ? "left" : "top";
+  const empty = scroller.querySelector(".empty");
+  const sibling = scroller.querySelector(".sibling");
+
+  function testChange(change, description) {
+    test(() => {
+      scroller.style.display = "none";
+      scroller.offsetWidth;
+      scroller.style.display = "";
+      assert_equals(scroller.scrollWidth, 100, "scrollWidth before");
+      assert_equals(scroller.scrollHeight, 100, "scrollHeight before");
+      change();
+      assert_equals(scroller.scrollWidth, 100, "scrollWidth after");
+      assert_equals(scroller.scrollHeight, 100, "scrollHeight after");
+    }, `${description}, box with a ${property}`);
+  }
+
+  testChange(() => {}, "no change");
+  testChange(() => { sibling.style[property] = "10px"; }, "size of a sibling");
+  testChange(() => { empty.style[offset] = "99px"; }, "position");
+}
+</script>

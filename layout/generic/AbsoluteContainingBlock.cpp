@@ -1027,7 +1027,8 @@ void AbsoluteContainingBlock::Reflow(nsContainerFrame* aDelegatingFrame,
             context, FrameChildListID::Absolute, nextFrame);
       }
     } else if (aOverflowAreas) {
-      aDelegatingFrame->ConsiderChildOverflow(*aOverflowAreas, kidFrame);
+      aDelegatingFrame->ConsiderChildOverflow(
+          *aOverflowAreas, kidFrame, OverflowAreaUnionFlags::ChildIsAbsPos);
     }
 
     // Make a CheckForInterrupt call, here, not just HasPendingInterrupt.  That
