@@ -75,7 +75,7 @@ Milliseconds, exclusive / inclusive. Main threads of all processes together: 408
 
 ## Status (2026-12-26 06:30)
 
-The hashes here are those since 2026-12-28, when the messages got `Co-Authored-By:` lines. Everything built, tagged or measured earlier has older ones: look for the commit with the same subject on `prime-pre-reword-20261228` (from the rebase of 2026-12-27 on) or `prime-pre-rebase-20261227` (before it, e.g. `bien-2026-12-25.1`).
+The hashes here are those since the messages got `Co-Authored-By:` lines, late on 2026-12-28. Everything built, tagged (up to `bien-2026-12-28.2`) or measured before that has older ones: look for the commit with the same subject on `prime-pre-reword-20261228` (from the rebase of 2026-12-27 on) or `prime-pre-rebase-20261227` (before it, e.g. `bien-2026-12-25.1`).
 
 **Landed on `prime`**: 38f92996f932..ee19e0ef633b (batches 1 and 2, 21 commits), df341d2d2c52..f86b0c6f987f (batches 3 and 4, 29 commits), 04814408a5db..47ef391162fb (batch 6, 17 commits), 8b6862e27c38..1b00dd41d738 (batch 7, 31 commits), 38b30816c61a..f74665a015af (batch 8, 26 commits), d3a00dd51e2c..2d729041d4d2 (batch 9, 22 commits), 198455734c59..42c3551bf9c6 (6 commits), 9202b0b51fcb..9b77e7c88392 (batch 10, 13 commits), 7ce2f4045d4f..858a907d2121 (batch 11, 13 commits), fee709811647..41432672bf55 (corrections of batch 11, 11 commits). Corrections of a review were not reviewed again.
 
