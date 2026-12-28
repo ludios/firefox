@@ -4224,7 +4224,11 @@ bool nsWindow::DispatchMouseEvent(EventMessage aEventMessage, WPARAM wParam,
         mpScreen, aInputSource, aPointerInfo ? aPointerInfo->pointerId : 0);
   }
 
-  if (!bool(aIsNonclient) && WinUtils::GetIsMouseFromTouch(aEventMessage)) {
+  // The message of a mouse has no information about a touch or pointer ID, so
+  // don't ask the system for it.
+  const bool isMouse = aInputSource == MouseEvent_Binding::MOZ_SOURCE_MOUSE;
+  if (!isMouse && !bool(aIsNonclient) &&
+      WinUtils::GetIsMouseFromTouch(aEventMessage)) {
     if (mTouchWindow) {
       // If mTouchWindow is true, then we must have APZ enabled and be
       // feeding it raw touch events. In that case we only want to
@@ -4241,8 +4245,12 @@ bool nsWindow::DispatchMouseEvent(EventMessage aEventMessage, WPARAM wParam,
     }
   }
 
-  uint32_t pointerId =
-      aPointerInfo ? aPointerInfo->pointerId : MOUSE_POINTERID();
+  uint32_t pointerId = 0;
+  if (aPointerInfo) {
+    pointerId = aPointerInfo->pointerId;
+  } else if (!isMouse) {
+    pointerId = MOUSE_POINTERID();
+  }
 
   switch (aEventMessage) {
     case eMouseDown:
@@ -4366,7 +4374,10 @@ bool nsWindow::DispatchMouseEvent(EventMessage aEventMessage, WPARAM wParam,
 
   // Doubleclicks are used to set the click count, then changed to mousedowns
   // We're going to time double-clicks from mouse *up* to next mouse *down*
-  LONG curMsgTime = ::GetMessageTime();
+  LONG curMsgTime = 0;
+  if (aEventMessage == eMouseDown || aEventMessage == eMouseDoubleClick) {
+    curMsgTime = ::GetMessageTime();
+  }
 
   switch (aEventMessage) {
     case eMouseDoubleClick:
@@ -5282,7 +5293,9 @@ bool nsWindow::ProcessMessageInternal(UINT msg, WPARAM& wParam, LPARAM& lParam,
       mp.y = GET_Y_LPARAM(lParamScreen);
       const uint16_t inputSource = MOUSE_INPUT_SOURCE();
       WinPointerInfo* const pointerInfo =
-          mPointerEvents.GetCachedPointerInfo(msg, wParam);
+          inputSource == MouseEvent_Binding::MOZ_SOURCE_PEN
+              ? mPointerEvents.GetCachedPointerInfo(msg, wParam)
+              : nullptr;
       if (!LastMouseMoveData::ShouldIgnoreMouseMoveOf(
               mp, inputSource, pointerInfo ? pointerInfo->pointerId : 0)) {
         result =
