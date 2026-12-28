@@ -256,6 +256,7 @@ void StreamFilterParent::Broken() {
     case State::Initialized:
     case State::TransferringData:
     case State::Suspended: {
+      const bool suspended = mState == State::Suspended;
       // TODO bug 1965710: Entering Disconnecting + Disconnected can result in
       // data corruption.
       mState = State::Disconnecting;
@@ -263,6 +264,9 @@ void StreamFilterParent::Broken() {
       RunOnMainThread(FUNC, [=] {
         if (self->mChannel) {
           self->mChannel->Cancel(NS_ERROR_FAILURE);
+          if (suspended) {
+            self->mChannel->Resume();
+          }
         }
       });
 
@@ -286,6 +290,12 @@ void StreamFilterParent::Broken() {
 
 IPCResult StreamFilterParent::RecvClose() {
   AssertIsActorThread();
+
+  if (mState == State::Suspended) {
+    // The channel can only finish once it has been resumed.
+    RefPtr<StreamFilterParent> self(this);
+    RunOnMainThread(FUNC, [=] { self->mChannel->Resume(); });
+  }
 
   mState = State::Closed;
 

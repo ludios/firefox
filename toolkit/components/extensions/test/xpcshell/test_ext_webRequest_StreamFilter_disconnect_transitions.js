@@ -21,6 +21,10 @@
 //
 // The later tests do the same for filter.suspend() and filter.resume().
 
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
+
 const server = createHttpServer({ hosts: ["example.com"] });
 
 // 1 MB of BODY consisting of 64 byte lines, DEFLATE compression, resulting in
@@ -94,6 +98,12 @@ function describeCorruption(text, expected) {
   );
 }
 
+// Number chosen such that the test failed reliably on my machine, without
+// needing to depend on --verify or --repeat. As noted at the top of the file
+// the "reordered" failure reproduced quite reliably, but the "lost data"
+// race condition was more rare, resulting in the need for many iterations:
+const REQUESTS = 32;
+
 async function checkFilteredBody(background, expected) {
   let extension = ExtensionTestUtils.loadExtension({
     manifest: {
@@ -104,11 +114,6 @@ async function checkFilteredBody(background, expected) {
 
   await extension.startup();
 
-  // Number chosen such that the test failed reliably on my machine, without
-  // needing to depend on --verify or --repeat. As noted at the top of the file
-  // the "reordered" failure reproduced quite reliably, but the "lost data"
-  // race condition was more rare, resulting in the need for many iterations:
-  const REQUESTS = 32;
   let corrupted = [];
   for (let i = 0; i < REQUESTS; ++i) {
     const text = await ExtensionTestUtils.fetch(
@@ -236,4 +241,49 @@ add_task(async function test_suspend_keeps_body_intact() {
   ]) {
     await checkBodyWithDataListener(ondata, BODY);
   }
+});
+
+add_task(async function test_close_while_suspended() {
+  const finished = new Set();
+  const observer = subject => {
+    finished.add(subject.QueryInterface(Ci.nsIChannel).URI.spec);
+  };
+  Services.obs.addObserver(observer, "http-on-stop-request");
+
+  for (const ondata of [
+    (filter, data, encoder) => {
+      filter.write(encoder.encode("closed"));
+      filter.suspend();
+      filter.close();
+    },
+    (filter, data, encoder) => {
+      filter.suspend();
+      setTimeout(() => {
+        filter.write(encoder.encode("closed"));
+        filter.close();
+      }, 0);
+    },
+    (filter, data, encoder) => {
+      if (filter.done) {
+        return;
+      }
+      filter.suspend();
+      setTimeout(() => {
+        filter.write(encoder.encode("closed"));
+        filter.done = true;
+        // This can call ondata before it returns.
+        filter.resume();
+        filter.close();
+      }, 0);
+    },
+  ]) {
+    finished.clear();
+    await checkBodyWithDataListener(ondata, "closed");
+    await TestUtils.waitForCondition(
+      () => finished.size >= REQUESTS,
+      "The channels aren't suspended anymore"
+    );
+  }
+
+  Services.obs.removeObserver(observer, "http-on-stop-request");
 });
