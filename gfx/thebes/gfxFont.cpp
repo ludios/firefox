@@ -3906,6 +3906,8 @@ bool gfxFont::ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
   for (uint32_t i = 0; i + 1 < aLength; ++i) {
     if (aText[i] == ' ' && IsBoundarySpace(aText[i], aText[i + 1])) {
       wordStarts.AppendElement(i + 1);
+    } else if (i - wordStarts.LastElement() >= kMaxPieceLength) {
+      return shapeAsWhole();
     }
   }
   const uint32_t wordCount = wordStarts.Length();
