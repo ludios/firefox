@@ -1422,6 +1422,12 @@ static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
   return false;
 }
 
+bool gfxHarfBuzzShaper::UsesAATLayout() const {
+  hb_face_t* face = hb_font_get_face(mHBFont);
+  return hb_aat_layout_has_substitution(face) ||
+         hb_aat_layout_has_positioning(face);
+}
+
 bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
                                   uint32_t aOffset, uint32_t aLength,
                                   const ShapingParams& aParams,
@@ -1591,11 +1597,8 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
   }
 
   if (sentinelBefore || sentinelAfter) {
-    // HarfBuzz doesn't set the flags for all interactions in AAT tables.
-    hb_face_t* face = hb_font_get_face(mHBFont);
-    if (hb_aat_layout_has_substitution(face) ||
-        hb_aat_layout_has_positioning(face) ||
-        DependsOnSentinels(mBuffer, sentinelBefore, sentinelAfter, aLength)) {
+    MOZ_ASSERT(!UsesAATLayout());
+    if (DependsOnSentinels(mBuffer, sentinelBefore, sentinelAfter, aLength)) {
       *aNeedsContext = true;
       hb_buffer_clear_contents(mBuffer);
       return true;

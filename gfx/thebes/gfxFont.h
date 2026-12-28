@@ -2206,11 +2206,14 @@ class gfxFont {
   // whether font contains substitution lookups containing spaces
   bool HasSubstitutionRulesWithSpaceLookups(Script aRunScript) const;
 
-  // do spaces participate in shaping rules? if so, can't used word cache
+  // do spaces participate in shaping rules? if so, words can depend on the text
+  // around them (see ShapeFragmentWithSpaceFeatures)
   // Note that this function uses HasGraphiteSpaceContextuals, so it can only
   // return a "hint" to the correct answer. The  calling code must ensure it
   // performs safe actions independent of the value returned.
   tainted_boolean_hint SpaceMayParticipateInShaping(Script aRunScript) const;
+
+  bool UsesGraphiteShaping(const ShapingParams& aParams) const;
 
   // Call the appropriate shaper to generate glyphs for aText (UTF-16 or
   // Latin-1, as given by aEncoding) and store them into aShapedText.

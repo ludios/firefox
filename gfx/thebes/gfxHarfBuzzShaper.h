@@ -68,6 +68,10 @@ class gfxHarfBuzzShaper : public gfxFontShaper {
                      nullptr);
   }
 
+  // Whether the font has AAT tables, for which ShapeText can't tell what the
+  // glyphs depend on, since HarfBuzz doesn't set the flags for all their rules.
+  bool UsesAATLayout() const;
+
   // If aNeedsContext isn't null, aText is a part of a longer text, which goes
   // on beyond each end of aText that is a space. If the glyphs of aText could
   // depend on that text, this sets *aNeedsContext and stores nothing.

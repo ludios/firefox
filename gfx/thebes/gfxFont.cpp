@@ -3703,6 +3703,16 @@ bool gfxFont::ProcessSingleSpaceShapedWord(
       params, aAppUnitsPerDevUnit, aFlags, nullptr, aCallback);
 }
 
+bool gfxFont::UsesGraphiteShaping(const ShapingParams& aParams) const {
+  // XXX Currently, we do all vertical shaping through harfbuzz.
+  // Vertical graphite support may be wanted as a future enhancement.
+  // XXX Graphite shaping currently only supported on the main thread!
+  // On workers (offscreen canvas), `UseGraphiteShaping` always returns false,
+  // and shaping uses harfbuzz.
+  return gfxPlatform::GetPlatform()->UseGraphiteShaping() &&
+         FontCanSupportGraphite() && !aParams.mVertical;
+}
+
 bool gfxFont::ShapeText(const void* aText,
                         gfxFontShaper::TextEncoding aEncoding, uint32_t aOffset,
                         uint32_t aLength, const ShapingParams& aParams,
@@ -3711,17 +3721,8 @@ bool gfxFont::ShapeText(const void* aText,
     mExtraShaping += static_cast<int32_t>(aLength);
   }
 
-  // XXX Currently, we do all vertical shaping through harfbuzz.
-  // Vertical graphite support may be wanted as a future enhancement.
-  // XXX Graphite shaping currently only supported on the main thread!
-  // On workers (offscreen canvas), `UseGraphiteShaping` always returns false,
-  // and shaping uses harfbuzz.
-  if (gfxPlatform::GetPlatform()->UseGraphiteShaping() &&
-      FontCanSupportGraphite() && !aParams.mVertical) {
-    if (aNeedsContext) {
-      *aNeedsContext = true;
-      return true;
-    }
+  if (UsesGraphiteShaping(aParams)) {
+    MOZ_ASSERT(!aNeedsContext);
     gfxGraphiteShaper* shaper = mGraphiteShaper;
     if (!shaper) {
       shaper = new gfxGraphiteShaper(this);
@@ -3878,13 +3879,25 @@ bool gfxFont::ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
   constexpr uint32_t kMaxPieceLength = 128;
   constexpr int32_t kMaxExtraShaping = 512;
 
+  auto shapeAsWhole = [&] {
+    return ShapeFragmentWithoutWordCache(aText, aOffset, aLength, aParams,
+                                         aTextRun);
+  };
+
+  // Only HarfBuzz can tell what the glyphs depend on, and only for OpenType's
+  // tables. The word cache may have words of a Graphite font from a worker,
+  // where HarfBuzz shapes them.
+  gfxHarfBuzzShaper* shaper = GetHarfBuzzShaper();
+  if (UsesGraphiteShaping(aParams) || !shaper || shaper->UsesAATLayout()) {
+    return shapeAsWhole();
+  }
+
   // Words that depend on the text around them take more work than the whole
   // fragment. If the words that come from the word cache don't make up for that,
   // limit the extra work to a sixteenth of the text.
   if (mExtraShaping > kMaxExtraShaping) {
     mExtraShaping -= static_cast<int32_t>(1 + aLength / 16);
-    return ShapeFragmentWithoutWordCache(aText, aOffset, aLength, aParams,
-                                         aTextRun);
+    return shapeAsWhole();
   }
 
   // Each word includes the space after it.
@@ -3898,8 +3911,7 @@ bool gfxFont::ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
   const uint32_t wordCount = wordStarts.Length();
   wordStarts.AppendElement(aLength);
   if (wordCount == 1) {
-    return ShapeFragmentWithoutWordCache(aText, aOffset, aLength, aParams,
-                                         aTextRun);
+    return shapeAsWhole();
   }
 
   // The first words of the pieces that the text consists of so far. No piece
@@ -3926,8 +3938,7 @@ bool gfxFont::ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
       if ((first == 0 && end == wordCount) || radius > 3 ||
           length > kMaxPieceLength) {
         PodZero(aTextRun->GetCharacterGlyphs() + aOffset, aLength);
-        return ShapeFragmentWithoutWordCache(aText, aOffset, aLength, aParams,
-                                             aTextRun);
+        return shapeAsWhole();
       }
 
       const T* text = aText + start;
