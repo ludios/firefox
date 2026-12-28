@@ -2648,25 +2648,24 @@ nsresult CacheFileIOManager::DoomFileByKeyInternal(const SHA1Sum::Hash* aHash) {
   rv = GetFile(aHash, getter_AddRefs(file));
   NS_ENSURE_SUCCESS(rv, rv);
 
-  bool exists;
-  rv = file->Exists(&exists);
-  NS_ENSURE_SUCCESS(rv, rv);
-
-  if (!exists) {
-    return NS_ERROR_NOT_AVAILABLE;
-  }
-
   LOG(
       ("CacheFileIOManager::DoomFileByKeyInternal() - Removing file from "
        "disk"));
   rv = file->Remove(false);
-  if (NS_FAILED(rv)) {
-    NS_WARNING("Cannot remove old entry from the disk");
-    LOG(
-        ("CacheFileIOManager::DoomFileByKeyInternal() - Removing file failed. "
-         "[rv=0x%08" PRIx32 "]",
-         static_cast<uint32_t>(rv)));
+  if (rv == NS_ERROR_FILE_NOT_FOUND) {
+    return NS_ERROR_NOT_AVAILABLE;
   }
+  if (NS_SUCCEEDED(rv)) {
+    // The key was only in the file.
+    CacheIndex::RemoveEntry(aHash, ""_ns, /* aClearDictionary = */ false);
+    return NS_OK;
+  }
+
+  NS_WARNING("Cannot remove old entry from the disk");
+  LOG(
+      ("CacheFileIOManager::DoomFileByKeyInternal() - Removing file failed. "
+       "[rv=0x%08" PRIx32 "]",
+       static_cast<uint32_t>(rv)));
 
   // Find the key for the hash
   // Read metadata from the file synchronously
