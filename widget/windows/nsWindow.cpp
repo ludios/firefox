@@ -5081,6 +5081,16 @@ bool nsWindow::ProcessMessageInternal(UINT msg, WPARAM& wParam, LPARAM& lParam,
        * for calculating where the resize margins are and returning the
        * appropriate set of hit test constants. */
       if (!mCustomNonClient) {
+        // DefWindowProc returns the same, but only after many system calls.
+        const POINT point{GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        RECT clientRect;
+        if (::GetClientRect(mWnd, &clientRect)) {
+          ::MapWindowPoints(mWnd, nullptr, (LPPOINT)&clientRect, 2);
+          if (::PtInRect(&clientRect, point)) {
+            *aRetValue = HTCLIENT;
+            result = true;
+          }
+        }
         break;
       }
 
