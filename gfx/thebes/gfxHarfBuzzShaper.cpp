@@ -1517,10 +1517,13 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
   }
   hb_buffer_set_script(mBuffer, scriptTag);
 
-  if (aNeedsContext && !aParams.mVertical && !isRightToLeft &&
-      hb_script_get_horizontal_direction(scriptTag) == HB_DIRECTION_RTL) {
-    // The order in which HarfBuzz processes such a run depends on whether it
-    // has digits and letters.
+  const hb_direction_t direction =
+      hb_script_get_horizontal_direction(scriptTag);
+  if (aNeedsContext && !aParams.mVertical && HB_DIRECTION_IS_VALID(direction) &&
+      direction != hb_buffer_get_direction(mBuffer)) {
+    // HarfBuzz reverses such a run before it applies the rules, except if the
+    // run has digits but no letters. A rule that starts in a word can then
+    // change the space before it.
     *aNeedsContext = true;
     return true;
   }

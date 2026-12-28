@@ -11,6 +11,7 @@
 div {
   font: 100px "Words and spaces";
   white-space: pre;
+  unicode-bidi: bidi-override;
 }
 </style>
 <script>
@@ -34,6 +35,7 @@ const FEATURES = {
   ss12: { "a b ": 50 },
   ss13: { "a b": 50 },
   ss14: { "a ": 50, " b": 75 },
+  ss15: { " b ": 75 },
 };
 
 const WORDS = ["a", "b", "c", "dd"];
@@ -73,14 +75,19 @@ function expectedWidth(text, feature) {
   return width;
 }
 
-function checkWidths(name, feature) {
-  const spans = Array.from(texts(), text => {
-    const span = document.createElement("span");
-    span.textContent = text;
-    return span;
-  });
+function checkWidths(name, feature, direction) {
+  const spans = [];
+  for (const text of texts()) {
+    // In right-to-left text, a space at the end of a line isn't in the same run.
+    if (direction == "ltr" || !text.endsWith(" ")) {
+      const span = document.createElement("span");
+      span.textContent = text;
+      spans.push(span);
+    }
+  }
   const div = document.createElement("div");
   div.style.fontFeatureSettings = `"${name}"`;
+  div.style.direction = direction;
   div.append(...spans.flatMap(span => [span, document.createElement("br")]));
   document.body.append(div);
 
@@ -88,7 +95,9 @@ function checkWidths(name, feature) {
   for (const span of spans) {
     const text = span.textContent;
     const { width } = span.getBoundingClientRect();
-    const expected = expectedWidth(text, feature);
+    // The rules apply to the letters in the order in which they are displayed.
+    const displayed = direction == "ltr" ? text : [...text].reverse().join("");
+    const expected = expectedWidth(displayed, feature);
     if (width != expected) {
       wrong.push({ text, width, expected });
     }
@@ -96,7 +105,7 @@ function checkWidths(name, feature) {
   is(
     JSON.stringify(wrong),
     "[]",
-    `Widths of ${spans.length} texts with ${name}`
+    `Widths of ${spans.length} texts with ${name}, ${direction}`
   );
   div.remove();
 }
@@ -104,8 +113,10 @@ function checkWidths(name, feature) {
 add_task(async function test_words_and_spaces() {
   await document.fonts.load('100px "Words and spaces"', "a");
 
-  for (const [name, feature] of Object.entries(FEATURES)) {
-    checkWidths(name, feature);
+  for (const direction of ["ltr", "rtl"]) {
+    for (const [name, feature] of Object.entries(FEATURES)) {
+      checkWidths(name, feature, direction);
+    }
   }
 });
 </script>
