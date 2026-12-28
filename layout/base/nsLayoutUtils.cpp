@@ -2708,6 +2708,102 @@ nsresult nsLayoutUtils::GetFramesForArea(RelativeTo aRelativeTo,
   return NS_OK;
 }
 
+// Goes through aList from front to back, and adds what covers aFrame to
+// aCovered. Returns true if there is nothing left to look for, because
+// aRegion has been set, or because of an item that isn't supported.
+static bool FindRegionHittingFrame(nsDisplayListBuilder* aBuilder,
+                                   const nsDisplayList& aList,
+                                   const nsIFrame* aFrame, nsRegion& aCovered,
+                                   nsRegion& aRegion) {
+  AutoTArray<nsDisplayItem*, 64> items;
+  for (nsDisplayItem* item : aList) {
+    items.AppendElement(item);
+  }
+
+  for (nsDisplayItem* item : Reversed(items)) {
+    const nsIFrame* frame = item->Frame();
+    switch (item->GetType()) {
+      case DisplayItemType::TYPE_CONTAINER:
+      case DisplayItemType::TYPE_WRAP_LIST:
+      case DisplayItemType::TYPE_OPACITY:
+      case DisplayItemType::TYPE_BLEND_CONTAINER:
+      case DisplayItemType::TYPE_OWN_LAYER:
+      case DisplayItemType::TYPE_FIXED_POSITION:
+      case DisplayItemType::TYPE_STICKY_POSITION:
+        if (FindRegionHittingFrame(aBuilder, *item->GetChildren(), aFrame,
+                                   aCovered, aRegion)) {
+          bool snap;
+          aRegion.AndWith(item->GetBounds(aBuilder, &snap));
+          aRegion.AndWith(
+              item->GetClip().ApproximateIntersectInward(aRegion.GetBounds()));
+          return true;
+        }
+        continue;
+      case DisplayItemType::TYPE_PERSPECTIVE:
+        return true;
+      case DisplayItemType::TYPE_TRANSFORM:
+        if (static_cast<nsDisplayTransform*>(item)
+                ->IsParticipating3DContext()) {
+          return true;
+        }
+        break;
+      case DisplayItemType::TYPE_EVENT_RECEIVER:
+        if (frame == aFrame) {
+          nsRect rect(item->ToReferenceFrame(), frame->GetSize());
+          nsRectCornerRadii radii;
+          if (frame->GetBorderRadii(radii)) {
+            aRegion =
+                nsLayoutUtils::RoundedRectIntersectRect(rect, radii, rect);
+          } else {
+            aRegion = rect;
+          }
+          aRegion.AndWith(item->GetClip().ApproximateIntersectInward(rect));
+          aRegion.SubOut(aCovered);
+          return true;
+        }
+        break;
+      default:
+        break;
+    }
+
+    // SVG text can be hit in a descendant that has other pointer-events.
+    if (frame == aFrame ||
+        (!item->GetChildren() &&
+         item->GetType() != DisplayItemType::TYPE_SVG_TEXT &&
+         frame->Style()->PointerEvents() == StylePointerEvents::None)) {
+      continue;
+    }
+    aCovered.OrWith(item->GetClippedBounds(aBuilder));
+  }
+
+  return false;
+}
+
+nsRegion nsLayoutUtils::GetRegionHittingFrame(nsIFrame* aRootFrame,
+                                              const nsIFrame* aFrame) {
+  nsDisplayListBuilder builder(aRootFrame,
+                               nsDisplayListBuilderMode::EventDelivery, false);
+  builder.BeginFrame();
+  nsDisplayList list;
+
+  const nsRect rect = TransformFrameRectToAncestor(
+      aFrame, aFrame->GetRectRelativeToSelf(), aRootFrame);
+
+  builder.EnterPresShell(aRootFrame);
+  builder.SetVisibleRect(rect);
+  builder.SetDirtyRect(rect);
+  aRootFrame->BuildDisplayListForStackingContext(&builder, &list);
+  builder.LeavePresShell(aRootFrame, nullptr);
+
+  nsRegion covered;
+  nsRegion region;
+  FindRegionHittingFrame(&builder, list, aFrame, covered, region);
+
+  list.DeleteAll(&builder);
+  builder.EndFrame();
+  return region;
+}
+
 ParentLayerToScreenScale2D
 nsLayoutUtils::GetTransformToAncestorScaleCrossProcessForFrameMetrics(
     const nsIFrame* aFrame) {

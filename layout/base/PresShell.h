@@ -1030,6 +1030,18 @@ class PresShell final : public nsStubDocumentObserver,
   void IncrementPaintCount() { ++mPaintCount; }
 
   /**
+   * Like nsLayoutUtils::GetFrameForPoint, but remembers where the pointer is
+   * over a remote browser of a chrome window, so that hit testing the window
+   * can be skipped there until its display list changes.
+   */
+  nsIFrame* GetFrameForMouseMove(RelativeTo aRelativeTo, const nsPoint& aPoint);
+
+  /**
+   * For changes of what is under the pointer that schedule no paint.
+   */
+  void ForgetFrameForMouseMove();
+
+  /**
    * Get the root DOM window of this presShell.
    */
   already_AddRefed<nsPIDOMWindowOuter> GetRootWindow();
@@ -3370,6 +3382,9 @@ class PresShell final : public nsStubDocumentObserver,
 
   // Count of the number of times this presshell has been painted to a window.
   uint64_t mPaintCount;
+
+  struct RemoteBrowserHitRegion;
+  UniquePtr<RemoteBrowserHitRegion> mRemoteBrowserHitRegion;
 
   // The focus sequence number of the last processed input event
   uint64_t mAPZFocusSequenceNumber;

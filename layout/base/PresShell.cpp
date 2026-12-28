@@ -676,6 +676,18 @@ bool PresShell::AccessibleCaretEnabled(nsIDocShell* aDocShell) {
   return false;
 }
 
+struct PresShell::RemoteBrowserHitRegion {
+  // The nsSubDocumentFrame that was hit last.
+  WeakFrame mFrame;
+  // The paint count when it was hit.
+  uint64_t mPaintCount = 0;
+  // How often it was hit since that paint.
+  uint32_t mHits = 1;
+  // Where it is hit. Only computed at the fourth hit, because it takes longer
+  // than a hit test and is of no use if the window is painted all the time.
+  Maybe<nsRegion> mRegion;
+};
+
 PresShell::PresShell(Document* aDocument)
     : mDocument(aDocument),
       mLastSelectionForToString(nullptr),
@@ -8169,6 +8181,62 @@ static ViewportType ViewportTypeForInputEventsRelativeToRoot() {
   return ViewportType::Visual;
 #endif
 }
+
+nsIFrame* PresShell::GetFrameForMouseMove(RelativeTo aRelativeTo,
+                                          const nsPoint& aPoint) {
+  nsIFrame* const root = GetRootFrame();
+  // While something captures the mouse, frames may build other display lists
+  // for events without repainting, for example splitters.
+  if (!XRE_IsParentProcess() || !mPresContext->IsChrome() ||
+      !mPresContext->IsRoot() || aRelativeTo.mFrame != root ||
+      aRelativeTo.mViewportType != ViewportType::Visual ||
+      GetCapturingContent()) {
+    return nsLayoutUtils::GetFrameForPoint(aRelativeTo, aPoint);
+  }
+
+  // Every change of the display list schedules a paint of the root, except for
+  // some scrolls, which call ForgetFrameForMouseMove().
+  const bool isDisplayListCurrent =
+      !root->HasAnyStateBits(NS_FRAME_UPDATE_LAYER_TREE | NS_FRAME_NEEDS_PAINT |
+                             NS_FRAME_DESCENDANT_NEEDS_PAINT);
+  if (!isDisplayListCurrent) {
+    mRemoteBrowserHitRegion = nullptr;
+    return nsLayoutUtils::GetFrameForPoint(aRelativeTo, aPoint);
+  }
+
+  if (mRemoteBrowserHitRegion &&
+      (!mRemoteBrowserHitRegion->mFrame.IsAlive() ||
+       mRemoteBrowserHitRegion->mPaintCount != mPaintCount ||
+       !EventStateManager::IsTopLevelRemoteTarget(
+           mRemoteBrowserHitRegion->mFrame->GetContent()))) {
+    mRemoteBrowserHitRegion = nullptr;
+  }
+
+  if (mRemoteBrowserHitRegion && mRemoteBrowserHitRegion->mRegion &&
+      mRemoteBrowserHitRegion->mRegion->Contains(aPoint)) {
+    nsIFrame* frame = mRemoteBrowserHitRegion->mFrame;
+    MOZ_ASSERT(frame == nsLayoutUtils::GetFrameForPoint(aRelativeTo, aPoint));
+    return frame;
+  }
+
+  nsIFrame* frame = nsLayoutUtils::GetFrameForPoint(aRelativeTo, aPoint);
+  if (!frame || !frame->IsSubDocumentFrame() || frame->PresShell() != this ||
+      !EventStateManager::IsTopLevelRemoteTarget(frame->GetContent())) {
+    return frame;
+  }
+
+  if (!mRemoteBrowserHitRegion || mRemoteBrowserHitRegion->mFrame != frame) {
+    mRemoteBrowserHitRegion = std::make_unique<RemoteBrowserHitRegion>();
+    mRemoteBrowserHitRegion->mFrame = frame;
+    mRemoteBrowserHitRegion->mPaintCount = mPaintCount;
+  } else if (++mRemoteBrowserHitRegion->mHits == 4) {
+    mRemoteBrowserHitRegion->mRegion.emplace(
+        nsLayoutUtils::GetRegionHittingFrame(root, frame));
+  }
+  return frame;
+}
+
+void PresShell::ForgetFrameForMouseMove() { mRemoteBrowserHitRegion = nullptr; }
 
 nsIFrame* PresShell::EventHandler::GetFrameToHandleNonTouchEvent(
     AutoWeakFrame& aWeakRootFrameToHandleEvent, WidgetGUIEvent* aGUIEvent) {

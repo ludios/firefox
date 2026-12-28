@@ -733,8 +733,16 @@ nsIFrame* FindFrameTargetedByInputEvent(
   if (aFlags & INPUT_IGNORE_ROOT_SCROLL_FRAME) {
     options += FrameForPointOption::IgnoreRootScrollFrame;
   }
-  nsIFrame* target = nsLayoutUtils::GetFrameForPoint(
-      aRootFrame, aPointRelativeToRootFrame, options);
+  const bool isMouseMove =
+      aEvent->mMessage == eMouseMove || aEvent->mMessage == eMouseRawUpdate;
+  nsIFrame* target;
+  if (isMouseMove && options.isEmpty()) {
+    target = aRootFrame.mFrame->PresShell()->GetFrameForMouseMove(
+        aRootFrame, aPointRelativeToRootFrame);
+  } else {
+    target = nsLayoutUtils::GetFrameForPoint(
+        aRootFrame, aPointRelativeToRootFrame, options);
+  }
   nsIFrame* initialTarget = target;
   PET_LOG(
       "Found initial target %s for event class %s message %s point %s "

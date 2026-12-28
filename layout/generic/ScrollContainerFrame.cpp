@@ -3366,6 +3366,9 @@ void ScrollContainerFrame::ScrollToImpl(
     if (needFrameVisibilityUpdate) {
       presContext->PresShell()->ScheduleApproximateFrameVisibilityUpdateNow();
     }
+  } else if (nsPresContext* rootPresContext =
+                 presContext->GetRootPresContext()) {
+    rootPresContext->PresShell()->ForgetFrameForMouseMove();
   }
 
   if (ChildrenHavePerspective() && RecomputePerspectiveChildrenOverflow(this)) {

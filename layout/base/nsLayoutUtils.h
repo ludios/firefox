@@ -886,6 +886,14 @@ class nsLayoutUtils {
                                    const FrameForPointOptions& = {});
 
   /**
+   * Returns a region of aFrame in which GetFrameForPoint(aRootFrame, point)
+   * returns aFrame, relative to aRootFrame. It may be smaller than possible, or
+   * empty.
+   */
+  static nsRegion GetRegionHittingFrame(nsIFrame* aRootFrame,
+                                        const nsIFrame* aFrame);
+
+  /**
    * Transform aRect relative to aFrame up to the coordinate system of
    * aAncestor. Computes the bounding-box of the true quadrilateral.
    * Pass non-null aPreservesAxisAlignedRectangles and it will be set to true if
