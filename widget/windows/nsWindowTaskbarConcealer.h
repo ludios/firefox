@@ -82,7 +82,8 @@ class nsWindow::TaskbarConcealer {
 
   struct KnownWindow {
     HMONITOR monitor = nullptr;
-    bool hidesTaskbar = false;
+    // Nothing if the Shell may not have heard about the current mark.
+    mozilla::Maybe<bool> hidesTaskbar;
 
     bool operator==(const KnownWindow&) const = default;
   };

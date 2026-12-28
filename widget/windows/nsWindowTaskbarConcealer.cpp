@@ -26,8 +26,8 @@ using namespace mozilla;
  */
 struct TaskbarConcealerImpl {
   // aTellShell: whether to call `PrepareFullScreen()`, if it's in use. That
-  // waits for the Shell.
-  void MarkAsHidingTaskbar(HWND aWnd, bool aMark, bool aTellShell = true);
+  // waits for the Shell. Returns false if it failed.
+  bool MarkAsHidingTaskbar(HWND aWnd, bool aMark, bool aTellShell = true);
 
   // Determination of the mechanism used to set the window state. (Hopefully
   // temporary: see comments in StaticPrefList.yaml for the relevant pref.)
@@ -185,7 +185,7 @@ nsTArray<HWND> nsWindow::TaskbarConcealer::GetWindowsToTellShellAbout(
     // GetWindowsHidingTaskbar() never returns a covered window.
     if (coveredMonitors.Contains(window.monitor)) {
       const auto known = aKnownWindows.MaybeGet(window.hwnd);
-      if (known && *known == KnownWindow{window.monitor, false}) {
+      if (known && *known == KnownWindow{window.monitor, Some(false)}) {
         continue;
       }
     }
@@ -213,6 +213,9 @@ void nsWindow::TaskbarConcealer::UpdateAllState(
   // sKnownWindows is otherwise-unprotected shared state
   MOZ_ASSERT(NS_IsMainThread(),
              "TaskbarConcealer can only be used from the main thread!");
+
+  static uint32_t sUpdateCount = 0;
+  const uint32_t update = ++sUpdateCount;
 
   if (MOZ_LOG_TEST(sTaskbarConcealerLog, LogLevel::Info)) {
     static size_t sLogCounter = 0;
@@ -286,20 +289,32 @@ void nsWindow::TaskbarConcealer::UpdateAllState(
             ("Found relevant window %p on monitor %p", window.hwnd,
              window.monitor));
     sKnownWindows.InsertOrUpdate(
-        window.hwnd,
-        KnownWindow{window.monitor, hidingWindows.Contains(window.hwnd)});
+        window.hwnd, KnownWindow{window.monitor,
+                                 windowsToTellShellAbout.Contains(window.hwnd)
+                                     ? Nothing()
+                                     : Some(false)});
   }
 
   TaskbarConcealerImpl impl;
   for (const auto& window : windows) {
-    impl.MarkAsHidingTaskbar(window.hwnd, hidingWindows.Contains(window.hwnd),
-                             windowsToTellShellAbout.Contains(window.hwnd));
+    const bool mark = hidingWindows.Contains(window.hwnd);
+    const bool marked = impl.MarkAsHidingTaskbar(
+        window.hwnd, mark, windowsToTellShellAbout.Contains(window.hwnd));
+    // While waiting for the Shell, this thread handles messages from other
+    // threads, which can lead to another update.
+    if (update != sUpdateCount) {
+      return;
+    }
+    if (marked) {
+      sKnownWindows.InsertOrUpdate(window.hwnd,
+                                   KnownWindow{window.monitor, Some(mark)});
+    }
   }
 }  // nsWindow::TaskbarConcealer::UpdateAllState()
 
 // Mark this window as requesting to occlude, or not occlude, the taskbar. (The
 // caller is responsible for keeping any local state up-to-date.)
-void TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark,
+bool TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark,
                                                bool aTellShell) {
   // ## NOTE ON UNDERDOCUMENTED BEHAVIOR:
   //
@@ -404,7 +419,7 @@ void TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark,
         MOZ_LOG(
             sTaskbarConcealerLog, LogLevel::Warning,
             ("could not acquire IWinTaskbar (aWnd %p, aMark %s)", aWnd, sMark));
-        return;
+        return false;
       }
     }
 
@@ -417,8 +432,10 @@ void TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark,
       MOZ_LOG(sTaskbarConcealerLog, LogLevel::Error,
               ("Call to PrepareFullScreen(%p, %s) failed with nsresult %x",
                aWnd, sMark, uint32_t(hr)));
+      return false;
     }
   }
+  return true;
 }
 
 /**************************************************************

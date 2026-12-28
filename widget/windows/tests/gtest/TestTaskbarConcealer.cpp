@@ -22,7 +22,8 @@ class TaskbarConcealerTest : public ::testing::Test {
     for (const auto& window : aBefore) {
       known.InsertOrUpdate(window.hwnd,
                            nsWindow::TaskbarConcealer::KnownWindow{
-                               window.monitor, hiding.Contains(window.hwnd)});
+                               window.monitor,
+                               mozilla::Some(hiding.Contains(window.hwnd))});
     }
     return nsWindow::TaskbarConcealer::GetWindowsToTellShellAbout(aAfter,
                                                                   known);
