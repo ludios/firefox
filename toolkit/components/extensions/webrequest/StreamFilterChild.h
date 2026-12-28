@@ -110,8 +110,14 @@ class StreamFilterChild final : public PStreamFilterChild,
 
   void EmitData(const Data& aData);
 
-  bool CanFlushData() {
-    return (mState == State::TransferringData || mState == State::Resuming);
+  bool CanFlushData() const {
+    return mState == State::TransferringData ||
+           (mState == State::Resuming && mNextState == State::TransferringData);
+  }
+
+  // Whether close() or disconnect() was called while suspending or resuming.
+  bool IsEndPending() const {
+    return mNextState == State::Closing || mNextState == State::Disconnecting;
   }
 
   void FlushBufferedData();

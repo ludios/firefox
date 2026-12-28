@@ -105,6 +105,11 @@ void StreamFilterChild::Resume(ErrorResult& aRv) {
       break;
 
     case State::Resuming:
+      if (mNextState == State::Suspending) {
+        mNextState = State::TransferringData;
+      }
+      break;
+
     case State::TransferringData:
       break;
 
@@ -130,17 +135,11 @@ void StreamFilterChild::Disconnect(ErrorResult& aRv) {
 
     case State::Suspending:
     case State::Resuming:
-      switch (mNextState) {
-        case State::Suspended:
-        case State::Resuming:
-        case State::Disconnecting:
-          mNextState = State::Disconnecting;
-          break;
-
-        default:
-          aRv.Throw(NS_ERROR_FAILURE);
-          return;
+      if (mNextState == State::Closing) {
+        aRv.Throw(NS_ERROR_FAILURE);
+        return;
       }
+      mNextState = State::Disconnecting;
       break;
 
     case State::Disconnecting:
@@ -209,6 +208,7 @@ void StreamFilterChild::SetNextState() {
 
     case State::Disconnecting:
       mNextState = State::Disconnected;
+      WriteBufferedData();
       SendDisconnect();
       break;
 
@@ -249,7 +249,9 @@ void StreamFilterChild::MaybeStopRequest() {
   switch (mState) {
     case State::Suspending:
     case State::Resuming:
-      mNextState = State::FinishedTransferringData;
+      if (!IsEndPending()) {
+        mNextState = State::FinishedTransferringData;
+      }
       return;
 
     case State::Disconnecting:
@@ -335,14 +337,9 @@ void StreamFilterChild::Write(Data&& aData, ErrorResult& aRv) {
   switch (mState) {
     case State::Suspending:
     case State::Resuming:
-      switch (mNextState) {
-        case State::Suspended:
-        case State::TransferringData:
-          break;
-
-        default:
-          aRv.Throw(NS_ERROR_FAILURE);
-          return;
+      if (IsEndPending()) {
+        aRv.Throw(NS_ERROR_FAILURE);
+        return;
       }
       break;
 
@@ -474,7 +471,11 @@ IPCResult StreamFilterChild::RecvData(Data&& aData) {
   switch (mState) {
     case State::TransferringData:
     case State::Resuming:
-      EmitData(aData);
+      if (CanFlushData() && mBufferedData.isEmpty()) {
+        EmitData(aData);
+      } else {
+        BufferData(std::move(aData));
+      }
       break;
 
     case State::FinishedTransferringData:
