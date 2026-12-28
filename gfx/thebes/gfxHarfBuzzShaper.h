@@ -63,7 +63,17 @@ class gfxHarfBuzzShaper : public gfxFontShaper {
 
   bool ShapeText(const void* aText, TextEncoding aEncoding, uint32_t aOffset,
                  uint32_t aLength, const ShapingParams& aParams,
-                 gfxShapedText* aShapedText) override;
+                 gfxShapedText* aShapedText) override {
+    return ShapeText(aText, aEncoding, aOffset, aLength, aParams, aShapedText,
+                     nullptr);
+  }
+
+  // If aNeedsContext isn't null, aText is a part of a longer text, which goes
+  // on beyond each end of aText that is a space. If the glyphs of aText could
+  // depend on that text, this sets *aNeedsContext and stores nothing.
+  bool ShapeText(const void* aText, TextEncoding aEncoding, uint32_t aOffset,
+                 uint32_t aLength, const ShapingParams& aParams,
+                 gfxShapedText* aShapedText, bool* aNeedsContext);
 
   // map unicode character to glyph ID
   hb_codepoint_t GetNominalGlyph(hb_codepoint_t unicode) const;
@@ -143,7 +153,8 @@ class gfxHarfBuzzShaper : public gfxFontShaper {
   nsresult SetGlyphsFromRun(gfxShapedText* aShapedText, uint32_t aOffset,
                             uint32_t aLength, const void* aText,
                             TextEncoding aEncoding,
-                            const ShapingParams& aParams) MOZ_REQUIRES(mMutex);
+                            const ShapingParams& aParams, uint32_t aSkipBefore,
+                            uint32_t aSkipAfter) MOZ_REQUIRES(mMutex);
 
   // retrieve glyph positions, applying advance adjustments and attachments
   // returns results in appUnits

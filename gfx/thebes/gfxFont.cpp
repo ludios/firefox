@@ -29,6 +29,7 @@
 #include "mozilla/Logging.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/MemoryReporting.h"
+#include "mozilla/PodOperations.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/SVGContextPaint.h"
 #include "mozilla/ScopeExit.h"
@@ -3566,7 +3567,7 @@ bool gfxFont::ProcessShapedWordInternal(
     const T* aText, uint8_t aLength, uint32_t aHash,
     const ShapingParams& aParams, uint16_t aAppUnitsPerDevUnit,
     gfx::ShapedTextFlags aFlags, gfxTextPerfMetrics* aTextPerf GFX_MAYBE_UNUSED,
-    Func aCallback) {
+    Func aCallback, bool aPartOfText) {
   WordCacheKey key(aText, aLength, aHash, aParams.mScript, aParams.mLanguage,
                    aAppUnitsPerDevUnit, aFlags, aParams.mRounding);
   {
@@ -3599,9 +3600,14 @@ bool gfxFont::ProcessShapedWordInternal(
     NS_WARNING("failed to create gfxShapedWord - expect missing text");
     return false;
   }
-  DebugOnly<bool> ok = ShapeText(aText, TextEncodingFor<T>, 0, aLength, aParams,
-                                 newShapedWord.get());
+  bool needsContext = false;
+  DebugOnly<bool> ok =
+      ShapeText(aText, TextEncodingFor<T>, 0, aLength, aParams,
+                newShapedWord.get(), aPartOfText ? &needsContext : nullptr);
   NS_WARNING_ASSERTION(ok, "failed to shape word - expect garbled text");
+  if (needsContext) {
+    newShapedWord->SetNeedsContext();
+  }
 
   {
     // We're going to cache the new shaped word, so lock for writing now.
@@ -3700,7 +3706,11 @@ bool gfxFont::ProcessSingleSpaceShapedWord(
 bool gfxFont::ShapeText(const void* aText,
                         gfxFontShaper::TextEncoding aEncoding, uint32_t aOffset,
                         uint32_t aLength, const ShapingParams& aParams,
-                        gfxShapedText* aShapedText) {
+                        gfxShapedText* aShapedText, bool* aNeedsContext) {
+  if (aNeedsContext) {
+    mExtraShaping += static_cast<int32_t>(aLength);
+  }
+
   // XXX Currently, we do all vertical shaping through harfbuzz.
   // Vertical graphite support may be wanted as a future enhancement.
   // XXX Graphite shaping currently only supported on the main thread!
@@ -3708,6 +3718,10 @@ bool gfxFont::ShapeText(const void* aText,
   // and shaping uses harfbuzz.
   if (gfxPlatform::GetPlatform()->UseGraphiteShaping() &&
       FontCanSupportGraphite() && !aParams.mVertical) {
+    if (aNeedsContext) {
+      *aNeedsContext = true;
+      return true;
+    }
     gfxGraphiteShaper* shaper = mGraphiteShaper;
     if (!shaper) {
       shaper = new gfxGraphiteShaper(this);
@@ -3725,7 +3739,10 @@ bool gfxFont::ShapeText(const void* aText,
 
   gfxHarfBuzzShaper* shaper = GetHarfBuzzShaper();
   if (shaper && shaper->ShapeText(aText, aEncoding, aOffset, aLength, aParams,
-                                  aShapedText)) {
+                                  aShapedText, aNeedsContext)) {
+    if (aNeedsContext && *aNeedsContext) {
+      return true;
+    }
     PostShapingFixup(aOffset, aLength, aParams.mVertical, aShapedText);
     if (GetFontEntry()->HasTrackingTable()) {
       // Convert font size from device pixels back to CSS px
@@ -3838,11 +3855,127 @@ static bool IsInvalidControlChar(uint32_t aCh) {
   return aCh != '\r' && ((aCh & 0x7f) < 0x20 || aCh == 0x7f);
 }
 
+inline static bool IsChar8Bit(uint8_t /*aCh*/) { return true; }
+inline static bool IsChar8Bit(char16_t aCh) { return aCh < 0x100; }
+
+// The flags of a text run that matter for the glyphs of its words.
+static gfx::ShapedTextFlags FlagsForWords(const gfxTextRun* aTextRun) {
+  return aTextRun->GetFlags() &
+         (gfx::ShapedTextFlags::TEXT_IS_RTL |
+          gfx::ShapedTextFlags::TEXT_DISABLE_OPTIONAL_LIGATURES |
+          gfx::ShapedTextFlags::TEXT_USE_MATH_SCRIPT |
+          gfx::ShapedTextFlags::TEXT_ORIENT_MASK);
+}
+
 template <typename T>
-bool gfxFont::ShapeTextWithoutWordCache(const T* aText, uint32_t aOffset,
-                                        uint32_t aLength,
-                                        const ShapingParams& aParams,
-                                        gfxTextRun* aTextRun) {
+bool gfxFont::ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
+                                             uint32_t aLength,
+                                             const ShapingParams& aParams,
+                                             uint32_t aWordCacheCharLimit,
+                                             gfxTextRun* aTextRun) {
+  // Pieces that aren't in the word cache are at most this long, so that their
+  // glyphs stay below a limit of HarfBuzz (see DependsOnSentinels).
+  constexpr uint32_t kMaxPieceLength = 128;
+  constexpr int32_t kMaxExtraShaping = 512;
+
+  // Words that depend on the text around them take more work than the whole
+  // fragment. If the words that come from the word cache don't make up for that,
+  // limit the extra work to a sixteenth of the text.
+  if (mExtraShaping > kMaxExtraShaping) {
+    mExtraShaping -= static_cast<int32_t>(1 + aLength / 16);
+    return ShapeFragmentWithoutWordCache(aText, aOffset, aLength, aParams,
+                                         aTextRun);
+  }
+
+  // Each word includes the space after it.
+  AutoTArray<uint32_t, 64> wordStarts;
+  wordStarts.AppendElement(0);
+  for (uint32_t i = 0; i + 1 < aLength; ++i) {
+    if (aText[i] == ' ' && IsBoundarySpace(aText[i], aText[i + 1])) {
+      wordStarts.AppendElement(i + 1);
+    }
+  }
+  const uint32_t wordCount = wordStarts.Length();
+  wordStarts.AppendElement(aLength);
+  if (wordCount == 1) {
+    return ShapeFragmentWithoutWordCache(aText, aOffset, aLength, aParams,
+                                         aTextRun);
+  }
+
+  // The first words of the pieces that the text consists of so far. No piece
+  // depends on the ones around it, but the words in a piece can.
+  AutoTArray<uint32_t, 64> pieces;
+
+  bool ok = true;
+  uint32_t word = 0;
+  while (ok && word < wordCount) {
+    // Shape each word together with the spaces on both sides of it. If its
+    // glyphs could depend on more of the text, shape it with the pieces before
+    // it and the words after it.
+    pieces.AppendElement(word);
+    uint32_t piece = 0;
+    uint32_t end = 0;
+    bool needsContext = true;
+    for (uint32_t radius = 0; ok && needsContext; radius = radius * 2 + 1) {
+      const uint32_t last = pieces.Length() - 1;
+      piece = last - std::min(radius, last);
+      const uint32_t first = pieces[piece];
+      end = std::min(word + radius + 1, wordCount);
+      const uint32_t start = wordStarts[first] - (first ? 1 : 0);
+      const uint32_t length = wordStarts[end] - start;
+      if ((first == 0 && end == wordCount) || radius > 3 ||
+          length > kMaxPieceLength) {
+        PodZero(aTextRun->GetCharacterGlyphs() + aOffset, aLength);
+        return ShapeFragmentWithoutWordCache(aText, aOffset, aLength, aParams,
+                                             aTextRun);
+      }
+
+      const T* text = aText + start;
+      PodZero(aTextRun->GetCharacterGlyphs() + aOffset + start, length);
+      needsContext = false;
+      // ProcessSingleSpaceShapedWord also looks for a single space.
+      if (length > 1 && length <= aWordCacheCharLimit) {
+        uint32_t hash = gfxShapedWord::sHashInitialValue;
+        bool is8Bit = true;
+        for (uint32_t i = 0; i < length; ++i) {
+          hash = gfxShapedWord::HashMix(hash, text[i]);
+          is8Bit = is8Bit && IsChar8Bit(text[i]);
+        }
+        gfx::ShapedTextFlags flags = FlagsForWords(aTextRun);
+        if (is8Bit) {
+          flags |= gfx::ShapedTextFlags::TEXT_IS_8BIT;
+        }
+        ok = ProcessShapedWordInternal(
+            text, static_cast<uint8_t>(length), hash, aParams,
+            aTextRun->GetAppUnitsPerDevUnit(), flags, nullptr,
+            [&](gfxShapedWord* aShapedWord) {
+              needsContext = aShapedWord->NeedsContext();
+              if (!needsContext) {
+                aTextRun->CopyGlyphDataFrom(aShapedWord, aOffset + start);
+              }
+            },
+            /* aPartOfText = */ true);
+      } else {
+        aTextRun->SetupClusterBoundaries(aOffset + start, text, length);
+        ok = ShapeText(text, TextEncodingFor<T>, aOffset + start, length,
+                       aParams, aTextRun, &needsContext);
+      }
+    }
+    pieces.TruncateLength(piece + 1);
+    word = end;
+  }
+  if ((mExtraShaping -= static_cast<int32_t>(aLength)) < 0) {
+    mExtraShaping = 0;
+  }
+  return ok;
+}
+
+template <typename T>
+bool gfxFont::ShapeTextWithSpaceFeatures(const T* aText, uint32_t aOffset,
+                                         uint32_t aLength,
+                                         const ShapingParams& aParams,
+                                         uint32_t aWordCacheCharLimit,
+                                         gfxTextRun* aTextRun) {
   uint32_t fragStart = 0;
   bool ok = true;
 
@@ -3857,8 +3990,9 @@ bool gfxFont::ShapeTextWithoutWordCache(const T* aText, uint32_t aOffset,
     }
 
     if (length > 0) {
-      ok = ShapeFragmentWithoutWordCache(aText + fragStart, aOffset + fragStart,
-                                         length, aParams, aTextRun);
+      ok = ShapeFragmentWithSpaceFeatures(aText + fragStart,
+                                          aOffset + fragStart, length, aParams,
+                                          aWordCacheCharLimit, aTextRun);
     }
 
     if (i == aLength) {
@@ -3896,9 +4030,6 @@ bool gfxFont::ShapeTextWithoutWordCache(const T* aText, uint32_t aOffset,
 #else
 #  define TEXT_PERF_INCR(tp, m)
 #endif
-
-inline static bool IsChar8Bit(uint8_t /*aCh*/) { return true; }
-inline static bool IsChar8Bit(char16_t aCh) { return aCh < 0x100; }
 
 inline static bool HasSpaces(const uint8_t* aString, uint32_t aLen) {
   return memchr(aString, 0x20, aLen) != nullptr;
@@ -3951,9 +4082,9 @@ bool gfxFont::SplitAndInitTextRun(
   const ShapingParams params{aLanguage, aRunScript, vertical, rounding};
 
   // If spaces can participate in shaping (e.g. within lookups for automatic
-  // fractions), need to shape without using the word cache which segments
-  // textruns on space boundaries. Word cache can be used if the textrun
-  // is short enough to fit in the word cache and it lacks spaces.
+  // fractions), words can only come from the word cache if they don't depend on
+  // the text around them. This doesn't matter if the textrun is short enough to
+  // fit in the word cache and it lacks spaces.
   tainted_boolean_hint t_canParticipate =
       SpaceMayParticipateInShaping(aRunScript);
   bool canParticipate = t_canParticipate.unverified_safe_because(
@@ -3966,17 +4097,13 @@ bool gfxFont::SplitAndInitTextRun(
   if (canParticipate) {
     if (aRunLength > wordCacheCharLimit || HasSpaces(aString, aRunLength)) {
       TEXT_PERF_INCR(tp, wordCacheSpaceRules);
-      return ShapeTextWithoutWordCache(aString, aRunStart, aRunLength, params,
-                                       aTextRun);
+      return ShapeTextWithSpaceFeatures(aString, aRunStart, aRunLength, params,
+                                        wordCacheCharLimit, aTextRun);
     }
   }
 
   // the only flags we care about for ShapedWord construction/caching
-  gfx::ShapedTextFlags flags = aTextRun->GetFlags();
-  flags &= (gfx::ShapedTextFlags::TEXT_IS_RTL |
-            gfx::ShapedTextFlags::TEXT_DISABLE_OPTIONAL_LIGATURES |
-            gfx::ShapedTextFlags::TEXT_USE_MATH_SCRIPT |
-            gfx::ShapedTextFlags::TEXT_ORIENT_MASK);
+  gfx::ShapedTextFlags flags = FlagsForWords(aTextRun);
   if constexpr (sizeof(T) == sizeof(uint8_t)) {
     flags |= gfx::ShapedTextFlags::TEXT_IS_8BIT;
   }

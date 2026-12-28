@@ -10,6 +10,7 @@
 #include "gfxFontConstants.h"
 #include "gfxFontUtils.h"
 #include "gfxTextRun.h"
+#include "harfbuzz/hb-aat.h"
 #include "harfbuzz/hb-ot.h"
 #include "harfbuzz/hb.h"
 #include "mozilla/Sprintf.h"
@@ -1373,10 +1374,56 @@ void gfxHarfBuzzShaper::InitializeVertical() {
   }
 }
 
+// Whether the glyphs of a text that ShapeText has put between sentinels could
+// be others with another text in place of the sentinels.
+static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
+                               uint32_t aLength) {
+  uint32_t count;
+  const hb_glyph_info_t* info = hb_buffer_get_glyph_infos(aBuffer, &count);
+  const hb_glyph_position_t* pos =
+      hb_buffer_get_glyph_positions(aBuffer, nullptr);
+  auto flags = [&](uint32_t aIndex) {
+    return hb_glyph_info_get_glyph_flags(&info[aIndex]);
+  };
+  // HarfBuzz doesn't set the flags for interactions of more than 255 glyphs.
+  if (count < (aAfter ? 5 : 2) || count > 255) {
+    return true;
+  }
+  if (aBefore && (info[0].cluster != 0 || info[1].cluster != 1 ||
+                  (flags(0) & HB_GLYPH_FLAG_UNSAFE_TO_CONCAT) ||
+                  (flags(1) & HB_GLYPH_FLAG_UNSAFE_TO_BREAK))) {
+    return true;
+  }
+  if (aAfter) {
+    // The glyphs of the last space, the sentinel after it, the space for
+    // comparison and its sentinel.
+    const uint32_t space = count - 4, sentinel = count - 3, plain = count - 2;
+    const uint32_t cluster = aLength + aBefore;
+    if (info[space - 1].cluster >= cluster - 1 ||
+        info[space].cluster != cluster - 1 ||
+        info[sentinel].cluster != cluster ||
+        info[plain].cluster != cluster + 1 ||
+        (flags(sentinel) & HB_GLYPH_FLAG_UNSAFE_TO_CONCAT)) {
+      return true;
+    }
+    // The text after the last space comes with a glyph of its own for that
+    // space, which doesn't know the text before it.
+    if (info[space].codepoint != info[plain].codepoint ||
+        pos[space].x_advance != pos[plain].x_advance ||
+        pos[space].y_advance != pos[plain].y_advance ||
+        pos[space].x_offset != pos[plain].x_offset ||
+        pos[space].y_offset != pos[plain].y_offset) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
                                   uint32_t aOffset, uint32_t aLength,
                                   const ShapingParams& aParams,
-                                  gfxShapedText* aShapedText) {
+                                  gfxShapedText* aShapedText,
+                                  bool* aNeedsContext) {
   const gfxFontStyle* style = mFont->GetStyle();
 
   // determine whether petite-caps falls back to small-caps
@@ -1467,6 +1514,14 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
   }
   hb_buffer_set_script(mBuffer, scriptTag);
 
+  if (aNeedsContext && !aParams.mVertical && !isRightToLeft &&
+      hb_script_get_horizontal_direction(scriptTag) == HB_DIRECTION_RTL) {
+    // The order in which HarfBuzz processes such a run depends on whether it
+    // has digits and letters.
+    *aNeedsContext = true;
+    return true;
+  }
+
   hb_language_t language;
   if (style->languageOverride._0) {
     language = hb_ot_tag_to_language(style->languageOverride._0);
@@ -1481,6 +1536,23 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
   }
   hb_buffer_set_language(mBuffer, language);
 
+  // In place of the unknown text beyond a space, use a noncharacter, for which
+  // fonts have no rules. HarfBuzz flags its glyph if a rule looked at it.
+  const hb_codepoint_t sentinel = 0xFFFF;
+  auto isSpace = [&](uint32_t aIndex) {
+    return aEncoding == TextEncoding::Latin1
+               ? static_cast<const uint8_t*>(aText)[aIndex] == ' '
+               : static_cast<const char16_t*>(aText)[aIndex] == ' ';
+  };
+  const bool sentinelBefore = aNeedsContext && isSpace(0);
+  const bool sentinelAfter = aNeedsContext && isSpace(aLength - 1);
+  hb_buffer_set_flags(mBuffer, aNeedsContext
+                                   ? HB_BUFFER_FLAG_PRODUCE_UNSAFE_TO_CONCAT
+                                   : HB_BUFFER_FLAG_DEFAULT);
+  if (sentinelBefore) {
+    hb_buffer_add_codepoints(mBuffer, &sentinel, 1, 0, 1);
+  }
+
   uint32_t length = aLength;
   if (aEncoding == TextEncoding::Latin1) {
     hb_buffer_add_latin1(mBuffer, static_cast<const uint8_t*>(aText), length, 0,
@@ -1490,14 +1562,49 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
                         length);
   }
 
+  uint32_t count;
+  hb_glyph_info_t* info;
+  if (sentinelBefore) {
+    info = hb_buffer_get_glyph_infos(mBuffer, &count);
+    for (uint32_t i = 1; i < count; ++i) {
+      ++info[i].cluster;
+    }
+  }
+  if (sentinelAfter) {
+    // After the sentinel, add another space to compare the last one with.
+    const uint32_t cluster = aLength + sentinelBefore;
+    hb_buffer_add(mBuffer, sentinel, cluster);
+    hb_buffer_add(mBuffer, ' ', cluster + 1);
+    hb_buffer_add(mBuffer, sentinel, cluster + 2);
+  }
+
   hb_shape(mHBFont, mBuffer, features.Elements(), features.Length());
 
   if (isRightToLeft) {
     hb_buffer_reverse(mBuffer);
   }
 
-  nsresult rv = SetGlyphsFromRun(aShapedText, aOffset, aLength, aText,
-                                 aEncoding, aParams);
+  if (sentinelBefore || sentinelAfter) {
+    // HarfBuzz doesn't set the flags for all interactions in AAT tables.
+    hb_face_t* face = hb_font_get_face(mHBFont);
+    if (hb_aat_layout_has_substitution(face) ||
+        hb_aat_layout_has_positioning(face) ||
+        DependsOnSentinels(mBuffer, sentinelBefore, sentinelAfter, aLength)) {
+      *aNeedsContext = true;
+      hb_buffer_clear_contents(mBuffer);
+      return true;
+    }
+  }
+  if (sentinelBefore) {
+    info = hb_buffer_get_glyph_infos(mBuffer, &count);
+    for (uint32_t i = 1; i < count; ++i) {
+      --info[i].cluster;
+    }
+  }
+
+  nsresult rv =
+      SetGlyphsFromRun(aShapedText, aOffset, aLength, aText, aEncoding, aParams,
+                       sentinelBefore ? 1 : 0, sentinelAfter ? 3 : 0);
 
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                        "failed to store glyphs into gfxShapedWord");
@@ -1536,18 +1643,19 @@ static bool FilterIfIgnorableClump(gfxShapedText* aShapedText,
                                         aAdvance);
 }
 
-nsresult gfxHarfBuzzShaper::SetGlyphsFromRun(gfxShapedText* aShapedText,
-                                             uint32_t aOffset, uint32_t aLength,
-                                             const void* aText,
-                                             TextEncoding aEncoding,
-                                             const ShapingParams& aParams) {
+nsresult gfxHarfBuzzShaper::SetGlyphsFromRun(
+    gfxShapedText* aShapedText, uint32_t aOffset, uint32_t aLength,
+    const void* aText, TextEncoding aEncoding, const ShapingParams& aParams,
+    uint32_t aSkipBefore, uint32_t aSkipAfter) {
   typedef gfxShapedText::CompressedGlyph CompressedGlyph;
 
   uint32_t numGlyphs;
   const hb_glyph_info_t* ginfo = hb_buffer_get_glyph_infos(mBuffer, &numGlyphs);
-  if (numGlyphs == 0) {
+  if (numGlyphs <= aSkipBefore + aSkipAfter) {
     return NS_OK;
   }
+  ginfo += aSkipBefore;
+  numGlyphs -= aSkipBefore + aSkipAfter;
 
   AutoTArray<gfxTextRun::DetailedGlyph, 1> detailedGlyphs;
 
@@ -1610,6 +1718,7 @@ nsresult gfxHarfBuzzShaper::SetGlyphsFromRun(gfxShapedText* aShapedText,
     // Some kind of unexpected failure inside harfbuzz?
     return NS_ERROR_UNEXPECTED;
   }
+  posInfo += aSkipBefore;
 
   while (glyphStart < int32_t(numGlyphs)) {
     int32_t charEnd = ginfo[glyphStart].cluster;

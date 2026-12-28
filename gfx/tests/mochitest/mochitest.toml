@@ -17,3 +17,6 @@ support-files = [
 ]
 
 ["test_font_whitelist.html"]
+
+["test_words_and_spaces.html"]
+support-files = ["words-and-spaces.ttf"]

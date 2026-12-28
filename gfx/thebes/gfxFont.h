@@ -1280,8 +1280,15 @@ class gfxShapedText {
           aOffset > mOffsetToIndex[mOffsetToIndex.Length() - 1].mOffset) {
         mOffsetToIndex.AppendElement(DGRec(aOffset, detailIndex));
       } else {
-        mOffsetToIndex.InsertElementSorted(DGRec(aOffset, detailIndex),
-                                           CompareRecordOffsets());
+        const DGRec record(aOffset, detailIndex);
+        const auto next = mOffsetToIndex.IndexOfFirstElementGt(
+            record, CompareRecordOffsets());
+        if (next > 0 && mOffsetToIndex[next - 1].mOffset == aOffset) {
+          // The character was shaped before, as part of less text.
+          mOffsetToIndex[next - 1] = record;
+        } else {
+          mOffsetToIndex.InsertElementAt(next, record);
+        }
       }
       return details;
     }
@@ -1452,6 +1459,11 @@ class gfxShapedWord final : public gfxShapedText {
 
   gfxFontShaper::RoundingFlags GetRounding() const { return mRounding; }
 
+  // Whether the text beyond the spaces at the ends of this one could change its
+  // glyphs, which are missing then.
+  bool NeedsContext() const { return mNeedsContext; }
+  void SetNeedsContext() { mNeedsContext = true; }
+
   void ResetAge() { mAgeCounter.store(0, std::memory_order_relaxed); }
   uint32_t IncrementAge() {
     return mAgeCounter.fetch_add(1, std::memory_order_relaxed) + 1;
@@ -1509,6 +1521,8 @@ class gfxShapedWord final : public gfxShapedText {
   Script mScript;
 
   gfxFontShaper::RoundingFlags mRounding;
+
+  bool mNeedsContext = false;
 
   // With multithreaded shaping, this may be updated by any thread.
   std::atomic<uint32_t> mAgeCounter;
@@ -2200,10 +2214,12 @@ class gfxFont {
 
   // Call the appropriate shaper to generate glyphs for aText (UTF-16 or
   // Latin-1, as given by aEncoding) and store them into aShapedText.
+  // For aNeedsContext, see gfxHarfBuzzShaper::ShapeText.
   bool ShapeText(const void* aText, gfxFontShaper::TextEncoding aEncoding,
                  uint32_t aOffset,  // dest offset in gfxShapedText
                  uint32_t aLength, const ShapingParams& aParams,
-                 gfxShapedText* aShapedText);  // where to store the result
+                 gfxShapedText* aShapedText,  // where to store the result
+                 bool* aNeedsContext = nullptr);
 
   // Helper to adjust for synthetic bold and set character-type flags
   // in the shaped text; implementations of ShapeText should call this
@@ -2212,17 +2228,27 @@ class gfxFont {
                         uint32_t aLength, bool aVertical,
                         gfxShapedText* aShapedText);
 
-  // Shape text directly into a range within a textrun, without using the
-  // font's word cache. Intended for use when the font has layout features
-  // that involve space, and therefore require shaping complete runs rather
-  // than isolated words, or for long strings that are inefficient to cache.
+  // Shape text directly into a range within a textrun, when the font has
+  // layout features that involve space, and words can therefore depend on the
+  // text around them.
   // This will split the text on "invalid" characters (tab/newline) that are
-  // not handled via normal shaping, but does not otherwise divide up the
-  // text.
+  // not handled via normal shaping.
   template <typename T>
-  bool ShapeTextWithoutWordCache(const T* aText, uint32_t aOffset,
-                                 uint32_t aLength, const ShapingParams& aParams,
-                                 gfxTextRun* aTextRun);
+  bool ShapeTextWithSpaceFeatures(const T* aText, uint32_t aOffset,
+                                  uint32_t aLength,
+                                  const ShapingParams& aParams,
+                                  uint32_t aWordCacheCharLimit,
+                                  gfxTextRun* aTextRun);
+
+  // Shape a fragment of text as ShapeFragmentWithoutWordCache does, with the
+  // same result, but use the word cache for the words that don't depend on the
+  // text beyond the spaces around them, which are most words in most fonts.
+  template <typename T>
+  bool ShapeFragmentWithSpaceFeatures(const T* aText, uint32_t aOffset,
+                                      uint32_t aLength,
+                                      const ShapingParams& aParams,
+                                      uint32_t aWordCacheCharLimit,
+                                      gfxTextRun* aTextRun);
 
   // Shape a fragment of text (a run that is known to contain only
   // "valid" characters, no newlines/tabs/other control chars).
@@ -2235,16 +2261,24 @@ class gfxFont {
                                      const ShapingParams& aParams,
                                      gfxTextRun* aTextRun);
 
+  // How many more characters ShapeFragmentWithSpaceFeatures has shaped by now
+  // than if it had shaped all fragments as a whole. Shaping takes as long as the
+  // text is, no matter in how many calls.
+  mozilla::Atomic<int32_t, mozilla::Relaxed> mExtraShaping{0};
+
   void CheckForFeaturesInvolvingSpace() const;
 
   // Get a ShapedWord representing the given text (either 8- or 16-bit)
-  // for use in setting up a gfxTextRun.
+  // for use in setting up a gfxTextRun. If aPartOfText is true, the text goes
+  // on beyond the spaces at its ends, and the word may have no glyphs, but
+  // NeedsContext().
   template <typename T, typename Func>
   bool ProcessShapedWordInternal(const T* aText, uint8_t aLength,
                                  uint32_t aHash, const ShapingParams& aParams,
                                  uint16_t aAppUnitsPerDevUnit,
                                  mozilla::gfx::ShapedTextFlags aFlags,
-                                 gfxTextPerfMetrics* aTextPerf, Func aCallback);
+                                 gfxTextPerfMetrics* aTextPerf, Func aCallback,
+                                 bool aPartOfText = false);
 
   // whether a given feature is included in feature settings from both the
   // font and the style. aFeatureOn set if resolved feature value is non-zero

@@ -1,0 +1,92 @@
+<!DOCTYPE HTML>
+<meta charset="utf-8">
+<title>Words that affect each other across spaces are shaped together</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<style>
+@font-face {
+  font-family: "Words and spaces";
+  src: url("words-and-spaces.ttf");
+}
+div {
+  font: 100px "Words and spaces";
+  white-space: pre;
+}
+</style>
+<script>
+"use strict";
+
+// See make_words_and_spaces_font.py. Letters are 50px wide and spaces 25px; each
+// feature adds this number of pixels wherever this text occurs.
+const FEATURES = {
+  ss01: ["a ", 15],
+  ss02: [" b", 10],
+  ss03: ["a ", 25],
+  ss04: [" b", 25],
+  ss05: ["a b", 50],
+  ss06: ["a b", 50],
+  ss07: ["a c b", 50],
+  ss08: ["a c b", 50],
+  ss09: ["a ", 75],
+  ss10: [" b", 75],
+  ss11: ["a b", 50],
+};
+
+const WORDS = ["a", "b", "c", "dd"];
+
+// The long texts come first, because a font shapes most fragments as a whole
+// once its words have taken much more work than that.
+function* texts() {
+  for (const first of WORDS) {
+    for (const second of WORDS) {
+      for (const third of WORDS) {
+        yield `dd ${first} ${second} ${third} dd dd dd dd`;
+        yield `dd dd dd ${first} ${second}  ${third} dd dd dd`;
+      }
+    }
+  }
+  yield* WORDS;
+  for (const first of WORDS) {
+    for (const second of WORDS) {
+      yield `${first} ${second}`;
+      yield `${first}  ${second}`;
+      yield ` ${first} ${second} `;
+      for (const third of WORDS) {
+        yield `${first} ${second} ${third}`;
+      }
+    }
+  }
+}
+
+function expectedWidth(text, [pattern, added]) {
+  const spaces = text.split(" ").length - 1;
+  const letters = text.length - spaces;
+  return letters * 50 + spaces * 25 + (text.split(pattern).length - 1) * added;
+}
+
+add_task(async function test_words_and_spaces() {
+  await document.fonts.load('100px "Words and spaces"', "a");
+
+  for (const [name, rule] of Object.entries(FEATURES)) {
+    const spans = Array.from(texts(), text => {
+      const span = document.createElement("span");
+      span.textContent = text;
+      return span;
+    });
+    const div = document.createElement("div");
+    div.style.fontFeatureSettings = `"${name}"`;
+    div.append(...spans.flatMap(span => [span, document.createElement("br")]));
+    document.body.append(div);
+
+    const wrong = spans
+      .map(span => ({
+        text: span.textContent,
+        width: span.getBoundingClientRect().width,
+        expected: expectedWidth(span.textContent, rule),
+      }))
+      .filter(({ width, expected }) => width != expected);
+    is(JSON.stringify(wrong), "[]", `Widths of ${spans.length} texts with ${name}`);
+    div.remove();
+  }
+});
+</script>
