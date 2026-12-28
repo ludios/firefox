@@ -380,7 +380,13 @@ IPCResult StreamFilterParent::RecvFlushedData() {
 
   Destroy();
 
-  FinishDisconnect();
+  // An OnDataAvailable() that began before mState became Disconnecting may not
+  // have dispatched its DoSendData() yet. Wait until the IO thread is through
+  // with it.
+  RefPtr<StreamFilterParent> self(this);
+  RunOnIOThread(FUNC, [=] {
+    self->RunOnActorThread(FUNC, [=] { self->FinishDisconnect(); });
+  });
   return IPC_OK();
 }
 
@@ -394,9 +400,9 @@ void StreamFilterParent::FinishDisconnect() {
   // data back in mBufferedData (at index mPrependedBufferCount).
   //
   // When state Disconnecting is entered via RecvDisconnect, it performs an
-  // IPC roundtrip to the child. Any queued DoSendData() queued to the actor
-  // thread by ODA are expected to have executed before RecvFlushedData is
-  // executed, and we don't expect additional DoSendData().
+  // IPC roundtrip to the child, and RecvFlushedData then waits for the IO
+  // thread. Any DoSendData() queued to the actor thread by ODA have executed
+  // by now, and we don't expect additional DoSendData().
   //
   // Set mPrependedBufferCount = -1 prevents DoSendData() from prepending
   // additional data to mBufferedData (if DoSendData() is somehow called
