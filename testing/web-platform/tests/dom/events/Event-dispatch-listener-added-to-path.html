@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Listeners added during dispatch to other objects in the event path</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#concept-event-dispatch">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<div id="log"></div>
+<script>
+// Each test gets a new tree, whose nodes have no listeners yet.
+function createTree(t, shadow = false) {
+  const nodes = { root: document.createElement("div") };
+  let parent = nodes.root;
+  for (const name of ["a", "b", "c", "target"]) {
+    nodes[name] = document.createElement("div");
+    parent.append(nodes[name]);
+    parent = nodes[name];
+    if (shadow && name == "b") {
+      nodes.shadow = parent = parent.attachShadow({ mode: "open" });
+    }
+  }
+  document.body.append(nodes.root);
+  t.add_cleanup(() => nodes.root.remove());
+
+  const log = [];
+  const listen = (name, capture, callback) => {
+    nodes[name].addEventListener("foo", () => {
+      log.push(`${name} ${capture ? "capture" : "bubble"}`);
+      callback?.();
+    }, capture);
+  };
+  const dispatch = init => {
+    log.length = 0;
+    nodes.target.dispatchEvent(new Event("foo", { composed: true, ...init }));
+    return log;
+  };
+  return { listen, dispatch };
+}
+
+test(t => {
+  const { listen, dispatch } = createTree(t);
+  listen("root", true, () => {
+    listen("b", true);
+    listen("b", false);
+    listen("c", false);
+  });
+  assert_array_equals(dispatch({ bubbles: true }),
+                      ["root capture", "b capture", "c bubble", "b bubble"]);
+}, "Listeners added below the current target while capturing");
+
+test(t => {
+  const { listen, dispatch } = createTree(t);
+  listen("b", true, () => {
+    listen("a", true);
+    listen("a", false);
+  });
+  assert_array_equals(dispatch({ bubbles: true }), ["b capture", "a bubble"]);
+}, "Listeners added above the current target while capturing");
+
+test(t => {
+  const { listen, dispatch } = createTree(t);
+  listen("target", false, () => {
+    listen("c", true);
+    listen("c", false);
+    listen("root", false);
+  });
+  assert_array_equals(dispatch({ bubbles: true }),
+                      ["target bubble", "c bubble", "root bubble"]);
+}, "Listeners added at the target");
+
+test(t => {
+  const { listen, dispatch } = createTree(t);
+  listen("b", false, () => {
+    listen("a", false, () => listen("root", false));
+    listen("c", false);
+  });
+  assert_array_equals(dispatch({ bubbles: true }),
+                      ["b bubble", "a bubble", "root bubble"]);
+}, "Listeners added while bubbling");
+
+test(t => {
+  const { listen, dispatch } = createTree(t);
+  listen("root", true, () => {
+    listen("c", true);
+    listen("c", false);
+  });
+  assert_array_equals(dispatch({ bubbles: false }),
+                      ["root capture", "c capture"]);
+}, "Listeners added for an event that doesn't bubble");
+
+test(t => {
+  const { listen, dispatch } = createTree(t, true);
+  listen("root", true, () => {
+    listen("shadow", true);
+    listen("b", false, () => listen("a", false));
+  });
+  assert_array_equals(dispatch({ bubbles: true }),
+                      ["root capture", "shadow capture", "b bubble", "a bubble"]);
+}, "Listeners added across a shadow boundary");
+
+test(t => {
+  const { listen, dispatch } = createTree(t, true);
+  listen("root", true, () => {
+    listen("b", true);
+    listen("b", false);
+  });
+  assert_array_equals(dispatch({ bubbles: false }),
+                      ["root capture", "b capture", "b bubble"]);
+}, "Listeners added to a shadow host for an event that doesn't bubble");
+</script>

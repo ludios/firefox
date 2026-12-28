@@ -295,6 +295,17 @@ class EventTargetChainItem {
 
   bool MayHaveListenerManager() { return mFlags.mMayHaveManager; }
 
+  /**
+   * Whether HandleEventTargetChain() has something to do for this item, as
+   * long as no listener manager is created.
+   */
+  bool NeedsVisit() const {
+    return !PreHandleEventOnly() &&
+           (mFlags.mMayHaveManager || WantsWillHandleEvent() ||
+            WantsPostHandleEvent() || mNewTarget || mRetargetedRelatedTarget ||
+            HasRetargetTouchTargets());
+  }
+
   EventTarget* CurrentTarget() const { return mTarget; }
 
   /**
@@ -305,6 +316,14 @@ class EventTargetChainItem {
    */
   MOZ_CAN_RUN_SCRIPT
   static void HandleEventTargetChain(nsTArray<EventTargetChainItem>& aChain,
+                                     EventChainPostVisitor& aVisitor,
+                                     EventDispatchingCallback* aCallback,
+                                     ELMCreationDetector& aCd);
+
+  // aVisits has the indices of the items above the target that NeedsVisit().
+  MOZ_CAN_RUN_SCRIPT
+  static void HandleEventTargetChain(nsTArray<EventTargetChainItem>& aChain,
+                                     Span<const uint32_t> aVisits,
                                      EventChainPostVisitor& aVisitor,
                                      EventDispatchingCallback* aCallback,
                                      ELMCreationDetector& aCd);
@@ -512,6 +531,24 @@ void EventTargetChainItem::PostHandleEvent(EventChainPostVisitor& aVisitor) {
 void EventTargetChainItem::HandleEventTargetChain(
     nsTArray<EventTargetChainItem>& aChain, EventChainPostVisitor& aVisitor,
     EventDispatchingCallback* aCallback, ELMCreationDetector& aCd) {
+  AutoTArray<uint32_t, 32> visits;
+  for (uint32_t i = GetFirstCanHandleEventTargetIdx(aChain) + 1;
+       i < aChain.Length(); ++i) {
+    if (aChain[i].NeedsVisit()) {
+      visits.AppendElement(i);
+    } else {
+      MOZ_ASSERT(aChain[i].PreHandleEventOnly() ||
+                 aCd.MayHaveNewListenerManager() ||
+                 !aChain[i].mTarget->GetExistingListenerManager());
+    }
+  }
+  HandleEventTargetChain(aChain, visits, aVisitor, aCallback, aCd);
+}
+
+void EventTargetChainItem::HandleEventTargetChain(
+    nsTArray<EventTargetChainItem>& aChain, Span<const uint32_t> aVisits,
+    EventChainPostVisitor& aVisitor, EventDispatchingCallback* aCallback,
+    ELMCreationDetector& aCd) {
   // Save the target so that it can be restored later.
   nsCOMPtr<EventTarget> firstTarget = aVisitor.mEvent->mTarget;
   nsCOMPtr<EventTarget> firstRelatedTarget = aVisitor.mEvent->mRelatedTarget;
@@ -538,7 +575,16 @@ void EventTargetChainItem::HandleEventTargetChain(
   aVisitor.mEvent->mFlags.mInCapturePhase = true;
   aVisitor.mEvent->mFlags.mInBubblingPhase = false;
   aVisitor.mEvent->mFlags.mInTargetPhase = false;
+  size_t visit = aVisits.Length();
   for (uint32_t i = chainLength - 1; i > firstCanHandleEventTargetIdx; --i) {
+    // A listener can add listeners to any item that follows, so after that all
+    // of them have to be visited.
+    if (!aCd.MayHaveNewListenerManager()) {
+      if (!visit) {
+        break;
+      }
+      i = aVisits[--visit];
+    }
     EventTargetChainItem& item = chain[i];
     if (item.PreHandleEventOnly()) {
       continue;
@@ -632,7 +678,14 @@ void EventTargetChainItem::HandleEventTargetChain(
   aVisitor.mEvent->mFlags.mInTargetPhase = false;
 
   // Bubble
+  visit = 0;
   for (uint32_t i = firstCanHandleEventTargetIdx + 1; i < chainLength; ++i) {
+    if (!aCd.MayHaveNewListenerManager()) {
+      if (visit == aVisits.Length()) {
+        break;
+      }
+      i = aVisits[visit++];
+    }
     EventTargetChainItem& item = chain[i];
     if (item.PreHandleEventOnly()) {
       continue;
@@ -704,7 +757,7 @@ void EventTargetChainItem::HandleEventTargetChain(
     }
 
     aVisitor.mEvent->mFlags.mInSystemGroup = true;
-    HandleEventTargetChain(aChain, aVisitor, aCallback, aCd);
+    HandleEventTargetChain(aChain, aVisits, aVisitor, aCallback, aCd);
     aVisitor.mEvent->mFlags.mInSystemGroup = false;
 
     // After dispatch, clear all the propagation flags so that
