@@ -3799,7 +3799,7 @@ nsresult Element::SetClassAttrFromParser(nsAtom* aValue) {
   // Keep this in sync with SetAttr and SetParsedAttr below.
 
   nsAttrValue value;
-  value.ParseAtomArray(aValue);
+  value.ParseAtomArray(do_AddRef(aValue));
 
   mozAutoDocUpdate updateBatch(GetComposedDoc(), false);
 
@@ -4048,7 +4048,7 @@ nsresult Element::SetNoNameSpaceAttrOnNewlyCreatedElement(
     if (NS_IS_ATOM_ARRAY_ATTRIBUTE(namePtr) ||
         NS_IS_ATOM_ARRAY_ATTRIBUTE_HTML(namePtr) ||
         (namePtr == nsGkAtoms::_for && IsHTMLElement(nsGkAtoms::output))) {
-      value.ParseAtomArray(aValue.AsAtom());
+      value.ParseAtomArray(aValue.ForgetAtom());
       if (namePtr == nsGkAtoms::_class) {
         SetMayHaveClass();
         UpdateSubtreeBloomFilterForClass(&value);

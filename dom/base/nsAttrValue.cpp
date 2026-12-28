@@ -1353,8 +1353,9 @@ void nsAttrValue::ParseAtom(const nsAString& aValue) {
   }
 }
 
-void nsAttrValue::ParseAtomArray(nsAtom* aValue) {
-  if (MiscContainer* cont = AtomArrayCache::Lookup(aValue)) {
+void nsAttrValue::ParseAtomArray(already_AddRefed<nsAtom> aValue) {
+  RefPtr<nsAtom> value = aValue;
+  if (MiscContainer* cont = AtomArrayCache::Lookup(value)) {
     // Set our MiscContainer to the cached one.
     // AddRef must happen before ResetIfSet: the cache does not hold a strong
     // reference, and ResetIfSet could release the last reference to cont if
@@ -1365,8 +1366,8 @@ void nsAttrValue::ParseAtomArray(nsAtom* aValue) {
     return;
   }
 
-  const char16_t* iter = aValue->GetUTF16String();
-  const char16_t* end = iter + aValue->GetLength();
+  const char16_t* iter = value->GetUTF16String();
+  const char16_t* end = iter + value->GetLength();
   bool hasSpace = false;
 
   // skip initial whitespace
@@ -1380,7 +1381,7 @@ void nsAttrValue::ParseAtomArray(nsAtom* aValue) {
     // Set this attribute to the string value.
     // We don't call the SetTo(nsAtom*) overload because doing so would
     // leave us with a classList of length 1.
-    SetTo(nsDependentAtomString(aValue));
+    SetTo(nsDependentAtomString(value));
     return;
   }
 
@@ -1392,7 +1393,7 @@ void nsAttrValue::ParseAtomArray(nsAtom* aValue) {
   } while (iter != end && !nsContentUtils::IsHTMLWhitespace(*iter));
 
   RefPtr<nsAtom> classAtom = iter == end && !hasSpace
-                                 ? RefPtr<nsAtom>(aValue).forget()
+                                 ? value.forget()
                                  : NS_AtomizeMainThread(Substring(start, iter));
   if (!classAtom) {
     ResetIfSet();
@@ -1448,8 +1449,8 @@ void nsAttrValue::ParseAtomArray(nsAtom* aValue) {
   // Assign the atom to the container's string bits (like SetMiscAtomOrString
   // would do).
   MOZ_ASSERT(!IsInServoTraversal());
-  aValue->AddRef();
-  uintptr_t bits = reinterpret_cast<uintptr_t>(aValue) | eAtomBase;
+  uintptr_t bits =
+      reinterpret_cast<uintptr_t>(value.forget().take()) | eAtomBase;
   cont->SetStringBitsMainThread(bits);
 
   // Put the container in the cache.
@@ -1460,8 +1461,7 @@ void nsAttrValue::ParseAtomArray(const nsAString& aValue) {
   if (aValue.IsVoid()) {
     ResetIfSet();
   } else {
-    RefPtr<nsAtom> atom = NS_AtomizeMainThread(aValue);
-    ParseAtomArray(atom);
+    ParseAtomArray(NS_AtomizeMainThread(aValue));
   }
 }
 

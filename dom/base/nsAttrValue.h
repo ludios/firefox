@@ -324,7 +324,7 @@ class nsAttrValue {
 
   void ParseAtom(const nsAString& aValue);
   void ParseAtomArray(const nsAString& aValue);
-  void ParseAtomArray(nsAtom* aValue);
+  void ParseAtomArray(already_AddRefed<nsAtom> aValue);
   void ParseStringOrAtom(const nsAString& aValue);
 
   /**
