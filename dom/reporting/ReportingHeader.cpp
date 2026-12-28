@@ -677,7 +677,7 @@ void ReportingHeader::GetEndpointForReportInternal(
   }
 
   int64_t minPriority = -1;
-  uint32_t totalWeight = 0;
+  uint64_t totalWeight = 0;
 
   for (const Endpoint& endpoint : aGroup.mEndpoints.NonObservingRange()) {
     if (minPriority == -1 || minPriority > endpoint.mPriority) {
@@ -688,29 +688,32 @@ void ReportingHeader::GetEndpointForReportInternal(
     }
   }
 
-  nsCOMPtr<nsIRandomGenerator> randomGenerator =
-      do_GetService("@mozilla.org/security/random-generator;1");
-  if (NS_WARN_IF(!randomGenerator)) {
-    return;
+  uint64_t randomWeight = 0;
+
+  // All the weights can be 0. Then take the first endpoint.
+  if (totalWeight) {
+    nsCOMPtr<nsIRandomGenerator> randomGenerator =
+        do_GetService("@mozilla.org/security/random-generator;1");
+    if (NS_WARN_IF(!randomGenerator)) {
+      return;
+    }
+
+    nsresult rv = randomGenerator->GenerateRandomBytesInto(randomWeight);
+    if (NS_WARN_IF(NS_FAILED(rv))) {
+      return;
+    }
+    randomWeight %= totalWeight;
   }
 
-  uint32_t randomNumber = 0;
-
-  nsresult rv = randomGenerator->GenerateRandomBytesInto(randomNumber);
-  if (NS_WARN_IF(NS_FAILED(rv))) {
-    return;
-  }
-
-  totalWeight = randomNumber % totalWeight;
-
-  const auto [begin, end] = aGroup.mEndpoints.NonObservingRange();
-  const auto foundIt = std::find_if(
-      begin, end, [minPriority, totalWeight](const Endpoint& endpoint) {
-        return minPriority == endpoint.mPriority &&
-               totalWeight < endpoint.mWeight;
-      });
-  if (foundIt != end) {
-    (void)NS_WARN_IF(NS_FAILED(foundIt->mUrl->GetSpec(aEndpointURI)));
+  for (const Endpoint& endpoint : aGroup.mEndpoints.NonObservingRange()) {
+    if (minPriority != endpoint.mPriority) {
+      continue;
+    }
+    if (!totalWeight || randomWeight < endpoint.mWeight) {
+      (void)NS_WARN_IF(NS_FAILED(endpoint.mUrl->GetSpec(aEndpointURI)));
+      return;
+    }
+    randomWeight -= endpoint.mWeight;
   }
   // XXX More explicitly report an error if not found?
 }

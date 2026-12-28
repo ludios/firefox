@@ -102,6 +102,11 @@ class ReportingHeader final : public nsIObserver,
       const nsACString& aGroupName, nsIPrincipal* aPrincipal,
       bool aIncludeSubdomains, nsACString& aEndpointURI);
 
+  // Exposed for gtests. Chooses one of the endpoints with the lowest mPriority,
+  // at random, in proportion to their weights.
+  static void GetEndpointForReportInternal(const Group& aGroup,
+                                           nsACString& aEndpointURI);
+
   static void RemoveEndpoint(const nsACString& aGroupName,
                              const nsACString& aEndpointURL,
                              nsIPrincipal* aPrincipal);
@@ -155,9 +160,6 @@ class ReportingHeader final : public nsIObserver,
   static void LogToConsoleInternal(nsIHttpChannel* aChannel, nsIURI* aURI,
                                    const char* aMsg,
                                    const nsTArray<nsString>& aParams);
-
-  static void GetEndpointForReportInternal(const ReportingHeader::Group& aGrup,
-                                           nsACString& aEndpointURI);
 
   nsClassHashtable<nsCStringHashKey, Client> mOrigins;
 

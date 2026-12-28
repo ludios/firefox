@@ -414,3 +414,67 @@ TEST(ReportToParser, Basic)
   ASSERT_EQ((uint32_t)6,
             client->mGroups.ElementAt(0).mEndpoints.ElementAt(0).mWeight);
 }
+
+// Counts how often each endpoint of the group is chosen for 1000 reports. The
+// last number is for the reports without an endpoint.
+static nsTArray<uint32_t> CountChosenEndpoints(const nsACString& aHeader) {
+  nsCOMPtr<nsIURI> uri;
+  MOZ_ALWAYS_SUCCEEDS(NS_NewURI(getter_AddRefs(uri), "https://example.com"));
+  UniquePtr<ReportingHeader::Client> client =
+      ReportingHeader::ParseReportToHeader(nullptr, uri, aHeader);
+  MOZ_RELEASE_ASSERT(client);
+  const ReportingHeader::Group& group = client->mGroups.ElementAt(0);
+
+  nsTArray<nsCString> specs;
+  for (const auto& endpoint : group.mEndpoints.NonObservingRange()) {
+    specs.AppendElement(endpoint.mUrl->GetSpecOrDefault());
+  }
+  specs.AppendElement(""_ns);
+
+  nsTArray<uint32_t> counts;
+  counts.AppendElements(specs.Length());
+  for (auto& count : counts) {
+    count = 0;
+  }
+  for (uint32_t i = 0; i < 1000; i++) {
+    nsAutoCString chosen;
+    ReportingHeader::GetEndpointForReportInternal(group, chosen);
+    counts[specs.IndexOf(chosen)]++;
+  }
+  return counts;
+}
+
+TEST(ReportToEndpoint, WeightsAreZero)
+{
+  auto counts = CountChosenEndpoints(
+      R"({"max_age": 42, "endpoints": [{"url": "https://a.example/", "weight": 0}]})"_ns);
+  EXPECT_EQ(counts, (nsTArray<uint32_t>{1000, 0}));
+
+  counts = CountChosenEndpoints(
+      R"({"max_age": 42, "endpoints": [{"url": "https://a.example/", "weight": 0},
+          {"url": "https://b.example/", "weight": 5}]})"_ns);
+  EXPECT_EQ(counts, (nsTArray<uint32_t>{0, 1000, 0}));
+}
+
+TEST(ReportToEndpoint, SumOfWeightsNeedsMoreThan32Bits)
+{
+  auto counts = CountChosenEndpoints(
+      R"({"max_age": 42, "endpoints": [{"url": "https://a.example/", "weight": 2147483648},
+          {"url": "https://b.example/", "weight": 2147483648}]})"_ns);
+  EXPECT_GT(counts[0], 300u);
+  EXPECT_GT(counts[1], 300u);
+  EXPECT_EQ(counts[2], 0u);
+}
+
+TEST(ReportToEndpoint, EachReportGetsAnEndpoint)
+{
+  auto counts = CountChosenEndpoints(
+      R"({"max_age": 42, "endpoints": [{"url": "https://a.example/", "weight": 1},
+          {"url": "https://b.example/", "weight": 3},
+          {"url": "https://c.example/", "weight": 1, "priority": 2}]})"_ns);
+  EXPECT_GT(counts[0], 150u);
+  EXPECT_LT(counts[0], 350u);
+  EXPECT_GT(counts[1], 650u);
+  EXPECT_EQ(counts[2], 0u);
+  EXPECT_EQ(counts[3], 0u);
+}
