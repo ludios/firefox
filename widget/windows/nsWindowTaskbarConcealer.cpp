@@ -25,7 +25,9 @@ using namespace mozilla;
  * (This object is not persistent; it's constructed on the stack when needed.)
  */
 struct TaskbarConcealerImpl {
-  void MarkAsHidingTaskbar(HWND aWnd, bool aMark);
+  // aTellShell: whether to call `PrepareFullScreen()`, if it's in use. That
+  // waits for the Shell.
+  void MarkAsHidingTaskbar(HWND aWnd, bool aMark, bool aTellShell = true);
 
   // Determination of the mechanism used to set the window state. (Hopefully
   // temporary: see comments in StaticPrefList.yaml for the relevant pref.)
@@ -101,9 +103,10 @@ MOZ_MAKE_ENUM_CLASS_BITWISE_OPERATORS(TaskbarConcealerImpl::MarkingMethod);
 static mozilla::LazyLogModule sTaskbarConcealerLog("TaskbarConcealer");
 
 // Map of all relevant Gecko windows, along with the monitor on which each
-// window was last known to be located.
+// window was last known to be located and how it was last marked.
 /* static */
-constinit nsTHashMap<HWND, HMONITOR> nsWindow::TaskbarConcealer::sKnownWindows;
+constinit nsWindow::TaskbarConcealer::KnownWindows
+    nsWindow::TaskbarConcealer::sKnownWindows;
 
 // Returns Nothing if the window in question is irrelevant (for any reason),
 // or Some(the window's current state) otherwise.
@@ -173,6 +176,28 @@ nsTArray<HWND> nsWindow::TaskbarConcealer::GetWindowsHidingTaskbar(
   return hidingWindows;
 }
 
+nsTArray<HWND> nsWindow::TaskbarConcealer::GetWindowsToTellShellAbout(
+    const nsTArray<WindowInfo>& aWindows, const KnownWindows& aKnownWindows) {
+  nsTArray<HWND> result;
+  nsTHashSet<HMONITOR> coveredMonitors;
+
+  for (const auto& window : aWindows) {
+    // GetWindowsHidingTaskbar() never returns a covered window.
+    if (coveredMonitors.Contains(window.monitor)) {
+      const auto known = aKnownWindows.MaybeGet(window.hwnd);
+      if (known && *known == KnownWindow{window.monitor, false}) {
+        continue;
+      }
+    }
+    result.AppendElement(window.hwnd);
+    if (!window.isAlwaysOnTop || window.isGkFullscreen) {
+      coveredMonitors.Insert(window.monitor);
+    }
+  }
+
+  return result;
+}
+
 /**************************************************************
  *
  * SECTION: TaskbarConcealer::UpdateAllState
@@ -200,9 +225,9 @@ void nsWindow::TaskbarConcealer::UpdateAllState(
               ("  none (no windows known)"));
     } else {
       for (const auto& entry : sKnownWindows) {
-        MOZ_LOG(
-            sTaskbarConcealerLog, LogLevel::Info,
-            ("  window %p was on monitor %p", entry.GetKey(), entry.GetData()));
+        MOZ_LOG(sTaskbarConcealerLog, LogLevel::Info,
+                ("  window %p was on monitor %p", entry.GetKey(),
+                 entry.GetData().monitor));
       }
     }
   }
@@ -249,27 +274,33 @@ void nsWindow::TaskbarConcealer::UpdateAllState(
     return windows;
   }();
 
-  // Update the cached mapping from windows to monitors. (This is only used as
-  // an optimization in TaskbarConcealer::OnWindowPosChanged().)
+  const nsTArray<HWND> hidingWindows = GetWindowsHidingTaskbar(windows);
+  const nsTArray<HWND> windowsToTellShellAbout =
+      GetWindowsToTellShellAbout(windows, sKnownWindows);
+
+  // Update the cached state of the windows. (This is only used as an
+  // optimization, here and in TaskbarConcealer::OnWindowPosChanged().)
   sKnownWindows.Clear();
   for (const auto& window : windows) {
     MOZ_LOG(sTaskbarConcealerLog, LogLevel::Debug,
             ("Found relevant window %p on monitor %p", window.hwnd,
              window.monitor));
-    sKnownWindows.InsertOrUpdate(window.hwnd, window.monitor);
+    sKnownWindows.InsertOrUpdate(
+        window.hwnd,
+        KnownWindow{window.monitor, hidingWindows.Contains(window.hwnd)});
   }
-
-  const nsTArray<HWND> hidingWindows = GetWindowsHidingTaskbar(windows);
 
   TaskbarConcealerImpl impl;
   for (const auto& window : windows) {
-    impl.MarkAsHidingTaskbar(window.hwnd, hidingWindows.Contains(window.hwnd));
+    impl.MarkAsHidingTaskbar(window.hwnd, hidingWindows.Contains(window.hwnd),
+                             windowsToTellShellAbout.Contains(window.hwnd));
   }
 }  // nsWindow::TaskbarConcealer::UpdateAllState()
 
 // Mark this window as requesting to occlude, or not occlude, the taskbar. (The
 // caller is responsible for keeping any local state up-to-date.)
-void TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark) {
+void TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark,
+                                               bool aTellShell) {
   // ## NOTE ON UNDERDOCUMENTED BEHAVIOR:
   //
   // A section of the `ITaskbarList2::MarkFullscreenWindow` documentation
@@ -365,7 +396,7 @@ void TaskbarConcealerImpl::MarkAsHidingTaskbar(HWND aWnd, bool aMark) {
     ::RemovePropW(aWnd, L"NonRudeHWND");
   }
 
-  if (usePrepareFullScreen) {
+  if (usePrepareFullScreen && aTellShell) {
     if (!mTaskbarInfo) {
       mTaskbarInfo = do_GetService(NS_TASKBAR_CONTRACTID);
 
@@ -490,7 +521,7 @@ void nsWindow::TaskbarConcealer::OnWindowPosChanged(nsWindow* aWin) {
   // Optimization: don't bother updating the state if the window hasn't moved
   // from its monitor (including appearances and disappearances).
   const HWND myHwnd = aWin->mWnd;
-  const HMONITOR oldMonitor = sKnownWindows.Get(myHwnd);  // or nullptr
+  const HMONITOR oldMonitor = sKnownWindows.Get(myHwnd).monitor;  // or nullptr
   const HMONITOR newMonitor = GetWindowState(myHwnd)
                                   .map([](auto state) { return state.monitor; })
                                   .valueOr(nullptr);

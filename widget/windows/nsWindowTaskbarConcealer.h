@@ -80,7 +80,21 @@ class nsWindow::TaskbarConcealer {
   static nsTArray<HWND> GetWindowsHidingTaskbar(
       const nsTArray<WindowInfo>& aWindows);
 
-  static nsTHashMap<HWND, HMONITOR> sKnownWindows;
+  struct KnownWindow {
+    HMONITOR monitor = nullptr;
+    bool hidesTaskbar = false;
+
+    bool operator==(const KnownWindow&) const = default;
+  };
+  using KnownWindows = nsTHashMap<HWND, KnownWindow>;
+
+  // Given all relevant windows in Z-order, returns those whose mark the Shell
+  // has to hear about. The Shell only looks at the top window of each monitor,
+  // so there's no need to repeat the mark of a window below it.
+  static nsTArray<HWND> GetWindowsToTellShellAbout(
+      const nsTArray<WindowInfo>& aWindows, const KnownWindows& aKnownWindows);
+
+  static KnownWindows sKnownWindows;
 };
 
 #endif  // WIDGET_WINDOWS_NSWINDOWTASKBARCONCEALER_H_
