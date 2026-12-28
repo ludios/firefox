@@ -55,6 +55,9 @@ class nsTransportStatusEvent : public Runnable {
         mProgressMax(progressMax) {}
 
   ~nsTransportStatusEvent() {
+    if (!mTransport) {
+      return;
+    }
     auto ReleaseTransport = [transport(std::move(mTransport))]() mutable {};
     if (!net::OnSocketThread()) {
       net::gSocketTransportService->Dispatch(NS_NewRunnableFunction(

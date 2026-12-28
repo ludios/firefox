@@ -11099,26 +11099,13 @@ nsHttpChannel::OnTransportStatus(nsITransport* trans, nsresult status,
   if (!mProgressSink) GetCallback(mProgressSink);
 
   mLastTransportStatus = status;
-  if (status == NS_NET_STATUS_CONNECTED_TO ||
-      status == NS_NET_STATUS_WAITING_FOR) {
+  if (mTransaction && (status == NS_NET_STATUS_CONNECTED_TO ||
+                       status == NS_NET_STATUS_WAITING_FOR)) {
     bool isTrr = false;
     bool echConfigUsed = false;
-    if (mTransaction) {
-      mTransaction->GetNetworkAddresses(mSelfAddr, mPeerAddr, isTrr,
-                                        mEffectiveTRRMode, mTRRSkipReason,
-                                        echConfigUsed);
-
-    } else {
-      nsCOMPtr<nsISocketTransport> socketTransport = do_QueryInterface(trans);
-      if (socketTransport) {
-        socketTransport->GetPeerAddr(&mPeerAddr);
-        socketTransport->GetSelfAddr(&mSelfAddr);
-        socketTransport->ResolvedByTRR(&isTrr);
-        socketTransport->GetEffectiveTRRMode(&mEffectiveTRRMode);
-        socketTransport->GetEchConfigUsed(&echConfigUsed);
-      }
-    }
-
+    mTransaction->GetNetworkAddresses(mSelfAddr, mPeerAddr, isTrr,
+                                      mEffectiveTRRMode, mTRRSkipReason,
+                                      echConfigUsed);
     StoreResolvedByTRR(isTrr);
     StoreEchConfigUsed(echConfigUsed);
   }

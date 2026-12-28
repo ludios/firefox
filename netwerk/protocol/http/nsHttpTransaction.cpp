@@ -896,7 +896,9 @@ void nsHttpTransaction::OnTransportStatus(nsITransport* transport,
     progressMax = 0;
   }
 
-  mTransportSink->OnTransportStatus(transport, status, progress, progressMax);
+  // The channel gets the addresses from this transaction, so don't make it
+  // send a reference to the transport back to this thread.
+  mTransportSink->OnTransportStatus(nullptr, status, progress, progressMax);
 }
 
 bool nsHttpTransaction::IsDone() { return mTransactionDone; }
