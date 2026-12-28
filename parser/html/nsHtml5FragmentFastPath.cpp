@@ -1845,7 +1845,7 @@ class Parser {
                       uint32_t aLength) {
     RefPtr<nsTextNode> text =
         new (mNodeInfoManager) nsTextNode(mNodeInfoManager);
-    MOZ_TRY(text->SetText(aText, aLength, false));
+    MOZ_TRY(text->InitText(aText, aLength));
     return Append(aParent, text);
   }
 
@@ -1868,7 +1868,7 @@ class Parser {
   nsresult AppendComment(nsIContent* aParent, const char16_t* aData,
                          uint32_t aLength) {
     RefPtr<Comment> comment = new (mNodeInfoManager) Comment(mNodeInfoManager);
-    MOZ_TRY(comment->SetText(aData, aLength, false));
+    MOZ_TRY(comment->InitText(aData, aLength));
     return Append(aParent, comment);
   }
 

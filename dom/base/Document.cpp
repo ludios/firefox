@@ -9684,8 +9684,7 @@ already_AddRefed<nsTextNode> Document::CreateEmptyTextNode() const {
 already_AddRefed<nsTextNode> Document::CreateTextNode(
     const nsAString& aData) const {
   RefPtr<nsTextNode> text = new (mNodeInfoManager) nsTextNode(mNodeInfoManager);
-  // Don't notify; this node is still being created.
-  text->SetText(aData, false);
+  text->InitText(aData.BeginReading(), aData.Length());
   return text.forget();
 }
 

@@ -312,7 +312,7 @@ InsertTextImpl(const char16_t* aBuffer, uint32_t aLength, nsIContent* aParent,
   nsNodeInfoManager* nodeInfoManager = aParent->NodeInfoManager();
   RefPtr<nsTextNode> text = new (nodeInfoManager) nsTextNode(nodeInfoManager);
   MOZ_ASSERT(text, "Infallible malloc failed?");
-  nsresult rv = text->SetText(aBuffer, aLength, false);
+  nsresult rv = text->InitText(aBuffer, aLength);
   NS_ENSURE_SUCCESS(rv, rv);
 
   return InsertNodeBefore(text, aParent, aBefore, aBuilder);

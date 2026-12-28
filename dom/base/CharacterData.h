@@ -123,6 +123,18 @@ class CharacterData : public nsIContent {
   uint32_t TextDataLength() const { return mBuffer.GetLength(); }
 
   /**
+   * Does what SetText() does without notifying, for a node that was just
+   * created, so that it has no data, parent or observers yet.
+   */
+  nsresult InitText(const char16_t* aBuffer, uint32_t aLength) {
+    MOZ_ASSERT(!TextDataLength() && !GetParentNode());
+    MOZ_ASSERT(!HasFlag(NS_MAYBE_MODIFIED_FREQUENTLY));
+    return mBuffer.SetTo(aBuffer, aLength, true, false)
+               ? NS_OK
+               : NS_ERROR_OUT_OF_MEMORY;
+  }
+
+  /**
    * Set the text to the given value. If aNotify is true then
    * the document is notified of the content change.
    */
