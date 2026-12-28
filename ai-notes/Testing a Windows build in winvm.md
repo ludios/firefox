@@ -2,6 +2,8 @@
 
 The user may drop a Windows installer in `~/trash/` and suggest testing it in winvm (`~/code/system/winvm/result/bin/winvm`; README in `~/code/system/winvm/`). Other sessions share the VM, so don't change Windows settings or reset it.
 
+If another session is using it, make a VM of your own in a minute: reflink `base.qcow2` and copy `base-vars.fd`, `base-tpm`, `id_ed25519*` and `ssh_config` from `~/vm/winvm` to `~/vm/winvm-NAME`, change `STATE`, `SSH_PORT` and the `-name` in a copy of `winvm.py` and the paths and port in `ssh_config`, then run `reset` and `start`. Delete the directory afterwards.
+
 - Unpack the full installer on the host into an empty directory with `nix shell nixpkgs#p7zip -c 7z x installer.exe` (gives `core/`), then copy it into a new guest directory with `rsync -a -e "ssh -F $HOME/vm/winvm/ssh_config" core/ winvm:ffNNN/`.
 - Run `chmod -R a+x ~/ffNNN` in the guest, or Cygwin refuses to start `firefox.exe`, without any error from `winvm gui`.
 - Use a profile of its own with a `user.js` (e.g. `layout.css.devPixelsPerPx` emulates display scaling): `winvm gui ffNNN/firefox.exe -profile 'C:\cygwin64\home\at\ffprofNNN' --new-instance --kiosk URL` (`-no-remote` is ignored now). Later `winvm gui` calls with the same `-profile` and without `--new-instance` open more URLs in that instance.
@@ -12,6 +14,13 @@ The user may drop a Windows installer in `~/trash/` and suggest testing it in wi
 - To put chosen formats on the guest clipboard, compile a small Win32 C program in the guest with `gcc ... -luser32` and run it over `winvm ssh` (its sshd runs in the desktop session, so it shares the clipboard): create a message-only window (`CreateWindowEx` with parent `HWND_MESSAGE`) as owner, `OpenClipboard(hwnd)`, `EmptyClipboard`, `SetClipboardData` per format, `CloseClipboard`. With no owner, `SetClipboardData` fails after `EmptyClipboard`. Windows still synthesizes related formats (e.g. `CF_BITMAP` and `CF_DIBV5` from `CF_DIB`).
 - Windows PowerShell's `Add-Type` over `winvm ssh` tries to write in `C:\WINDOWS` unless the guest shell that starts `powershell` sets the temp directory: `winvm ssh 'export TEMP=/tmp TMP=/tmp; powershell -NoProfile -ExecutionPolicy Bypass -File …'` (Cygwin converts both to `C:\cygwin64\tmp`). `cmd /c start "" ShareX.exe` over `winvm ssh` kept the ssh command open until ShareX exited (it holds ssh's output); start GUI programs with `winvm gui` instead.
 - Plain Print Screen opens Windows' Snipping Tool. ShareX's defaults are Ctrl+Print Screen for a region capture (clicking a window captures that window) and `ShareX.exe -PrintScreen` for a full-screen capture (which also raised its main window).
+
+## PGO training in the VM (2026-12-28)
+
+`~/tmp/pgomin/run.py BUILD visible|min` runs the training page of this checkout with `~/ffperfwin/BUILD` in the guest and prints each item, the window's state and the CPU time per process type; `min` minimizes the window after a few items. It takes about 3 minutes. Needed when changing what throttles pages, since most of that differs on Windows.
+
+- Set `TEMP` and `TMP` to `/tmp` for a Firefox started over ssh. Without a usable temporary directory, `blob()` of a response over 1 MB never settles (in the official Nightly too), and `image_decoding.html` hangs.
+- With `docshell.testing.app-windows-always-active`, training finishes in a minimized window too (Speedometer 3 took 46 and 66 s in two runs, 41 and 42 s when visible), but the GPU process uses only about half the CPU time (5 s instead of 11 s), so a visible window still gives rendering code a better profile.
 
 ## Cross-building on Linux and testing the result (2026-12-25)
 
