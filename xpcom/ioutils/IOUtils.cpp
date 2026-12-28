@@ -27,6 +27,7 @@
 #include "mozilla/EndianUtils.h"
 #include "mozilla/ErrorNames.h"
 #include "mozilla/FileUtils.h"
+#include "mozilla/Latin1.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/ResultExtensions.h"
 #include "mozilla/Span.h"
@@ -646,6 +647,35 @@ already_AddRefed<Promise> IOUtils::WriteUTF8(GlobalObject& aGlobal,
       });
 }
 
+// Writes the Latin-1 or UTF-16 string aSource as UTF-8 to aBuffer from aWritten
+// on and updates that. This enlarges the buffer only if it's full, unlike
+// AppendLatin1toUTF8 and AppendUTF16toUTF8, which shrink it after each string.
+template <typename CharT>
+static bool AppendAsUTF8(Span<const CharT> aSource,
+                         BulkWriteHandle<char>& aBuffer, size_t& aWritten) {
+  while (true) {
+    const Span<char> dest = aBuffer.AsSpan().From(aWritten);
+    const auto [read, written] = [&] {
+      if constexpr (sizeof(CharT) == 1) {
+        return ConvertLatin1toUtf8Partial(aSource, dest);
+      } else {
+        return ConvertUtf16toUtf8Partial(aSource, dest);
+      }
+    }();
+    aWritten += written;
+    aSource = aSource.From(read);
+    if (aSource.IsEmpty()) {
+      return true;
+    }
+    if (aBuffer
+            .RestartBulkWrite(aBuffer.Length() + aBuffer.Length() / 2, aWritten,
+                              false)
+            .isErr()) {
+      return false;
+    }
+  }
+}
+
 /* static */
 already_AddRefed<Promise> IOUtils::WriteUTF8Pieces(
     GlobalObject& aGlobal, const nsAString& aPath,
@@ -723,23 +753,26 @@ already_AddRefed<Promise> IOUtils::WriteUTF8Pieces(
               for (const auto& piece : pieces) {
                 length += piece.match([](const auto& s) { return s.Length(); });
               }
-              nsCString string;
-              if (!length.isValid() ||
-                  !string.SetCapacity(length.value(), fallible)) {
+              // Leave room for some characters that take more than one byte.
+              length += length / 8 + 16;
+              if (!length.isValid()) {
                 return outOfMemory();
               }
+              nsCString string;
+              auto buffer = string.BulkWrite(length.value(), 0, false);
+              if (buffer.isErr()) {
+                return outOfMemory();
+              }
+              BulkWriteHandle<char> handle = buffer.unwrap();
+              size_t written = 0;
               for (const auto& piece : pieces) {
-                bool ok = piece.match(
-                    [&](const Latin1& latin1) {
-                      return AppendLatin1toUTF8(latin1, string, fallible);
-                    },
-                    [&](const UTF16& utf16) {
-                      return AppendUTF16toUTF8(utf16, string, fallible);
-                    });
-                if (!ok) {
+                if (!piece.match([&](const auto& s) {
+                      return AppendAsUTF8(Span(s), handle, written);
+                    })) {
                   return outOfMemory();
                 }
               }
+              handle.Finish(written, false);
 
               return WriteSync(file, AsBytes(Span(string)), opts,
                                lockstore.get());

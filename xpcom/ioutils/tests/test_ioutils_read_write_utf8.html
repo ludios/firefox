@@ -93,6 +93,9 @@
         ["one piece"],
         [ascii, "", "caf\u00e9", ascii, "\u732b\u{1f408}", "\0"],
         [ascii, latin1, utf16, "\ud83d", "\udc08", ascii + latin1],
+        [latin1],
+        [utf16, ascii, latin1],
+        Array.from({ length: 3000 }, (_, i) => ["a", "\u00e9", "\u732b", "\u{1f408}"][i % 4].repeat(i % 50)),
       ]) {
         const string = pieces.map(piece => piece.toWellFormed()).join("");
         for (const compress of [false, true]) {
