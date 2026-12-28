@@ -4203,9 +4203,11 @@ MOZ_NEVER_INLINE static void SuspectAfterShutdown(
   }
 }
 
-void NS_CycleCollectorSuspect3(void* aPtr, nsCycleCollectionParticipant* aCp,
-                               nsCycleCollectingAutoRefCnt* aRefCnt,
-                               bool* aShouldDelete) {
+// Out of line, so that the fast path below needs no stack frame.
+MOZ_NEVER_INLINE static void SuspectSlow(void* aPtr,
+                                         nsCycleCollectionParticipant* aCp,
+                                         nsCycleCollectingAutoRefCnt* aRefCnt,
+                                         bool* aShouldDelete) {
   if ((
 #ifdef HAVE_64BIT_BUILD
           aRefCnt->IsOnMainThread() ||
@@ -4237,6 +4239,20 @@ void NS_CycleCollectorSuspect3(void* aPtr, nsCycleCollectionParticipant* aCp,
     return;
   }
   SuspectAfterShutdown(aPtr, aCp, aRefCnt, aShouldDelete);
+}
+
+void NS_CycleCollectorSuspect3(void* aPtr, nsCycleCollectionParticipant* aCp,
+                               nsCycleCollectingAutoRefCnt* aRefCnt,
+                               bool* aShouldDelete) {
+#ifdef HAVE_64BIT_BUILD
+  if (MOZ_LIKELY(aRefCnt->IsOnMainThread() && gNurseryPurpleBufferEnabled &&
+                 gNurseryPurpleBufferEntryCount !=
+                     NURSERY_PURPLE_BUFFER_SIZE)) {
+    SuspectUsingNurseryPurpleBuffer(aPtr, aCp, aRefCnt);
+    return;
+  }
+#endif
+  SuspectSlow(aPtr, aCp, aRefCnt, aShouldDelete);
 }
 
 void NS_CycleCollectableHasRefCntZero() {
