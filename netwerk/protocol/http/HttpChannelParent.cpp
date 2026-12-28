@@ -1832,6 +1832,21 @@ HttpChannelParent::OnStatus(nsIRequest* aRequest, nsresult aStatus,
     return NS_OK;
   }
 
+  // The child drops this status if its channel has LOAD_BACKGROUND, which
+  // fetch() and XMLHttpRequest never remove, not even from a preload.
+  if (mChannel) {
+    nsLoadFlags loadFlags = nsIRequest::LOAD_NORMAL;
+    MOZ_ALWAYS_SUCCEEDS(mChannel->GetLoadFlags(&loadFlags));
+    if (loadFlags & nsIRequest::LOAD_BACKGROUND) {
+      nsCOMPtr<nsILoadInfo> loadInfo = mChannel->LoadInfo();
+      ExtContentPolicyType type = loadInfo->GetExternalContentPolicyType();
+      if (type == ExtContentPolicy::TYPE_FETCH ||
+          type == ExtContentPolicy::TYPE_XMLHTTPREQUEST) {
+        return NS_OK;
+      }
+    }
+  }
+
   // If IPC channel is open, background channel should be ready to send
   // OnStatus.
   MOZ_ASSERT(mIPCClosed || mBgParent);
