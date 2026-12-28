@@ -1396,15 +1396,18 @@ static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
   }
   if (aAfter) {
     // The glyphs of the last space, the sentinel after it, the space for
-    // comparison and its sentinel. If only the second sentinel has the flag, the
-    // lookup has a rule that starts at a space but skipped the last one, because
-    // another of its rules matched that space together with a letter.
+    // comparison and its sentinel. If only the second sentinel has the flag,
+    // the lookup has a rule that starts at a space but skipped the last one,
+    // because another of its rules matched that space together with a letter.
+    // The last space's own flag matters even if it looks like the other space
+    // in the end: a rule may have seen a difference before another removed it.
     const uint32_t space = count - 4, sentinel = count - 3, plain = count - 2;
     const uint32_t cluster = aLength + aBefore;
     if (info[space - 1].cluster >= cluster - 1 ||
         info[space].cluster != cluster - 1 ||
         info[sentinel].cluster != cluster ||
         info[plain].cluster != cluster + 1 ||
+        (flags(space) & HB_GLYPH_FLAG_UNSAFE_TO_BREAK) ||
         ((flags(sentinel) | flags(count - 1)) &
          HB_GLYPH_FLAG_UNSAFE_TO_CONCAT)) {
       return true;

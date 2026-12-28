@@ -33,6 +33,11 @@ feature ss13 { rsub a space b' by wide; } ss13;
 feature ss14 { sub a' lookup widen space'; sub space' lookup widen b'; } ss14;
 feature ss15 { sub space b' space' lookup widen; } ss15;
 feature ss16 { sub d' lookup expand; sub b' lookup widen space [a .notdef]; } ss16;
+feature ss17 {
+    lookup first { sub a space' lookup widen; } first;
+    lookup second { sub space d' lookup expand; } second;
+    lookup third { sub wide by space; } third;
+} ss17;
 """
 
 font = FontBuilder(1000, isTTF=True)
