@@ -4210,7 +4210,8 @@ void ScrollContainerFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
             mScrolledFrame->GetCompositorHitTestInfoForDescendants(aBuilder));
         auto* hitInfo =
             MakeDisplayItemWithIndex<nsDisplayCompositorHitTestInfo>(
-                aBuilder, mScrolledFrame, 1);
+                aBuilder, mScrolledFrame, 1,
+                mScrolledFrame->GetCompositorHitTestArea(aBuilder), info);
         if (hitInfo) {
           aBuilder->SetInheritedCompositorHitTestInfo(info);
           set.BorderBackground()->AppendToTop(hitInfo);

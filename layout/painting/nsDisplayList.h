@@ -4695,14 +4695,6 @@ class nsDisplayEventReceiver final : public nsDisplayItem {
  */
 class nsDisplayCompositorHitTestInfo final : public nsDisplayItem {
  public:
-  nsDisplayCompositorHitTestInfo(nsDisplayListBuilder* aBuilder,
-                                 nsIFrame* aFrame)
-      : nsDisplayItem(aBuilder, aFrame) {
-    MOZ_COUNT_CTOR(nsDisplayCompositorHitTestInfo);
-    mHitTestInfo.Initialize(aBuilder, aFrame);
-    SetHasHitTestInfo();
-  }
-
   nsDisplayCompositorHitTestInfo(
       nsDisplayListBuilder* aBuilder, nsIFrame* aFrame, const nsRect& aArea,
       const gfx::CompositorHitTestInfo& aHitTestFlags)

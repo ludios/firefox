@@ -2155,7 +2155,8 @@ void nsDisplayListBuilder::BuildCompositorHitTestInfoIfNeeded(
 
   const CompositorHitTestInfo info = aFrame->GetCompositorHitTestInfo(this);
   if (info != CompositorHitTestInvisibleToHit) {
-    aList->AppendNewToTop<nsDisplayCompositorHitTestInfo>(this, aFrame);
+    aList->AppendNewToTop<nsDisplayCompositorHitTestInfo>(
+        this, aFrame, aFrame->GetCompositorHitTestArea(this), info);
   }
 }
 
