@@ -368,5 +368,16 @@ int main(void) {
   MOZ_RELEASE_ASSERT(iter.Done());
   MOZ_RELEASE_ASSERT(bl13.Size() == 0);
 
+  // Allocation in the last segment only.
+  BufferList bl14(0, 0, 16);
+  MOZ_RELEASE_ASSERT(!bl14.AllocateBytesInLastSegment(8));
+  MOZ_ALWAYS_TRUE(bl14.WriteBytes("abcdefgh", 8));
+  MOZ_RELEASE_ASSERT(!bl14.AllocateBytesInLastSegment(9));
+  MOZ_RELEASE_ASSERT(bl14.Size() == 8);
+  char* room = bl14.AllocateBytesInLastSegment(8);
+  MOZ_RELEASE_ASSERT(room == bl14.Start() + 8);
+  MOZ_RELEASE_ASSERT(bl14.Size() == 16);
+  MOZ_RELEASE_ASSERT(!bl14.AllocateBytesInLastSegment(1));
+
   return 0;
 }

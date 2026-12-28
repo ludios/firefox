@@ -603,6 +603,11 @@ class MOZ_NON_MEMMOVABLE JS_PUBLIC_API JSStructuredCloneData {
     return bufList_.AllocateBytes(maxSize, size);
   }
 
+  char* AllocateBytesInLastSegment(size_t size) {
+    MOZ_ASSERT(scope() != JS::StructuredCloneScope::Unassigned);
+    return bufList_.AllocateBytesInLastSegment(size);
+  }
+
   void Clear() {
     discardTransferables();
     bufList_.Clear();

@@ -560,3 +560,45 @@ BEGIN_TEST(testStructuredClone_badStringReference) {
   return true;
 }
 END_TEST(testStructuredClone_badStringReference)
+
+BEGIN_TEST(testStructuredClone_shortStringsAcrossSegments) {
+  // Strings on both sides of the limit for short ones, of which some end right
+  // before the end of a segment of the buffer, and some don't fit into it.
+  constexpr uint32_t count = 40000;
+  JS::RootedValue v(cx);
+  EVAL(
+      "Array.from({length: 40000}, (_, i) =>"
+      "  String.fromCharCode(33 + i % 90).repeat(i % 61))",
+      &v);
+
+  const auto scope = JS::StructuredCloneScope::DifferentProcess;
+  JSStructuredCloneData data(scope);
+  CHECK(JS_WriteStructuredClone(cx, v, &data, scope, JS::CloneDataPolicy(),
+                                nullptr, nullptr, JS::UndefinedHandleValue));
+
+  js::Vector<char, 0, js::SystemAllocPolicy> bytes;
+  CHECK(bytes.resize(data.Size()));
+  auto iter = data.Start();
+  CHECK(data.ReadBytes(iter, bytes.begin(), data.Size()));
+
+  // The headers of the data and of the array come first.
+  size_t offset = 2 * sizeof(uint64_t);
+  for (uint32_t i = 0; i < count; i++) {
+    const uint32_t length = i % 61;
+    char expected[sizeof(uint64_t) * 10] = {};
+    mozilla::LittleEndian::writeUint32(expected, i);
+    mozilla::LittleEndian::writeUint32(expected + 4, 0xFFFF0003);
+    mozilla::LittleEndian::writeUint32(expected + 8, length | (1u << 31));
+    mozilla::LittleEndian::writeUint32(expected + 12, 0xFFFF0004);
+    memset(expected + 16, 33 + i % 90, length);
+
+    const size_t size = 16 + (length + 7) / 8 * 8;
+    CHECK(offset + size <= bytes.length());
+    CHECK(memcmp(bytes.begin() + offset, expected, size) == 0);
+    offset += size;
+  }
+  CHECK_EQUAL(offset + sizeof(uint64_t), bytes.length());
+
+  return true;
+}
+END_TEST(testStructuredClone_shortStringsAcrossSegments)

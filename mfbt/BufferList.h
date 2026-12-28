@@ -338,6 +338,24 @@ class BufferList : private AllocPolicy {
   // and leaves |aSize| undefined.
   inline char* AllocateBytes(size_t aMaxSize, size_t* aSize);
 
+  // Allocates exactly |aSize| bytes in the last segment and returns them. If it
+  // doesn't have that much room, returns null and allocates nothing.
+  char* AllocateBytesInLastSegment(size_t aSize) {
+    MOZ_RELEASE_ASSERT(mOwning);
+    if (mSegments.empty()) {
+      return nullptr;
+    }
+    Segment& segment = mSegments.back();
+    MOZ_RELEASE_ASSERT(segment.mCapacity >= segment.mSize);
+    if (segment.mCapacity - segment.mSize < aSize) {
+      return nullptr;
+    }
+    char* data = segment.End();
+    segment.mSize += aSize;
+    mSize += aSize;
+    return data;
+  }
+
   // Copies possibly non-contiguous byte range starting at aIter into
   // aData. aIter is advanced by aSize bytes. Returns false if it runs out of
   // data before aSize.

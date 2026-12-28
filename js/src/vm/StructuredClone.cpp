@@ -1025,6 +1025,10 @@ SCOutput::SCOutput(JSContext* cx, JS::StructuredCloneScope scope)
 
 bool SCOutput::write(uint64_t u) {
   uint64_t v = NativeEndian::swapToLittleEndian(u);
+  if (char* data = buf.AllocateBytesInLastSegment(sizeof(v))) {
+    memcpy(data, &v, sizeof(v));
+    return true;
+  }
   return appendUnpadded(&v, sizeof(v));
 }
 
@@ -1075,15 +1079,17 @@ bool SCOutput::writeArray(const T* p, size_t nelems) {
 bool SCOutput::writeShortString(uint32_t tag, uint32_t data,
                                 const Latin1Char* chars, size_t length) {
   MOZ_ASSERT(length <= MaxShortStringLength);
-  char bytes[sizeof(uint64_t) + MaxShortStringLength];
   size_t size = sizeof(uint64_t) + length + ComputePadding(length);
+  char bytes[sizeof(uint64_t) + MaxShortStringLength];
+  char* inPlace = buf.AllocateBytesInLastSegment(size);
+  char* dest = inPlace ? inPlace : bytes;
 
   // Zero the last word first, for the padding.
-  memset(bytes + size - sizeof(uint64_t), 0, sizeof(uint64_t));
+  memset(dest + size - sizeof(uint64_t), 0, sizeof(uint64_t));
   uint64_t header = NativeEndian::swapToLittleEndian(PairToUInt64(tag, data));
-  memcpy(bytes, &header, sizeof(header));
-  memcpy(bytes + sizeof(header), chars, length);
-  return appendUnpadded(bytes, size);
+  memcpy(dest, &header, sizeof(header));
+  memcpy(dest + sizeof(header), chars, length);
+  return inPlace || appendUnpadded(bytes, size);
 }
 
 bool SCOutput::writeBytes(const void* p, size_t nbytes) {
