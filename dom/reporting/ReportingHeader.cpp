@@ -11,6 +11,7 @@
 #include "js/JSON.h"
 #include "js/PropertyAndElement.h"  // JS_GetElement
 #include "mozilla/BasePrincipal.h"
+#include "mozilla/Casting.h"
 #include "mozilla/OriginAttributes.h"
 #include "mozilla/Services.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -449,7 +450,7 @@ ReportingHeader::ParseReportToHeader(nsIHttpChannel* aChannel, nsIURI* aURI,
     Group* group = client->mGroups.AppendElement();
     group->mName = groupName;
     group->mIncludeSubdomains = item.mInclude_subdomains;
-    group->mTTL = item.mMax_age.toNumber();
+    group->mTTL = SaturatingCast<int32_t>(item.mMax_age.toNumber());
     group->mCreationTime = TimeStamp::Now();
 
     for (uint32_t i = 0; i < endpointsLength; ++i) {
@@ -492,10 +493,12 @@ ReportingHeader::ParseReportToHeader(nsIHttpChannel* aChannel, nsIURI* aURI,
 
       Endpoint* ep = group->mEndpoints.AppendElement();
       ep->mUrl = uri;
-      ep->mPriority =
-          endpoint.mPriority.isUndefined() ? 1 : endpoint.mPriority.toNumber();
-      ep->mWeight =
-          endpoint.mWeight.isUndefined() ? 1 : endpoint.mWeight.toNumber();
+      if (!endpoint.mPriority.isUndefined()) {
+        ep->mPriority = SaturatingCast<uint32_t>(endpoint.mPriority.toNumber());
+      }
+      if (!endpoint.mWeight.isUndefined()) {
+        ep->mWeight = SaturatingCast<uint32_t>(endpoint.mWeight.toNumber());
+      }
     }
     complete &= group->mEndpoints.Length() == endpointsLength;
   }

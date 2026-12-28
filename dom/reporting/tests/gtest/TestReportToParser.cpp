@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <limits>
+
 #include "gtest/gtest.h"
 #include "mozilla/dom/ReportingHeader.h"
 #include "nsIURI.h"
@@ -517,4 +519,23 @@ TEST(ReportToParser, KeepsCompletelyValidHeader)
   EXPECT_FALSE(keeps(group("a", invalidURL), 1));
   EXPECT_FALSE(keeps(group("a", one) + ", "_ns + group("a", one), 1));
   EXPECT_FALSE(keeps(group("a", one) + ", "_ns + group("b", ""), 1));
+}
+
+TEST(ReportToParser, ClampsNumbers)
+{
+  nsCOMPtr<nsIURI> uri;
+  ASSERT_EQ(NS_OK, NS_NewURI(getter_AddRefs(uri), "https://example.com"));
+
+  UniquePtr<ReportingHeader::Client> client =
+      ReportingHeader::ParseReportToHeader(
+          nullptr, uri,
+          R"({"max_age": 1e10, "endpoints": [{"url": "https://example.com",
+              "priority": 4294967296, "weight": 1e300}]})"_ns);
+  ASSERT_TRUE(client);
+  const ReportingHeader::Group& group = client->mGroups.ElementAt(0);
+  EXPECT_EQ(std::numeric_limits<int32_t>::max(), group.mTTL);
+  EXPECT_EQ(std::numeric_limits<uint32_t>::max(),
+            group.mEndpoints.ElementAt(0).mPriority);
+  EXPECT_EQ(std::numeric_limits<uint32_t>::max(),
+            group.mEndpoints.ElementAt(0).mWeight);
 }
