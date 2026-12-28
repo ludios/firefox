@@ -4589,7 +4589,6 @@ pub extern "C" fn Servo_ResolvePseudoStyle(
     raw_data: &PerDocumentStyleData,
 ) -> Strong<ComputedValues> {
     let element = GeckoElement(element);
-    let doc_data = raw_data.borrow();
 
     debug!(
         "Servo_ResolvePseudoStyle: {:?} {:?}, is_probe: {}",
@@ -4617,7 +4616,7 @@ pub extern "C" fn Servo_ResolvePseudoStyle(
             return if is_probe {
                 Strong::null()
             } else {
-                doc_data.default_computed_values().clone().into()
+                raw_data.borrow().default_computed_values().clone().into()
             };
         },
     };
@@ -4628,6 +4627,11 @@ pub extern "C" fn Servo_ResolvePseudoStyle(
     )
     .expect("ResolvePseudoStyle with a non-pseudo?");
 
+    if is_probe && pseudo_element.is_eager() && data.styles.pseudos.get(&pseudo_element).is_none() {
+        return Strong::null();
+    }
+
+    let doc_data = raw_data.borrow();
     let matching_fn = |pseudo: &PseudoElement| pseudo_element.matches(pseudo, &element);
 
     let global_style_data = &*GLOBAL_STYLE_DATA;
