@@ -3,9 +3,10 @@
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
 """Makes words-and-spaces.ttf, in which each feature lets a word and its
-neighbors depend on each other in a different way.
+neighbors depend on each other in a different way, and
+words-and-spaces-calt.ttf, which has a feature that is on by default.
 
-Usage: uv run --no-project --with fonttools python make_words_and_spaces_font.py OUT.ttf"""
+Usage: uv run --no-project --with fonttools python make_words_and_spaces_font.py OUT_DIR"""
 
 import sys
 
@@ -40,14 +41,33 @@ feature ss17 {
 } ss17;
 """
 
-font = FontBuilder(1000, isTTF=True)
-font.setupGlyphOrder(list(WIDTHS))
-font.setupCharacterMap({ord(" "): "space"} | {ord(c): c for c in "abcde"})
-font.setupGlyf({name: Glyph() for name in WIDTHS})
-font.setupHorizontalMetrics({name: (width, 0) for name, width in WIDTHS.items()})
-font.setupHorizontalHeader(ascent=800, descent=-200)
-font.setupNameTable({"familyName": "Words and spaces", "styleName": "Regular"})
-font.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
-font.setupPost()
-font.addOpenTypeFeatures(FEATURES)
-font.save(sys.argv[1])
+CALT = """
+lookup replace { sub space by e; } replace;
+feature calt {
+    lookup first { sub a' space' lookup replace; } first;
+    lookup second { sub space b' by wide; } second;
+    lookup third { sub e by space; } third;
+} calt;
+# Without this feature, HarfBuzz kerns by itself, and flags all glyphs.
+feature kern { pos e e -10; } kern;
+"""
+
+
+def save(file_name, features):
+    font = FontBuilder(1000, isTTF=True)
+    font.setupGlyphOrder(list(WIDTHS))
+    font.setupCharacterMap({ord(" "): "space"} | {ord(c): c for c in "abcde"})
+    font.setupGlyf({name: Glyph() for name in WIDTHS})
+    font.setupHorizontalMetrics({name: (width, 0) for name, width in WIDTHS.items()})
+    font.setupHorizontalHeader(ascent=800, descent=-200)
+    font.setupNameTable({"familyName": "Words and spaces", "styleName": "Regular"})
+    font.setupOS2(
+        sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200
+    )
+    font.setupPost()
+    font.addOpenTypeFeatures(features)
+    font.save(f"{sys.argv[1]}/{file_name}")
+
+
+save("words-and-spaces.ttf", FEATURES)
+save("words-and-spaces-calt.ttf", CALT)

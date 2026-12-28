@@ -1619,6 +1619,31 @@ void gfxFont::CheckForFeaturesInvolvingSpace() const {
   }
 }
 
+bool gfxFont::CanReplaceGlyphWithSpace() const {
+  gfxFontEntry::LazyFlag flag = mFontEntry->mCanReplaceGlyphWithSpace;
+  if (flag == gfxFontEntry::LazyFlag::Uninitialized) {
+    auto face(GetFontEntry()->GetHBFace());
+    hb_set_t* lookups = hb_set_create();
+    for (hb_tag_t feature : defaultFeatures) {
+      const hb_tag_t features[] = {feature, HB_TAG_NONE};
+      hb_ot_layout_collect_lookups(face, HB_OT_TAG_GSUB, nullptr, nullptr,
+                                   features, lookups);
+    }
+    hb_set_t* output = hb_set_create();
+    hb_codepoint_t lookup = HB_SET_VALUE_INVALID;
+    while (hb_set_next(lookups, &lookup)) {
+      hb_ot_layout_lookup_collect_glyphs(face, HB_OT_TAG_GSUB, lookup, nullptr,
+                                         nullptr, nullptr, output);
+    }
+    flag = hb_set_has(output, GetSpaceGlyph()) ? gfxFontEntry::LazyFlag::Yes
+                                               : gfxFontEntry::LazyFlag::No;
+    hb_set_destroy(output);
+    hb_set_destroy(lookups);
+    mFontEntry->mCanReplaceGlyphWithSpace = flag;
+  }
+  return flag == gfxFontEntry::LazyFlag::Yes;
+}
+
 bool gfxFont::HasSubstitutionRulesWithSpaceLookups(Script aRunScript) const {
   NS_ASSERTION(GetFontEntry()->mHasSpaceFeatures !=
                    gfxFontEntry::SpaceFeatures::Uninitialized,

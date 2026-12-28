@@ -759,6 +759,8 @@ class gfxFontEntry {
   std::atomic<LazyFlag> mHasGraphiteSpaceContextuals;
   std::atomic<LazyFlag> mHasColorBitmapTable;
   std::atomic<LazyFlag> mNeedsMaskForShadow;
+  // See gfxFont::CanReplaceGlyphWithSpace.
+  std::atomic<LazyFlag> mCanReplaceGlyphWithSpace{LazyFlag::Uninitialized};
 
   enum class SpaceFeatures : uint8_t {
     Uninitialized = 0xff,

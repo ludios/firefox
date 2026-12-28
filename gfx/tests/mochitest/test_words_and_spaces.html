@@ -8,6 +8,10 @@
   font-family: "Words and spaces";
   src: url("words-and-spaces.ttf");
 }
+@font-face {
+  font-family: "Words and spaces, calt";
+  src: url("words-and-spaces-calt.ttf");
+}
 div {
   font: 100px "Words and spaces";
   white-space: pre;
@@ -39,6 +43,8 @@ const FEATURES = {
   ss16: { d: 150, "b a": 50 },
   ss17: { "a b": 75, " b": 125, " ": 75 },
 };
+
+const CALT = { "a b": 0, " b": 50 };
 
 const WORDS = ["a", "b", "c", "dd", "ddb"];
 
@@ -77,7 +83,7 @@ function expectedWidth(text, feature) {
   return width;
 }
 
-function checkWidths(name, feature, direction) {
+function checkWidths(name, feature, direction, family = "Words and spaces") {
   const spans = [];
   for (const text of texts()) {
     // In right-to-left text, a space at the end of a line isn't in the same run.
@@ -88,6 +94,7 @@ function checkWidths(name, feature, direction) {
     }
   }
   const div = document.createElement("div");
+  div.style.fontFamily = `"${family}"`;
   div.style.fontFeatureSettings = `"${name}"`;
   div.style.direction = direction;
   div.append(...spans.flatMap(span => [span, document.createElement("br")]));
@@ -114,11 +121,13 @@ function checkWidths(name, feature, direction) {
 
 add_task(async function test_words_and_spaces() {
   await document.fonts.load('100px "Words and spaces"', "a");
+  await document.fonts.load('100px "Words and spaces, calt"', "a");
 
   for (const direction of ["ltr", "rtl"]) {
     for (const [name, feature] of Object.entries(FEATURES)) {
       checkWidths(name, feature, direction);
     }
+    checkWidths("calt", CALT, direction, "Words and spaces, calt");
   }
 });
 </script>

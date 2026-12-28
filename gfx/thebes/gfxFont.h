@@ -1932,6 +1932,10 @@ class gfxFont {
   // Get the glyphID of a space
   uint16_t GetSpaceGlyph() const { return mSpaceGlyph; }
 
+  // Whether a feature that is on by default can replace a glyph with the space,
+  // which may turn back one that replaced the space before.
+  bool CanReplaceGlyphWithSpace() const;
+
   gfxGlyphExtents* GetOrCreateGlyphExtents(int32_t aAppUnitsPerDevUnit);
 
   void SetupGlyphExtents(DrawTarget* aDrawTarget, uint32_t aGlyphID,

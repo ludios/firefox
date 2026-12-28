@@ -1376,8 +1376,8 @@ void gfxHarfBuzzShaper::InitializeVertical() {
 
 // Whether the glyphs of a text that ShapeText has put between sentinels could
 // be others with another text in place of the sentinels.
-static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
-                               uint32_t aLength, hb_codepoint_t aSpaceGlyph) {
+static bool DependsOnSentinels(hb_buffer_t* aBuffer, const gfxFont* aFont,
+                               bool aBefore, bool aAfter, uint32_t aLength) {
   uint32_t count;
   const hb_glyph_info_t* info = hb_buffer_get_glyph_infos(aBuffer, &count);
   const hb_glyph_position_t* pos =
@@ -1419,11 +1419,12 @@ static bool DependsOnSentinels(hb_buffer_t* aBuffer, bool aBefore, bool aAfter,
       return true;
     }
     // The two spaces may have differed until a later rule made them equal, and
-    // another rule may have seen that. If the glyph is still the usual one,
-    // assume that the flag comes from kerning. The only known font with rules
-    // that turn a replaced space back is Playpen Sans.
-    if (info[space].codepoint != aSpaceGlyph &&
-        (flags(space) & HB_GLYPH_FLAG_UNSAFE_TO_BREAK)) {
+    // another rule may have seen that. If the last one has always been the
+    // usual glyph, the flag comes from kerning, which many fonts have after a
+    // period.
+    if ((flags(space) & HB_GLYPH_FLAG_UNSAFE_TO_BREAK) &&
+        (info[space].codepoint != aFont->GetSpaceGlyph() ||
+         aFont->CanReplaceGlyphWithSpace())) {
       return true;
     }
   }
@@ -1606,8 +1607,8 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
 
   if (sentinelBefore || sentinelAfter) {
     MOZ_ASSERT(!UsesAATLayout());
-    if (DependsOnSentinels(mBuffer, sentinelBefore, sentinelAfter, aLength,
-                           GetNominalGlyph(' '))) {
+    if (DependsOnSentinels(mBuffer, mFont, sentinelBefore, sentinelAfter,
+                           aLength)) {
       *aNeedsContext = true;
       hb_buffer_clear_contents(mBuffer);
       return true;
