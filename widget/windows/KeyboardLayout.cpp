@@ -837,34 +837,43 @@ ModifierKeyState::ModifierKeyState(Modifiers aModifiers)
 }
 
 void ModifierKeyState::Update() {
+  // One system call for all keys. GetKeyboardState alone doesn't notice what
+  // happened while another thread had the focus, but GetKeyState does. (It may
+  // answer from a cache for keys below 0x20.)
+  ::GetKeyState(VK_RMENU);
+  BYTE keys[256] = {};
+  ::GetKeyboardState(keys);
+  const auto isDown = [&](int aVirtualKey) { return keys[aVirtualKey] & 0x80; };
+  const auto isToggled = [&](int aVirtualKey) { return keys[aVirtualKey] & 1; };
+
   mModifiers = 0;
-  if (IS_VK_DOWN(VK_SHIFT)) {
+  if (isDown(VK_SHIFT)) {
     mModifiers |= MODIFIER_SHIFT;
   }
   // If AltGr key (i.e., VK_RMENU on some keyboard layout) is pressed, only
   // MODIFIER_ALTGRAPH should be set.  Otherwise, i.e., if both Ctrl and Alt
   // keys are pressed to emulate AltGr key, MODIFIER_CONTROL and MODIFIER_ALT
   // keys should be set separately.
-  if (IS_VK_DOWN(VK_RMENU) && KeyboardLayout::GetInstance()->HasAltGr()) {
+  if (isDown(VK_RMENU) && KeyboardLayout::GetInstance()->HasAltGr()) {
     mModifiers |= MODIFIER_ALTGRAPH;
   } else {
-    if (IS_VK_DOWN(VK_CONTROL)) {
+    if (isDown(VK_CONTROL)) {
       mModifiers |= MODIFIER_CONTROL;
     }
-    if (IS_VK_DOWN(VK_MENU)) {
+    if (isDown(VK_MENU)) {
       mModifiers |= MODIFIER_ALT;
     }
   }
-  if (IS_VK_DOWN(VK_LWIN) || IS_VK_DOWN(VK_RWIN)) {
+  if (isDown(VK_LWIN) || isDown(VK_RWIN)) {
     mModifiers |= MODIFIER_META;
   }
-  if (::GetKeyState(VK_CAPITAL) & 1) {
+  if (isToggled(VK_CAPITAL)) {
     mModifiers |= MODIFIER_CAPSLOCK;
   }
-  if (::GetKeyState(VK_NUMLOCK) & 1) {
+  if (isToggled(VK_NUMLOCK)) {
     mModifiers |= MODIFIER_NUMLOCK;
   }
-  if (::GetKeyState(VK_SCROLL) & 1) {
+  if (isToggled(VK_SCROLL)) {
     mModifiers |= MODIFIER_SCROLLLOCK;
   }
 }
