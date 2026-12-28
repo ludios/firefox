@@ -11,6 +11,7 @@
 #include "mozilla/Sprintf.h"     // SprintfLiteral
 #include "mozilla/TextUtils.h"  // mozilla::AsciiAlphanumericToNumber, mozilla::IsAsciiDigit, mozilla::IsAsciiHexDigit
 
+#include <iterator>  // std::size
 #include <stddef.h>  // size_t
 #include <stdint.h>  // uint32_t
 #include <utility>   // std::move
@@ -20,7 +21,7 @@
 #include "builtin/ParseRecordObject.h"  // js::ParseRecordObject
 #include "ds/IdValuePair.h"             // IdValuePair
 #include "gc/GCEnum.h"                  // CanGC
-#include "gc/Tracer.h"                  // JS::TraceRoot
+#include "gc/Tracer.h"                  // JS::TraceRoot, js::TraceRootRange
 #include "js/AllocPolicy.h"             // ReportOutOfMemory
 #include "js/CharacterEncoding.h"       // JS::ConstUTF8CharsZ
 #include "js/ColumnNumber.h"            // JS::ColumnNumberOneOrigin
@@ -36,6 +37,7 @@
 #include "js/Value.h"  // JS::Value, JS::BooleanValue, JS::NullValue, JS::NumberValue, JS::StringValue
 #include "js/Vector.h"           // Vector
 #include "util/StringBuilder.h"  // JSStringBuilder
+#include "util/Text.h"           // EqualChars
 #include "vm/ArrayObject.h"      // ArrayObject
 #include "vm/ErrorReporting.h"   // ReportCompileErrorLatin1, ErrorMetadata
 #include "vm/JSAtomUtils.h"      // AtomizeChars
@@ -814,6 +816,8 @@ inline void JSONFullParseHandlerAnyChar::freeStackEntry(StackEntry& entry) {
 
 void JSONFullParseHandlerAnyChar::trace(JSTracer* trc) {
   JS::TraceRoot(trc, &v, "JSONFullParseHandlerAnyChar current value");
+  TraceRootRange(trc, std::size(recentPropertyNames), recentPropertyNames,
+                 "JSONFullParseHandlerAnyChar recent property names");
 }
 
 template <typename CharT>
@@ -828,12 +832,38 @@ bool JSONFullParseHandler<CharT>::JSONStringBuilder::append(const CharT* begin,
 }
 
 template <typename CharT>
+inline JSAtom* JSONFullParseHandler<CharT>::atomizePropertyName(
+    const CharT* chars, size_t length) {
+  if (length == 0) {
+    return cx->names().empty_;
+  }
+
+  size_t index = (length * 7 + chars[0] + chars[length - 1] * 3) %
+                 std::size(recentPropertyNames);
+  if (JSAtom* atom = recentPropertyNames[index];
+      atom && atom->length() == length) {
+    JS::AutoCheckCannotGC nogc;
+    if (atom->hasLatin1Chars()
+            ? EqualChars(atom->latin1Chars(nogc), chars, length)
+            : EqualChars(atom->twoByteChars(nogc), chars, length)) {
+      return atom;
+    }
+  }
+
+  JSAtom* atom = AtomizeChars(cx, chars, length);
+  if (atom) {
+    recentPropertyNames[index] = atom;
+  }
+  return atom;
+}
+
+template <typename CharT>
 template <JSONStringType ST>
 inline bool JSONFullParseHandler<CharT>::setStringValue(
     CharPtr start, size_t length, mozilla::Span<const CharT>&& source) {
   JSString* str;
   if constexpr (ST == JSONStringType::PropertyName) {
-    str = AtomizeChars(cx, start.get(), length);
+    str = atomizePropertyName(start.get(), length);
   } else {
     str = NewStringCopyN<CanGC>(cx, start.get(), length, gcHeap);
   }

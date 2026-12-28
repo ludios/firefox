@@ -226,6 +226,12 @@ class MOZ_STACK_CLASS JSONFullParseHandlerAnyChar {
   Vector<ElementVector*, 5> freeElements;
   Vector<PropertyVector*, 5> freeProperties;
 
+ protected:
+  // Property names that were parsed recently. The objects in an array usually
+  // have the same few names, and comparing the characters with those of an atom
+  // takes less time than looking them up in the atoms table.
+  JSAtom* recentPropertyNames[64] = {};
+
  public:
   explicit JSONFullParseHandlerAnyChar(JSContext* cx);
   ~JSONFullParseHandlerAnyChar();
@@ -328,6 +334,9 @@ class MOZ_STACK_CLASS JSONFullParseHandler
   inline bool setNullValue(mozilla::Span<const CharT>&& source);
 
   void reportError(const char* msg, uint32_t line, uint32_t column);
+
+ private:
+  inline JSAtom* atomizePropertyName(const CharT* chars, size_t length);
 };
 
 template <typename CharT>
