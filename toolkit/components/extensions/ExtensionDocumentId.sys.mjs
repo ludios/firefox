@@ -17,6 +17,10 @@
 
 let gMapper = null;
 
+// The documentIds by innerWindowId, since computing one takes an encryption.
+const gDocumentIds = new Map();
+const MAX_DOCUMENT_IDS = 1000;
+
 // Returns a mapper between innerWindowId numbers and documentId UUID.
 function ensureMapper() {
   if (gMapper) {
@@ -69,7 +73,15 @@ export const ExtensionDocumentId = {
       // by nsContentUtils::GenerateWindowId().
       return undefined;
     }
-    return ensureMapper().toUUID(innerWindowId);
+    let documentId = gDocumentIds.get(innerWindowId);
+    if (!documentId) {
+      documentId = ensureMapper().toUUID(innerWindowId);
+      if (gDocumentIds.size >= MAX_DOCUMENT_IDS) {
+        gDocumentIds.clear();
+      }
+      gDocumentIds.set(innerWindowId, documentId);
+    }
+    return documentId;
   },
 
   /**
