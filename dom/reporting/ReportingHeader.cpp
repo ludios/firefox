@@ -507,7 +507,9 @@ ReportingHeader::ParseReportToHeader(nsIHttpChannel* aChannel, nsIURI* aURI,
     return nullptr;
   }
 
-  if (complete && client->mGroups.Length() == data.mItems.Value().Length()) {
+  constexpr size_t kMaxRememberedLength = 2048;
+  if (complete && client->mGroups.Length() == data.mItems.Value().Length() &&
+      aHeaderValue.Length() <= kMaxRememberedLength) {
     client->mReportToHeader = aHeaderValue;
   }
 

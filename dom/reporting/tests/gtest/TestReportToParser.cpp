@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <algorithm>
 #include <limits>
 
 #include "gtest/gtest.h"
@@ -519,6 +520,11 @@ TEST(ReportToParser, KeepsCompletelyValidHeader)
   EXPECT_FALSE(keeps(group("a", invalidURL), 1));
   EXPECT_FALSE(keeps(group("a", one) + ", "_ns + group("a", one), 1));
   EXPECT_FALSE(keeps(group("a", one) + ", "_ns + group("b", ""), 1));
+
+  nsAutoCString longName;
+  longName.SetLength(4096);
+  std::fill_n(longName.BeginWriting(), longName.Length(), 'a');
+  EXPECT_FALSE(keeps(group(longName.get(), one), 1));
 }
 
 TEST(ReportToParser, ClampsNumbers)

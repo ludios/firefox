@@ -67,9 +67,9 @@ class ReportingHeader final : public nsIObserver,
   struct Client {
     nsTObserverArray<Group> mGroups;
     // The Report-To header that mGroups holds in full, so that the next
-    // response with the same one needn't be parsed. Empty if a part of it was
-    // invalid (and has to be reported to the console each time) or removed, or
-    // if they come from a Reporting-Endpoints header.
+    // response with the same one needn't be parsed. Empty if it is long, if a
+    // part of it was invalid (and has to be reported to the console each time)
+    // or removed, or if they come from a Reporting-Endpoints header.
     nsCString mReportToHeader;
   };
 
