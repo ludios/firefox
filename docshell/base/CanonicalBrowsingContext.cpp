@@ -2276,10 +2276,11 @@ void CanonicalBrowsingContext::RecomputeAppWindowVisibility() {
   }
 
   (void)NS_WARN_IF(!widget);
-  const bool isNowActive = ForceAppWindowActive() ||
-                           mDocumentPiPWindowCount > 0 ||
-                           (widget && !widget->IsFullyOccluded() &&
-                            widget->SizeMode() != nsSizeMode_Minimized);
+  const bool isNowActive =
+      ForceAppWindowActive() || mDocumentPiPWindowCount > 0 ||
+      StaticPrefs::docshell_testing_app_windows_always_active() ||
+      (widget && !widget->IsFullyOccluded() &&
+       widget->SizeMode() != nsSizeMode_Minimized);
 
   if (isNowActive == wasAlreadyActive) {
     return;

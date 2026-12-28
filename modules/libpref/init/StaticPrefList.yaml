@@ -2671,6 +2671,15 @@
   value: false
   mirror: always
 
+# Whether app windows stay active when they are minimized or fully occluded, so
+# that their pages aren't throttled. Only read when a window's state changes.
+#
+# Intended for testing automation and so forth.
+- name: docshell.testing.app-windows-always-active
+  type: bool
+  value: false
+  mirror: always
+
 #---------------------------------------------------------------------------
 # Prefs starting with "dom."
 #---------------------------------------------------------------------------
