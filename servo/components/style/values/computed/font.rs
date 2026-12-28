@@ -635,8 +635,8 @@ pub enum SingleFontFamily {
     Generic(GenericFontFamily),
 }
 
-fn system_ui_enabled(_: &ParserContext) -> bool {
-    crate::pref!("layout.css.system-ui.enabled")
+fn system_ui_enabled(context: &ParserContext) -> bool {
+    context.in_ua_sheet() || crate::pref!("layout.css.system-ui.enabled")
 }
 
 /// A generic font-family name.
