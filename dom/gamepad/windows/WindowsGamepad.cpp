@@ -47,6 +47,10 @@ const uint32_t kDevicesChangedStableDelay = 200;
 // so we need to poll it periodically.
 // 4ms, or 250 Hz, is consistent with Chrome's gamepad implementation.
 const uint32_t kWindowsGamepadPollInterval = 4;
+// Without a gamepad, the only messages of interest are devices-changed
+// notifications. Together with kDevicesChangedStableDelay, this finds a new
+// gamepad within 250ms.
+const uint32_t kWindowsGamepadIdlePollInterval = 50;
 
 const UINT kRawInputError = (UINT)-1;
 
@@ -317,6 +321,8 @@ class HIDLoader {
 
 HWND sHWnd = nullptr;
 
+static uint32_t GetMessagePollInterval();
+
 static void DirectInputMessageLoopOnceCallback(nsITimer* aTimer,
                                                void* aClosure) {
   MOZ_ASSERT(NS_GetCurrentThread() == gMonitorThread);
@@ -327,10 +333,9 @@ static void DirectInputMessageLoopOnceCallback(nsITimer* aTimer,
   }
   aTimer->Cancel();
   if (!sIsShutdown) {
-    aTimer->InitWithNamedFuncCallback(DirectInputMessageLoopOnceCallback,
-                                      nullptr, kWindowsGamepadPollInterval,
-                                      nsITimer::TYPE_ONE_SHOT,
-                                      "DirectInputMessageLoopOnceCallback"_ns);
+    aTimer->InitWithNamedFuncCallback(
+        DirectInputMessageLoopOnceCallback, nullptr, GetMessagePollInterval(),
+        nsITimer::TYPE_ONE_SHOT, "DirectInputMessageLoopOnceCallback"_ns);
   }
 }
 
@@ -348,10 +353,11 @@ class WindowsGamepadService {
   void StartMessageLoop() {
     MOZ_ASSERT(mDirectInputTimer);
     mDirectInputTimer->InitWithNamedFuncCallback(
-        DirectInputMessageLoopOnceCallback, nullptr,
-        kWindowsGamepadPollInterval, nsITimer::TYPE_ONE_SHOT,
-        "DirectInputMessageLoopOnceCallback"_ns);
+        DirectInputMessageLoopOnceCallback, nullptr, GetMessagePollInterval(),
+        nsITimer::TYPE_ONE_SHOT, "DirectInputMessageLoopOnceCallback"_ns);
   }
+
+  bool HasGamepads() const { return !mGamepads.IsEmpty(); }
 
   void Startup();
   void Shutdown();
@@ -396,6 +402,11 @@ class WindowsGamepadService {
   nsCOMPtr<nsITimer> mXInputTimer;
   nsCOMPtr<nsITimer> mDeviceChangeTimer;
 };
+
+static uint32_t GetMessagePollInterval() {
+  return gService->HasGamepads() ? kWindowsGamepadPollInterval
+                                 : kWindowsGamepadIdlePollInterval;
+}
 
 void WindowsGamepadService::ScanForRawInputDevices() {
   if (!mHID) {
@@ -500,6 +511,7 @@ void WindowsGamepadService::ScanForDevices() {
     return;
   }
 
+  const bool hadGamepads = HasGamepads();
   for (int i = mGamepads.Length() - 1; i >= 0; i--) {
     mGamepads[i].present = false;
   }
@@ -525,6 +537,10 @@ void WindowsGamepadService::ScanForDevices() {
       service->RemoveGamepad(mGamepads[i].gamepadHandle);
       mGamepads.RemoveElementAt(i);
     }
+  }
+
+  if (!hadGamepads && HasGamepads()) {
+    StartMessageLoop();
   }
 }
 
