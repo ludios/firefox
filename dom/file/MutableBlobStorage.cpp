@@ -360,6 +360,15 @@ void MutableBlobStorage::GetBlobImplWhenReady(
     return;
   }
 
+  CreateBlobFromMemory(lock, aContentType, aCallback);
+}
+
+void MutableBlobStorage::CreateBlobFromMemory(
+    const MutexAutoLock& aProofOfLock, const nsACString& aContentType,
+    MutableBlobStorageCallback* aCallback) {
+  MOZ_ASSERT(NS_IsMainThread());
+  MOZ_ASSERT(mStorageState == eClosed);
+
   RefPtr<BlobImpl> blobImpl;
 
   if (mData) {
@@ -601,6 +610,25 @@ void MutableBlobStorage::TemporaryFileCreated(PRFileDesc* aFD) {
         new LastRunnable(this, mPendingContentType, mPendingCallback);
     (void)DispatchToIOThread(runnable.forget());
 
+    mPendingCallback = nullptr;
+  }
+}
+
+void MutableBlobStorage::TemporaryFileFailed() {
+  MOZ_ASSERT(NS_IsMainThread());
+
+  MutexAutoLock lock(mMutex);
+  MOZ_ASSERT(mStorageState == eWaitingForTemporaryFile ||
+             mStorageState == eClosed);
+  MOZ_ASSERT_IF(mPendingCallback, mStorageState == eClosed);
+  MOZ_ASSERT(mActor);
+
+  mActor = nullptr;
+
+  if (mStorageState == eWaitingForTemporaryFile) {
+    mStorageState = eKeepInMemory;
+  } else if (mPendingCallback) {
+    CreateBlobFromMemory(lock, mPendingContentType, mPendingCallback);
     mPendingCallback = nullptr;
   }
 }

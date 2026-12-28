@@ -58,6 +58,9 @@ class MutableBlobStorage final {
 
   void TemporaryFileCreated(PRFileDesc* aFD);
 
+  // Without a temporary file, the data stays in memory.
+  void TemporaryFileFailed();
+
   void AskForBlob(TemporaryIPCBlobChildCallback* aCallback,
                   const nsACString& aContentType);
 
@@ -86,6 +89,10 @@ class MutableBlobStorage final {
 
   bool MaybeCreateTemporaryFile(const MutexAutoLock& aProofOfLock);
   void MaybeCreateTemporaryFileOnMainThread(const MutexAutoLock& aProofOfLock);
+
+  void CreateBlobFromMemory(const MutexAutoLock& aProofOfLock,
+                            const nsACString& aContentType,
+                            MutableBlobStorageCallback* aCallback);
 
   [[nodiscard]] nsresult DispatchToIOThread(
       already_AddRefed<nsIRunnable> aRunnable);

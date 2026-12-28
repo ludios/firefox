@@ -1,5 +1,8 @@
 [DEFAULT]
 
+["test_blob_without_temporary_file.js"]
+skip-if = ["os == 'mac'"] # doesn't take the directory from the environment
+
 ["test_bloburi.js"]
 
 ["test_createFile.js"]

@@ -34,7 +34,12 @@ mozilla::ipc::IPCResult TemporaryIPCBlobChild::RecvFileDesc(
 mozilla::ipc::IPCResult TemporaryIPCBlobChild::Recv__delete__(
     const IPCBlobOrError& aBlobOrError) {
   mActive = false;
-  mMutableBlobStorage = nullptr;
+
+  // If we still have the storage, the parent couldn't create the file.
+  if (mMutableBlobStorage) {
+    mMutableBlobStorage->TemporaryFileFailed();
+    mMutableBlobStorage = nullptr;
+  }
 
   if (aBlobOrError.type() == IPCBlobOrError::TIPCBlob) {
     // This must be always deserialized.
