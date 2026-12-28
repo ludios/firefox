@@ -1527,8 +1527,8 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
       hb_script_get_horizontal_direction(scriptTag);
   if (aNeedsContext && !aParams.mVertical && HB_DIRECTION_IS_VALID(direction) &&
       direction != hb_buffer_get_direction(mBuffer)) {
-    // HarfBuzz reverses such a run before it applies the rules, except if the
-    // run has digits but no letters. A rule that starts in a word can then
+    // HarfBuzz reverses such a run before it applies the rules (except for
+    // numbers in a right-to-left script), so a rule that starts in a word can
     // change the space before it.
     *aNeedsContext = true;
     return true;
