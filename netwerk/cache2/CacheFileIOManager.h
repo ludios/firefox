@@ -428,6 +428,9 @@ class CacheFileIOManager final : public nsITimerCallback, public nsINamed {
                                       int64_t aTruncatePos, int64_t aEOFPos);
   nsresult RenameFileInternal(CacheFileHandle* aHandle,
                               const nsACString& aNewName);
+  // Returns the free space of the disk in kilobytes, or -1 on failure. The
+  // value may be up to a second old if there is plenty.
+  int64_t FreeSpaceInK();
   nsresult EvictIfOverLimitInternal();
   nsresult OverLimitEvictionInternal();
   nsresult EvictAllInternal();
@@ -533,6 +536,8 @@ class CacheFileIOManager final : public nsITimerCallback, public nsINamed {
   nsTArray<nsCString> mFailedTrashDirs;
   RefPtr<CacheFileContextEvictor> mContextEvictor;
   TimeStamp mLastSmartSizeTime;
+  int64_t mFreeSpaceInK{-1};
+  TimeStamp mFreeSpaceTime;
 #if defined(MOZ_CACHE_ASYNC_IO)
   using PendingItem = std::pair<RefPtr<nsIRunnable>, uint32_t>;
   nsTArray<PendingItem> mPendingEvents;

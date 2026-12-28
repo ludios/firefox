@@ -4,6 +4,7 @@
 
 #include "CacheFileIOManager.h"
 
+#include <algorithm>
 #include <limits>
 
 #include "CacheFile.h"
@@ -2345,16 +2346,8 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
       return NS_ERROR_FILE_NO_DEVICE_SPACE;
     }
 
-    int64_t freeSpace;
-    rv = mCacheDirectory->GetDiskSpaceAvailable(&freeSpace);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      freeSpace = -1;
-      LOG(
-          ("CacheFileIOManager::WriteInternal() - GetDiskSpaceAvailable() "
-           "failed! [rv=0x%08" PRIx32 "]",
-           static_cast<uint32_t>(rv)));
-    } else {
-      freeSpace >>= 10;  // bytes to kilobytes
+    int64_t freeSpace = FreeSpaceInK();
+    if (freeSpace != -1) {
       uint32_t limit = CacheObserver::DiskFreeSpaceHardLimit();
       // Convert to KiB for comparison
       if (freeSpace - ((aOffset + aCount - aHandle->mFileSize) >> 10) < limit) {
@@ -2978,16 +2971,8 @@ nsresult CacheFileIOManager::TruncateSeekSetEOFInternal(
       return NS_ERROR_FILE_NO_DEVICE_SPACE;
     }
 
-    int64_t freeSpace;
-    rv = mCacheDirectory->GetDiskSpaceAvailable(&freeSpace);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      freeSpace = -1;
-      LOG(
-          ("CacheFileIOManager::TruncateSeekSetEOFInternal() - "
-           "GetDiskSpaceAvailable() failed! [rv=0x%08" PRIx32 "]",
-           static_cast<uint32_t>(rv)));
-    } else {
-      freeSpace >>= 10;  // bytes to kilobytes
+    int64_t freeSpace = FreeSpaceInK();
+    if (freeSpace != -1) {
       uint32_t limit = CacheObserver::DiskFreeSpaceHardLimit();
       // Convert to KiB for comparison
       if (freeSpace - ((aEOFPos - aHandle->mFileSize) >> 10) < limit) {
@@ -3121,6 +3106,36 @@ nsresult CacheFileIOManager::RenameFileInternal(CacheFileHandle* aHandle,
   return NS_OK;
 }
 
+int64_t CacheFileIOManager::FreeSpaceInK() {
+  MOZ_ASSERT(mIOThread->IsCurrentThread());
+
+  // The cache and other programs are unlikely to use up the margin within the
+  // time.
+  constexpr int64_t kMarginInK = 1024 * 1024;
+  static const TimeDuration kMaxAge = TimeDuration::FromSeconds(1);
+
+  int64_t limit = std::max(CacheObserver::DiskFreeSpaceSoftLimit(),
+                           CacheObserver::DiskFreeSpaceHardLimit());
+  TimeStamp now = TimeStamp::NowLoRes();
+  if (mFreeSpaceInK >= limit + kMarginInK && now - mFreeSpaceTime < kMaxAge) {
+    return mFreeSpaceInK;
+  }
+
+  int64_t freeSpace;
+  nsresult rv = mCacheDirectory->GetDiskSpaceAvailable(&freeSpace);
+  if (NS_WARN_IF(NS_FAILED(rv))) {
+    LOG(
+        ("CacheFileIOManager::FreeSpaceInK() - GetDiskSpaceAvailable() failed! "
+         "[rv=0x%08" PRIx32 "]",
+         static_cast<uint32_t>(rv)));
+    mFreeSpaceInK = -1;
+  } else {
+    mFreeSpaceInK = freeSpace >> 10;
+    mFreeSpaceTime = now;
+  }
+  return mFreeSpaceInK;
+}
+
 // static
 nsresult CacheFileIOManager::EvictIfOverLimit() {
   LOG(("CacheFileIOManager::EvictIfOverLimit()"));
@@ -3162,18 +3177,8 @@ nsresult CacheFileIOManager::EvictIfOverLimitInternal() {
 
   CacheIOThread::Cancelable cancelable(true);
 
-  int64_t freeSpace;
-  rv = mCacheDirectory->GetDiskSpaceAvailable(&freeSpace);
-  if (NS_WARN_IF(NS_FAILED(rv))) {
-    freeSpace = -1;
-
-    // Do not change smart size.
-    LOG(
-        ("CacheFileIOManager::EvictIfOverLimitInternal() - "
-         "GetDiskSpaceAvailable() failed! [rv=0x%08" PRIx32 "]",
-         static_cast<uint32_t>(rv)));
-  } else {
-    freeSpace >>= 10;  // bytes to kilobytes
+  int64_t freeSpace = FreeSpaceInK();
+  if (freeSpace != -1) {
     UpdateSmartCacheSize(freeSpace);
   }
 
@@ -3232,18 +3237,8 @@ nsresult CacheFileIOManager::OverLimitEvictionInternal() {
   }
 
   while (true) {
-    int64_t freeSpace;
-    rv = mCacheDirectory->GetDiskSpaceAvailable(&freeSpace);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
-      freeSpace = -1;
-
-      // Do not change smart size.
-      LOG(
-          ("CacheFileIOManager::EvictIfOverLimitInternal() - "
-           "GetDiskSpaceAvailable() failed! [rv=0x%08" PRIx32 "]",
-           static_cast<uint32_t>(rv)));
-    } else {
-      freeSpace >>= 10;  // bytes to kilobytes
+    int64_t freeSpace = FreeSpaceInK();
+    if (freeSpace != -1) {
       UpdateSmartCacheSize(freeSpace);
     }
 
