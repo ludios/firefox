@@ -130,6 +130,7 @@ export class PlacesSemanticHistoryDatabase {
     let conn = await lazy.Sqlite.openConnection({
       path: this.databaseFilePath,
       extensions: ["vec"],
+      shrinkMemoryOnConnectionIdleMS: 60000,
     });
 
     // WAL is generally faster and allows for concurrent reads and writes.
@@ -146,6 +147,11 @@ export class PlacesSemanticHistoryDatabase {
       "places.sqlite"
     );
     await conn.attachDatabase(placesDbPath, "places");
+
+    // A search in a domain reads the vectors and the Places entries of all its
+    // pages in random order.
+    await conn.execute("PRAGMA main.cache_size = -32768"); // 32MiB
+    await conn.execute("PRAGMA places.cache_size = -65536"); // 64MiB
     return conn;
   }
 
