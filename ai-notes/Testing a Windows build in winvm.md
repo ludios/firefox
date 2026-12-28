@@ -2,7 +2,9 @@
 
 The user may drop a Windows installer in `~/trash/` and suggest testing it in winvm (`~/code/system/winvm/result/bin/winvm`; README in `~/code/system/winvm/`). Other sessions share the VM, so don't change Windows settings or reset it.
 
-If another session is using it, make a VM of your own in a minute: reflink `base.qcow2` and copy `base-vars.fd`, `base-tpm`, `id_ed25519*` and `ssh_config` from `~/vm/winvm` to `~/vm/winvm-NAME`, change `STATE`, `SSH_PORT` and the `-name` in a copy of `winvm.py` and the paths and port in `ssh_config`, then run `reset` and `start`. Delete the directory afterwards.
+If another session is using it, make a VM of your own in a minute: reflink `base.qcow2` and copy `base-vars.fd`, `base-tpm`, `id_ed25519*` and `ssh_config` from `~/vm/winvm` to `~/vm/winvm-NAME`, change `STATE`, `SSH_PORT` and the `-name` in a copy of `winvm.py` and the paths and port in `ssh_config`, and start the copy through a copy of `result/bin/winvm` (it sets the paths of QEMU and the firmware): `reset`, then `start`. The scripts below use the shared VM unless you change the `ssh_config` in them. Afterwards, run `stop` and delete the directory.
+
+A Firefox started over ssh needs `TEMP=/tmp TMP=/tmp` in front. Without a usable temporary directory, `blob()` of a response over 1 MB never settles, in the official Nightly too.
 
 - Unpack the full installer on the host into an empty directory with `nix shell nixpkgs#p7zip -c 7z x installer.exe` (gives `core/`), then copy it into a new guest directory with `rsync -a -e "ssh -F $HOME/vm/winvm/ssh_config" core/ winvm:ffNNN/`.
 - Run `chmod -R a+x ~/ffNNN` in the guest, or Cygwin refuses to start `firefox.exe`, without any error from `winvm gui`.
@@ -17,10 +19,9 @@ If another session is using it, make a VM of your own in a minute: reflink `base
 
 ## PGO training in the VM (2026-12-28)
 
-`~/tmp/pgomin/run.py BUILD visible|min` runs the training page of this checkout with `~/ffperfwin/BUILD` in the guest and prints each item, the window's state and the CPU time per process type; `min` minimizes the window after a few items. It takes about 3 minutes. Needed when changing what throttles pages, since most of that differs on Windows.
+`~/tmp/pgomin/run.py BUILD visible|min|cover` (on xclank; uses a VM of its own in `~/vm/winvm-pgo`) runs the training page, prefs and add-ons of this checkout with `~/ffperfwin/BUILD` in the guest, and prints each item, the window's state and the CPU time per process type. `min` minimizes the window after a few items (with Marionette), `cover` covers it. It takes about 3 minutes. Needed when changing what throttles pages, since most of that differs on Windows.
 
-- Set `TEMP` and `TMP` to `/tmp` for a Firefox started over ssh. Without a usable temporary directory, `blob()` of a response over 1 MB never settles (in the official Nightly too), and `image_decoding.html` hangs.
-- With `docshell.testing.app-windows-always-active`, training finishes in a minimized window too (Speedometer 3 took 46 and 66 s in two runs, 41 and 42 s when visible), but the GPU process uses only about half the CPU time (5 s instead of 11 s), so a visible window still gives rendering code a better profile.
+With `docshell.testing.app-windows-always-active`, which the training profile sets, a covered or minimized window trains as fast as a visible one. But the client area of a minimized window is 144x20, and WebRender leaves out what is outside of it: the GPU process then used 3.8 s of CPU time instead of the 9.1 s of a covered window. So a minimized window gives a worse profile for rendering code, a covered one doesn't.
 
 ## Cross-building on Linux and testing the result (2026-12-25)
 
