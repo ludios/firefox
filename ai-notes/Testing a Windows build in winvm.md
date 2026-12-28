@@ -2,9 +2,9 @@
 
 The user may drop a Windows installer in `~/trash/` and suggest testing it in winvm (`~/code/system/winvm/result/bin/winvm`; README in `~/code/system/winvm/`). Other sessions share the VM, so don't change Windows settings or reset it.
 
-If another session is using it, make a VM of your own in a minute: reflink `base.qcow2` and copy `base-vars.fd`, `base-tpm`, `id_ed25519*` and `ssh_config` from `~/vm/winvm` to `~/vm/winvm-NAME`, change `STATE`, `SSH_PORT` and the `-name` in a copy of `winvm.py` and the paths and port in `ssh_config`, and start the copy through a copy of `result/bin/winvm` (it sets the paths of QEMU and the firmware): `reset`, then `start`. The scripts below use the shared VM unless you change the `ssh_config` in them. Afterwards, run `stop` and delete the directory.
+If another session is using it, make a VM of your own in a minute: reflink `base.qcow2` and copy `base-vars.fd`, `base-tpm`, `id_ed25519*` and `ssh_config` from `~/vm/winvm` to `~/vm/winvm-NAME`, change `STATE`, `SSH_PORT` and the `-name` in a copy of `winvm.py` and the paths and port in `ssh_config`, and copy `result/bin/winvm` (it sets the paths of QEMU and the firmware). Its last line runs the `winvm.py` in `/nix/store`: put the path of yours there, or your `reset` wipes the shared VM. Then run your copy with `reset` and `start`. Below, `winvm` and `~/vm/winvm/ssh_config` mean the shared VM, so replace both. Afterwards, run `stop` with your copy and delete the directory.
 
-A Firefox started over ssh needs `TEMP=/tmp TMP=/tmp` in front. Without a usable temporary directory, `blob()` of a response over 1 MB never settles, in the official Nightly too.
+A Firefox started over ssh needs `TEMP=/tmp TMP=/tmp` in front of its command in the guest. Without a usable temporary directory, `blob()` of a response over 1 MB never settles, in the official Nightly too.
 
 - Unpack the full installer on the host into an empty directory with `nix shell nixpkgs#p7zip -c 7z x installer.exe` (gives `core/`), then copy it into a new guest directory with `rsync -a -e "ssh -F $HOME/vm/winvm/ssh_config" core/ winvm:ffNNN/`.
 - Run `chmod -R a+x ~/ffNNN` in the guest, or Cygwin refuses to start `firefox.exe`, without any error from `winvm gui`.
