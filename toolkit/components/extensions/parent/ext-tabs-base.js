@@ -781,13 +781,17 @@ class TabBase {
     }
 
     if (this.hasTabPermission) {
-      for (let prop of ["url", "title", "favIconUrl"]) {
-        // We use the underscored variants here to avoid the redundant
-        // permissions checks imposed on the public properties.
-        let val = this[`_${prop}`];
-        if (val) {
-          result[prop] = val;
-        }
+      // We use the underscored variants here to avoid the redundant
+      // permissions checks imposed on the public properties.
+      let { _url, _title, _favIconUrl } = this;
+      if (_url) {
+        result.url = _url;
+      }
+      if (_title) {
+        result.title = _title;
+      }
+      if (_favIconUrl) {
+        result.favIconUrl = _favIconUrl;
       }
     }
 

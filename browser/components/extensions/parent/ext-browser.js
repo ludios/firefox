@@ -910,7 +910,7 @@ class Tab extends TabBase {
   }
 
   get successorTabId() {
-    const successor = this.window.gBrowser.getSuccessor(this.nativeTab);
+    const { successor } = this.nativeTab;
     return successor ? tabTracker.getId(successor) : -1;
   }
 

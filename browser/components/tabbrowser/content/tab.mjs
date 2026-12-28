@@ -264,6 +264,10 @@ export class MozTabbrowserTab extends MozElements.MozTab {
     this.#owner = owner ? new WeakRef(owner) : null;
   }
 
+  get successor() {
+    return gBrowser.getSuccessor(this);
+  }
+
   get container() {
     return gBrowser.tabContainer;
   }
