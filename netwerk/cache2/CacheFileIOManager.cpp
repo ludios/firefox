@@ -4113,12 +4113,15 @@ nsresult CacheFileIOManager::CreateFile(CacheFileHandle* aHandle) {
     NS_ENSURE_SUCCESS(rv, rv);
 
     aHandle->mFile.swap(file);
-  } else {
+  }
+#ifdef DEBUG
+  else {
     bool exists;
     if (NS_SUCCEEDED(aHandle->mFile->Exists(&exists)) && exists) {
       NS_WARNING("Found a file that should not exist!");
     }
   }
+#endif
 
   rv = OpenNSPRHandle(aHandle, true);
   NS_ENSURE_SUCCESS(rv, rv);
