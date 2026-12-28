@@ -1,0 +1,13 @@
+diff --git a/src/OT/Layout/GSUB/ReverseChainSingleSubstFormat1.hh b/src/OT/Layout/GSUB/ReverseChainSingleSubstFormat1.hh
+--- a/src/OT/Layout/GSUB/ReverseChainSingleSubstFormat1.hh
++++ b/src/OT/Layout/GSUB/ReverseChainSingleSubstFormat1.hh
+@@ -233,7 +233,8 @@ struct ReverseChainSingleSubstFormat1_2
+ 
+     if (unlikely (index >= substitute.len)) return_trace (false);
+ 
+-    unsigned int start_index = 0, end_index = 0;
++    /* If the backtrack failed to match, end_index stays as it is here. */
++    unsigned int start_index = 0, end_index = c->buffer->idx + 1;
+     if (match_backtrack (c,
+                          backtrack.len, backtrack.arrayZ,
+                          match_coverage, this,

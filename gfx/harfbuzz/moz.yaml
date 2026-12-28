@@ -70,6 +70,7 @@ vendoring:
 
   patches:
     - chain-rule-unsafe-to-concat.patch
+    - reverse-chain-rule-unsafe-to-concat.patch
 
 updatebot:
   maintainer-phab: jfkthame
