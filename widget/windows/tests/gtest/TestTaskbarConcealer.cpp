@@ -14,16 +14,20 @@ class TaskbarConcealerTest : public ::testing::Test {
     return nsWindow::TaskbarConcealer::GetWindowsHidingTaskbar(aWindows);
   }
 
-  // The windows that the Shell hears about when aBefore changes to aAfter.
+  // The windows that the Shell hears about when aBefore changes to aAfter,
+  // after it didn't hear about aFailed in the update for aBefore.
   static nsTArray<HWND> GetWindowsToTellShellAbout(
-      const nsTArray<WindowInfo>& aBefore, const nsTArray<WindowInfo>& aAfter) {
+      const nsTArray<WindowInfo>& aBefore, const nsTArray<WindowInfo>& aAfter,
+      uintptr_t aFailed = 0) {
     const nsTArray<HWND> hiding = GetWindowsHidingTaskbar(aBefore);
     nsWindow::TaskbarConcealer::KnownWindows known;
     for (const auto& window : aBefore) {
-      known.InsertOrUpdate(window.hwnd,
-                           nsWindow::TaskbarConcealer::KnownWindow{
-                               window.monitor,
-                               mozilla::Some(hiding.Contains(window.hwnd))});
+      known.InsertOrUpdate(
+          window.hwnd, nsWindow::TaskbarConcealer::KnownWindow{
+                           window.monitor,
+                           window.hwnd == FakeHwnd(aFailed)
+                               ? mozilla::Nothing()
+                               : mozilla::Some(hiding.Contains(window.hwnd))});
     }
     return nsWindow::TaskbarConcealer::GetWindowsToTellShellAbout(aAfter,
                                                                   known);
@@ -152,6 +156,14 @@ TEST_F(TaskbarConcealerTest, TellShellAboutWindowsBelowAlwaysOnTop) {
                 {AlwaysOnTopWin(1), NormalWin(2), NormalWin(3)},
                 {AlwaysOnTopWin(1), NormalWin(2), NormalWin(3)}),
             Hwnds({1, 2}));
+}
+
+TEST_F(TaskbarConcealerTest, TellShellAgainAfterFailure) {
+  EXPECT_EQ(
+      GetWindowsToTellShellAbout({FullscreenWin(1), NormalWin(2), NormalWin(3)},
+                                 {FullscreenWin(1), NormalWin(2), NormalWin(3)},
+                                 /* aFailed = */ 3),
+      Hwnds({1, 3}));
 }
 
 TEST_F(TaskbarConcealerTest, TellShellAboutChangedMarks) {

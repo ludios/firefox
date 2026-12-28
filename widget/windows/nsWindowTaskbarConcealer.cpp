@@ -301,8 +301,11 @@ void nsWindow::TaskbarConcealer::UpdateAllState(
     const bool marked = impl.MarkAsHidingTaskbar(
         window.hwnd, mark, windowsToTellShellAbout.Contains(window.hwnd));
     // While waiting for the Shell, this thread handles messages from other
-    // threads, which can lead to another update.
+    // threads, which can lead to another update. Tell the Shell about the
+    // latest state again, in case that update failed or this call came last.
     if (update != sUpdateCount) {
+      sKnownWindows.Remove(window.hwnd);
+      UpdateAllState(destroyedHwnd);
       return;
     }
     if (marked) {
