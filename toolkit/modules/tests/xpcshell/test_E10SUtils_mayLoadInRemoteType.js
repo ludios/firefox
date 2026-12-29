@@ -39,6 +39,7 @@ add_task(function test_mayLoadInRemoteType() {
     ["moz-extension://uuid/a.pdf", "extension", true],
     ["moz-extension://uuid/a.pdf", SITE, false],
 
+    ["about:blank", SITE, true],
     ["about:reader?url=a", SITE, true],
     ["blob:https://example.com/1", SITE, true],
     ["data:,a", SITE, true],

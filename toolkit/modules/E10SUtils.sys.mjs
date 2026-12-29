@@ -482,6 +482,7 @@ export var E10SUtils = {
       case "chrome":
       case "content":
       case "data":
+      case "moz-safe-about": // For example about:blank and about:reader.
       case "resource":
         return true;
       default:
