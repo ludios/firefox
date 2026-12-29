@@ -1,0 +1,25 @@
+# Upstream bugs to report
+
+Found while reviewing and testing the fork. As of 2026-12-29, nothing here has been reported, and `origin/main` at 1ca1cf980a44 still had the ones under "Not fixed here". Don't file anything without the user's approval. Security problems: see `Security fixes that upstream lacks.md`; those must not go into a public bug.
+
+## Fixed here, worth sending
+
+- Extensions that use `webRequest.filterResponseData()`: responses hang or lose data: 82147c8a3493, 3184d1005c0b, f5ad6ade9b72, 5bef3a031300, a5e3a0462297, 025d3136537b, cb447f8a105d.
+- With `layout.css.system-ui.enabled` = false, content processes don't share the built-in style sheets, and a page can measure the preview of an autofill value with a font called `system-ui`: e63fcd06a7e9. Because of the latter, report it as a security bug.
+- HarfBuzz (report it there): glyph flags are missing after chained rules, reverse chains and expansions: ce42853bf36b, 18f5fa3bb3c4, 5f2e14955b8f.
+
+## Not fixed here
+
+Small enough for a good first bug (skill `file-good-first-bug`):
+
+- `MIDIAccess::FireConnectionEvent` (`dom/midi/MIDIAccess.cpp`): an output that is plugged in again never comes back into `outputs`. The check should be `!mOutputMap->Has(id)`, as it is for inputs.
+- `browser-fullScreenAndPointerLock.js`: `cleanupDomFullscreen` passes a new arrow function to `removeEventListener`, so each time a page enters fullscreen, one more `popupshowing` listener stays on the popup notification panel.
+- `browser_interactions_scrolling.js` (Places) writes `exactscrollingDistance` and `exactscrollingTime`, but `head.js` reads `exactScrollingDistance` and `exactScrollingTime`, so these checks never run.
+- `browser_context_menu.js` (password manager): `assertContextMenuFill` passes a function to `Assert.ok`, which is always true, so nobody checks that the other fields stay unchanged.
+- `ContentSearchParent.getSuggestions`: checks for `null` only after it has used `suggestions`, so a cancelled request throws a TypeError.
+
+Without effect today:
+
+- `AudioDecoderInputTrack::AppendTimeStretchedDataToSegment`: `memset` gets the number of samples instead of bytes. No chunk without data gets there, because gaps are filled with real zeros before.
+- `WebRTCParent.checkRequestAllowed`: `!getForPrincipal(…).state == ALLOW` would also let a blocked speaker pass, but nothing blocks speakers.
+- `MPRISServiceHandler.cpp`: `g_bus_get_callback` never releases the connection from `g_bus_get_finish`.
