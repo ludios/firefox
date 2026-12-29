@@ -44,18 +44,18 @@ network-menu-summary-tooltip-finish =
 ## Copy Value opens a submenu of the Copy items.
 
 network-request-list-copy-value =
-    .label = Copy Value
+    .label = Copy value
     .accesskey = C
 network-request-list-copy-url =
     .label = Copy URL
     .accesskey = U
 network-request-list-copy-url-params =
-    .label = Copy URL Parameters
+    .label = Copy URL parameters
     .accesskey = P
 # Variables:
 #   $method (String): The HTTP method of the request, e.g. POST, PATCH, PUT or DELETE.
 network-request-list-copy-request-data =
-    .label = Copy { $method } Data
+    .label = Copy { $method } data
     .accesskey = D
 network-request-list-copy-data-as-text =
     .label = Copy as text
@@ -85,31 +85,31 @@ network-request-list-copy-as-powershell =
     .label = Copy as PowerShell
     .accesskey = S
 network-request-list-copy-as-fetch =
-    .label = Copy as Fetch
+    .label = Copy as fetch
     .accesskey = F
 network-request-list-copy-request-headers =
-    .label = Copy Request Headers
+    .label = Copy request headers
     .accesskey = q
 network-request-list-copy-response-headers =
-    .label = Copy Response Headers
+    .label = Copy response headers
     .accesskey = n
 network-request-list-copy-response =
-    .label = Copy Response
+    .label = Copy response
     .accesskey = R
 network-request-list-copy-image-as-data-uri =
-    .label = Copy Image as Data URI
+    .label = Copy image as data URI
     .accesskey = I
 network-request-list-copy-all-as-har =
-    .label = Copy All as HAR
+    .label = Copy all as HAR
     .accesskey = o
 network-request-list-save-as-har =
     .label = Save as HAR
     .accesskey = R
 network-request-list-save-all-as-har =
-    .label = Save All as HAR
+    .label = Save all as HAR
     .accesskey = H
 network-request-list-save-response-as =
-    .label = Save Response As
+    .label = Save response as
     .accesskey = v
 # Resends the request immediately.
 network-request-list-resend =
@@ -117,7 +117,7 @@ network-request-list-resend =
     .accesskey = n
 # Opens a form to edit and resend the request.
 network-request-list-edit-and-resend =
-    .label = Edit and Resend
+    .label = Edit and resend
     .accesskey = E
 # Blocks any requests matching the URL of the request. Only one of Block URL
 # and Unblock URL is shown.
@@ -128,13 +128,13 @@ network-request-list-unblock-url =
     .label = Unblock URL
     .accesskey = U
 network-request-list-set-override =
-    .label = Set Network Override
+    .label = Set network override
     .accesskey = O
 network-request-list-remove-override =
-    .label = Remove Network Override
+    .label = Remove network override
     .accesskey = m
 network-request-list-open-in-new-tab =
-    .label = Open in New Tab
+    .label = Open in new tab
     .accesskey = T
 network-request-list-open-in-debugger =
     .label = Open in Debugger
@@ -143,10 +143,10 @@ network-request-list-open-in-style-editor =
     .label = Open in Style Editor
     .accesskey = S
 network-request-list-start-performance-analysis =
-    .label = Start Performance Analysis…
+    .label = Start performance analysis…
     .accesskey = A
 network-request-list-use-as-fetch-in-console =
-    .label = Use as Fetch in Console
+    .label = Use as fetch in Console
     .accesskey = F
 
 ## Comments added to the HAR files exported by the DevTools Network Panel,

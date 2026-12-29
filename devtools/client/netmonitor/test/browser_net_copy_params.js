@@ -143,10 +143,10 @@ add_task(async function () {
     await waitFor(() => copyPostDataNode.hasAttribute("label"));
     is(
       copyPostDataNode.getAttribute("label"),
-      "Copy " + method + " Data",
-      'The "Copy Data" context menu item should have label - Copy ' +
+      "Copy " + method + " data",
+      'The "Copy data" context menu item should have label - Copy ' +
         method +
-        " Data"
+        " data"
     );
   }
 

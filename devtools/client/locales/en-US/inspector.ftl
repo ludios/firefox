@@ -74,14 +74,14 @@ style-inspector-context-menu-copy =
     .accesskey = C
 # Copies the source location of the rule.
 style-inspector-context-menu-copy-location =
-    .label = Copy Location
+    .label = Copy location
     .accesskey = t
 style-inspector-context-menu-copy-rule =
-    .label = Copy Rule
+    .label = Copy rule
     .accesskey = e
 # Shown when a color value was clicked.
 style-inspector-context-menu-copy-color =
-    .label = Copy Color
+    .label = Copy color
     .accesskey = L
 # Shown for an image URL. Copies the URL to the clipboard.
 style-inspector-context-menu-copy-url =
@@ -89,54 +89,54 @@ style-inspector-context-menu-copy-url =
     .accesskey = U
 # Shown for an image URL. Copies the image as a Data-URL to the clipboard.
 style-inspector-context-menu-copy-image-data-url =
-    .label = Copy Image Data-URL
+    .label = Copy image data-URL
     .accesskey = I
 style-inspector-context-menu-copy-declaration =
-    .label = Copy Declaration
+    .label = Copy declaration
     .accesskey = D
 style-inspector-context-menu-copy-property-name =
-    .label = Copy Property Name
+    .label = Copy property name
     .accesskey = P
 style-inspector-context-menu-copy-property-value =
-    .label = Copy Property Value
+    .label = Copy property value
     .accesskey = V
 style-inspector-context-menu-copy-selector =
-    .label = Copy Selector
+    .label = Copy selector
     .accesskey = S
 style-inspector-context-menu-select-all =
-    .label = Select All
+    .label = Select all
     .accesskey = A
 # This should match inspector.addRule.tooltip in inspector.properties.
 style-inspector-context-menu-add-new-rule =
-    .label = Add New Rule
+    .label = Add new rule
     .accesskey = R
 style-inspector-context-menu-toggle-original-sources =
-    .label = Show Original Sources
+    .label = Show original sources
     .accesskey = O
 
 ## Context menu of a node in the markup view of the Inspector
 
 # Only one of the Edit As items is shown, depending on the type of the node.
 markup-context-menu-edit-as-html =
-    .label = Edit As HTML
+    .label = Edit as HTML
     .accesskey = E
 markup-context-menu-edit-as-svg =
-    .label = Edit As SVG
+    .label = Edit as SVG
     .accesskey = E
 markup-context-menu-edit-as-mathml =
-    .label = Edit As MathML
+    .label = Edit as MathML
     .accesskey = E
 markup-context-menu-edit-as-xml =
-    .label = Edit As XML
+    .label = Edit as XML
     .accesskey = E
 markup-context-menu-create-new-node =
-    .label = Create New Node
+    .label = Create new node
     .accesskey = w
 markup-context-menu-duplicate-node =
-    .label = Duplicate Node
+    .label = Duplicate node
     .accesskey = N
 markup-context-menu-delete-node =
-    .label = Delete Node
+    .label = Delete node
     .accesskey = D
 # Opens a submenu of actions on the node's attributes.
 markup-context-menu-attributes =
@@ -150,23 +150,23 @@ markup-context-menu-use-in-console =
     .label = Use in Console
     .accesskey = U
 markup-context-menu-show-dom-properties =
-    .label = Show DOM Properties
+    .label = Show DOM properties
     .accesskey = O
 markup-context-menu-show-accessibility-properties =
-    .label = Show Accessibility Properties
+    .label = Show accessibility properties
     .accesskey = i
 # Jumps to the definition of the custom element in the Debugger.
 markup-context-menu-show-custom-element =
-    .label = Show Custom Element
+    .label = Show custom element
     .accesskey = t
 markup-context-menu-change-pseudo-class =
-    .label = Change Pseudo-class
+    .label = Change pseudo-class
     .accesskey = h
 markup-context-menu-screenshot-node =
-    .label = Screenshot Node
+    .label = Screenshot node
     .accesskey = r
 markup-context-menu-scroll-into-view =
-    .label = Scroll Into View
+    .label = Scroll into view
     .accesskey = S
 # Opens a submenu of Copy items.
 markup-context-menu-copy =
@@ -177,29 +177,29 @@ markup-context-menu-paste =
     .label = Paste
     .accesskey = P
 markup-context-menu-expand-all =
-    .label = Expand All
+    .label = Expand all
     .accesskey = x
 markup-context-menu-collapse-all =
-    .label = Collapse All
+    .label = Collapse all
     .accesskey = l
 # Shown when a link in an attribute was right-clicked.
 markup-context-menu-open-link-in-new-tab =
-    .label = Open Link in New Tab
+    .label = Open link in new tab
     .accesskey = k
 markup-context-menu-open-in-style-editor =
-    .label = Open File in Style-Editor
+    .label = Open file in Style-Editor
     .accesskey = F
 markup-context-menu-open-in-debugger =
-    .label = Open File in Debugger
+    .label = Open file in Debugger
     .accesskey = F
 # Shown when an attribute referencing another element by id was right-clicked.
 # Variables:
 #   $id (String): The id of the referenced element.
 markup-context-menu-select-element =
-    .label = Select Element #{ $id }
+    .label = Select element #{ $id }
     .accesskey = m
 markup-context-menu-copy-link-address =
-    .label = Copy Link Address
+    .label = Copy link address
     .accesskey = y
 # Items of the Copy submenu.
 markup-context-menu-copy-inner-html =
@@ -209,16 +209,16 @@ markup-context-menu-copy-outer-html =
     .label = Outer HTML
     .accesskey = O
 markup-context-menu-copy-css-selector =
-    .label = CSS Selector
+    .label = CSS selector
     .accesskey = S
 markup-context-menu-copy-css-path =
-    .label = CSS Path
+    .label = CSS path
     .accesskey = P
 markup-context-menu-copy-xpath =
     .label = XPath
     .accesskey = X
 markup-context-menu-copy-image-data-url =
-    .label = Image Data-URL
+    .label = Image data-URL
     .accesskey = g
 # Items of the Paste submenu.
 markup-context-menu-paste-inner-html =
@@ -234,34 +234,34 @@ markup-context-menu-paste-after =
     .label = After
     .accesskey = A
 markup-context-menu-paste-as-first-child =
-    .label = As First Child
+    .label = As first child
     .accesskey = F
 markup-context-menu-paste-as-last-child =
-    .label = As Last Child
+    .label = As last child
     .accesskey = L
 # Items of the Attributes submenu.
 markup-context-menu-add-attribute =
-    .label = Add Attribute
+    .label = Add attribute
     .accesskey = A
 # Variables:
 #   $value (String): The value of the right-clicked attribute, or an empty string if no attribute was right-clicked.
 markup-context-menu-copy-attribute-value =
-    .label = Copy Attribute Value “{ $value }”
+    .label = Copy attribute value “{ $value }”
     .accesskey = V
 # Variables:
 #   $name (String): The name of the right-clicked attribute, or an empty string if no attribute was right-clicked.
 markup-context-menu-edit-attribute =
-    .label = Edit Attribute “{ $name }”
+    .label = Edit attribute “{ $name }”
     .accesskey = E
 # Variables:
 #   $name (String): The name of the right-clicked attribute, or an empty string if no attribute was right-clicked.
 markup-context-menu-remove-attribute =
-    .label = Remove Attribute “{ $name }”
+    .label = Remove attribute “{ $name }”
     .accesskey = R
 # Items of the Break on… submenu, each toggling a DOM mutation breakpoint.
 markup-context-menu-break-on-subtree-modification =
-    .label = Subtree Modification
+    .label = Subtree modification
 markup-context-menu-break-on-attribute-modification =
-    .label = Attribute Modification
+    .label = Attribute modification
 markup-context-menu-break-on-node-removal =
-    .label = Node Removal
+    .label = Node removal

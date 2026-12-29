@@ -164,8 +164,8 @@ add_task(async function () {
     shallowEqual(columnHeaders, [
       "Data",
       "Time",
-      "Event Name",
-      "Last Event ID",
+      "Event name",
+      "Last event ID",
       "Retry",
     ]),
     true,

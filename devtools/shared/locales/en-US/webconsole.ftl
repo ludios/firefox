@@ -149,16 +149,16 @@ webconsole-clear-alternative-key-macos = Cmd+K
 
 # Displayed for network messages.
 webconsole-menu-copy-url =
-    .label = Copy Link Location
+    .label = Copy link location
     .accesskey = a
 webconsole-menu-open-url =
-    .label = Open URL in New Tab
+    .label = Open URL in new tab
     .accesskey = T
 webconsole-menu-open-in-network-panel =
-    .label = Open in Network Panel
+    .label = Open in Network panel
     .accesskey = N
 webconsole-menu-resend-network-request =
-    .label = Resend Request
+    .label = Resend request
     .accesskey = n
 # Displayed for DOM nodes.
 webconsole-menu-open-node-in-inspector =
@@ -166,23 +166,23 @@ webconsole-menu-open-node-in-inspector =
     .accesskey = Q
 # Creates a global variable pointing to the logged object.
 webconsole-menu-store-as-global-var =
-    .label = Store as Global Variable
+    .label = Store as global variable
     .accesskey = S
 # Copies the content of the message, or the user selection if there’s one.
 webconsole-menu-copy-message =
-    .label = Copy Message
+    .label = Copy message
     .accesskey = C
 webconsole-menu-copy-object =
-    .label = Copy Object
+    .label = Copy object
     .accesskey = o
 webconsole-menu-open-in-sidebar =
-    .label = Inspect object in Sidebar
+    .label = Inspect object in sidebar
     .accesskey = V
 webconsole-menu-copy-all-messages =
-    .label = Copy all Messages
+    .label = Copy all messages
     .accesskey = M
 webconsole-menu-save-all-messages-file =
-    .label = Save all Messages to File
+    .label = Save all messages to file
     .accesskey = F
 
 ## Toolbar at the top of the console.

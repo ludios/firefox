@@ -55,11 +55,11 @@ storage-refresh-button =
 
 # Context menu action to delete all storage items
 storage-context-menu-delete-all =
-  .label = Delete All
+  .label = Delete all
 
 # Context menu action to delete all session cookies
 storage-context-menu-delete-all-session-cookies =
-  .label = Delete All Session Cookies
+  .label = Delete all session cookies
 
 # Context menu action to copy a storage item
 storage-context-menu-copy =
@@ -73,13 +73,13 @@ storage-context-menu-delete =
 
 # Context menu action to add an item
 storage-context-menu-add-item =
-  .label = Add Item
+  .label = Add item
 
 # Context menu action to delete all storage items from a given host
 # Variables:
 #   $host (String) - Host for which we want to delete the items
 storage-context-menu-delete-all-from =
-  .label = Delete All From “{ $host }”
+  .label = Delete all from “{ $host }”
 
 ## Header names of the columns in the Storage Table for each type of storage available
 ## through the Storage Tree to the side.
@@ -88,11 +88,11 @@ storage-table-headers-cookies-name = Name
 storage-table-headers-cookies-value = Value
 storage-table-headers-cookies-expires = Expires / Max-Age
 storage-table-headers-cookies-size = Size
-storage-table-headers-cookies-last-accessed = Last Accessed
+storage-table-headers-cookies-last-accessed = Last accessed
 storage-table-headers-cookies-creation-time = Created
 storage-table-headers-cookies-update-time = Updated
 storage-table-headers-cache-status = Status
-storage-table-headers-extension-storage-area = Storage Area
+storage-table-headers-extension-storage-area = Storage area
 
 ## Labels for Storage type groups present in the Storage Tree, like cookies, local storage etc.
 
