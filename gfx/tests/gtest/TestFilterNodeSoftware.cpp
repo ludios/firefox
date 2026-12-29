@@ -254,6 +254,49 @@ TEST(Moz2D, TableTransferWithOneValue)
   EXPECT_EQ(LastPixel(dt), 0xffff0000);
 }
 
+TEST(Moz2D, LongChainOfConvolutions)
+{
+  RefPtr<DataSourceSurface> surface =
+      CreateSolidSurface(DeviceColor(0, 0, 1, 1));
+  RefPtr<FilterNode> last;
+  for (int i = 0; i < 150; i++) {
+    RefPtr<FilterNode> node =
+        FilterNodeSoftware::Create(FilterType::CONVOLVE_MATRIX);
+    const Float same[] = {1.0f};
+    node->SetAttribute(ATT_CONVOLVE_MATRIX_KERNEL_SIZE, IntSize(1, 1));
+    node->SetAttribute(ATT_CONVOLVE_MATRIX_KERNEL_MATRIX, same, 1);
+    node->SetAttribute(ATT_CONVOLVE_MATRIX_DIVISOR, 1.0f);
+    node->SetAttribute(ATT_CONVOLVE_MATRIX_RENDER_RECT, IntRect(0, 0, 4, 4));
+    if (last) {
+      node->SetInput(IN_CONVOLVE_MATRIX_IN, last.get());
+    } else {
+      node->SetInput(IN_CONVOLVE_MATRIX_IN, surface.get());
+    }
+    last = std::move(node);
+  }
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
+  dt->DrawFilter(last, Rect(0, 0, 4, 4), Point());
+  EXPECT_EQ(LastPixel(dt), 0xff0000ff);
+}
+
+TEST(Moz2D, LightingRendersItsInputOnce)
+{
+  RefPtr<TileTestInput> input = MakeRefPtr<TileTestInput>();
+  RefPtr<FilterNode> last = input;
+  for (int i = 0; i < 3; i++) {
+    RefPtr<FilterNode> node =
+        FilterNodeSoftware::Create(FilterType::POINT_DIFFUSE);
+    node->SetAttribute(ATT_LIGHTING_RENDER_RECT, IntRect(0, 0, 4, 4));
+    node->SetInput(IN_LIGHTING_IN, last.get());
+    last = std::move(node);
+  }
+  RefPtr<DrawTarget> dt = Factory::CreateDrawTarget(
+      BackendType::SKIA, IntSize(4, 4), SurfaceFormat::B8G8R8A8);
+  dt->DrawFilter(last, Rect(0, 0, 4, 4), Point());
+  EXPECT_EQ(input->mRects.size(), 1u);
+}
+
 TEST(Moz2D, CompositeInputsAreSetInOrder)
 {
   RefPtr<DataSourceSurface> surface =

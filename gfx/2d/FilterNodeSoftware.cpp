@@ -2569,7 +2569,7 @@ already_AddRefed<DataSourceSurface> FilterNodeConvolveMatrixSoftware::DoRender(
 
 void FilterNodeConvolveMatrixSoftware::RequestFromInputsForRect(
     const IntRect& aRect) {
-  RequestInputRect(IN_CONVOLVE_MATRIX_IN, InflatedSourceRect(aRect));
+  RequestInputRect(IN_CONVOLVE_MATRIX_IN, InflatedSourceRect(aRect, 1));
 }
 
 IntRect FilterNodeConvolveMatrixSoftware::MapRectToSource(
@@ -2590,13 +2590,14 @@ MarginDouble FilterNodeConvolveMatrixSoftware::GetInflateSourceMargin() const {
 }
 
 IntRect FilterNodeConvolveMatrixSoftware::InflatedSourceRect(
-    const IntRect& aDestRect) {
+    const IntRect& aDestRect, double aExtraPixels) {
   if (aDestRect.IsEmpty()) {
     return IntRect();
   }
 
   RectDouble srcRect(aDestRect);
   srcRect.Inflate(GetInflateSourceMargin());
+  srcRect.Inflate(aExtraPixels);
   return RectIsInt32Safe(srcRect) ? TruncatedToInt(srcRect) : aDestRect;
 }
 
@@ -3656,16 +3657,17 @@ MarginDouble FilterNodeLightingSoftware<
 
 template <typename LightType, typename LightingType>
 IntRect FilterNodeLightingSoftware<LightType, LightingType>::InflatedSourceRect(
-    const IntRect& aDestRect) {
+    const IntRect& aDestRect, double aExtraPixels) {
   RectDouble srcRect(aDestRect);
   srcRect.Inflate(GetInflateSourceMargin());
+  srcRect.Inflate(aExtraPixels);
   return RectIsInt32Safe(srcRect) ? TruncatedToInt(srcRect) : aDestRect;
 }
 
 template <typename LightType, typename LightingType>
 void FilterNodeLightingSoftware<
     LightType, LightingType>::RequestFromInputsForRect(const IntRect& aRect) {
-  RequestInputRect(IN_LIGHTING_IN, InflatedSourceRect(aRect));
+  RequestInputRect(IN_LIGHTING_IN, InflatedSourceRect(aRect, 1));
 }
 
 template <typename LightType, typename LightingType>

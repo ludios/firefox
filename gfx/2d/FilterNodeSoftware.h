@@ -552,7 +552,8 @@ class FilterNodeConvolveMatrixSoftware : public FilterNodeSoftware {
                                                CoordType aKernelUnitLengthY);
 
   MarginDouble GetInflateSourceMargin() const;
-  IntRect InflatedSourceRect(const IntRect& aDestRect);
+  // DoRender reads one pixel more on each side.
+  IntRect InflatedSourceRect(const IntRect& aDestRect, double aExtraPixels = 0);
   IntRect InflatedDestRect(const IntRect& aSourceRect);
 
   IntSize mKernelSize;
@@ -822,7 +823,8 @@ class FilterNodeLightingSoftware : public FilterNodeSoftware {
                                                CoordType aKernelUnitLengthY);
 
   MarginDouble GetInflateSourceMargin() const;
-  IntRect InflatedSourceRect(const IntRect& aDestRect);
+  // DoRender reads one pixel more on each side.
+  IntRect InflatedSourceRect(const IntRect& aDestRect, double aExtraPixels = 0);
 
   LightType mLight;
   LightingType mLighting;
