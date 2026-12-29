@@ -259,7 +259,7 @@ add_task(async function test_menu_label_counts_tabs() {
     "the label counts both selected tabs"
   );
   await TestUtils.waitForCondition(
-    () => item.label === "Move to Mini Windows",
+    () => item.label === "Move to mini windows",
     "the label is plural"
   );
 

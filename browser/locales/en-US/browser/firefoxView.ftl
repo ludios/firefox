@@ -113,9 +113,9 @@ firefoxview-overview-header = Recent browsing
 firefoxview-history-nav = History
   .title = History
 firefoxview-history-header = History
-firefoxview-history-context-delete = Delete from History
+firefoxview-history-context-delete = Delete from history
     .accesskey = D
-firefoxview-history-context-forget-site = Forget About This Site…
+firefoxview-history-context-forget-site = Forget about this site…
     .accesskey = F
 
 ## Open Tabs in this context refers to all open tabs in the browser

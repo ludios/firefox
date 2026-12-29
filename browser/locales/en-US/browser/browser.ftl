@@ -211,34 +211,34 @@ urlbar-split-view-button =
 ## URLbar context menu
 
 urlbar-menuitem-paste-and-go =
-    .label = Paste and Go
+    .label = Paste and go
     .accesskey = G
 urlbar-menuitem-paste-and-search =
-    .label = Paste and Search
+    .label = Paste and search
     .accesskey = S
 
 ## Searchbar context menu
 
 clear-search-history =
-    .label = Clear Search History
+    .label = Clear search history
     .accesskey = H
 
 ## Page Action Context Menu
 
 page-action-manage-extension2 =
-    .label = Manage Extension…
+    .label = Manage extension…
     .accesskey = E
 page-action-remove-extension2 =
-    .label = Remove Extension
+    .label = Remove extension
     .accesskey = v
 
 ## Auto-hide Context Menu
 
 full-screen-autohide =
-    .label = Hide Toolbars
+    .label = Hide toolbars
     .accesskey = H
 full-screen-exit =
-    .label = Exit Full Screen Mode
+    .label = Exit full screen mode
     .accesskey = F
 
 ## Search Engine selection buttons (one-offs)
@@ -251,13 +251,13 @@ search-one-offs-change-settings-compact-button =
     .tooltiptext = Change search settings
 
 search-one-offs-context-open-new-tab =
-    .label = Search in New Tab
+    .label = Search in new tab
     .accesskey = T
 search-one-offs-context-set-as-default =
-    .label = Set as Default Search Engine
+    .label = Set as default search engine
     .accesskey = D
 search-one-offs-context-set-as-default-private =
-    .label = Set as Default Search Engine for Private Windows
+    .label = Set as default search engine for private windows
     .accesskey = P
 
 # Search engine one-off buttons with an @alias shortcut/keyword.
@@ -1036,21 +1036,21 @@ urlbar-result-action-open-saved-tabgroup = Open { $group }
 
 ## Used in the menu of a urlbar result.
 
-urlbar-view-context-menu-open-in-tab2 = Open in New Tab
+urlbar-view-context-menu-open-in-tab2 = Open in new tab
     .accesskey = w
-urlbar-view-context-menu-open-in-container-tab2 = Open in New Container Tab
+urlbar-view-context-menu-open-in-container-tab2 = Open in new container tab
     .accesskey = i
-urlbar-view-context-menu-open-in-window2 = Open in New Window
+urlbar-view-context-menu-open-in-window2 = Open in new window
     .accesskey = N
-urlbar-view-context-menu-open-in-private-window2 = Open in New Private Window
+urlbar-view-context-menu-open-in-private-window2 = Open in new private window
     .accesskey = P
-urlbar-view-context-menu-search-in-tab = Search in New Tab
+urlbar-view-context-menu-search-in-tab = Search in new tab
     .accesskey = w
-urlbar-view-context-menu-search-in-container-tab = Search in New Container Tab
+urlbar-view-context-menu-search-in-container-tab = Search in new container tab
     .accesskey = i
-urlbar-view-context-menu-search-in-window = Search in New Window
+urlbar-view-context-menu-search-in-window = Search in new window
     .accesskey = N
-urlbar-view-context-menu-search-in-private-window = Search in New Private Window
+urlbar-view-context-menu-search-in-private-window = Search in new private window
     .accesskey = P
 
 # A checkable menu item that controls whether pressing the Tab key while
@@ -1205,7 +1205,7 @@ bookmarks-subview-edit-bookmark =
 # such, because screen readers already know that this container is a toolbar.
 # This avoids double-speaking.
 bookmarks-toolbar =
-  .toolbarname = Bookmarks Toolbar
+  .toolbarname = Bookmarks toolbar
   .accesskey = B
   .aria-label = Bookmarks
 bookmarks-toolbar-menu =
@@ -1523,14 +1523,14 @@ menu-share-links =
 # is shared. "AirDrop" and "Messages" are names of macOS apps, so they should
 # match the macOS translation of those names where possible.
 menu-share-mac-picker-single =
-    .label = AirDrop, Messages, and More…
+    .label = AirDrop, Messages, and more…
     .accesskey = M
 # macOS-only item that opens the system share picker, used when more than one
 # link is shared. AirDrop is not mentioned here because it can only share a
 # single URL. "Messages" and "Mail" are names of macOS apps, so they should
 # match the macOS translation of those names where possible.
 menu-share-mac-picker-multiple =
-    .label = Messages, Mail, and More…
+    .label = Messages, Mail, and more…
     .accesskey = M
 # Share entry in the addressbar context menu. Opens the macOS share picker
 # directly, hence the ellipsis.
@@ -1542,12 +1542,12 @@ urlbar-share-url =
 menu-share-copy-links =
     .label =
         { $count ->
-            [one] Copy Link
-           *[other] Copy { $count } Links
+            [one] Copy link
+           *[other] Copy { $count } links
         }
     .accesskey = L
 menu-share-windows2 =
-    .label = More Options
+    .label = More options
     .accesskey = M
 ui-tour-info-panel-close =
     .tooltiptext = Close
@@ -1570,18 +1570,18 @@ edit-popup-settings2 =
     .accesskey = M
 
 picture-in-picture-hide-toggle =
-    .label = Hide Picture-in-Picture Toggle
+    .label = Hide Picture-in-Picture toggle
     .accesskey = H
 
 ## Since the default position for PiP controls does not change for RTL layout,
 ## right-to-left languages should use "Left" and "Right" as in the English strings,
 
 picture-in-picture-move-toggle-right =
-    .label = Move Picture-in-Picture Toggle to Right Side
+    .label = Move Picture-in-Picture toggle to right side
     .accesskey = R
 
 picture-in-picture-move-toggle-left =
-    .label = Move Picture-in-Picture Toggle to Left Side
+    .label = Move Picture-in-Picture toggle to left side
     .accesskey = L
 
 ##

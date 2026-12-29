@@ -60,7 +60,7 @@ toolbar-button-mini-window =
 
 # Opens up the Mini Window section selector tool.
 main-context-menu-use-mini-window =
-    .label = Move Section to Mini Window
+    .label = Move section to mini window
     .accesskey = w
 
 # Moves full tabs to Mini Windows, one window per tab.
@@ -69,8 +69,8 @@ main-context-menu-use-mini-window =
 move-to-mini-window =
     .label =
         { $tabCount ->
-            [1] Move to Mini Window
-           *[other] Move to Mini Windows
+            [1] Move to mini window
+           *[other] Move to mini windows
         }
     .accesskey = M
 
@@ -81,8 +81,8 @@ move-to-mini-window =
 move-to-mini-window-alt =
     .label =
         { $tabCount ->
-            [1] Mini Window
-           *[other] Mini Windows
+            [1] Mini window
+           *[other] Mini windows
         }
     .accesskey = M
 

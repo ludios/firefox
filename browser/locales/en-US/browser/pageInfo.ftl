@@ -14,7 +14,7 @@ menu-copy =
 select-all =
     .key = A
 menu-select-all =
-    .label = Select All
+    .label = Select all
     .accesskey = A
 
 close-dialog =

@@ -370,7 +370,7 @@ add_task(async function test_tabGroupContextMenuMoveTabToGroupBasics() {
 
       Assert.equal(
         submenu[0].label,
-        "New Group",
+        "New group",
         "First item in the list is the 'New Group' item"
       );
       Assert.equal(
@@ -429,7 +429,7 @@ add_task(async function test_tabGroupContextMenuMoveTabToGroupBasics() {
 
       Assert.equal(
         submenu[5].label,
-        "Closed Groups",
+        "Closed groups",
         "Final item in the list is the closed groups dropdown"
       );
       Assert.equal(
@@ -829,7 +829,7 @@ add_task(async function test_tabGroupContextMenuSavedGroupsAndNoOpenGroups() {
     Assert.equal(firstLevelMenu.length, 4, "Menu has four items");
     Assert.equal(
       firstLevelMenu[0].label,
-      "New Group",
+      "New group",
       "First item in the list is the 'New Group' item"
     );
     Assert.equal(
@@ -845,7 +845,7 @@ add_task(async function test_tabGroupContextMenuSavedGroupsAndNoOpenGroups() {
     Assert.ok(firstLevelMenu[2].hidden, "Lower menuseparator is hidden");
     Assert.equal(
       firstLevelMenu[3].label,
-      "Closed Groups",
+      "Closed groups",
       "Fourth item in the list is the closed groups dropdown"
     );
     Assert.ok(!firstLevelMenu[3].disabled, "Closed groups dropdown is enabled");
@@ -967,7 +967,7 @@ add_task(async function test_tabGroupContextMenuSavedGroupsAndOpenGroups() {
 
     Assert.equal(
       firstLevelMenu[0].label,
-      "New Group",
+      "New group",
       "First item in the list is the 'New Group' item"
     );
     Assert.equal(
@@ -988,7 +988,7 @@ add_task(async function test_tabGroupContextMenuSavedGroupsAndOpenGroups() {
     Assert.ok(!firstLevelMenu[3].hidden, "Lower menuseparator is visible");
     Assert.equal(
       firstLevelMenu[4].label,
-      "Closed Groups",
+      "Closed groups",
       "Fifth item in the list is the closed groups dropdown"
     );
     Assert.ok(!firstLevelMenu[4].disabled, "Saved groups dropdown is enabled");
@@ -1099,7 +1099,7 @@ add_task(
       Assert.equal(firstLevelMenu.length, 5, "Menu has five items");
       Assert.equal(
         firstLevelMenu[4].label,
-        "Closed Groups",
+        "Closed groups",
         "Last item in the list is the saved groups dropdown"
       );
       Assert.ok(

@@ -174,24 +174,24 @@ tabbrowser-customizemode-tab-title = Customize { -brand-short-name }
 ## Context menu buttons, of which only one will be visible at a time
 
 tabbrowser-context-mute-tab =
-    .label = Mute Tab
+    .label = Mute tab
     .accesskey = M
 tabbrowser-context-mute-tab2 =
     .label = Mute
     .accesskey = M
 tabbrowser-context-unmute-tab =
-    .label = Unmute Tab
+    .label = Unmute tab
     .accesskey = m
 tabbrowser-context-unmute-tab2 =
     .label = Unmute
     .accesskey = m
 # The accesskey should match the accesskey for tabbrowser-context-mute-tab
 tabbrowser-context-mute-selected-tabs =
-    .label = Mute Tabs
+    .label = Mute tabs
     .accesskey = M
 # The accesskey should match the accesskey for tabbrowser-context-unmute-tab
 tabbrowser-context-unmute-selected-tabs =
-    .label = Unmute Tabs
+    .label = Unmute tabs
     .accesskey = m
 
 # This string is used as an additional tooltip and accessibility description for tabs playing audio
@@ -308,36 +308,36 @@ tab-group-overflow-count-tooltip =
 tab-context-move-tab-to-new-group =
     .label =
         { $tabCount ->
-            [1] Add Tab to New Group
-           *[other] Add Tabs to New Group
+            [1] Add tab to new group
+           *[other] Add tabs to new group
         }
     .accesskey = G
 tab-context-add-tab-to-group =
     .label =
         { $tabCount ->
-            [1] Add to Group
-           *[other] Add { $tabCount } Tabs to Group
+            [1] Add to group
+           *[other] Add { $tabCount } tabs to group
         }
     .accesskey = G
 tab-context-move-tab-to-group =
     .label =
         { $tabCount ->
-            [1] Add Tab to Group
-           *[other] Add Tabs to Group
+            [1] Add tab to group
+           *[other] Add tabs to group
         }
     .accesskey = G
 tab-context-move-split-view-to-new-group =
     .label =
         { $splitViewCount ->
-            [1] Add Split View to New Group
-           *[other] Add Split Views to New Group
+            [1] Add split view to new group
+           *[other] Add split views to new group
         }
     .accesskey = G
 tab-context-move-split-view-to-group =
     .label =
         { $splitViewCount ->
-            [1] Add Split View to Group
-           *[other] Add Split Views to Group
+            [1] Add split view to group
+           *[other] Add split views to group
         }
     .accesskey = G
 
@@ -346,7 +346,7 @@ tab-context-move-split-view-to-group =
 # Used for the "Add to Group" submenu when opened on a split view.
 # The split view's two tabs are added to the group together.
 tab-context-add-split-view-to-group =
-    .label = Add Tabs to Group
+    .label = Add tabs to group
     .accesskey = G
 
 tab-splitview-splitter =
@@ -355,7 +355,7 @@ tab-devtools-splitter =
     .aria-label = Resize Developer Tools panel
 
 tab-context-move-tab-to-group-saved-groups =
-    .label = Closed Groups
+    .label = Closed groups
 tab-group-editor-action-new-tab =
     .label = New tab in group
 tab-group-editor-action-new-window =
@@ -389,8 +389,8 @@ tab-context-reopen-tab-group =
 tab-context-ungroup-tab =
     .label =
         { $groupCount ->
-            [1] Remove from Group
-           *[other] Remove from Groups
+            [1] Remove from group
+           *[other] Remove from groups
         }
     .accesskey = R
 
@@ -414,51 +414,51 @@ tab-groups-list-empty-button = Create a tab group
 # For a tab group open in any window, clicking this will create a new
 # window and move this tab group to that new window.
 tab-group-context-move-to-new-window =
-    .label = Move Group to New Window
+    .label = Move group to new window
 
 # For a tab group open in a different window from the one that the
 # user is using to access the tab group menu, move that tab group into the
 # user's current window.
 tab-group-context-move-to-this-window =
-    .label = Move Group to This Window
+    .label = Move group to this window
 
 # For a tab group that is open in any window, build a shareable link for the
 # tab group and open the content sharing dialog. Share is a verb here.
 # .badge labels this menu item as a newly introduced feature.
 tab-group-context-share-group =
-    .label = Share Group
+    .label = Share group
     .badge = New
 
 # For a tab group that is open in any window, close the tab group and
 # do not save it. For a tab group that is closed but saved by the user, clicking
 # this will forget the saved tab group.
 tab-group-context-delete =
-    .label = Delete Group
+    .label = Delete group
 
 # For a saved tab group that is not open in any window, open the tab group
 # in the user's current window.
 tab-group-context-open-saved-group-in-this-window =
-    .label = Open Group in This Window
+    .label = Open group in this window
 
 # For a saved tab group that is not open in any window, create a new window and
 # open the tab group in that window.
 tab-group-context-open-saved-group-in-new-window =
-    .label = Open Group in New Window
+    .label = Open group in new window
 
 ## Tab Notes
 
 tab-context-add-note =
-    .label = Add Note
+    .label = Add note
     .accesskey = A
 tab-context-edit-note =
-    .label = Edit Note
+    .label = Edit note
     .accesskey = E
 
 # TODO Bug 2023230: `tab-context-delete-note` is no longer used as of bug 2023200,
 # but it seems likely to return, so this string is being left in place for now.
 
 tab-context-delete-note =
-    .label = Delete Note
+    .label = Delete note
     .accesskey = D
 tab-note-editor-title-create = Add note
 tab-note-editor-title-edit = Edit note
@@ -513,23 +513,23 @@ tabbrowser-tab-label-tab-split-view-right = { $label }, Split view right
 
 # Open a new tab next to the current tab and display their contents side by side
 tab-context-add-split-view =
-    .label = Add Split View
+    .label = Add split view
     .accesskey = t
 # Display the two selected tabs' contents side by side
 tab-context-open-in-split-view =
-    .label = Open in Split View
+    .label = Open in split view
     .accesskey = t
 # Separate the two split view tabs and display the tabs and their contents as normal
 tab-context-separate-split-view =
-    .label = Separate Split View
+    .label = Separate split view
     .accesskey = t
 # Separate the two split view tabs and display the tabs and their contents as normal
 tab-context-separate-split-view-alt =
-    .label = Separate Tabs
+    .label = Separate tabs
     .accesskey = t
 # Reverse the order of the two tabs in the split view
 tab-context-reverse-split-view =
-    .label = Reverse Tabs
+    .label = Reverse tabs
     .accesskey = r
 tab-context-badge-new = New
 # The label of a badge shown in menu items to call out features that are in beta.

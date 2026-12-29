@@ -320,13 +320,13 @@ function mockPromptService() {
 
 function getRemoveExtensionItem(win = window) {
   return win.document.querySelector(
-    "#pageActionContextMenu > menuitem[label='Remove Extension']"
+    "#pageActionContextMenu > menuitem[label='Remove extension']"
   );
 }
 
 function getManageExtensionItem(win = window) {
   return win.document.querySelector(
-    "#pageActionContextMenu > menuitem[label='Manage Extension…']"
+    "#pageActionContextMenu > menuitem[label='Manage extension…']"
   );
 }
 

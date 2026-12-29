@@ -6,13 +6,13 @@
 
 # The overflow menu is the menu that appears if you click the chevron (>> button) in the location bar.
 customize-menu-unpin-from-overflowmenu =
-    .label = Unpin from Overflow Menu
+    .label = Unpin from overflow menu
     .accesskey = U
 customize-menu-add-to-toolbar =
-    .label = Add to Toolbar
+    .label = Add to toolbar
     .accesskey = A
 customize-menu-add-to-overflowmenu =
-    .label = Add to Overflow Menu
+    .label = Add to overflow menu
     .accesskey = M
 
 ## Forget Button

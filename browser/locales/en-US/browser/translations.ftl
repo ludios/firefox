@@ -126,7 +126,7 @@ translations-panel-restore-button =
 # Text displayed in the right-click context menu for translating
 # selected text to a yet-to-be-determined language.
 main-context-menu-translate-selection =
-    .label = Translate Selection…
+    .label = Translate selection…
     .accesskey = n
 
 # Text displayed in the right-click context menu for translating
@@ -135,13 +135,13 @@ main-context-menu-translate-selection =
 # Variables:
 #   $language (string) - The localized display name of the target language
 main-context-menu-translate-selection-to-language =
-    .label = Translate Selection to { $language }
+    .label = Translate selection to { $language }
     .accesskey = n
 
 # Text displayed in the right-click context menu for translating
 # the text of a hyperlink to a yet-to-be-determined language.
 main-context-menu-translate-link-text =
-    .label = Translate Link Text…
+    .label = Translate link text…
     .accesskey = n
 
 # Text displayed in the right-click context menu for translating
@@ -150,13 +150,13 @@ main-context-menu-translate-link-text =
 # Variables:
 #   $language (string) - The localized display name of the target language
 main-context-menu-translate-link-text-to-language =
-    .label = Translate Link Text to { $language }
+    .label = Translate link text to { $language }
     .accesskey = n
 
 # Text displayed in the right-click context menu for translating
 # the current page to a yet-to-be-determined language.
 main-context-menu-translate-page =
-    .label = Translate Page…
+    .label = Translate page…
     .accesskey = l
 
 # Text displayed in the right-click context menu for translating
@@ -165,7 +165,7 @@ main-context-menu-translate-page =
 # Variables:
 #   $language (string) - The localized display name of the target language
 main-context-menu-translate-page-to-language =
-    .label = Translate Page to { $language }
+    .label = Translate page to { $language }
     .accesskey = l
 
 # Text displayed in the select translations panel header.

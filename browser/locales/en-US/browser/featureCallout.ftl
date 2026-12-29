@@ -73,16 +73,16 @@ vertical-tabs-callout-2-subtitle = This layout makes it easy to quickly scan you
 ## Sidebar Vertical Tabs Pinning Strings
 
 sidebar-pins-callout-title = Losing track of your important tabs?
-sidebar-pins-callout-subtitle = Try pinning them, which keeps them at the top of your list of tabs. Right-click on a tab you want to pin, then choose Pin Tab.
+sidebar-pins-callout-subtitle = Try pinning them, which keeps them at the top of your list of tabs. Right-click on a tab you want to pin, then choose “Pin tab.”
 sidebar-pins-callout-cta-button = Pin tab
 
 ## Pinning Tabs Strings
 
 pin-tabs-callout-1-title = Keep important tabs within reach
-pin-tabs-callout-1-subtitle = Drag a tab to the start of the tab strip to pin it. Or right-click and choose Pin Tab.
+pin-tabs-callout-1-subtitle = Drag a tab to the start of the tab strip to pin it. Or right-click and choose “Pin tab.”
 pin-tabs-callout-cta-1-button = Pin this tab
 pin-tabs-callout-2-title = Pin tabs you visit the most
-pin-tabs-callout-2-subtitle = To pin any tab, drag it to the start of the tab strip. Or right-click and choose Pin Tab.
+pin-tabs-callout-2-subtitle = To pin any tab, drag it to the start of the tab strip. Or right-click and choose “Pin tab.”
 pin-tabs-callout-cta-2-button = Pin this tab
 pin-tabs-callout-3-title = Keep important sites within reach
 pin-tabs-callout-4-title = Pin sites you visit the most
@@ -132,11 +132,11 @@ sidebar-genai-survey-productive-question =
 # Split View Onboarding Strings
 
 splitview-onboarding-callout-title-1 = Split view: a better way to multitask
-splitview-onboarding-callout-subtitle-1 = Right-click this tab and choose “Add Split View” to see two tabs at once.
+splitview-onboarding-callout-subtitle-1 = Right-click this tab and choose “Add split view” to see two tabs at once.
 splitview-onboarding-callout-cta-1 = Try it now
 
 splitview-onboarding-callout-title-2 = See two tabs at once with split view
-splitview-onboarding-callout-subtitle-2 = No extra windows. No tab flipping. Right-click this tab and choose “Add Split View.”
+splitview-onboarding-callout-subtitle-2 = No extra windows. No tab flipping. Right-click this tab and choose “Add split view.”
 splitview-onboarding-callout-cta-2 = Try split view
 
 # Unified Search Button callout strings

@@ -6,38 +6,38 @@ places-open =
   .label = Open
   .accesskey = O
 places-open-in-tab =
-  .label = Open in New Tab
+  .label = Open in new tab
   .accesskey = w
 places-open-in-container-tab =
-  .label = Open in New Container Tab
+  .label = Open in new container tab
   .accesskey = i
 places-open-all-bookmarks =
-  .label = Open All Bookmarks
+  .label = Open all bookmarks
   .accesskey = O
 places-open-all-in-tabs =
-  .label = Open All in Tabs
+  .label = Open all in tabs
   .accesskey = O
 places-open-in-window =
-  .label = Open in New Window
+  .label = Open in new window
   .accesskey = N
 places-open-in-private-window2 =
-  .label = Open in New Private Window
+  .label = Open in new private window
   .accesskey = P
 
 places-empty-bookmarks-folder =
   .label = (Empty)
 
 places-add-bookmark =
-  .label = Add Bookmark…
+  .label = Add bookmark…
   .accesskey = k
 places-add-folder-contextmenu =
-  .label = Add Folder…
+  .label = Add folder…
   .accesskey = F
 places-add-folder =
-  .label = Add Folder…
+  .label = Add folder…
   .accesskey = o
 places-add-separator =
-  .label = Add Separator
+  .label = Add separator
   .accesskey = S
 
 places-view =
@@ -67,28 +67,28 @@ places-bookmarks-search =
   .placeholder = Search bookmarks
 
 places-forget-domain-data =
-  .label = Forget About This Site…
+  .label = Forget about this site…
   .accesskey = F
 places-sortby-name =
-  .label = Sort By Name
+  .label = Sort by name
   .accesskey = r
 # places-edit-bookmark and places-edit-generic will show one or the other and can have the same access key.
 places-edit-bookmark =
-  .label = Edit Bookmark…
+  .label = Edit bookmark…
   .accesskey = E
 places-edit-generic =
   .label = Edit…
   .accesskey = E
 places-edit-folder2 =
-  .label = Edit Folder…
+  .label = Edit folder…
   .accesskey = E
 # Variables
 #   $count (number) - Number of folders to delete
 places-delete-folder =
   .label =
       { $count ->
-          [1] Delete Folder
-         *[other] Delete Folders
+          [1] Delete folder
+         *[other] Delete folders
       }
   .accesskey = D
 # Variables:
@@ -96,8 +96,8 @@ places-delete-folder =
 places-delete-page =
   .label =
       { $count ->
-          [1] Delete Page
-         *[other] Delete Pages
+          [1] Delete page
+         *[other] Delete pages
       }
   .accesskey = D
 
@@ -113,7 +113,7 @@ other-bookmarks-folder =
   .label = Other Bookmarks
 
 places-show-in-folder =
-  .label = Show in Folder
+  .label = Show in folder
   .accesskey = F
 
 # Variables:
@@ -121,8 +121,8 @@ places-show-in-folder =
 places-delete-bookmark =
   .label =
       { $count ->
-          [1] Delete Bookmark
-         *[other] Delete Bookmarks
+          [1] Delete bookmark
+         *[other] Delete bookmarks
       }
   .accesskey = D
 
@@ -131,17 +131,17 @@ places-delete-bookmark =
 places-create-bookmark =
   .label =
       { $count ->
-          [1] Bookmark Page…
-         *[other] Bookmark Pages…
+          [1] Bookmark page…
+         *[other] Bookmark pages…
       }
   .accesskey = B
 
 places-untag-bookmark =
-  .label = Remove Tag
+  .label = Remove tag
   .accesskey = R
 
 places-manage-bookmarks =
-  .label = Manage Bookmarks
+  .label = Manage bookmarks
   .accesskey = M
 
 places-library3 =
@@ -223,16 +223,16 @@ places-view-sort-col-url =
   .label = Location
 
 places-view-sort-col-most-recent-visit =
-  .label = Most Recent Visit
+  .label = Most recent visit
 
 places-view-sort-col-visit-count =
-  .label = Visit Count
+  .label = Visit count
 
 places-view-sort-col-date-added =
   .label = Added
 
 places-view-sort-col-last-modified =
-  .label = Last Modified
+  .label = Last modified
 
 places-view-sortby-name =
   .label = Sort by Name
@@ -295,6 +295,6 @@ places-locked-prompt = The bookmarks and history system will not be functional b
 # Share is a verb here. Meaning to "Share" the bookmark "Folder"
 # .badge used to promote the sharing menu item; keep it as short as possible.
 places-share-folder3 =
-  .label = Share Folder
+  .label = Share folder
   .accesskey = a
   .badge = New

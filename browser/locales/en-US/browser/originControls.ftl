@@ -8,29 +8,29 @@
 ## data for the current website, and allow them to control it.
 
 origin-controls-no-access =
-    .label = Extension Can’t Read and Change Data
+    .label = Extension can’t read and change data
 
 origin-controls-quarantined-status =
-    .label = Extension Not Allowed on Restricted Sites
+    .label = Extension not allowed on restricted sites
 
 origin-controls-quarantined-allow =
-    .label = Allow on Restricted Sites
+    .label = Allow on restricted sites
 
 origin-controls-options =
-    .label = Extension Can Read and Change Data:
+    .label = Extension can read and change data:
 
 origin-controls-option-all-domains =
-    .label = On All Sites
+    .label = On all sites
 
 origin-controls-option-when-clicked =
-    .label = Only When Clicked
+    .label = Only when clicked
 
 # This string denotes an option that grants the extension access to
 # the current site whenever they visit it.
 # Variables:
 #   $domain (String) - The domain for which the access is granted.
 origin-controls-option-always-on =
-    .label = Always Allow on { $domain }
+    .label = Always allow on { $domain }
 
 ## These strings are used to map Origin Controls states to user-friendly
 ## messages. They currently appear in the unified extensions panel.

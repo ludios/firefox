@@ -159,7 +159,7 @@ async function test_muting_using_menu(tab, expectMuted) {
   }
 
   // Check the menu
-  let expectedLabel = expectMuted ? "Unmute Tab" : "Mute Tab";
+  let expectedLabel = expectMuted ? "Unmute tab" : "Mute tab";
   let expectedAccessKey = expectMuted ? "m" : "M";
   let toggleMute = document.getElementById("context_toggleMuteTab");
   is(toggleMute.label, expectedLabel, "Correct label expected");

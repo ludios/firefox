@@ -24,14 +24,14 @@ account-verify = Verify { $email }
 
 ## Displayed in the Send Tab/Page/Link to Device context menu when right clicking a tab, a page or a link.
 
-account-send-to-all-devices-titlecase = Send to All Devices
-account-manage-devices-titlecase = Manage Devices…
+account-send-to-all-devices-titlecase = Send to all devices
+account-manage-devices-titlecase = Manage devices…
 
 ## Displayed in the Send Tabs context menu when right clicking a tab, a page or a link
 ## and the Sync account is unverified. Redirects to the Sync preferences page.
 
-account-send-tab-to-device-verify-status = Account Not Verified
-account-send-tab-to-device-verify2 = Verify Your Account
+account-send-tab-to-device-verify-status = Account not verified
+account-send-tab-to-device-verify2 = Verify your account
 
 ## These strings are used in a notification shown when a new device joins the Firefox account.
 

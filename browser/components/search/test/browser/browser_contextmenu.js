@@ -301,8 +301,8 @@ async function computeExpectedAndDoTest({
     if (checkPrivateItem) {
       expectedLabel =
         !inPrivateWindow && shouldUsePrivateEngine
-          ? "Search with " + PRIVATE_ENGINE_NAME + " in a Private Window"
-          : "Search in a Private Window";
+          ? "Search with " + PRIVATE_ENGINE_NAME + " in a private window"
+          : "Search in a private window";
       expectedOpensNewPrivateWindow = !inPrivateWindow;
     } else {
       shouldUsePrivateEngine &&= inPrivateWindow;

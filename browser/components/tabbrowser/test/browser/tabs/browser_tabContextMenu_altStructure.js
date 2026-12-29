@@ -249,7 +249,7 @@ add_task(async function test_add_to_group_label() {
   await document.l10n.translateElements([addToGroup]);
   Assert.equal(
     addToGroup.label,
-    "Add Tabs to Group",
+    "Add tabs to group",
     "a split view uses a non-specific plural string"
   );
   await closeTabContextMenu();

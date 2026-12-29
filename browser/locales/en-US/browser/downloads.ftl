@@ -31,7 +31,7 @@ downloads-cmd-cancel-panel =
 downloads-cmd-show-menuitem-2 =
   .label = { PLATFORM() ->
       [macos] Show in Finder
-     *[other] Show in Folder
+     *[other] Show in folder
   }
   .accesskey = F
 
@@ -41,23 +41,23 @@ downloads-cmd-show-menuitem-2 =
 ##   Example: "Notepad", "Acrobat Reader DC", "7-Zip File Manager"
 
 downloads-cmd-use-system-default =
-  .label = Open In System Viewer
+  .label = Open in system viewer
   .accesskey = I
 # This version is shown when the download's mime type has a valid file handler.
 downloads-cmd-use-system-default-named =
-  .label = Open In { $handler }
+  .label = Open in { $handler }
   .accesskey = I
 
 # We can use the same accesskey as downloads-cmd-always-open-similar-files.
 # Both should not be visible in the downloads context menu at the same time.
 downloads-cmd-always-use-system-default =
-  .label = Always Open In System Viewer
+  .label = Always open in system viewer
   .accesskey = w
 # We can use the same accesskey as downloads-cmd-always-open-similar-files.
 # Both should not be visible in the downloads context menu at the same time.
 # This version is shown when the download's mime type has a valid file handler.
 downloads-cmd-always-use-system-default-named =
-  .label = Always Open In { $handler }
+  .label = Always open in { $handler }
   .accesskey = w
 
 ##
@@ -65,7 +65,7 @@ downloads-cmd-always-use-system-default-named =
 # We can use the same accesskey as downloads-cmd-always-use-system-default.
 # Both should not be visible in the downloads context menu at the same time.
 downloads-cmd-always-open-similar-files =
-  .label = Always Open Similar Files
+  .label = Always open similar files
   .accesskey = w
 
 downloads-cmd-show-button-2 =
@@ -90,19 +90,19 @@ downloads-cmd-retry =
 downloads-cmd-retry-panel =
     .aria-label = Retry
 downloads-cmd-go-to-download-page =
-    .label = Go To Download Page
+    .label = Go to download page
     .accesskey = G
 downloads-cmd-copy-download-link =
-    .label = Copy Download Link
+    .label = Copy download link
     .accesskey = L
 downloads-cmd-remove-from-history =
-    .label = Remove From History
+    .label = Remove from history
     .accesskey = e
 downloads-cmd-clear-list =
-    .label = Clear Preview Panel
+    .label = Clear preview panel
     .accesskey = a
 downloads-cmd-clear-downloads =
-    .label = Clear Downloads
+    .label = Clear downloads
     .accesskey = C
 downloads-cmd-delete-file =
     .label = Delete
@@ -110,7 +110,7 @@ downloads-cmd-delete-file =
 
 # This command is shown in the context menu when downloads are blocked.
 downloads-cmd-unblock =
-    .label = Allow Download
+    .label = Allow download
     .accesskey = o
 
 # This is the tooltip of the action button shown when malware is blocked.

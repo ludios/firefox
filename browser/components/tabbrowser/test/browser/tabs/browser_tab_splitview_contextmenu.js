@@ -446,7 +446,7 @@ add_task(async function test_contextMenuAddSplitViewToNewTabGroup() {
         () =>
           !addSplitViewToNewGroupItem.hidden &&
           addSplitViewToNewGroupItem.textContent ===
-            "Add Split View to New Group",
+            "Add split view to new group",
         {
           msg: "addSplitViewToNewGroupItem is visible and has the expected label",
         }
@@ -490,7 +490,7 @@ add_task(async function test_contextMenuAddSplitViewToNewTabGroup() {
         () => {
           return (
             !removeSplitViewFromGroupItem.hidden &&
-            removeSplitViewFromGroupItem.textContent === "Remove from Group"
+            removeSplitViewFromGroupItem.textContent === "Remove from group"
           );
         },
         {

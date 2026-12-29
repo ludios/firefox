@@ -178,7 +178,7 @@ add_task(async function test_tab_contextmenu() {
   );
   is(
     document.getElementById("context_sendTabToDevice").label,
-    "Send to Device",
+    "Send to device",
     "Send tab to device label changed"
   );
   is(
@@ -241,7 +241,7 @@ add_task(async function test_tab_contextmenu_send_to_mobile() {
   );
   is(
     document.getElementById("context_sendTabToDevice").label,
-    "Send to Mobile",
+    "Send to mobile",
     "Send tab to mobile label changed"
   );
   is(

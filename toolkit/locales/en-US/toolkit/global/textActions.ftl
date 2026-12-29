@@ -38,7 +38,7 @@ text-action-copy-shortcut =
 # copied, like items that identify you for advertising purposes, and other items
 # sites add into URLs to help them deliver a certain browsing experience.
 text-action-copy-clean-link =
-    .label = Copy Clean Link
+    .label = Copy clean link
     .accesskey = n
 
 text-action-paste =
@@ -46,7 +46,7 @@ text-action-paste =
     .accesskey = P
 
 text-action-paste-no-formatting =
-    .label = Paste Without Formatting
+    .label = Paste without formatting
     .accesskey = m
 
 text-action-paste-shortcut =
@@ -57,10 +57,15 @@ text-action-delete =
     .accesskey = D
 
 text-action-reveal-password =
-    .label = Reveal Password
+    .label = Reveal password
     .accesskey = v
 
 text-action-select-all =
+    .label = Select all
+    .accesskey = A
+
+# The same command in the Edit menu of the menu bar, which uses title case.
+text-action-menubar-select-all =
     .label = Select All
     .accesskey = A
 
@@ -68,22 +73,22 @@ text-action-select-all-shortcut =
     .key = A
 
 text-action-spell-no-suggestions =
-    .label = No Spelling Suggestions
+    .label = No spelling suggestions
 
 text-action-spell-add-to-dictionary =
-    .label = Add to Dictionary
+    .label = Add to dictionary
     .accesskey = o
 
 text-action-spell-undo-add-to-dictionary =
-    .label = Undo Add To Dictionary
+    .label = Undo add to dictionary
     .accesskey = n
 
 text-action-spell-check-toggle =
-    .label = Check Spelling
+    .label = Check spelling
     .accesskey = g
 
 text-action-spell-add-dictionaries =
-    .label = Add Dictionaries…
+    .label = Add dictionaries…
     .accesskey = A
 
 text-action-spell-dictionaries =
@@ -91,29 +96,29 @@ text-action-spell-dictionaries =
     .accesskey = L
 
 text-action-highlight-selection-2 =
-    .label = Highlight Selection
+    .label = Highlight selection
     .accesskey = h
 
 # This adds a comment to selected text within the PDF viewer.
 text-action-comment-selection-2 =
-    .label = Add Comment to Selection
+    .label = Add comment to selection
     .accesskey = m
 
 # "Copy Link to Highlight" creates a permanent 'Text Fragment' link
 # to the current selection, and copies it into the user's clipboard.
 text-action-copy-link-to-highlight-2 =
-    .label = Copy Link to Highlight
+    .label = Copy link to highlight
     .accesskey = h
 
 # This combines "Copy Link to Highlight" with "Copy Clean Link", ie.
 # it creates a link with a text fragment to the current selection
 # and it strips trackers etc.
 text-action-copy-clean-link-to-highlight-2 =
-    .label = Copy Clean Link to Highlight
+    .label = Copy clean link to highlight
     .accesskey = k
 
 # If the page has been loaded with a text fragment and text is
 # visibly highlighted, this removes any highlighted sections on the page.
 text-action-remove-highlight-2 =
-    .label = Remove Highlight
+    .label = Remove highlight
     .accesskey = h

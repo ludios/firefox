@@ -342,13 +342,13 @@ smart-actions-toolbar =
 ## menu, the toolbar context menu and View > Toolbars.
 
 smart-actions-visibility =
-    .label = Suggestions Toolbar
+    .label = Suggestions toolbar
     .accesskey = u
 smart-actions-always-show =
-    .label = Show When Available
+    .label = Show when available
     .accesskey = A
 smart-actions-never-show =
-    .label = Never Show
+    .label = Never show
     .accesskey = N
 # The button after the suggestions above the webpage that opens their
 # options menu. It shows only an icon.
@@ -357,35 +357,35 @@ smart-actions-options =
     .tooltiptext = Suggestions toolbar options
 # Asks for the page’s suggestions again.
 smart-actions-refresh =
-    .label = Reload Suggestions
+    .label = Reload suggestions
     .accesskey = l
 # Submenu for choosing which kinds of suggestions show.
 smart-actions-customize =
-    .label = Customize Suggestions
+    .label = Customize suggestions
     .accesskey = z
 smart-actions-customize-back =
-    .label = Back to Search Results
+    .label = Back to search results
     .accesskey = B
 smart-actions-customize-chat =
-    .label = Page Questions
+    .label = Page questions
     .accesskey = P
 smart-actions-customize-smart-page =
     .label = { -smart-page-brand-name }
     .accesskey = m
 smart-actions-customize-group =
-    .label = Tab Groups
+    .label = Tab groups
     .accesskey = T
 smart-actions-customize-jump =
-    .label = Page Sections
+    .label = Page sections
     .accesskey = c
 smart-actions-customize-resume =
-    .label = Related Past Journeys
+    .label = Related past journeys
     .accesskey = R
 smart-actions-customize-search =
     .label = Searches
     .accesskey = S
 smart-actions-customize-watch =
-    .label = Page Watching
+    .label = Page watching
     .accesskey = W
 # Checked, Smart Window tries features still in development, like more kinds
 # of suggestions, and the suggestions options menu shows items for trying

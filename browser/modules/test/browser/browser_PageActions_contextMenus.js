@@ -206,8 +206,8 @@ function makeMenuItemSpecs(elements) {
 
 function makeContextMenuItemSpecs() {
   let items = [
-    { label: "Manage Extension\u2026" },
-    { label: "Remove Extension" },
+    { label: "Manage extension\u2026" },
+    { label: "Remove extension" },
   ];
   return items;
 }

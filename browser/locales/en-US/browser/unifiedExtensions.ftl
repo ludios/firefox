@@ -37,22 +37,22 @@ unified-extensions-item-messagebar-softblocked2 = { $extensionName } is restrict
 ## Extension's context menu
 
 unified-extensions-context-menu-pin-to-toolbar =
-    .label = Pin to Toolbar
+    .label = Pin to toolbar
 
 unified-extensions-context-menu-manage-extension =
-    .label = Manage Extension
+    .label = Manage extension
 
 unified-extensions-context-menu-remove-extension =
-    .label = Remove Extension
+    .label = Remove extension
 
 unified-extensions-context-menu-report-extension =
-    .label = Report Extension
+    .label = Report extension
 
 unified-extensions-context-menu-move-widget-up =
-    .label = Move Up
+    .label = Move up
 
 unified-extensions-context-menu-move-widget-down =
-    .label = Move Down
+    .label = Move down
 
 ## Notifications
 

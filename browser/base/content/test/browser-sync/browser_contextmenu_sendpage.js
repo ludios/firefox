@@ -64,8 +64,8 @@ add_task(async function test_page_contextmenu() {
     { label: "Bar" },
     { label: "Foo" },
     "----",
-    { label: "Send to All Devices" },
-    { label: "Manage Devices..." },
+    { label: "Send to all devices" },
+    { label: "Manage devices..." },
   ]);
   await hideContentContextMenu();
 
@@ -175,7 +175,7 @@ add_task(async function test_link_contextmenu() {
   );
   is(
     document.getElementById("context-sendlinktodevice").label,
-    "Send to Your Devices",
+    "Send to your devices",
     "Send link to device is enabled"
   );
   contextMenu.activateItem(
@@ -235,7 +235,7 @@ add_task(async function test_page_contextmenu_one_remote_client() {
   );
   is(
     document.getElementById("context-sendpagetodevice").label,
-    "Send to Device",
+    "Send to device",
     "Send page to device is enabled"
   );
   checkPopup([{ label: "Foo6" }]);
@@ -271,7 +271,7 @@ add_task(async function test_page_contextmenu_one_remote_client_mobile() {
   );
   is(
     document.getElementById("context-sendpagetodevice").label,
-    "Send to Mobile",
+    "Send to mobile",
     "Send page to device is enabled"
   );
   checkPopup([{ label: "Foo5" }]);
@@ -307,7 +307,7 @@ add_task(async function test_page_contextmenu_one_remote_client_tablet() {
   );
   is(
     document.getElementById("context-sendpagetodevice").label,
-    "Send to Mobile",
+    "Send to mobile",
     "Send page to device is enabled"
   );
   checkPopup([{ label: "Foo6" }]);
@@ -437,7 +437,7 @@ add_task(async function test_link_contextmenu_mobile() {
   );
   is(
     document.getElementById("context-sendlinktodevice").label,
-    "Send to Your Devices",
+    "Send to your devices",
     "Send link to mobile is enabled"
   );
   contextMenu.activateItem(

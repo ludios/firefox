@@ -5,7 +5,7 @@
 ## Chrome
 
 main-context-menu-open-link-new-smart-window-2 =
-    .label = Open in New { -smart-window-brand-name }
+    .label = Open in new { -smart-window-brand-name }
     .accesskey = S
 
 appmenuitem-new-ai-window =
@@ -314,7 +314,7 @@ firefoxview-chats-nav = Chats
     .title = Chats
 firefoxview-chats-header = Chats
 
-firefoxview-chat-context-delete = Delete from Chats
+firefoxview-chat-context-delete = Delete from chats
     .accesskey = D
 
 # Placeholder for the input field to search in open tabs ("search" is a verb).

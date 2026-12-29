@@ -16,5 +16,5 @@ common-dialog-copy-cmd =
     .label = Copy
     .accesskey = C
 common-dialog-select-all-cmd =
-    .label = Select All
+    .label = Select all
     .accesskey = A

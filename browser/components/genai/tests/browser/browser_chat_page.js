@@ -161,7 +161,7 @@ add_task(async function test_page_and_tab_menu_prompt() {
     await runContextMenuTest({
       menuId: CONTENT_AREA_CONTEXT_MENU,
       targetId: "context-ask-chat",
-      expectedLabel: "Summarize Page",
+      expectedLabel: "Summarize page",
       expectedDescription: "Page prompt added",
       stub,
       browser,
@@ -170,7 +170,7 @@ add_task(async function test_page_and_tab_menu_prompt() {
     await runContextMenuTest({
       menuId: TAB_CONTEXT_MENU,
       targetId: "context_askChat",
-      expectedLabel: "Summarize Page",
+      expectedLabel: "Summarize page",
       expectedDescription: "Page prompt added",
       stub,
       browser,
@@ -181,7 +181,7 @@ add_task(async function test_page_and_tab_menu_prompt() {
     await runContextMenuTest({
       menuId: TOOL_CONTEXT_MENU,
       targetId: TOOL_CONTEXT_MENU,
-      expectedLabel: "Summarize Page",
+      expectedLabel: "Summarize page",
       expectedDescription: "Page prompt added",
       stub,
       browser: gBrowser.selectedBrowser,
@@ -309,7 +309,7 @@ add_task(async function test_tab_menu_has_label_and_separator() {
 
   const menu = document.getElementById("context_askChat");
   await TestUtils.waitForCondition(
-    () => !menu.hidden && !menu.disabled && menu.label === "Ask an AI Chatbot",
+    () => !menu.hidden && !menu.disabled && menu.label === "Ask an AI chatbot",
     "Menu should be visible with localized label"
   );
 
@@ -666,7 +666,7 @@ add_task(async function test_tab_menu_on_unloaded() {
     { childList: true, subtree: true },
     () =>
       [...menu.querySelectorAll("menuitem")].find(
-        item => !item.hidden && item.label === "Summarize Page"
+        item => !item.hidden && item.label === "Summarize page"
       )
   );
   Assert.ok(!summarizeItem.disabled, "Summarize Page is enabled");

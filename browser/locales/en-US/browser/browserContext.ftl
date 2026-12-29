@@ -112,43 +112,43 @@ toolbar-button-account =
 ## Save Page
 
 main-context-menu-page-save =
-    .label = Save Page As…
+    .label = Save page as…
     .accesskey = P
 
 ## Simple menu items
 
 main-context-menu-bookmark-page-2 =
-    .aria-label = Bookmark Page…
+    .aria-label = Bookmark page…
     .tooltiptext = Bookmark page
 
 # This menuitem is only visible on macOS
 # Cannot be shown at the same time as main-context-menu-edit-bookmark-mac,
 # so should probably have the same access key if possible.
 main-context-menu-bookmark-page-mac =
-    .label = Bookmark Page…
+    .label = Bookmark page…
     .accesskey = m
 
 # This menuitem is only visible on macOS
 # Cannot be shown at the same time as main-context-menu-bookmark-page-mac,
 # so should probably have the same access key if possible.
 main-context-menu-edit-bookmark-mac =
-    .label = Edit Bookmark…
+    .label = Edit bookmark…
     .accesskey = m
 
 # Variables
 #   $shortcut (String) - A keyboard shortcut for the add bookmark command.
 main-context-menu-bookmark-page-with-shortcut-2 =
-    .aria-label = Bookmark Page…
+    .aria-label = Bookmark page…
     .tooltiptext = Bookmark page ({ $shortcut })
 
 main-context-menu-edit-bookmark-2 =
-    .aria-label = Edit Bookmark…
+    .aria-label = Edit bookmark…
     .tooltiptext = Edit bookmark
 
 # Variables
 #   $shortcut (String) - A keyboard shortcut for the edit bookmark command.
 main-context-menu-edit-bookmark-with-shortcut-2 =
-    .aria-label = Edit Bookmark…
+    .aria-label = Edit bookmark…
     .tooltiptext = Edit bookmark ({ $shortcut })
 
 main-context-menu-open-link-2 =
@@ -156,27 +156,27 @@ main-context-menu-open-link-2 =
     .accesskey = O
 
 main-context-menu-open-link-new-tab-2 =
-    .label = Open in New Tab
+    .label = Open in new tab
     .accesskey = T
 
 main-context-menu-open-link-split-view-2 =
-    .label = Open in Split View
+    .label = Open in split view
     .accesskey = M
 
 main-context-menu-open-link-container-tab-2 =
-    .label = Open in New Container Tab
+    .label = Open in new container tab
     .accesskey = w
 
 main-context-menu-open-link-new-window-2 =
-    .label = Open in New Window
+    .label = Open in new window
     .accesskey = d
 
 main-context-menu-open-link-mini-window =
-    .label = Open in Mini Window
+    .label = Open in mini window
     .accesskey = M
 
 main-context-menu-open-link-new-private-window-2 =
-    .label = Open in New Private Window
+    .label = Open in new private window
     .accesskey = P
 
 main-context-menu-bookmark-link-3 =
@@ -184,7 +184,7 @@ main-context-menu-bookmark-link-3 =
     .accesskey = B
 
 main-context-menu-save-link =
-    .label = Save Link As…
+    .label = Save link as…
     .accesskey = k
 
 ## The access keys for "Copy Link" and "Copy Email Address"
@@ -192,11 +192,11 @@ main-context-menu-save-link =
 ## are mutually exclusive.
 
 main-context-menu-copy-email =
-    .label = Copy Email Address
+    .label = Copy email address
     .accesskey = l
 
 main-context-menu-copy-link-simple =
-    .label = Copy Link
+    .label = Copy link
     .accesskey = L
 
 ##
@@ -205,22 +205,22 @@ main-context-menu-copy-link-simple =
 # selected text includes a link. Copies the selected text rather than the
 # link's URL.
 main-context-menu-copy-selection =
-    .label = Copy Selection
+    .label = Copy selection
     .accesskey = C
 
 main-context-menu-copy-phone =
-    .label = Copy Phone Number
+    .label = Copy phone number
     .accesskey = o
 
 main-context-menu-preview-link =
-    .label = Preview Link
+    .label = Preview link
     .accesskey = J
 
 # "Copy Clean Link" means that Firefox will remove things from the link you
 # copied, like items that identify you for advertising purposes, and other items
 # sites add into URLs to help them deliver a certain browsing experience.
 main-context-menu-copy-clean-link =
-    .label = Copy Clean Link
+    .label = Copy clean link
     .accesskey = u
 
 ## Media (video/audio) controls
@@ -274,21 +274,21 @@ main-context-menu-media-loop =
 ## because the two context-menu items are mutually exclusive.
 
 main-context-menu-media-show-controls =
-    .label = Show Controls
+    .label = Show controls
     .accesskey = C
 
 main-context-menu-media-hide-controls =
-    .label = Hide Controls
+    .label = Hide controls
     .accesskey = C
 
 ##
 
 main-context-menu-media-video-fullscreen =
-    .label = Full Screen
+    .label = Full screen
     .accesskey = F
 
 main-context-menu-media-video-leave-fullscreen =
-    .label = Exit Full Screen
+    .label = Exit full screen
     .accesskey = u
 
 # This is used when right-clicking on a video in the
@@ -298,127 +298,127 @@ main-context-menu-media-watch-pip =
     .accesskey = u
 
 main-context-menu-image-reload =
-    .label = Reload Image
+    .label = Reload image
     .accesskey = R
 
 main-context-menu-image-view-new-tab =
-    .label = Open Image in New Tab
+    .label = Open image in new tab
     .accesskey = I
 
 main-context-menu-video-view-new-tab =
-    .label = Open Video in New Tab
+    .label = Open video in new tab
     .accesskey = i
 
 main-context-menu-image-copy =
-    .label = Copy Image
+    .label = Copy image
     .accesskey = y
 
 main-context-menu-image-copy-link =
-    .label = Copy Image Link
+    .label = Copy image link
     .accesskey = o
 
 main-context-menu-video-copy-link =
-    .label = Copy Video Link
+    .label = Copy video link
     .accesskey = o
 
 main-context-menu-audio-copy-link =
-    .label = Copy Audio Link
+    .label = Copy audio link
     .accesskey = o
 
 main-context-menu-image-save-as =
-    .label = Save Image As…
+    .label = Save image as…
     .accesskey = v
 
 main-context-menu-image-email =
-    .label = Email Image…
+    .label = Email image…
     .accesskey = g
 
 main-context-menu-image-set-image-as-background =
-    .label = Set Image as Desktop Background…
+    .label = Set image as desktop background…
     .accesskey = S
 
 main-context-menu-image-copy-text =
-    .label = Copy Text From Image
+    .label = Copy text from image
     .accesskey = x
 
 main-context-menu-image-info =
-    .label = View Image Info
+    .label = View image info
     .accesskey = f
 
 main-context-menu-image-desc =
-    .label = View Description
+    .label = View description
     .accesskey = D
 
 # Variables
 #   $engine (String) - Name of the search engine that will perform the search.
 main-context-menu-visual-search-2 =
-    .label = Search Image with { $engine }
+    .label = Search image with { $engine }
     .accesskey = e
 
 main-context-menu-video-save-as =
-    .label = Save Video As…
+    .label = Save video as…
     .accesskey = v
 
 main-context-menu-audio-save-as =
-    .label = Save Audio As…
+    .label = Save audio as…
     .accesskey = v
 
 main-context-menu-video-take-snapshot =
-    .label = Take Snapshot…
+    .label = Take snapshot…
     .accesskey = S
 
 main-context-menu-video-email =
-    .label = Email Video…
+    .label = Email video…
     .accesskey = a
 
 main-context-menu-audio-email =
-    .label = Email Audio…
+    .label = Email audio…
     .accesskey = a
 
 main-context-menu-send-to-device-2 =
-    .label = Send to Device
+    .label = Send to device
     .accesskey = n
 
 main-context-menu-send-to-mobile-2 =
-    .label = Send to Mobile
+    .label = Send to mobile
     .accesskey = n
 
 ## Displayed within the send tab submenu to prompt users to sign in, enable sync, pair a device, or troubleshoot device issues.
 
-main-context-menu-send-to-mobile-sign-in = Sign in to Send Tabs
+main-context-menu-send-to-mobile-sign-in = Sign in to send tabs
 main-context-menu-send-to-mobile-enable-sync2 = Enable sync to send a tab
 main-context-menu-send-to-mobile-connect-phone2 = Connect your phone
-main-context-menu-send-to-mobile-device-missing2 = Don’t See Your Device?
-main-context-menu-send-to-mobile-sign-in-from-link = Sign in to Send a Link
-main-context-menu-send-to-mobile-sign-in-from-page = Sign in to Send a Page
-main-context-menu-send-to-mobile-enable-sync3 = Turn on Sync to Send Tabs
-main-context-menu-send-to-mobile-enable-sync-from-link = Turn on Sync to Send a Link
-main-context-menu-send-to-mobile-enable-sync-from-page = Turn on Sync to Send a Page
-main-context-menu-send-to-mobile-connect-phone3 = Connect a Device to Send Tabs
-main-context-menu-send-to-mobile-connect-phone-from-link = Connect a Device to Send a Link
-main-context-menu-send-to-mobile-connect-phone-from-page = Connect a Device to Send a Page
+main-context-menu-send-to-mobile-device-missing2 = Don’t see your device?
+main-context-menu-send-to-mobile-sign-in-from-link = Sign in to send a link
+main-context-menu-send-to-mobile-sign-in-from-page = Sign in to send a page
+main-context-menu-send-to-mobile-enable-sync3 = Turn on sync to send tabs
+main-context-menu-send-to-mobile-enable-sync-from-link = Turn on sync to send a link
+main-context-menu-send-to-mobile-enable-sync-from-page = Turn on sync to send a page
+main-context-menu-send-to-mobile-connect-phone3 = Connect a device to send tabs
+main-context-menu-send-to-mobile-connect-phone-from-link = Connect a device to send a link
+main-context-menu-send-to-mobile-connect-phone-from-page = Connect a device to send a page
 
 ##
 
 # Displayed when there are saved passwords and the user clicks inside a username or password field
 main-context-menu-use-saved-password =
-    .label = Use Saved Password
+    .label = Use saved password
     .accesskey = o
 
 main-context-menu-use-relay-mask =
-    .label = Use { -relay-brand-short-name } Email Mask
+    .label = Use { -relay-brand-short-name } email mask
     .accesskey = E
 
 main-context-menu-suggest-strong-password =
-    .label = Suggest Strong Password…
+    .label = Suggest strong password…
     .accesskey = S
 
 main-context-menu-manage-passwords =
-    .label = Manage Passwords
+    .label = Manage passwords
     .accesskey = M
 
 main-context-menu-add-engine =
-    .label = Add Search Engine
+    .label = Add search engine
     .accesskey = S
 
 # Only shown on macOS. Opens the system dictionary popover for the selected
@@ -427,79 +427,79 @@ main-context-menu-add-engine =
 # Variables
 #   $text (String) - The selected text, shortened if it is long.
 main-context-menu-look-up =
-    .label = Look Up “{ $text }”
+    .label = Look up “{ $text }”
 
 # Actions menu that appears when selecting text with actions like Ask AI, Search, or Copy.
 main-context-menu-turn-on-actions-menu =
-    .label = Turn On Actions Menu
+    .label = Turn on actions menu
     .accesskey = A
 
 main-context-menu-link-send-to-your-devices =
-    .label = Send to Your Devices
+    .label = Send to your devices
     .accesskey = n
 
 main-context-menu-frame =
-    .label = This Frame
+    .label = This frame
     .accesskey = h
 
 main-context-menu-frame-show-this =
-    .label = Show Only This Frame
+    .label = Show only this frame
     .accesskey = S
 
 main-context-menu-frame-open-tab =
-    .label = Open Frame in New Tab
+    .label = Open frame in new tab
     .accesskey = T
 
 main-context-menu-frame-open-window =
-    .label = Open Frame in New Window
+    .label = Open frame in new window
     .accesskey = W
 
 main-context-menu-frame-reload =
-    .label = Reload Frame
+    .label = Reload frame
     .accesskey = R
 
 main-context-menu-frame-add-bookmark =
-    .label = Bookmark Frame…
+    .label = Bookmark frame…
     .accesskey = m
 
 main-context-menu-frame-save-as =
-    .label = Save Frame As…
+    .label = Save frame as…
     .accesskey = F
 
 main-context-menu-frame-print =
-    .label = Print Frame…
+    .label = Print frame…
     .accesskey = P
 
 main-context-menu-frame-view-source =
-    .label = View Frame Source
+    .label = View frame source
     .accesskey = V
 
 main-context-menu-frame-view-info =
-    .label = View Frame Info
+    .label = View frame info
     .accesskey = I
 
 main-context-menu-print-selection-2 =
-    .label = Print Selection…
+    .label = Print selection…
     .accesskey = r
 
 main-context-menu-view-selection-source =
-    .label = View Selection Source
+    .label = View selection source
     .accesskey = e
 
 main-context-menu-take-screenshot =
-    .label = Take Screenshot
+    .label = Take screenshot
     .accesskey = T
 
 main-context-menu-view-page-source =
-    .label = View Page Source
+    .label = View page source
     .accesskey = V
 
 main-context-menu-bidi-switch-text =
-    .label = Switch Text Direction
+    .label = Switch text direction
     .accesskey = w
 
 main-context-menu-bidi-switch-page =
-    .label = Switch Page Direction
+    .label = Switch page direction
     .accesskey = D
 
 main-context-menu-inspect =
@@ -509,7 +509,7 @@ main-context-menu-inspect =
 # This item only shows for DevTools users, so its access key may be the same
 # as another item's, such as "Copy Image".
 main-context-menu-inspect-a11y-properties2 =
-    .label = Inspect Accessibility Properties
+    .label = Inspect accessibility properties
     .accesskey = y
 
 main-context-menu-eme-learn-more =
@@ -519,11 +519,11 @@ main-context-menu-eme-learn-more =
 # Variables
 #   $containerName (String): The name of the current container
 main-context-menu-open-link-in-container-tab-2 =
-    .label = Open in New { $containerName } Tab
+    .label = Open in new { $containerName } tab
     .accesskey = T
 
 main-context-menu-reveal-password =
-    .label = Reveal Password
+    .label = Reveal password
     .accesskey = v
 
 # The label of a badge shown in menu items to call out new features.

@@ -19,11 +19,11 @@ view-source-selection-title = DOM Source of Selection
 ## Context menu items, only visible when viewing the source of a page
 
 view-source-context-go-to-line =
-    .label = Go to Line…
+    .label = Go to line…
     .accesskey = L
 view-source-context-wrap-long-lines-2 =
-    .label = Wrap Long Lines
+    .label = Wrap long lines
     .accesskey = o
 view-source-context-highlight-syntax-2 =
-    .label = Syntax Highlighting
+    .label = Syntax highlighting
     .accesskey = x

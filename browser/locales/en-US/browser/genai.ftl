@@ -54,29 +54,29 @@ genai-menu-ask-smart-window =
     .label = Ask…
     .accesskey = z
 genai-menu-no-provider-2 =
-    .label = Ask an AI Chatbot
+    .label = Ask an AI chatbot
     .accesskey = z
 genai-menu-choose-chatbot =
-    .label = Choose an AI Chatbot
+    .label = Choose an AI chatbot
 genai-menu-ask-generic-2 =
-    .label = Ask AI Chatbot
+    .label = Ask AI chatbot
     .accesskey = z
 # $provider (string) - name of the provider
 genai-menu-ask-provider-2 =
     .label = Ask { $provider }
     .accesskey = z
 genai-menu-open-generic =
-    .label = Open AI Chatbot
+    .label = Open AI chatbot
 # $provider (string) - name of the provider
 genai-menu-open-provider =
     .label = Open { $provider }
 genai-menu-remove-generic =
-    .label = Remove AI Chatbot
+    .label = Remove AI chatbot
 # $provider (string) - name of the provider
 genai-menu-remove-provider =
     .label = Remove { $provider }
 genai-menu-remove-sidebar =
-    .label = Remove from Sidebar
+    .label = Remove from sidebar
 genai-shortcut-button-3 =
     .tooltiptext = Ask about this text
     .aria-label = Ask about this text
@@ -124,7 +124,7 @@ genai-selection-callout-title = Highlight text to choose an action
 genai-selection-callout-text = Search or copy when you select text. Choose which actions appear with the <span data-l10n-name="more-actions">•••</span> menu.
 
 genai-menu-new-badge = New
-genai-menu-summarize-page = Summarize Page
+genai-menu-summarize-page = Summarize page
 genai-menu-summarize-with-ai = Summarize with AI
 
 genai-input-ask-smart-window =
@@ -188,10 +188,10 @@ genai-page-button-summarize = Summarize page
 genai-chatbot-summarize-title = New! Summarize pages in one click
 genai-chatbot-summarize-button = Summarize page
 
-# “Summarize Page” should be consistent with the translation for the string genai-menu-summarize-page
-genai-chatbot-summarize-sidebar-provider-subtitle = Right-click on your AI chatbot in the sidebar and choose “Summarize Page”.
-# “Summarize Page” should be consistent with the translation for the string genai-menu-summarize-page
-genai-chatbot-summarize-sidebar-generic-subtitle = Right-click the sparkles button in the sidebar and choose “Summarize Page”. The first time, you’ll also choose an AI chatbot.
+# “Summarize page” should be consistent with the translation for the string genai-menu-summarize-page
+genai-chatbot-summarize-sidebar-provider-subtitle = Right-click on your AI chatbot in the sidebar and choose “Summarize page”.
+# “Summarize page” should be consistent with the translation for the string genai-menu-summarize-page
+genai-chatbot-summarize-sidebar-generic-subtitle = Right-click the sparkles button in the sidebar and choose “Summarize page”. The first time, you’ll also choose an AI chatbot.
 
 # “Summarize page” should be consistent with the translation for the string genai-page-button-summarize
 genai-chatbot-summarize-footer-provider-subtitle = Open your AI chatbot in the sidebar and choose “Summarize page” at the bottom.

@@ -38,38 +38,38 @@ fxviewtabrow-just-now-timestamp = Just now
 
 fxviewtabrow-delete = Delete
     .accesskey = D
-fxviewtabrow-forget-about-this-site = Forget About This Site…
+fxviewtabrow-forget-about-this-site = Forget about this site…
     .accesskey = F
-fxviewtabrow-open-in-window = Open in New Window
+fxviewtabrow-open-in-window = Open in new window
     .accesskey = N
-fxviewtabrow-open-in-private-window = Open in New Private Window
+fxviewtabrow-open-in-private-window = Open in new private window
     .accesskey = P
 # “Bookmark” is a verb, as in "Bookmark this page" (add to bookmarks).
 fxviewtabrow-add-bookmark = Bookmark…
     .accesskey = B
-fxviewtabrow-copy-link = Copy Link
+fxviewtabrow-copy-link = Copy link
     .accesskey = L
-fxviewtabrow-close-tab = Close Tab
+fxviewtabrow-close-tab = Close tab
     .accesskey = C
-fxviewtabrow-move-tab = Move Tab
+fxviewtabrow-move-tab = Move tab
     .accesskey = v
-fxviewtabrow-move-tab-start = Move to Start
+fxviewtabrow-move-tab-start = Move to start
     .accesskey = S
-fxviewtabrow-move-tab-end = Move to End
+fxviewtabrow-move-tab-end = Move to end
     .accesskey = E
-fxviewtabrow-move-tab-window = Move to New Window
+fxviewtabrow-move-tab-window = Move to new window
     .accesskey = W
-fxviewtabrow-send-to-device = Send to Device
+fxviewtabrow-send-to-device = Send to device
     .accesskey = n
-fxviewtabrow-send-to-mobile = Send to Mobile
+fxviewtabrow-send-to-mobile = Send to mobile
     .accesskey = n
-fxviewtabrow-pin-tab = Pin Tab
+fxviewtabrow-pin-tab = Pin tab
     .accesskey = P
-fxviewtabrow-unpin-tab = Unpin Tab
+fxviewtabrow-unpin-tab = Unpin tab
     .accesskey = p
-fxviewtabrow-mute-tab = Mute Tab
+fxviewtabrow-mute-tab = Mute tab
     .accesskey = M
-fxviewtabrow-unmute-tab = Unmute Tab
+fxviewtabrow-unmute-tab = Unmute tab
     .accesskey = m
 
 # Variables:
@@ -86,9 +86,9 @@ fxviewtabrow-unmute-tab-button-no-context =
 
 ## The following strings are for displaying elements in Firefox View to prompt users to sign in, enable sync, pair a device, or troubleshoot device issues.
 
-fxviewtabrow-send-to-mobile-sign-in = Sign in to Send Tabs
-fxviewtabrow-send-to-mobile-turn-on-sync = Turn on Sync to Send Tabs
-fxviewtabrow-send-to-mobile-connect-device = Connect a Device to Send Tabs
-fxviewtabrow-send-to-mobile-device-missing2 = Don’t See Your Device?
-fxviewtabrow-send-to-mobile-not-verified = Account Not Verified
-fxviewtabrow-send-to-mobile-verify-account = Verify Your Account
+fxviewtabrow-send-to-mobile-sign-in = Sign in to send tabs
+fxviewtabrow-send-to-mobile-turn-on-sync = Turn on sync to send tabs
+fxviewtabrow-send-to-mobile-connect-device = Connect a device to send tabs
+fxviewtabrow-send-to-mobile-device-missing2 = Don’t see your device?
+fxviewtabrow-send-to-mobile-not-verified = Account not verified
+fxviewtabrow-send-to-mobile-verify-account = Verify your account
