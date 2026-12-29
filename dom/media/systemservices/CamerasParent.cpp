@@ -1243,8 +1243,9 @@ static bool HasCameraPermission(const uint64_t& aWindowId,
 
   RefPtr<dom::WindowGlobalParent> window =
       dom::WindowGlobalParent::GetByInnerWindowId(aWindowId);
-  if (!window) {
-    // Could not find window by id
+  // Return false if the window is not the currently-active window for its
+  // BrowsingContext.
+  if (!window || !window->IsCurrentGlobal()) {
     return false;
   }
 
@@ -1253,10 +1254,7 @@ static bool HasCameraPermission(const uint64_t& aWindowId,
   RefPtr<dom::WindowGlobalParent> requestingWindow = window;
   RefPtr<dom::BrowsingContext> topBC = window->BrowsingContext()->Top();
   window = topBC->Canonical()->GetCurrentWindowGlobal();
-
-  // Return false if the window is not the currently-active window for its
-  // BrowsingContext.
-  if (!window || !window->IsCurrentGlobal()) {
+  if (!window) {
     return false;
   }
 
