@@ -127,6 +127,7 @@ add_task(async function test_popup_reveals_no_records() {
       const popup = browser.autoCompletePopup;
       const shown = [];
       const seenByChild = [];
+      const toldClosed = [];
       for (const typed of ["J", "x"]) {
         const [{ rowIds }] = await search(browser, "#cc-name", typed);
         await openPopupWithRows(browser, "#cc-name", rowIds);
@@ -145,17 +146,29 @@ add_task(async function test_popup_reveals_no_records() {
                   })[0]
               ),
             ];
-            actor.sendAsyncMessage("AutoComplete:ClosePopup");
+            actor.sendAsyncMessage("AutoComplete:Invalidate", { results: [] });
             return seen;
           })
         );
         await search(browser, "#cc-name", "");
+        toldClosed.push(
+          await SpecialPowers.spawn(
+            browser,
+            [],
+            () => !content.windowGlobalChild.getActor("AutoComplete")._popupOpen
+          )
+        );
       }
       Assert.deepEqual(shown, [true, false], "only J matches a name");
       Assert.deepEqual(
         seenByChild,
         Array(2).fill([true, true, -1]),
         "the child process can't tell"
+      );
+      Assert.deepEqual(
+        toldClosed,
+        [true, true],
+        "nor once it has emptied the popup"
       );
     }
   );

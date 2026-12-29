@@ -940,7 +940,11 @@ export class AutoCompleteParent extends JSWindowActorParent {
       }
 
       case "AutoComplete:Invalidate": {
-        this.invalidate(this.#resolveResults(message.data.results));
+        const { results } = message.data;
+        this.invalidate(this.#resolveResults(results));
+        if (!results.length && this.#keyWindow) {
+          this.#tellChildClosed();
+        }
         break;
       }
 
