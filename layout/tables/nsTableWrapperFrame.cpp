@@ -688,9 +688,9 @@ void nsTableWrapperFrame::Reflow(nsPresContext* aPresContext,
     }
   }
 
-  if (!CanBreakBefore(aOuterRI)) {
-    // The inner table can't push its content by reporting break-before if we
-    // can't propagate it (e.g., if we're absolutely positioned).
+  if (IsAbsolutelyPositioned()) {
+    // The inner table can't push its content by reporting break-before, because
+    // we can't propagate it.
     innerRI->mFlags.mIsTopOfPage = true;
   }
 
