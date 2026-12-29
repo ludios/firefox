@@ -118,7 +118,7 @@ experimental-features-resource-monitor-description = See estimated memory and CP
 # Copy Clean Link
 experimental-features-copy-clean-link =
     .label = Set ‘Copy clean link’ as the default copy option
-experimental-features-copy-clean-link-description = Automatically scrub clutter and trackers from your links as you copy them, making the Copy Clean Link feature the default copy.
+experimental-features-copy-clean-link-description = Automatically scrub clutter and trackers from your links as you copy them, making ‘Copy clean link’ the default copy option.
 
 # Custom widgets are widgets that people create by describing them to AI.
 experimental-features-custom-widgets =
