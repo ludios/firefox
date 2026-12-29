@@ -53,8 +53,9 @@ add_task(async function test_redirect_allowed() {
 });
 
 add_task(async function test_redirect_forbidden_by_early_hint() {
-  const { loaded } = await loadHintedRedirect({ hintCSP: ONLY_COM });
+  const { loaded, hinted } = await loadHintedRedirect({ hintCSP: ONLY_COM });
   Assert.ok(loaded, "the page can load the image itself");
+  Assert.equal(hinted, 1, "the preload only requests the allowed host");
 });
 
 add_task(async function test_redirect_forbidden_by_both() {
