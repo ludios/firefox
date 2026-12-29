@@ -812,16 +812,16 @@ class TabBase {
     if (message !== "Execute" && message !== "ActivateScripts") {
       return false;
     }
-    if (
-      win.domProcess === this.browsingContext.currentWindowGlobal?.domProcess
-    ) {
-      return true;
-    }
     // The other processes have no frames of the same origin as the tab.
+    const isProcessOfTab =
+      win.domProcess === this.browsingContext.currentWindowGlobal?.domProcess;
     if (message === "ActivateScripts") {
-      return false;
+      return isProcessOfTab;
     }
-    if (options.hasActiveTabPermission && this.extension.manifestVersion < 3) {
+    if (
+      options.hasActiveTabPermission &&
+      (isProcessOfTab || this.extension.manifestVersion < 3)
+    ) {
       return true;
     }
     const { documentPrincipal } = win;

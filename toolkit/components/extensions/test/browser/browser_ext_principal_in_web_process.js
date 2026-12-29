@@ -161,6 +161,7 @@ add_task(async function test_execute_in_frames_of_other_sites() {
         !mayUse({ browsingContext: other }, extension),
         "Frame of a site that it may not access"
       );
+      ok(!mayUse(browser, extension), "Page of a site that it may not access");
     }
   );
   await extension.unload();
