@@ -473,8 +473,8 @@ nsresult CacheFileContextEvictor::LoadEvictInfoFromDisk() {
 
     nsCOMPtr<nsILoadContextInfo> info;
     if (!"*"_ns.Equals(decoded)) {
-      // "*" is indication of 'delete all', info left null will pass
-      // to CacheFileContextEvictor::AddContext and clear all the cache data.
+      // "*" stands for every context. Without an origin or a base domain, the
+      // entry clears all the cache data.
       info = CacheFileUtils::ParseKey(decoded);
       if (!info) {
         LOG(

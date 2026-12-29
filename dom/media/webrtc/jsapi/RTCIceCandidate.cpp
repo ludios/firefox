@@ -76,7 +76,8 @@ already_AddRefed<RTCIceCandidate> RTCIceCandidate::FromAttribute(
   nullStr.SetIsVoid(true);
   auto result = MakeRefPtr<RTCIceCandidate>(aGlobal, candidate, aSdpMid,
                                             aSdpMLineIndex, nullStr);
-  // Apply webrtc-pc's exposure rules for prflx remote candidates.
+  // Apply webrtc-pc's exposure rules for prflx remote candidates, and for host
+  // candidates with an address that isn't an mDNS name.
   // Note: Spec is a little unclear on whether these obfuscation rules apply to
   // an RTCIceCandidate constructed by JS, as opposed to the PC.
   // See https://github.com/w3c/webrtc-pc/issues/3107
