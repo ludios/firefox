@@ -1,6 +1,6 @@
 # Security fixes that upstream lacks
 
-On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between 9eb0d150e073 (2026-12-25) and 7830896405f6 (2026-12-26), mixed with some of other work. A review of these commits led to another 212 on 2026-12-26 (5aa383780c68^..4d38b3dadae2), which repair mistakes in them and close more holes. Two more audits, of older security fixes and of code that no fix had touched, led to the commits b1b474dad0db^..9b46fa677db3. Each message says what was wrong and how web content or a compromised content process could use it.
+On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between d34c545f79a9 (2026-12-25) and 62ab28b1bd53 (2026-12-26), mixed with some of other work. A review of these commits led to another 212 on 2026-12-26 (97befe08cb2e^..1aa6c24abb44), which repair mistakes in them and close more holes. Two more audits, of older security fixes and of code that no fix had touched, led to the commits ed2179c21195^..11900b866b08. Each message says what was wrong and how web content or a compromised content process could use it.
 
 ## For a rebase
 
