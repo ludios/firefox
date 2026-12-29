@@ -78,11 +78,21 @@ add_task(async function test_child_cannot_choose_origin() {
 });
 
 add_task(async function test_window_prompt_names_origin() {
-  await BrowserTestUtils.withNewTab("https://example.com/", async browser => {
-    for (const [promptType, uri] of [
-      ["promptPassword", "chrome://global/content/commonDialog.xhtml"],
-      ["select", "chrome://global/content/selectDialog.xhtml"],
-    ]) {
+  for (const [promptType, uri, page, title] of [
+    [
+      "promptPassword",
+      "chrome://global/content/commonDialog.xhtml",
+      "https://example.com/",
+      "example.com",
+    ],
+    [
+      "select",
+      "chrome://global/content/selectDialog.xhtml",
+      "http://mochi.test:8888/",
+      "http://mochi.test:8888",
+    ],
+  ]) {
+    await BrowserTestUtils.withNewTab(page, async browser => {
       const opened = BrowserTestUtils.promiseAlertDialogOpen(null, uri);
       const answer = sendPrompt(browser, {
         modalType: Services.prompt.MODAL_TYPE_WINDOW,
@@ -94,15 +104,15 @@ add_task(async function test_window_prompt_names_origin() {
       const win = await opened;
       Assert.equal(
         win.document.title,
-        "example.com",
+        title,
         `a ${promptType} window names the page's origin`
       );
       const closed = BrowserTestUtils.windowClosed(win);
       win.document.querySelector("dialog").getButton("cancel").click();
       await closed;
       Assert.ok(!(await answer), "the prompt was cancelled");
-    }
-  });
+    });
+  }
 });
 
 add_task(async function test_tab_switch_checkbox_is_unchecked() {

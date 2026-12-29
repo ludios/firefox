@@ -385,7 +385,9 @@ export class PromptParent extends JSWindowActorParent {
         "common-dialog-title-null"
       );
     }
-    return lazy.BrowserUtils.formatURIForDisplay(promptPrincipal.URI);
+    return lazy.BrowserUtils.formatURIForDisplay(promptPrincipal.URI, {
+      showInsecureHTTP: true,
+    });
   }
 
   getOpenEventDetail(args) {
