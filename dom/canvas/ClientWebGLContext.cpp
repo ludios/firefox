@@ -5621,9 +5621,11 @@ bool ClientWebGLContext::DoReadPixels(
 
   size_t srcByteStride = byteStride;
   if (filterPixels) {
-    for (const auto i : IntegerRange(subrect.height)) {
-      const auto srcRow = srcSubrect.subspan(i * byteStride, xByteSize);
-      memmove(srcSubrect.data() + i * xByteSize, srcRow.data(), xByteSize);
+    if (byteStride != xByteSize) {
+      for (const auto i : IntegerRange(subrect.height)) {
+        const auto srcRow = srcSubrect.subspan(i * byteStride, xByteSize);
+        memmove(srcSubrect.data() + i * xByteSize, srcRow.data(), xByteSize);
+      }
     }
     srcByteStride = xByteSize;
     filterPixels(srcSubrect.subspan(0, subrect.height * srcByteStride));
