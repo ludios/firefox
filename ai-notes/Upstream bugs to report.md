@@ -16,6 +16,9 @@ Small enough for a good first bug (skill `file-good-first-bug`):
 - `browser-fullScreenAndPointerLock.js`: `cleanupDomFullscreen` passes a new arrow function to `removeEventListener`, so each time a page enters fullscreen, one more `popupshowing` listener stays on the popup notification panel.
 - `browser_interactions_scrolling.js` (Places) writes `exactscrollingDistance` and `exactscrollingTime`, but `head.js` reads `exactScrollingDistance` and `exactScrollingTime`, so these checks never run.
 - `browser_context_menu.js` (password manager): `assertContextMenuFill` passes a function to `Assert.ok`, which is always true, so nobody checks that the other fields stay unchanged.
+- `TabContextMenu.moveTabsToNewGroup` (`tab-context-menu.mjs`): throws when all tabs of the window are pinned, because there is no `gBrowser.tabs[gBrowser.pinnedTabCount]`.
+- `deleteChat` (`firefoxview/chats.mjs`): passes the result of `lazy.log.error(…)` to `catch` instead of a function, so each deletion logs an error and a real failure stays unhandled.
+- Send Tab with several selected tabs (`browser-sync.js`): `_appendSendTabDeviceList` sends `currentURI.spec` of each tab without `BrowserUtils.getShareableURL`, so also about: pages and Reader View's own URLs. And when the tab under the pointer can't be shared but another selected one can, `populateSendTabToDevicesMenu` returns before it removes the old items, so the submenu is empty or sends the tabs of the previous right-click.
 - `ContentSearchParent.getSuggestions`: checks for `null` only after it has used `suggestions`, so a cancelled request throws a TypeError.
 
 Without effect today:
