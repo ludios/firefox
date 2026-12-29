@@ -187,6 +187,7 @@ static bool GetExportableURL(nsITransferable* aItem, const char* aFlavor,
     return false;
   }
   // Only the first URL was checked.
+  aText.ReplaceSubstring(u"\r\n"_ns, u"\n"_ns);
   aText.ReplaceChar(u'\r', u'\n');
   int32_t end = aText.FindChar(u'\n');
   if (end >= 0 && !strcmp(aFlavor, kURLMime)) {
