@@ -349,8 +349,8 @@ SlicedInputStream::Clone(nsIInputStream** aResult) {
         rv = sis->mWeakSeekableInputStream->Seek(NS_SEEK_SET, position);
         NS_ENSURE_SUCCESS(rv, rv);
       } else {
-        // Nothing has been read, so leave it to Read() to seek and thereby to
-        // open a file.
+        // The original is at the start of the slice, so leave it to Read() to
+        // seek and thereby to open a file.
         position = 0;
         (void)sis->mWeakSeekableInputStream->Tell(&position);
         curPos = position;

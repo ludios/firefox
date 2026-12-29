@@ -355,7 +355,8 @@ export class DevToolsProcessParent extends JSProcessActorParent {
 
   /**
    * Retrieve a WindowGlobal by its ID, and throw if it doesn't run in the JSActor's
-   * content process, or if it isn't currently part of the debugged context.
+   * content process (unless acceptOtherProcess is set), or if it isn't currently part
+   * of the debugged context.
    */
   #getDebuggedWindowGlobal(
     innerWindowId,

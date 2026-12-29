@@ -1,8 +1,8 @@
 /* Any copyright is dedicated to the Public Domain.
  * https://creativecommons.org/publicdomain/zero/1.0/ */
 
-// Test that a tab doesn't get a raster image that is labelled as SVG as its
-// icon, because the parent process would decode it.
+// Test that a tab only gets a raster image that is labelled as SVG as its icon
+// if the content process has decoded it, so that the parent process doesn't.
 
 const PAGE =
   "https://example.com/browser/browser/base/content/test/browser-favicons/blank.html";
