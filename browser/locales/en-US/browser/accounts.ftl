@@ -22,11 +22,6 @@ account-manage-devices = Manage devices…
 account-reconnect = Reconnect { $email }
 account-verify = Verify { $email }
 
-## Displayed in the Send Tab/Page/Link to Device context menu when right clicking a tab, a page or a link.
-
-account-send-to-all-devices-titlecase = Send to all devices
-account-manage-devices-titlecase = Manage devices…
-
 ## Displayed in the Send Tabs context menu when right clicking a tab, a page or a link
 ## and the Sync account is unverified. Redirects to the Sync preferences page.
 

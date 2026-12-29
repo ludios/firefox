@@ -2965,7 +2965,6 @@ var gSync = {
         let eltName = name ? "menuitem" : "menuseparator";
         return document.createXULElement(eltName);
       },
-      isFxaMenu = false,
       contextMenuType = null,
     } = options;
     uri = BrowserUtils.getShareableURL(uri);
@@ -3007,7 +3006,6 @@ var gSync = {
           uri.spec,
           title,
           multiselected,
-          isFxaMenu,
           contextMenuType
         );
 
@@ -3053,7 +3051,6 @@ var gSync = {
     url,
     title,
     multiselected,
-    isFxaMenu = false,
     contextMenuType = null
   ) {
     let isPrivate = PrivateBrowsingUtils.isBrowserPrivate(gBrowser);
@@ -3131,14 +3128,10 @@ var gSync = {
       separator.classList.add("sync-menuitem");
       fragment.appendChild(separator);
       const [allDevicesLabel, manageDevicesLabel] =
-        this.fluentStrings.formatValuesSync(
-          isFxaMenu
-            ? ["account-send-to-all-devices", "account-manage-devices"]
-            : [
-                "account-send-to-all-devices-titlecase",
-                "account-manage-devices-titlecase",
-              ]
-        );
+        this.fluentStrings.formatValuesSync([
+          "account-send-to-all-devices",
+          "account-manage-devices",
+        ]);
       addTargetDevice("", allDevicesLabel, "");
 
       // "Manage devices" menu item

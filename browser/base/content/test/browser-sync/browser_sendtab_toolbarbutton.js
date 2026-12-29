@@ -95,8 +95,8 @@ add_task(async function test_toolbar_button_signed_in() {
 
   const [allDevicesLabel, manageDevicesLabel] =
     gSync.fluentStrings.formatValuesSync([
-      "account-send-to-all-devices-titlecase",
-      "account-manage-devices-titlecase",
+      "account-send-to-all-devices",
+      "account-manage-devices",
     ]);
 
   await withOpenSendTabToolbarMenu(
