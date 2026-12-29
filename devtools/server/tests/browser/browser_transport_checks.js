@@ -443,11 +443,28 @@ add_task(async function test_worker_in_extension_toolbox() {
   const onException = waitForParentProcessException(
     "isn't part of the debugged context"
   );
+  const { domProcess, documentPrincipal, innerWindowId } =
+    context.currentWindowGlobal;
   await sendTarget(commands, context, {
     targetType: "worker",
-    relatedDocumentInnerWindowId: context.currentWindowGlobal.innerWindowId,
+    relatedDocumentInnerWindowId: innerWindowId,
   });
   await onException;
+
+  info("Look at a page that claims to be the fallback window of the extension");
+  const { getAddonIdForWindowGlobal, WEBEXTENSION_FALLBACK_DOC_URL } =
+    ChromeUtils.importESModule(
+      "resource://devtools/server/actors/watcher/browsing-context-helpers.sys.mjs"
+    );
+  const addonId = getAddonIdForWindowGlobal({
+    browsingContext: context,
+    domProcess,
+    documentPrincipal,
+    documentURI: Services.io.newURI(
+      `${WEBEXTENSION_FALLBACK_DOC_URL}#${extension.id}`
+    ),
+  });
+  is(addonId, null, "The page doesn't belong to the extension");
 
   await commands.destroy();
   await extension.unload();

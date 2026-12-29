@@ -38,6 +38,12 @@ export function getAddonIdForWindowGlobal(windowGlobal) {
     return principal.addonId;
   }
 
+  // A web page's process could claim to show the DevTools fallback window.
+  const remoteType = isParent ? windowGlobal.domProcess?.remoteType : null;
+  if (remoteType && remoteType != "extension") {
+    return null;
+  }
+
   // If no addon id was available on the principal, check if the window is the
   // DevTools fallback window and extract the addon id from the URL.
   const href = isParent
