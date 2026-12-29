@@ -4149,9 +4149,11 @@ auto BrowsingContext::CanSet(FieldIndex<IDX_CurrentInnerWindowId>,
   }
 
   if (aSource) {
-    // If the sending process is no longer the current owner, revert
+    // If the sending process is no longer the current owner, or if the window is
+    // one of a previous owner, revert
     MOZ_ASSERT(XRE_IsParentProcess());
-    if (!Canonical()->IsOwnedByProcess(aSource->ChildID())) {
+    if (!Canonical()->IsOwnedByProcess(aSource->ChildID()) ||
+        window->Canonical()->ContentParentId() != aSource->ChildID()) {
       return CanSetResult::Revert;
     }
   } else if (XRE_IsContentProcess() && !IsOwnedByProcess()) {
