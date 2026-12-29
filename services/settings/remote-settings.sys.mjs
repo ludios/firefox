@@ -461,9 +461,11 @@ function remoteSettingsFunction() {
       const lastStatus = await lazy.gSyncHistory.last();
       const lastErrorClass =
         lazy.RemoteSettingsClient[lastStatus?.infos?.errorName] || Error;
-      const isLocalError = !(
-        lastErrorClass.prototype instanceof lazy.RemoteSettingsClient.APIError
-      );
+      // Without a valid certificate, nothing could replace the local data.
+      const isLocalError =
+        !(
+          lastErrorClass.prototype instanceof lazy.RemoteSettingsClient.APIError
+        ) && lastErrorClass != lazy.RemoteSettingsClient.OutdatedCertError;
       if (isLocalError) {
         console.warn(
           "Synchronization has failed consistently. Destroy database."

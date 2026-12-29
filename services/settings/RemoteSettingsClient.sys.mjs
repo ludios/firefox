@@ -404,6 +404,9 @@ export class RemoteSettingsClient extends EventEmitter {
   static get MissingSignatureError() {
     return MissingSignatureError;
   }
+  static get OutdatedCertError() {
+    return OutdatedCertError;
+  }
   static get CorruptedDataError() {
     return CorruptedDataError;
   }

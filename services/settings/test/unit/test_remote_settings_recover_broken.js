@@ -107,6 +107,29 @@ add_task(async function test_db_is_destroyed_when_sync_is_broken() {
 
 add_task(clear_state);
 
+add_task(async function test_db_is_not_destroyed_when_cert_is_outdated() {
+  await client.db.importChanges({}, 1515, []);
+  client.maybeSync = () => {
+    throw new RemoteSettingsClient.OutdatedCertError("main/desktop-manager");
+  };
+
+  for (let i = 0; i < BROKEN_SYNC_THRESHOLD + 1; i++) {
+    await Assert.rejects(
+      RemoteSettings.pollChanges({ trigger: "timer" }),
+      /certificate expired or not valid yet/,
+      "Synchronization failed"
+    );
+  }
+
+  Assert.equal(
+    await client.db.getLastModified(),
+    1515,
+    "Local DB was not destroyed"
+  );
+});
+
+add_task(clear_state);
+
 add_task(async function test_db_is_not_destroyed_when_state_is_server_error() {
   // Since we don't mock the server endpoints to obtain the changeset of this
   // collection, the call to `maybeSync()` will fail with network errors.
