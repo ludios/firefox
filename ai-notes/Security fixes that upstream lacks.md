@@ -84,7 +84,10 @@ A compromised content process can still:
 - send any `cookieJarSettings`, third-party state and browsing context with a `fetch()` of a worker;
 - choose the IP address space of its documents and requests, which decides about the Local Network Access prompt;
 - name the same site in another container (upstream bug 2064204);
-- read the clipboard without a user gesture, and use WebRTC sockets without a Local Network Access prompt.
+- read the clipboard without a user gesture, and use WebRTC sockets without a Local Network Access prompt;
+- capture another camera, screen or window than the one the user allowed, or from another frame of the page (the prompt's list comes from the process, so binding the permission to a device wouldn't be enough);
+- go on reading the location after the user has withdrawn the permission, until the page closes;
+- open the DRM storage that its site has under another top-level site.
 
 Others:
 
@@ -93,6 +96,7 @@ Others:
 - `Unknown` as the IP address space still allows everything. It is left for documents that came through a proxy or from outside the web.
 - The macOS root updater takes any directory from a caller that has a valid MAR file.
 - A sandboxed popup loses its sandbox flags after it has shown an `about:` page.
+- Linux: only the bundled `ffvpx` refuses AV1 frames with missing tiles, not a system FFmpeg with hardware decoding.
 - A private IPv4 address behind a NAT64 gateway counts as public if the network's own prefix isn't a /96 or hasn't been looked up yet.
 - `AlphaBatchList::set_params_and_get_batch` in WebRender takes quadratic time for tiled images. A frame gets 131072 quads for them at most, so a repeated image that is larger than a texture can end early on a 4K screen.
 
