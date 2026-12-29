@@ -172,7 +172,7 @@ main-context-menu-open-link-new-window-2 =
     .accesskey = d
 
 main-context-menu-open-link-mini-window =
-    .label = Open in mini window
+    .label = Open in Mini Window
     .accesskey = M
 
 main-context-menu-open-link-new-private-window-2 =
