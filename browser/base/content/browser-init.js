@@ -168,7 +168,10 @@ var gBrowserInit = {
           toolbarMenubar,
           "toolbar-context-menu-menu-bar-cmd"
         );
-        toolbarMenubar.setAttribute("data-l10n-attrs", "toolbarname");
+        toolbarMenubar.setAttribute(
+          "data-l10n-attrs",
+          "toolbarname,contextmenuname"
+        );
       }
     }
     // If opening a Taskbar Tab or AI window, add an attribute to the top-level element

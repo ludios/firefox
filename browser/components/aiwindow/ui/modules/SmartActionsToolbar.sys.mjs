@@ -1164,6 +1164,9 @@ export const SmartActionsToolbar = {
       const menu = lazy.SmartActionsMenu.createVisibilityMenu(win);
       menu.id = `toggle_${TOOLBAR_ID}`;
       menu.setAttribute("toolbarId", TOOLBAR_ID);
+      if (popup.id == "view-menu-popup") {
+        menu.dataset.l10nId = "smart-actions-visibility-menubar";
+      }
       popup.insertBefore(menu, before);
     }
   },

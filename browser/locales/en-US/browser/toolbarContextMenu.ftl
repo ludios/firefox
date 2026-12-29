@@ -99,6 +99,8 @@ toolbar-context-menu-bookmarks-show-other-bookmarks =
     .label = Show other bookmarks
     .accesskey = h
 
+# The toolbarname is for the menu bar, the contextmenuname for other menus.
 toolbar-context-menu-menu-bar-cmd =
-    .toolbarname = Menu bar
+    .toolbarname = Menu Bar
+    .contextmenuname = Menu bar
     .accesskey = M

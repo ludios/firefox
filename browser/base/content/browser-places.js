@@ -1621,7 +1621,7 @@ var BookmarkingUI = {
   },
   _newTabURICache: new Map(),
 
-  buildBookmarksToolbarSubmenu(toolbar) {
+  buildBookmarksToolbarSubmenu(toolbar, nameAttribute = "contextmenuname") {
     let alwaysShowMenuItem = document.createXULElement("menuitem");
     let alwaysHideMenuItem = document.createXULElement("menuitem");
     let showOnNewTabMenuItem = document.createXULElement("menuitem");
@@ -1634,7 +1634,7 @@ var BookmarkingUI = {
     let menu = document.createXULElement("menu");
     menu.appendChild(menuPopup);
 
-    menu.setAttribute("label", toolbar.getAttribute("toolbarname"));
+    menu.setAttribute("label", toolbar.getAttribute(nameAttribute));
     menu.setAttribute("id", "toggle_" + toolbar.id);
     menu.setAttribute("accesskey", toolbar.getAttribute("accesskey"));
     menu.setAttribute("toolbarId", toolbar.id);

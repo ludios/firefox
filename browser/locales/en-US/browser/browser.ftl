@@ -1204,8 +1204,10 @@ bookmarks-subview-edit-bookmark =
 # The aria-label is a spoken label that should not include the word "toolbar" or
 # such, because screen readers already know that this container is a toolbar.
 # This avoids double-speaking.
+# The toolbarname is for the menu bar, the contextmenuname for other menus.
 bookmarks-toolbar =
-  .toolbarname = Bookmarks toolbar
+  .toolbarname = Bookmarks Toolbar
+  .contextmenuname = Bookmarks toolbar
   .accesskey = B
   .aria-label = Bookmarks
 bookmarks-toolbar-menu =

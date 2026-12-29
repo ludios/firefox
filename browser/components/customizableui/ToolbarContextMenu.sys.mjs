@@ -204,20 +204,25 @@ export var ToolbarContextMenu = {
       MozXULElement.insertFTLIfNeeded("browser/toolbarContextMenu.ftl");
       let firstMenuItem = aInsertPoint || popup.firstElementChild;
       let toolbarNodes = gNavToolbox.querySelectorAll("toolbar");
+      let nameAttribute =
+        popup.id == "view-menu-popup" ? "toolbarname" : "contextmenuname";
       for (let toolbar of toolbarNodes) {
         if (!toolbar.hasAttribute("toolbarname")) {
           continue;
         }
 
         if (toolbar.id == "PersonalToolbar") {
-          let menu = BookmarkingUI.buildBookmarksToolbarSubmenu(toolbar);
+          let menu = BookmarkingUI.buildBookmarksToolbarSubmenu(
+            toolbar,
+            nameAttribute
+          );
           popup.insertBefore(menu, firstMenuItem);
         } else {
           let menuItem = document.createXULElement("menuitem");
           menuItem.setAttribute("id", "toggle_" + toolbar.id);
           menuItem.setAttribute("toolbarId", toolbar.id);
           menuItem.setAttribute("type", "checkbox");
-          menuItem.setAttribute("label", toolbar.getAttribute("toolbarname"));
+          menuItem.setAttribute("label", toolbar.getAttribute(nameAttribute));
           let hidingAttribute =
             toolbar.getAttribute("type") == "menubar"
               ? "autohide"
