@@ -1,12 +1,12 @@
 # Security fixes that upstream lacks
 
-On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between d34c545f79a9 (2026-12-25) and 62ab28b1bd53 (2026-12-26), mixed with some of other work. A review of these commits led to another 212 on 2026-12-26 (97befe08cb2e^..1aa6c24abb44), which repair mistakes in them and close more holes. Two more audits, of older security fixes and of code that no fix had touched, led to the commits ed2179c21195^..11900b866b08. Each message says what was wrong and how web content or a compromised content process could use it.
+On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between c2a4a9ce7907 (2026-12-25) and 3b61bad6a47d (2026-12-26), mixed with some of other work. A review of these commits led to another 212 on 2026-12-26 (3e90bb026947^..034a1bf9b31d), which repair mistakes in them and close more holes. Two more audits, of older security fixes and of code that no fix had touched, led to the commits 96ffa587aeec^..b92040cc9d64. Each message says what was wrong and how web content or a compromised content process could use it.
 
-OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to f26eef9c439a and c0f1435e9494, and then those of the 212 repairs and of 28 commits of the audits (bed785990d32^..ea4aa51f8b7f), which led to e7079bedab9c^..6bd134f1c6e5.
+OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to 0859b950221e and 55f78d0f528f, and then those of the 212 repairs and of 28 commits of the audits (88537e3f8646^..d0c58784e348), which led to 81bb6c5067a8^..40cd137bbac3.
 
 ## For a rebase
 
-- These upstream commits had been backed out and are relanded here, with repairs in commits of their own. Drop both when upstream lands them again, but compare first, because the repairs may still be needed: bugs 2054725, 2056124, 2072541, 2087711, 2094595, 2096565, 2097985, 2105883 and 2105889. Their subjects start with the bug number; a repair's message names the bug. Upstream landed bug 2103842 again on 2026-12-28, but with the condition that loses rows of floated tables in print, so 496d77aabbf9 keeps the fork's.
+- These upstream commits had been backed out and are relanded here, with repairs in commits of their own. Drop both when upstream lands them again, but compare first, because the repairs may still be needed: bugs 2054725, 2056124, 2072541, 2087711, 2094595, 2096565, 2097985, 2105883 and 2105889. Their subjects start with the bug number; a repair's message names the bug. Upstream landed bug 2103842 again on 2026-12-28, but with the condition that loses rows of floated tables in print, so d30e1fe93575 keeps the fork's.
 - Upstream will fix many of the other holes in its own way. When a rebase conflicts in such a place, prefer upstream's version if it covers the case in the commit message, and keep the fork's test.
 - Fields of `BrowsingContext` and `WindowContext`: the fork replaced most `CanSet::Unrestricted` with an owner, embedder or parent check. A new upstream field or a new sender needs the same thought.
 - The parent process now validates the principals, the origin attributes and the `Origin` header of requests from content processes, and keeps back responses that the principal may not read. New upstream code that requests with a foreign principal from a content process gets NS_ERROR_CONTENT_BLOCKED; so far these were honest: style sheets of users and extensions, XSLT, developer tools (the checks are off only for processes of a tab that they debug), PDF viewer, reader mode.
@@ -90,7 +90,7 @@ A compromised content process can still:
 - capture another camera, screen or window than the one the user allowed, or from another frame of the page (the prompt's list comes from the process, so binding the permission to a device wouldn't be enough);
 - go on reading the location after the user has withdrawn the permission, until the page closes;
 - open the DRM storage that its site has under another top-level site;
-- load `text/css` of any site with its cookies, by claiming that a style sheet of the user or of an extension imports it (8c42cee573d8 weighs this);
+- load `text/css` of any site with its cookies, by claiming that a style sheet of the user or of an extension imports it (ef8c9e0f4d1d weighs this);
 - have a saved address previewed or filled in by a key or click that the user meant for something else (Left and Right count as keys of the popup, and a popup that opens again has no delay), and offer a forged row of Smart Form Fill.
 
 Others:
