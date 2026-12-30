@@ -6,7 +6,8 @@ Found while reviewing and testing the fork. As of 2026-12-29, nothing here has b
 
 - Extensions that use `webRequest.filterResponseData()`: responses hang or lose data: 15d0257fc00a, 06552a06d356, 231c07c24391, ae5888a73bcf, af9be21881fe, cbae66aacb20, 6459d43b7a9a.
 - With `layout.css.system-ui.enabled` = false, content processes don't share the built-in style sheets, and a page can measure the preview of an autofill value with a font called `system-ui`: e9c044d59670. Because of the latter, report it as a security bug.
-- Holding PgUp or PgDn with smooth scrolling off shows blank areas: 640dca5ec675 (small and independent), e683f114c9b1 (what bug 2039711 proposes), 4033092d0761. See `Blank areas while scrolling with PgUp and PgDn.md`.
+- Holding PgUp or PgDn with smooth scrolling off shows blank areas: 640dca5ec675 with fa3145db5d2e (small and independent), e683f114c9b1 with cb49eec9d58b (what bug 2039711 proposes), 4033092d0761 with 0a20cc06c6f8, 80d18d2e3980 and 2d14b6189b87. See `Blank areas while scrolling with PgUp and PgDn.md`.
+- `window.scrollBy()` fires two `scrollend` events for an instant scroll: 168096b6263e with fee52610b5fa. `helper_scrollend_bubbles.html` even runs its checks twice because of that.
 
 ## Not fixed here
 
