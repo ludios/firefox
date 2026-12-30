@@ -56,6 +56,7 @@ Security:
 Other bug fixes, many of them from patches that are still in review at Mozilla:
 
 - Windows and Linux: The window that you closed last comes back at the next start, even if a private window was still open when you quit.
+- PgUp, PgDn, Home and End no longer flash an empty area for a moment if smooth scrolling is off, e.g. because "Animation effects" are off in Windows.
 - Copying the beginning of a URL from the address bar no longer turns `%26` into `%2526`.
 - Opening the save dialog no longer freezes the browser if the last download directory is on a sleeping disk, or on a network share that doesn't answer.
 - Firefox no longer loses data or hangs in some cases when an extension filters a response (`webRequest.filterResponseData()`).
