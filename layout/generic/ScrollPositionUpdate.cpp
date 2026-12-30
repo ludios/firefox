@@ -45,12 +45,12 @@ ScrollPositionUpdate ScrollPositionUpdate::NewScroll(ScrollOrigin aOrigin,
 
 /*static*/
 ScrollPositionUpdate ScrollPositionUpdate::NewRelativeScroll(
-    nsPoint aSource, nsPoint aDestination) {
+    nsPoint aSource, nsPoint aDestination, ScrollOrigin aOrigin) {
   ScrollPositionUpdate ret;
   ret.mScrollGeneration = sGenerationCounter.NewMainThreadGeneration();
   ret.mType = ScrollUpdateType::Relative;
   ret.mScrollMode = ScrollMode::Instant;
-  ret.mScrollOrigin = ScrollOrigin::Relative;
+  ret.mScrollOrigin = aOrigin;
   ret.mDestination = CSSPoint::FromAppUnits(aDestination);
   ret.mSource = CSSPoint::FromAppUnits(aSource);
   return ret;

@@ -2,31 +2,40 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <title>Test that the main thread does instant page scrolls itself</title>
+  <title>Test that the main thread does instant scrolls to unpainted areas</title>
   <script src="/tests/SimpleTest/EventUtils.js"></script>
   <script src="/tests/SimpleTest/paint_listener.js"></script>
   <script src="apz_test_utils.js"></script>
   <script src="apz_test_native_event_utils.js"></script>
 </head>
-<body style="height: 10000px">
+<body style="height: 1000vh">
 <script>
-// If APZ did these scrolls, it would show the new position before it is painted.
+// If APZ did these scrolls, it would show the new position before the paint.
 async function test() {
+  let scrollends = 0;
+  window.addEventListener("scrollend", () => scrollends++);
+
   window.scrollByPages(1);
   const page = window.scrollY;
   ok(page > 0, "the main thread scrolls to the new position itself");
   await promiseApzFlushedRepaints();
+  await promiseFrame();
   is(window.scrollY, page, "APZ doesn't scroll again");
+  is(scrollends, 1, "there is one scrollend event");
 
-  // APZ never handles the first key, since it doesn't know the focus yet.
-  for (const pages of [2, 3]) {
-    const scrolled = new Promise(r => window.addEventListener("scroll", r, { once: true }));
-    window.synthesizeKey("KEY_PageDown");
+  // APZ can't handle the first key if it doesn't know the focus yet.
+  for (const key of ["KEY_End", "KEY_Home"]) {
+    const scrolled = new Promise(resolve =>
+      window.addEventListener("scroll", resolve, { once: true })
+    );
+    window.synthesizeKey(key);
     await scrolled;
     await promiseApzFlushedRepaints();
-    is(window.scrollY, pages * page, "the key scrolls by a page");
+    const y = key == "KEY_End" ? window.scrollMaxY : 0;
+    isfuzzy(window.scrollY, y, 1, `${key} scrolls all the way`);
   }
-  is(findRcdNode(getLastApzcTree()).hasAsyncKeyScrolled, "0", "APZ doesn't handle the keys");
+  const rcd = findRcdNode(getLastApzcTree());
+  is(rcd?.hasAsyncKeyScrolled, "0", "APZ doesn't handle the keys");
 
   // APZ has already done the wheel scroll, but the main thread usually hasn't
   // heard of it yet.
@@ -36,7 +45,7 @@ async function test() {
   }, { once: true });
   await promiseNativeWheelAndWaitForWheelEvent(window, 40, 40, 0, -8);
   await promiseApzFlushedRepaints();
-  ok(window.scrollY > 4 * page, `both scrolls count: ${window.scrollY} > ${4 * page}`);
+  ok(window.scrollY > page + 1, `both scrolls count: ${window.scrollY} > ${page}`);
 }
 
 waitUntilApzStable()

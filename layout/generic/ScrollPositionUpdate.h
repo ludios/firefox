@@ -70,8 +70,9 @@ class ScrollPositionUpdate {
                                         nsPoint aDestination);
   // Create a ScrollPositionUpdate for a new relative/instant scroll, with
   // the given source/destination.
-  static ScrollPositionUpdate NewRelativeScroll(nsPoint aSource,
-                                                nsPoint aDestination);
+  static ScrollPositionUpdate NewRelativeScroll(
+      nsPoint aSource, nsPoint aDestination,
+      ScrollOrigin aOrigin = ScrollOrigin::Relative);
   // Create a ScrollPositionUpdate for a new absolute/smooth scroll, which
   // animates smoothly to the given destination from whatever the current
   // scroll position is in the receiver.

@@ -6015,7 +6015,11 @@ void AsyncPanZoomController::NotifyMainThreadTransaction(
     MOZ_ASSERT(scrollUpdate.GetMode() == ScrollMode::Instant ||
                scrollUpdate.GetMode() == ScrollMode::Normal);
 
+    // If the main thread has scrolled, it has posted a scrollend event, unless
+    // that was for clamping.
     instantScrollMayTriggerTransform =
+        (scrollUpdate.GetType() == ScrollUpdateType::PureRelative ||
+         scrollUpdate.GetOrigin() == ScrollOrigin::Clamp) &&
         scrollUpdate.GetMode() == ScrollMode::Instant &&
         scrollUpdate.GetScrollTriggeredByScript() ==
             ScrollTriggeredByScript::No;
