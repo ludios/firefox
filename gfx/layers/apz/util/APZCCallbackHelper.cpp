@@ -206,7 +206,8 @@ static DisplayPortMargins ScrollFrame(nsIContent* aContent,
                                       apzScrollOffset, actualScrollOffset);
     }
   } else if (aRequest.IsRootContent() &&
-             apzScrollOffset != aRequest.GetLayoutScrollOffset()) {
+             !apzScrollOffset.WithinEpsilonOf(aRequest.GetLayoutScrollOffset(),
+                                              0.5f)) {
     // APZ uses the visual viewport's offset to calculate where to place the
     // display port, so the display port is misplaced when a pinch zoom occurs.
     //
@@ -215,11 +216,11 @@ static DisplayPortMargins ScrollFrame(nsIContent* aContent,
     // offsets in repaints requested by
     // AsyncPanZoomController::NotifyMainThreadTransaction.
     //
-    // Both offsets have to be from the request: if the main thread has scrolled
-    // since then, the visual viewport has moved along.
+    // Without a pinch zoom, the offsets can still differ by a rounding error.
+    // Then |apzScrollOffset| must not be used, since the main thread may have
+    // scrolled far away from it.
     displayPortMargins = DisplayPortMargins::FromAPZ(
-        aRequest.GetDisplayPortMargins(), apzScrollOffset,
-        aRequest.GetLayoutScrollOffset());
+        aRequest.GetDisplayPortMargins(), apzScrollOffset, actualScrollOffset);
   } else {
     // For whatever reason we couldn't update the scroll offset on the scroll
     // frame, which means the data APZ used for its displayport calculation is
