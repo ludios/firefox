@@ -5040,6 +5040,24 @@ void ScrollContainerFrame::ScrollBy(nsIntPoint aDelta, ScrollUnit aUnit,
       (WantAsyncScroll() || mZoomableByAPZ) &&
       CanApzScrollInTheseDirections(DirectionsInDelta(aDelta))) {
     askApzToDoTheScroll = true;
+
+    nsIContent* content = GetContent();
+    if (!DisplayPortUtils::HasNonMinimalNonZeroDisplayPort(content)) {
+      if (MOZ_LOG_TEST(sDisplayportLog, LogLevel::Debug)) {
+        mozilla::layers::ScrollableLayerGuid::ViewID viewID =
+            mozilla::layers::ScrollableLayerGuid::NULL_SCROLL_ID;
+        nsLayoutUtils::FindIDFor(content, &viewID);
+        MOZ_LOG(
+            sDisplayportLog, LogLevel::Debug,
+            ("ScrollBy setting displayport on scrollId=%" PRIu64 "\n", viewID));
+      }
+
+      DisplayPortUtils::CalculateAndSetDisplayPortMargins(
+          GetScrollTargetFrame(), DisplayPortUtils::RepaintMode::Repaint);
+      nsIFrame* frame = do_QueryFrame(GetScrollTargetFrame());
+      DisplayPortUtils::SetZeroMarginDisplayPortOnAsyncScrollableAncestors(
+          frame);
+    }
   }
 
   // APZ would show the new position of an instant scroll before we have painted
@@ -5053,6 +5071,8 @@ void ScrollContainerFrame::ScrollBy(nsIntPoint aDelta, ScrollUnit aUnit,
       visualViewportSize.height > mScrollPort.height - AppUnitsPerCSSPixel();
   if (scrollWithPaint) {
     askApzToDoTheScroll = false;
+    // mDestination may be the end of a smooth scroll that APZ still does.
+    mDestination = GetScrollPosition();
   }
 
   switch (aUnit) {
@@ -5119,24 +5139,6 @@ void ScrollContainerFrame::ScrollBy(nsIntPoint aDelta, ScrollUnit aUnit,
 
     AppendScrollUpdate(
         ScrollPositionUpdate::NewPureRelativeScroll(aOrigin, aMode, delta));
-
-    nsIContent* content = GetContent();
-    if (!DisplayPortUtils::HasNonMinimalNonZeroDisplayPort(content)) {
-      if (MOZ_LOG_TEST(sDisplayportLog, LogLevel::Debug)) {
-        mozilla::layers::ScrollableLayerGuid::ViewID viewID =
-            mozilla::layers::ScrollableLayerGuid::NULL_SCROLL_ID;
-        nsLayoutUtils::FindIDFor(content, &viewID);
-        MOZ_LOG(
-            sDisplayportLog, LogLevel::Debug,
-            ("ScrollBy setting displayport on scrollId=%" PRIu64 "\n", viewID));
-      }
-
-      DisplayPortUtils::CalculateAndSetDisplayPortMargins(
-          GetScrollTargetFrame(), DisplayPortUtils::RepaintMode::Repaint);
-      nsIFrame* frame = do_QueryFrame(GetScrollTargetFrame());
-      DisplayPortUtils::SetZeroMarginDisplayPortOnAsyncScrollableAncestors(
-          frame);
-    }
 
     SchedulePaint();
     return;
