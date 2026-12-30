@@ -5519,6 +5519,7 @@ static CSSRect GetPaintedRect(const FrameMetrics& aFrameMetrics) {
 
 bool AsyncPanZoomController::KeyScrollNeedsPaint(
     const KeyboardScrollAction& aAction) const {
+  RecursiveMutexAutoLock lock(mRecursiveMutex);
   if (apz::GetScrollModeForOrigin(
           SmoothScrollAnimation::GetScrollOriginForAction(aAction.mType)) !=
           ScrollMode::Instant ||
@@ -5526,7 +5527,6 @@ bool AsyncPanZoomController::KeyScrollNeedsPaint(
     return false;
   }
 
-  RecursiveMutexAutoLock lock(mRecursiveMutex);
   const CSSSize visibleSize = Metrics().CalculateCompositedSizeInCssPixels();
   // Only APZ can scroll the visual viewport inside of the layout viewport.
   if (Metrics().IsRootContent() &&
