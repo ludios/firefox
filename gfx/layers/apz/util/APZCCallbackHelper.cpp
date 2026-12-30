@@ -214,8 +214,12 @@ static DisplayPortMargins ScrollFrame(nsIContent* aContent,
     // account for a difference between the requested and actual scroll
     // offsets in repaints requested by
     // AsyncPanZoomController::NotifyMainThreadTransaction.
+    //
+    // Both offsets have to be from the request: if the main thread has scrolled
+    // since then, the visual viewport has moved along.
     displayPortMargins = DisplayPortMargins::FromAPZ(
-        aRequest.GetDisplayPortMargins(), apzScrollOffset, actualScrollOffset);
+        aRequest.GetDisplayPortMargins(), apzScrollOffset,
+        aRequest.GetLayoutScrollOffset());
   } else {
     // For whatever reason we couldn't update the scroll offset on the scroll
     // frame, which means the data APZ used for its displayport calculation is
