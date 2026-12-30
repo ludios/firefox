@@ -5528,9 +5528,11 @@ bool AsyncPanZoomController::KeyScrollNeedsPaint(
   }
 
   const CSSSize visibleSize = Metrics().CalculateCompositedSizeInCssPixels();
+  const CSSSize layoutSize = Metrics().GetLayoutViewport().Size();
   // Only APZ can scroll the visual viewport inside of the layout viewport.
   if (Metrics().IsRootContent() &&
-      visibleSize.height < Metrics().GetLayoutViewport().Height() - 1) {
+      (visibleSize.width < layoutSize.width - 1 ||
+       visibleSize.height < layoutSize.height - 1)) {
     return false;
   }
 
