@@ -324,11 +324,12 @@ TEST_F(APZCTreeManagerTester,
   // For instant scrolling, i.e. no async animation should not be involved.
   SCOPED_GFX_PREF_BOOL("general.smoothScroll", false);
 
-  // Set up a keyboard shortcuts map to scroll page down.
+  // Set up a keyboard shortcuts map to scroll a line down. APZ leaves instant
+  // page scrolls to the main thread.
   AutoTArray<KeyboardShortcut, 1> shortcuts{KeyboardShortcut(
       KeyboardInput::KEY_DOWN, 0, 0, 0, 0,
       KeyboardScrollAction(
-          KeyboardScrollAction::KeyboardScrollActionType::eScrollPage, true))};
+          KeyboardScrollAction::KeyboardScrollActionType::eScrollLine, true))};
   KeyboardMap keyboardMap(std::move(shortcuts));
   manager->SetKeyboardMap(keyboardMap);
 
