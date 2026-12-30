@@ -5042,6 +5042,19 @@ void ScrollContainerFrame::ScrollBy(nsIntPoint aDelta, ScrollUnit aUnit,
     askApzToDoTheScroll = true;
   }
 
+  // APZ would show the new position of an instant scroll before we have painted
+  // there, so the new area would be blank for a frame. If we do the scroll, the
+  // position and the paint arrive together. But if the visual viewport is
+  // smaller than the layout viewport, only APZ can reach all positions.
+  const nsSize visualViewportSize = GetVisualViewportSize();
+  const bool scrollWithPaint =
+      askApzToDoTheScroll && aMode == ScrollMode::Instant &&
+      visualViewportSize.width > mScrollPort.width - AppUnitsPerCSSPixel() &&
+      visualViewportSize.height > mScrollPort.height - AppUnitsPerCSSPixel();
+  if (scrollWithPaint) {
+    askApzToDoTheScroll = false;
+  }
+
   switch (aUnit) {
     case ScrollUnit::DEVICE_PIXELS: {
       nscoord appUnitsPerDevPixel = PresContext()->AppUnitsPerDevPixel();
@@ -5127,6 +5140,11 @@ void ScrollContainerFrame::ScrollBy(nsIntPoint aDelta, ScrollUnit aUnit,
 
     SchedulePaint();
     return;
+  }
+
+  if (scrollWithPaint) {
+    // APZ may have scrolled further than we know.
+    aOrigin = ScrollOrigin::Relative;
   }
 
   nsPoint newPos(NSCoordSaturatingAdd(mDestination.x,
