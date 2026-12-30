@@ -5517,6 +5517,31 @@ static CSSRect GetPaintedRect(const FrameMetrics& aFrameMetrics) {
   return displayPort + aFrameMetrics.GetLayoutScrollOffset();
 }
 
+bool AsyncPanZoomController::KeyScrollNeedsPaint(
+    const KeyboardScrollAction& aAction) const {
+  if (apz::GetScrollModeForOrigin(
+          SmoothScrollAnimation::GetScrollOriginForAction(aAction.mType)) !=
+          ScrollMode::Instant ||
+      HasScrollSnapping()) {
+    return false;
+  }
+
+  RecursiveMutexAutoLock lock(mRecursiveMutex);
+  const CSSSize visibleSize = Metrics().CalculateCompositedSizeInCssPixels();
+  // Only APZ can scroll the visual viewport inside of the layout viewport.
+  if (Metrics().IsRootContent() &&
+      visibleSize.height < Metrics().GetLayoutViewport().Height() - 1) {
+    return false;
+  }
+
+  CSSRect painted = GetPaintedRect(mLastContentPaintMetrics);
+  painted.Inflate(CSSMargin::FromAppUnits(
+      nsMargin(1, 1, 1, 1)));  // fuzz for rounding error
+  const CSSPoint destination = Metrics().CalculateScrollRange().ClampPoint(
+      GetKeyboardDestination(aAction));
+  return !painted.Contains(CSSRect(destination, visibleSize));
+}
+
 uint32_t AsyncPanZoomController::GetCheckerboardMagnitude(
     const ParentLayerRect& aClippedCompositionBounds) const {
   RecursiveMutexAutoLock lock(mRecursiveMutex);

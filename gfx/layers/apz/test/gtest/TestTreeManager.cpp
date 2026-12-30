@@ -324,17 +324,20 @@ TEST_F(APZCTreeManagerTester,
   // For instant scrolling, i.e. no async animation should not be involved.
   SCOPED_GFX_PREF_BOOL("general.smoothScroll", false);
 
-  // Set up a keyboard shortcuts map to scroll a line down. APZ leaves instant
-  // page scrolls to the main thread.
+  // Set up a keyboard shortcuts map to scroll page down.
   AutoTArray<KeyboardShortcut, 1> shortcuts{KeyboardShortcut(
       KeyboardInput::KEY_DOWN, 0, 0, 0, 0,
       KeyboardScrollAction(
-          KeyboardScrollAction::KeyboardScrollActionType::eScrollLine, true))};
+          KeyboardScrollAction::KeyboardScrollActionType::eScrollPage, true))};
   KeyboardMap keyboardMap(std::move(shortcuts));
   manager->SetKeyboardMap(keyboardMap);
 
   // Set up a scrollable layer.
   CreateSimpleScrollingLayer();
+  // APZ leaves instant scrolls to unpainted areas to the main thread.
+  ModifyFrameMetrics(root, [](ScrollMetadata&, FrameMetrics& aMetrics) {
+    aMetrics.SetDisplayPort(CSSRect(0, 0, 500, 500));
+  });
   ScopedLayerTreeRegistration registration(LayersId{0}, mcc);
   UpdateHitTestingTree();
 

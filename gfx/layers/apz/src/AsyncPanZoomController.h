@@ -579,6 +579,13 @@ class AsyncPanZoomController {
   // in the given direction.
   bool CanScroll(ScrollDirection aDirection) const;
 
+  /**
+   * Returns true if |aAction| would instantly scroll to an area that isn't
+   * painted yet, and the main thread can do this scroll instead. It changes the
+   * position together with the paint.
+   */
+  bool KeyScrollNeedsPaint(const KeyboardScrollAction& aAction) const;
+
   // Return the directions in which this APZC is able to scroll.
   SideBits ScrollableDirections() const;
 
