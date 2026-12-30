@@ -1,0 +1,48 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Test that the main thread does instant page scrolls itself</title>
+  <script src="/tests/SimpleTest/EventUtils.js"></script>
+  <script src="/tests/SimpleTest/paint_listener.js"></script>
+  <script src="apz_test_utils.js"></script>
+  <script src="apz_test_native_event_utils.js"></script>
+</head>
+<body style="height: 10000px">
+<script>
+// If APZ did these scrolls, it would show the new position before it is painted.
+async function test() {
+  window.scrollByPages(1);
+  const page = window.scrollY;
+  ok(page > 0, "the main thread scrolls to the new position itself");
+  await promiseApzFlushedRepaints();
+  is(window.scrollY, page, "APZ doesn't scroll again");
+
+  // APZ never handles the first key, since it doesn't know the focus yet.
+  for (const pages of [2, 3]) {
+    const scrolled = new Promise(r => window.addEventListener("scroll", r, { once: true }));
+    window.synthesizeKey("KEY_PageDown");
+    await scrolled;
+    await promiseApzFlushedRepaints();
+    is(window.scrollY, pages * page, "the key scrolls by a page");
+  }
+  is(findRcdNode(getLastApzcTree()).hasAsyncKeyScrolled, "0", "APZ doesn't handle the keys");
+
+  // APZ has already done the wheel scroll, but the main thread usually hasn't
+  // heard of it yet.
+  window.addEventListener("wheel", () => {
+    info(`page scroll from ${window.scrollY}`);
+    window.scrollByPages(1);
+  }, { once: true });
+  await promiseNativeWheelAndWaitForWheelEvent(window, 40, 40, 0, -8);
+  await promiseApzFlushedRepaints();
+  ok(window.scrollY > 4 * page, `both scrolls count: ${window.scrollY} > ${4 * page}`);
+}
+
+waitUntilApzStable()
+  .then(forceLayerTreeToCompositor)
+  .then(test)
+  .then(subtestDone, subtestFailed);
+</script>
+</body>
+</html>

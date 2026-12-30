@@ -18,6 +18,7 @@
 #include "InputData.h"             // for InputData, etc
 #include "OverscrollHandoffState.h"  // for OverscrollHandoffState
 #include "ScrollThumbUtils.h"        // for ComputeTransformForScrollThumb
+#include "SmoothScrollAnimation.h"   // for SmoothScrollAnimation
 #include "TreeTraversal.h"           // for ForEachNode, BreadthFirstSearch, etc
 #include "UnitTransforms.h"          // for ViewAs
 #include "Units.h"                   // for ParentlayerPixel
@@ -44,6 +45,7 @@
 #include "mozilla/gfx/Matrix.h"
 #include "mozilla/gfx/Point.h"              // for Point
 #include "mozilla/gfx/gfxVars.h"            // for gfxVars
+#include "mozilla/layers/APZPublicUtils.h"  // for GetScrollModeForOrigin
 #include "mozilla/layers/APZSampler.h"      // for APZSampler
 #include "mozilla/layers/APZThreadUtils.h"  // for AssertOnControllerThread, etc
 #include "mozilla/layers/APZUpdater.h"      // for APZUpdater
@@ -1985,6 +1987,18 @@ APZEventResult APZCTreeManager::ReceiveInputEvent(
       // We know we have an action to execute on whatever is the current focus
       // target
       const KeyboardScrollAction& action = shortcut->mAction;
+
+      // An instant scroll by a page or more goes beyond the displayport, so APZ
+      // would show an area that isn't painted yet. The main thread changes the
+      // position together with the paint.
+      if ((action.mType == KeyboardScrollAction::eScrollPage ||
+           action.mType == KeyboardScrollAction::eScrollComplete) &&
+          apz::GetScrollModeForOrigin(
+              SmoothScrollAnimation::GetScrollOriginForAction(action.mType)) ==
+              ScrollMode::Instant) {
+        APZ_KEY_LOG("Skipping key input that would scroll instantly\n");
+        return state.Finish(*this, std::move(aCallback));
+      }
 
       // The current focus target depends on which direction the scroll is to
       // happen
