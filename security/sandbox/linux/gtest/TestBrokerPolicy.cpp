@@ -89,4 +89,11 @@ TEST(SandboxBrokerPolicyLookup, Recursive)
       << "Do not allow opening a directory handle.";
 }
 
+TEST(SandboxBrokerPolicyLookup, Empty)
+{
+  SandboxBroker::Policy p;
+  p.AddDynamic(MAY_READ, "");
+  EXPECT_EQ(0, p.Lookup("/etc/passwd")) << "An empty path matched another one.";
+}
+
 }  // namespace mozilla

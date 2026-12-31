@@ -235,6 +235,11 @@ void SandboxBroker::Policy::AddPrefix(int aPerms, const char* aPath) {
 
 void SandboxBroker::Policy::AddPrefixInternal(int aPerms,
                                               const nsACString& aPath) {
+  // This would match every path.
+  if (aPath.IsEmpty()) {
+    return;
+  }
+
   auto& perms = mMap.LookupOrInsert(aPath, MAY_ACCESS);
   MOZ_ASSERT(perms & MAY_ACCESS);
 
