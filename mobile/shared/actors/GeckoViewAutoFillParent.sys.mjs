@@ -26,6 +26,16 @@ export class GeckoViewAutoFillParent extends GeckoViewActorParent {
     return lazy.gAutofillManager.get(this.sessionId);
   }
 
+  // Autofill apps choose the credentials by the origin, so it's not up to the
+  // content process.
+  setOrigin(node) {
+    const { documentPrincipal } = this.manager;
+    node.origin = documentPrincipal.isContentPrincipal
+      ? documentPrincipal.originNoSuffix
+      : "null";
+    node.children?.forEach(child => this.setOrigin(child));
+  }
+
   add(node) {
     // We will start a new session if the current one does not exist.
     const autofill = lazy.gAutofillManager.ensure(
@@ -59,7 +69,9 @@ export class GeckoViewAutoFillParent extends GeckoViewActorParent {
     // have a consistent sessionId for the entire browsingContext tree.
     switch (name) {
       case "Add": {
-        return this.rootActor.add(aMessage.data.node);
+        const { node } = aMessage.data;
+        this.setOrigin(node);
+        return this.rootActor.add(node);
       }
       case "Focus": {
         this.rootActor.focus(aMessage.data.node);

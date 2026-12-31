@@ -247,7 +247,6 @@ export class GeckoViewAutoFillChild extends GeckoViewActorChild {
           .filter(attr => attr.localName !== "value")
           .map(attr => ({ [attr.localName]: attr.value }))
       ),
-      origin: aElement.ownerDocument.location.origin,
       autofillhint: "",
       bounds: {
         left: bounds.left,
