@@ -714,7 +714,7 @@ TextLeafPoint::TextLeafPoint(Accessible* aAcc, int32_t aOffset) {
   }
   mAcc = aAcc;
   mOffset = aOffset != nsIAccessibleText::TEXT_OFFSET_END_OF_TEXT
-                ? aOffset
+                ? std::max(aOffset, 0)
                 : nsAccUtils::TextLength(mAcc);
 }
 
@@ -959,7 +959,10 @@ TextLeafPoint TextLeafPoint::FindPrevWordStartSameAcc(
   }
   nsAutoString text;
   mAcc->AppendTextTo(text);
+  const int32_t length = static_cast<int32_t>(text.Length());
   TextLeafPoint lineStart = *this;
+  // The text might have shrunk since this point was created.
+  lineStart.mOffset = std::min(mOffset, length);
   if (!aIncludeOrigin || (lineStart.mOffset == 1 && text.Length() == 1 &&
                           text.CharAt(0) == '\n')) {
     // We're not interested in a line that starts here, either because
@@ -985,9 +988,9 @@ TextLeafPoint TextLeafPoint::FindPrevWordStartSameAcc(
   intl::WordRange word;
   if (mOffset == 0) {
     word.mBegin = 0;
-  } else if (mOffset == static_cast<int32_t>(text.Length())) {
+  } else if (mOffset >= length) {
     word = WordBreaker::FindWord(
-        text, mOffset - 1,
+        text, length - 1,
         StaticPrefs::layout_word_select_stop_at_punctuation()
             ? FindWordOptions::StopAtPunctuation
             : FindWordOptions::None);
@@ -1032,7 +1035,8 @@ TextLeafPoint TextLeafPoint::FindNextWordStartSameAcc(
     bool aIncludeOrigin) const {
   nsAutoString text;
   mAcc->AppendTextTo(text);
-  int32_t wordStart = mOffset;
+  // The text might have shrunk since this point was created.
+  int32_t wordStart = std::min(mOffset, static_cast<int32_t>(text.Length()));
   if (aIncludeOrigin) {
     if (wordStart == 0) {
       if (IsAcceptableWordStart(mAcc, text, 0)) {
@@ -1481,8 +1485,11 @@ TextLeafPoint TextLeafPoint::FindParagraphSameAcc(
     // If there is a line feed, a new paragraph begins after it.
     nsAutoString text;
     mAcc->AppendTextTo(text);
-    if (aIncludeOrigin && mOffset > 0 && text.CharAt(mOffset - 1) == '\n') {
-      return TextLeafPoint(mAcc, mOffset);
+    // The text might have shrunk since this point was created.
+    const int32_t offset =
+        std::min(mOffset, static_cast<int32_t>(text.Length()));
+    if (aIncludeOrigin && offset > 0 && text.CharAt(offset - 1) == '\n') {
+      return TextLeafPoint(mAcc, offset);
     }
     int32_t lfOffset = -1;
     if (aDirection == eDirNext) {

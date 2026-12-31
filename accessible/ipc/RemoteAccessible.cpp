@@ -1748,14 +1748,14 @@ nsRect RemoteAccessible::GetCachedCharRect(int32_t aOffset) {
           mCachedFields->GetAttribute<nsTArray<int32_t>>(
               CacheKey::TextBounds)) {
     const nsTArray<int32_t>& charData = *maybeCharData;
-    const int32_t index = aOffset * kNumbersInRect;
-    if (index < static_cast<int32_t>(charData.Length())) {
+    const size_t index = static_cast<size_t>(aOffset) * kNumbersInRect;
+    if (index + kNumbersInRect <= charData.Length()) {
       return nsRect(charData[index], charData[index + 1], charData[index + 2],
                     charData[index + 3]);
     }
     // It is valid for a client to call this with an offset 1 after the last
     // character because of the insertion point at the end of text boxes.
-    MOZ_ASSERT(index == static_cast<int32_t>(charData.Length()));
+    MOZ_ASSERT(index == charData.Length());
   }
 
   return nsRect();

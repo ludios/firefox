@@ -522,3 +522,64 @@ addAccessibleTask(
   },
   { chrome: true, topLevel: true, iframe: false, remoteIframe: false }
 );
+
+/*
+ * Test offsets which aren't within the text.
+ */
+addAccessibleTask(
+  `<p id="p">hello there world</p>`,
+  async function testInvalidOffsets(browser, docAcc) {
+    const leaf = findAccessibleChildByID(docAcc, "p").firstChild;
+
+    function testBoundary(point, type, direction, expected) {
+      for (const flags of [
+        BOUNDARY_FLAG_DEFAULT,
+        BOUNDARY_FLAG_INCLUDE_ORIGIN,
+      ]) {
+        Assert.deepEqual(
+          readablePoint(point.findBoundary(type, direction, flags)),
+          expected,
+          `Correct boundary: type ${type}, direction ${direction}, flags ${flags}`
+        );
+      }
+    }
+
+    for (const offset of [18, 900, 1500000000]) {
+      info(`Testing offset ${offset}`);
+      const point = createTextLeafPoint(leaf, offset);
+      testBoundary(point, BOUNDARY_WORD_START, DIRECTION_PREVIOUS, [
+        "hello there world",
+        12,
+      ]);
+      testBoundary(point, BOUNDARY_WORD_START, DIRECTION_NEXT, [
+        "hello there world",
+        17,
+      ]);
+      testBoundary(point, BOUNDARY_PARAGRAPH, DIRECTION_PREVIOUS, [
+        "hello there world",
+        0,
+      ]);
+      testBoundary(point, BOUNDARY_PARAGRAPH, DIRECTION_NEXT, [
+        "hello there world",
+        17,
+      ]);
+    }
+
+    info("Testing a negative offset");
+    is(
+      createTextLeafPoint(leaf, -5).offset,
+      0,
+      "A negative offset is the start of the text"
+    );
+
+    info("Shrinking the text");
+    const end = createTextLeafPoint(leaf, 17);
+    await invokeContentTask(browser, [], () => {
+      content.document.getElementById("p").firstChild.data = "hello";
+    });
+    await untilCacheIs(() => leaf.name, "hello", "The text has shrunk");
+    testBoundary(end, BOUNDARY_WORD_START, DIRECTION_PREVIOUS, ["hello", 0]);
+    testBoundary(end, BOUNDARY_WORD_START, DIRECTION_NEXT, ["hello", 5]);
+  },
+  { chrome: true, topLevel: true, iframe: false, remoteIframe: false }
+);

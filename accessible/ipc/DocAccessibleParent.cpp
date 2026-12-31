@@ -627,6 +627,10 @@ mozilla::ipc::IPCResult DocAccessibleParent::RecvCaretMoveEvent(
     return IPC_OK();
   }
 
+  if (!proxy->IsHyperText()) {
+    return IPC_OK();
+  }
+
   if (aOffset < -1) {
     return IPC_FAIL(this, "Invalid caret offset");
   }
@@ -1413,6 +1417,9 @@ void DocAccessibleParent::SelectionRanges(nsTArray<TextRange>* aRanges) const {
     auto* endAcc = const_cast<RemoteAccessible*>(GetAccessible(data.EndID()));
     if (!startAcc || !endAcc || !startAcc->IsHyperText() ||
         !endAcc->IsHyperText()) {
+      continue;
+    }
+    if (data.StartOffset() < 0 || data.EndOffset() < 0) {
       continue;
     }
     // Offset 0 is always valid, even if the container is empty.

@@ -294,7 +294,7 @@ class DocAccessibleParent : public RemoteAccessible,
     }
     RemoteAccessible* acc =
         const_cast<DocAccessibleParent*>(this)->GetAccessible(mCaretId);
-    if (!acc) {
+    if (!acc || !acc->IsHyperText()) {
       return {nullptr, -1};
     }
     return {acc, mCaretOffset};
