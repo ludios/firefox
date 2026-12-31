@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Custom element constructor returns the element that the parser would insert it into</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/parsing.html#insert-an-element-at-the-adjusted-insertion-location">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/adoption-agency-reparenting.js"></script>
+<body>
+<script>
+// The first <x-e> leaves the document when it is inserted, so that it has no
+// parent and no children when the constructor returns it for the second one.
+promise_test(async t => {
+  const iframe = await parseInIframe(t, `<script>customElements.define('x-e', class extends HTMLElement { constructor() { if (window.e) return window.e; super(); window.e = this; } connectedCallback() { this.remove() } })<\/script><body><x-e><x-e>text</x-e></x-e>after`);
+  const w = iframe.contentWindow;
+  assert_equals(w.e.parentNode, null, "the element was not inserted into itself");
+  assert_equals(tree(w.e), `"text"`, "the element got the text");
+  assert_equals(tree(iframe.contentDocument.body), `"after"`, "the parser went on after the elements");
+}, "Custom element constructor returns the current node");
+</script>

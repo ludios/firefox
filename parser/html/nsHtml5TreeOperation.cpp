@@ -290,6 +290,9 @@ static bool PrepareForInsertion(nsIContent* aNode, nsIContent* aParent,
 }
 
 bool nsHtml5TreeOperation::CanInsert(nsIContent* aNode, nsIContent* aParent) {
+  if (aNode == aParent) {
+    return false;
+  }
   if (!aNode->HasChildren() && !aNode->GetShadowRoot() &&
       !aNode->IsTemplateElement()) {
     return true;
@@ -545,10 +548,8 @@ nsresult nsHtml5TreeOperation::AppendChildrenToNewParent(
     aNode->RemoveChildNode(child, true, nullptr, nullptr,
                            MutationEffectOnScript::KeepTrustWorthiness);
 
-    // Not CanInsert(), which lets an element without children through: aParent
-    // itself can be one of the children.
-    if (MOZ_UNLIKELY(nsContentUtils::ContentIsHostIncludingDescendantOf(
-            aParent, child))) {
+    // aParent itself can be one of the children.
+    if (MOZ_UNLIKELY(!CanInsert(child, aParent))) {
       continue;
     }
 
