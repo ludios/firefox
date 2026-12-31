@@ -6,6 +6,8 @@
 
 #include "CookieChangeEvent.h"
 #include "CookieStore.h"
+#include "ThirdPartyUtil.h"
+#include "mozilla/StaticPrefs_network.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/WorkerPrivate.h"
 #include "mozilla/net/Cookie.h"
@@ -61,27 +63,25 @@ already_AddRefed<CookieStoreNotifier> CookieStoreNotifier::Create(
     return nullptr;
   }
 
-  RefPtr<CookieStoreNotifier> notifier = new CookieStoreNotifier(
-      aCookieStore, baseDomain, host, principal->OriginAttributesRef());
+  bool isPrivate = principal->OriginAttributesRef().IsPrivateBrowsing();
+  RefPtr<CookieStoreNotifier> notifier =
+      new CookieStoreNotifier(aCookieStore, baseDomain, host, isPrivate);
 
-  nsresult rv =
-      os->AddObserver(notifier,
-                      principal->OriginAttributesRef().IsPrivateBrowsing()
-                          ? "private-cookie-changed"
-                          : "cookie-changed",
-                      false);
+  nsresult rv = os->AddObserver(
+      notifier, isPrivate ? "private-cookie-changed" : "cookie-changed", false);
   (void)NS_WARN_IF(NS_FAILED(rv));
 
   return notifier.forget();
 }
 
-CookieStoreNotifier::CookieStoreNotifier(
-    CookieStore* aCookieStore, const nsACString& aBaseDomain,
-    const nsACString& aHost, const OriginAttributes& aOriginAttributes)
+CookieStoreNotifier::CookieStoreNotifier(CookieStore* aCookieStore,
+                                         const nsACString& aBaseDomain,
+                                         const nsACString& aHost,
+                                         bool aIsPrivateBrowsing)
     : mCookieStore(aCookieStore),
       mBaseDomain(aBaseDomain),
       mHost(aHost),
-      mOriginAttributes(aOriginAttributes) {
+      mIsPrivateBrowsing(aIsPrivateBrowsing) {
   MOZ_ASSERT(NS_IsMainThread());
   MOZ_ASSERT(aCookieStore);
 }
@@ -99,9 +99,8 @@ void CookieStoreNotifier::Disentangle() {
     return;
   }
 
-  nsresult rv = os->RemoveObserver(this, mOriginAttributes.IsPrivateBrowsing()
-                                             ? "private-cookie-changed"
-                                             : "cookie-changed");
+  nsresult rv = os->RemoveObserver(
+      this, mIsPrivateBrowsing ? "private-cookie-changed" : "cookie-changed");
   (void)NS_WARN_IF(NS_FAILED(rv));
 }
 
@@ -136,21 +135,7 @@ CookieStoreNotifier::Observe(nsISupports* aSubject, const char* aTopic,
     return rv;
   }
 
-  if (cookie->OriginAttributesNative() != mOriginAttributes) {
-    return NS_OK;
-  }
-
-  if (!net::CookieCommons::DomainMatches(net::Cookie::Cast(cookie), mHost)) {
-    return NS_OK;
-  }
-
-  bool isHttpOnly;
-  rv = cookie->GetIsHttpOnly(&isHttpOnly);
-  if (NS_WARN_IF(NS_FAILED(rv))) {
-    return rv;
-  }
-
-  if (isHttpOnly) {
+  if (!CanReadCookie(net::Cookie::Cast(cookie))) {
     return NS_OK;
   }
 
@@ -169,6 +154,57 @@ CookieStoreNotifier::Observe(nsISupports* aSubject, const char* aTopic,
       }));
 
   return NS_OK;
+}
+
+bool CookieStoreNotifier::CanReadCookie(net::Cookie* aCookie) const {
+  if (!net::CookieCommons::DomainMatches(aCookie, mHost) ||
+      aCookie->IsHttpOnly()) {
+    return false;
+  }
+
+  nsCOMPtr<nsPIDOMWindowInner> window =
+      mCookieStore ? mCookieStore->GetOwnerWindow() : nullptr;
+  RefPtr<Document> document = window ? window->GetExtantDoc() : nullptr;
+
+  nsCOMPtr<nsIPrincipal> principal;
+  nsCOMPtr<nsIPrincipal> partitionedPrincipal;
+  if (net::CookieCommons::CheckGlobalAndRetrieveCookiePrincipals(
+          document, getter_AddRefs(principal),
+          getter_AddRefs(partitionedPrincipal)) !=
+      net::CookieCommons::SecurityChecksResult::eContinue) {
+    return false;
+  }
+
+  const OriginAttributes& attrs = aCookie->OriginAttributesRef();
+  if (attrs != principal->OriginAttributesRef() &&
+      (!partitionedPrincipal ||
+       attrs != partitionedPrincipal->OriginAttributesRef())) {
+    return false;
+  }
+
+  if (!StaticPrefs::network_cookie_CHIPS_affectsTCP() && partitionedPrincipal &&
+      !attrs.mPartitionKey.IsEmpty() && !aCookie->RawIsPartitioned()) {
+    return false;
+  }
+
+  bool isThirdParty = true;
+  if (ThirdPartyUtil* thirdPartyUtil = ThirdPartyUtil::GetInstance()) {
+    (void)thirdPartyUtil->IsThirdPartyWindow(window->GetOuterWindow(), nullptr,
+                                             &isThirdParty);
+  }
+
+  nsCOMPtr<nsIURI> uri = principal->GetURI();
+  if (isThirdParty &&
+      !net::CookieCommons::ShouldIncludeCrossSiteCookie(
+          aCookie, uri, document->CookieJarSettings()->GetPartitionForeign(),
+          attrs.IsPrivateBrowsing(), document->UsingStorageAccess(),
+          document->IsOn3PCBExceptionList())) {
+    return false;
+  }
+
+  nsAutoCString path;
+  return NS_SUCCEEDED(principal->GetFilePath(path)) &&
+         net::CookieCommons::PathMatches(aCookie->Path(), path);
 }
 
 void CookieStoreNotifier::DispatchEvent(const CookieListItem& aItem,

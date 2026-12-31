@@ -10,6 +10,10 @@
 
 class nsISerialEventTarget;
 
+namespace mozilla::net {
+class Cookie;
+}
+
 namespace mozilla::dom {
 
 class CookieStore;
@@ -30,9 +34,12 @@ class CookieStoreNotifier final : public nsIObserver {
 
  private:
   CookieStoreNotifier(CookieStore* aCookieStore, const nsACString& aBaseDomain,
-                      const nsACString& aHost,
-                      const OriginAttributes& aOriginAttributes);
+                      const nsACString& aHost, bool aIsPrivateBrowsing);
   ~CookieStoreNotifier();
+
+  // Keep in sync with CookieStoreParent::GetRequestOnMainThread: a page only
+  // hears of changes to cookies that getAll() gives it.
+  bool CanReadCookie(net::Cookie* aCookie) const;
 
   void DispatchEvent(const CookieListItem& aItem, bool aDeletedEvent);
 
@@ -41,7 +48,7 @@ class CookieStoreNotifier final : public nsIObserver {
 
   nsCString mBaseDomain;
   nsCString mHost;
-  OriginAttributes mOriginAttributes;
+  bool mIsPrivateBrowsing;
 
   nsTArray<RefPtr<Event>> mDelayedDOMEvents;
 };
