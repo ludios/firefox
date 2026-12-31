@@ -48,6 +48,13 @@ skip-if = [
   "xorigin", # We block cross origin subscriptions
 ]
 
+["test_permission_state_partitioned_worker.html"]
+support-files = ["file_permission_state_worker.html"]
+scheme = "https"
+skip-if = [
+  "os == 'android'",
+]
+
 ["test_permissions.html"]
 skip-if = [
   "os == 'android'",

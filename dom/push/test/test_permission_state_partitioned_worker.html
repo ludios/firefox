@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html>
+<!--
+Any copyright is dedicated to the Public Domain.
+http://creativecommons.org/publicdomain/zero/1.0/
+-->
+<head>
+  <title>PushManager.permissionState() in a worker of a partitioned frame</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+const ORIGIN = "https://example.org";
+const FRAME_URL =
+  `${ORIGIN}/tests/dom/push/test/file_permission_state_worker.html`;
+const { ALLOW_ACTION, DENY_ACTION } = SpecialPowers.Ci.nsIPermissionManager;
+
+async function nextState() {
+  const { data } = await new Promise(resolve => {
+    addEventListener("message", resolve, { once: true });
+  });
+  return data;
+}
+
+add_task(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [["network.cookie.cookieBehavior", 5]],
+  });
+
+  for (const [allow, expected] of [
+    [ALLOW_ACTION, "granted"],
+    [DENY_ACTION, "denied"],
+  ]) {
+    await SpecialPowers.pushPermissions([
+      { type: "desktop-notification", allow, context: { url: ORIGIN } },
+    ]);
+
+    const win = window.open(FRAME_URL);
+    is(await nextState(), expected, "The first party gets its permission");
+    win.close();
+
+    const frame = document.createElement("iframe");
+    frame.src = FRAME_URL;
+    document.body.append(frame);
+    is(await nextState(), "denied", "A partitioned frame is always denied");
+    frame.remove();
+  }
+});
+</script>
+</body>
+</html>

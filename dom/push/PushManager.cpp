@@ -61,7 +61,16 @@ nsresult GetSubscriptionParams(nsIPushSubscription* aSubscription,
 
 namespace {
 
-nsresult GetPermissionState(nsIPrincipal* aPrincipal, PermissionState& aState) {
+nsresult GetPermissionState(nsIPrincipal* aPrincipal,
+                            nsIPrincipal* aEffectiveStoragePrincipal,
+                            PermissionState& aState) {
+  // A partitioned global may not learn the first-party permission.
+  if (!aEffectiveStoragePrincipal->OriginAttributesRef()
+           .mPartitionKey.IsEmpty()) {
+    aState = PermissionState::Denied;
+    return NS_OK;
+  }
+
   nsCOMPtr<nsIPermissionManager> permManager =
       mozilla::components::PermissionManager::Service();
 
@@ -238,14 +247,11 @@ class GetSubscriptionRunnable final : public Runnable {
     RefPtr<GetSubscriptionCallback> callback =
         new GetSubscriptionCallback(mProxy, mScope);
 
-    PermissionState state = PermissionState::Denied;
-
-    if (effectiveStoragePrincipal->OriginAttributesRef()
-            .mPartitionKey.IsEmpty()) {
-      if (NS_FAILED(GetPermissionState(principal, state))) {
-        callback->OnPushSubscriptionError(NS_ERROR_FAILURE);
-        return NS_OK;
-      }
+    PermissionState state;
+    if (NS_FAILED(
+            GetPermissionState(principal, effectiveStoragePrincipal, state))) {
+      callback->OnPushSubscriptionError(NS_ERROR_FAILURE);
+      return NS_OK;
     }
 
     if (state != PermissionState::Granted) {
@@ -342,9 +348,10 @@ class PermissionStateRunnable final : public Runnable {
       return NS_OK;
     }
 
+    WorkerPrivate* worker = mProxy->GetWorkerPrivate();
     PermissionState state;
-    nsresult rv =
-        GetPermissionState(mProxy->GetWorkerPrivate()->GetPrincipal(), state);
+    nsresult rv = GetPermissionState(
+        worker->GetPrincipal(), worker->GetEffectiveStoragePrincipal(), state);
 
     RefPtr<PermissionResultRunnable> r =
         new PermissionResultRunnable(mProxy, rv, state);
