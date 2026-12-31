@@ -4,6 +4,8 @@ On 2026-12-25, agents read upstream's security fixes of the previous six weeks (
 
 OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to d830cd230909 and b3cfc5080d78, and then those of the 212 repairs and of 28 commits of the audits (576aafc0cae0^..1d9479ee9e1c), which led to 0383ebb8928d^..58db059e55ed.
 
+The reports of all audits, with ways to use the holes, are in `Security audits/`; start with its `Overview.md`.
+
 ## For a rebase
 
 - These upstream commits had been backed out and are relanded here, with repairs in commits of their own. Drop both when upstream lands them again, but compare first, because the repairs may still be needed: bugs 2054725, 2056124, 2072541, 2087711, 2094595, 2096565, 2097985, 2105883 and 2105889. Their subjects start with the bug number; a repair's message names the bug. Upstream landed bug 2103842 again on 2026-12-28, but with the condition that loses rows of floated tables in print, so 7b209661184f keeps the fork's.
