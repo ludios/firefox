@@ -181,6 +181,8 @@ Finally, apply the patches:
 - mediacodec_xiph_flac.patch to add Opus, Vorbis and FLAC decoders via Android
   MediaCodec, with the codec specific data layout each of them expects, and to
   reorder Opus and Vorbis output from the Vorbis channel order.
+- mediacodec_low_latency.patch to configure the Android MediaCodec decoders for
+  low latency when AV_CODEC_FLAG_LOW_DELAY is set (bug 2009769).
 - mediacodec_max_size.patch to add max_width and max_height options to the
   Android MediaCodec video decoders, which set the maximum resolution for
   adaptive playback.
@@ -193,7 +195,15 @@ Finally, apply the patches:
   tile groups. FFmpeg passes them to the hwaccel, and outputs the surface
   although parts of it were never written. Apply it after
   av1dec-tile-group-end.patch.
+- vp8-reference-row-clamp.patch to not wait for a negative row of a VP8
+  reference frame (bug 2047722 / FFmpeg `b772f5033c72`). Drop this patch when
+  ffvpx picks up that upstream commit.
 - vp9-get-format-rollback.patch to fix a VP9 decoder error handling issue.
+- vp9-flush-unref-next-refs.patch to also release the next frame's references
+  when the VP9 decoder is flushed (bug 2047721 / FFmpeg `a024f8c5413d`). Drop
+  this patch when ffvpx picks up that upstream commit.
+- vp9-hwaccel-tile-parse.patch to check the VP9 tile sizes before a frame goes
+  to a hwaccel, as the software decoder does (bug 2104888).
 - flac-alloc-failure.patch fix leak in flac decoder in case of alloc failure
 - cbs_decoder_sync.patch to keep CBS and the decoder in sync
 - libvorbisdec-channel-order.patch to reorder libvorbis' output from the
@@ -215,6 +225,10 @@ Finally, apply the patches:
   compositor device waits for pending decodes into other slices (bug 1978703).
   It also adds `max_separate_textures` to `AVD3D11VAFramesContext`, to cap the
   number of separate textures that the frames pool allocates.
+- d3d11va-init-pool-textures.patch to fill new textures of the D3D11VA frames
+  pool with black, so that a frame the decoder didn't write in full can't show
+  what the memory held before (bug 2104887). Apply it after
+  dxva2-bind-shader-resource.patch and d3d11va-separate-textures.patch.
 - parseutils-no-random-seed.patch to stub out the `av_get_random_seed()`
   call in `av_parse_color()`'s "random"/"bikeshed" branch, which
   Gecko never reaches. This keeps `random_seed.c` / `sha.c` out of the
