@@ -4,18 +4,18 @@ Working copy `~/tmp/ffperf-wk/sec-lay2` (branch `sec`), build of the same name o
 
 ## Commits, in order, on 3e6740940888
 
-1. cd367d075b13 Hold a native object from the start of its wrapping
-2. 93ef4aa4e6eb Compare the integrity metadata of cached style sheets
-3. 413d11fdcc74 Print: find replicated fixed-position frames on all pages
-4. 2793c46b500d Insert table cells into the row next to generated cells
-5. 22af1f711bdd Don't insert a node before native anonymous content
-6. 88434c9fd604 Editor: return an error instead of unwrapping it
-7. f4e6c1b71dbb Don't leave the line when moving the caret to it
-8. 6aecb53e65bd Block scripts in ScrollbarActivity::ActivityStarted()
-9. f73efd741385 Let a preload find a style sheet behind an expired one
-10. 6566c2866a4e Skip generated table cells that aren't in a row element
+1. 2539491ff294 Hold a native object from the start of its wrapping
+2. e183dbe0274c Compare the integrity metadata of cached style sheets
+3. df14a5cec09d Print: find replicated fixed-position frames on all pages
+4. b89d49e818f0 Insert table cells into the row next to generated cells
+5. ab3115a269b5 Don't insert a node before native anonymous content
+6. 69c7caffd4ec Editor: return an error instead of unwrapping it
+7. 96b38b249eea Don't leave the line when moving the caret to it
+8. 450217b692fd Block scripts in ScrollbarActivity::ActivityStarted()
+9. a83f622425f3 Let a preload find a style sheet behind an expired one
+10. 527a5f9d99c4 Skip generated table cells that aren't in a row element
 
-The first eight were built together, and the last two together, not one by one. Two messages name a commit of this list by its hash, which has to be updated if the commits are picked elsewhere: 9 names 93ef4aa4e6eb, 10 names 2793c46b500d.
+The first eight were built together, and the last two together, not one by one. Two messages name a commit of this list by its hash, which has to be updated if the commits are picked elsewhere: 9 names e183dbe0274c, 10 names b89d49e818f0.
 
 ## 1. Use after free while the parent of a style sheet is wrapped: fixed
 

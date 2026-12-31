@@ -1,28 +1,28 @@
 # dom3: fixes in DOM, SVG, WebXR, workers and the JS engine
 
-Working copy `~/tmp/ffperf-wk/sec-dom3`, branch `sec`, base 3e6740940888. Hashes are of that copy.
+Working copy `~/tmp/ffperf-wk/sec-dom3`, branch `sec`, base 3e6740940888.
 
 ## Commits
 
-1. 521b7df998a2 Compile event handlers before listing the listeners of a target (dom-core 1)
-2. e83c5b047cec WebXR: keep the layer and sessions alive while callbacks run (dom-core 2)
-3. 14a8c0447c30 Revalidate shared scripts, sheets and images for most Vary headers (dom-core 3)
-4. e0f784821db7 Don't clone the nodes that <svg:use> forbids (dom-markup 1, origin-policy-ipc 5)
-5. 22c57baf249e Don't register inline event handlers on clones for <svg:use> (the same)
-6. 6edf4af52761 Ignore javascript: links that <svg:use> cloned from another document (weak lead)
-7. 891951dfa542 Don't attach Xray stubs for symbols that the expando can have (js-gc-wasm-vm 2)
-8. f7d12344ccd4 Run a worker's debugger in interrupts only in Atomics.wait (js-gc-wasm-vm 1)
-9. 589d8160e0ef Don't call onStep handlers from interrupts that can't run script (found on the way)
-10. 8a4e26408d32 Web MIDI: hold the port's actor while script can run (weak lead)
-11. 73f69e2f7ba6 Popover: don't crash if script in focus events removes the popover (weak lead)
+1. 8f4f41bb924b Compile event handlers before listing the listeners of a target (dom-core 1)
+2. 4390b5cd9e4e WebXR: keep the layer and sessions alive while callbacks run (dom-core 2)
+3. 4ddd664fc4f0 Revalidate shared scripts, sheets and images for most Vary headers (dom-core 3)
+4. 1ad80f2634df Don't clone the nodes that <svg:use> forbids (dom-markup 1, origin-policy-ipc 5)
+5. 4266d853e60f Don't register inline event handlers on clones for <svg:use> (the same)
+6. 948a2573acf3 Ignore javascript: links that <svg:use> cloned from another document (weak lead)
+7. 0f96b0c99c95 Don't attach Xray stubs for symbols that the expando can have (js-gc-wasm-vm 2)
+8. 9ef7d38d79cf Run a worker's debugger in interrupts only in Atomics.wait (js-gc-wasm-vm 1)
+9. e0c224397bed Don't call onStep handlers from interrupts that can't run script (found on the way)
+10. cf36f881bf00 Web MIDI: hold the port's actor while script can run (weak lead)
+11. e0ac78892a77 Popover: don't crash if script in focus events removes the popover (weak lead)
 
 Second round, on top of these:
 
-12. a5c77fd67c2d Mark links that <svg:use> cloned from another document (corrects 6)
-13. 84ebbb66aca8 Web MIDI: stop if the port's actor is gone after settling a promise (corrects 10)
-14. 5b17d57ff9b3 Revalidate shared scripts, sheets and images for Sec-Fetch-Site too (corrects 3)
-15. 748922b10d38 List a support file of browser_WorkerDebugger_busy.js
-16. df776310abc8 Handle interrupts that come just before Atomics.wait blocks (needed by 8, found by running its test alone)
+12. 3621ef1d63f2 Mark links that <svg:use> cloned from another document (corrects 6)
+13. da7631b6e87f Web MIDI: stop if the port's actor is gone after settling a promise (corrects 10)
+14. 994d888c8118 Revalidate shared scripts, sheets and images for Sec-Fetch-Site too (corrects 3)
+15. b00604f127d4 List a support file of browser_WorkerDebugger_busy.js
+16. a0f05f821991 Handle interrupts that come just before Atomics.wait blocks (needed by 8, found by running its test alone)
 
 ## Second round
 
@@ -31,7 +31,7 @@ Second round, on top of these:
 - Sec-Fetch-Site: right, the exception is gone. Reuse is decided at three places, so a check of the triggering principal there isn't easy. It costs no request: with "Vary: Sec-Fetch-Dest, Sec-Fetch-Mode, Sec-Fetch-Site" and max-age, three documents of one origin made one request each for the sheet and the image, since the HTTP cache compares the header.
 - Origin: left ignored. A CORS request takes it from the loading principal, except if an extension triggers it, and images compare the triggering principal then. "null" after redirects follows from the redirects of the same URL. A no-cors GET only sends Origin along with "Sec-Fetch-Storage-Access: inactive", and its response is opaque.
 - Interrupts before Atomics.wait: browser_WorkerDebugger_busy.js, alone, once took 60 s and failed (1 of 27 runs). requestInterrupt only wakes a thread that is already blocked, and Atomics.wait didn't look for a pending interrupt, so the debugger's timer got stuck. The defect is upstream's and could also swallow the interrupt of worker.terminate(), but since 8 the debugger depends on it. The new jit-test fails without the fix ("timed-out" instead of "ok").
-- Message of 589d8160e0ef, corrected sentence: "The invokeInterruptCallback function of the shell allows script, since it is a call like any other and tests of the debugger depend on that."
+- Message of e0c224397bed, corrected sentence: "The invokeInterruptCallback function of the shell allows script, since it is a call like any other and tests of the debugger depend on that."
 
 ## Findings
 

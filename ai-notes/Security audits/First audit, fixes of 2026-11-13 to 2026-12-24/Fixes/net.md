@@ -1,24 +1,24 @@
 # net
 
-Working copy ~/tmp/ffperf-wk/sec-net, branch `sec`. 17 commits on top of 8c8fbd5f298c and the coordinator's CacheWorkerRef fix (ebfe30f2b5dd here, 4649852fc018 on prime, to be left out). The last one was made after the coordinator had taken 9098330a71ad, and only changes a test.
+Working copy ~/tmp/ffperf-wk/sec-net, branch `sec`. 17 commits on top of 8c8fbd5f298c and the coordinator's CacheWorkerRef fix (bd7f621a5b00 here, bd7f621a5b00 on prime, to be left out). The last one was made after the coordinator had taken 0271baa70735, and only changes a test.
 
-	8c894925eb4c Always write the framing headers of a request in the parent (finding 1)
-	6ba74599f279 Don't reuse the connection after an unknown transfer coding (finding 4)
-	fe215e69d6dc Don't reuse a connection with data left after the response
-	f444aee42acf Keep a carriage return at the end of a read of the response head
-	28b627879e16 Clear the disk cache for all of several origins (finding 2)
-	289b9bfa2b5c Clear the rest of an origin's cache if one entry has a bad URL
-	642d1425db8d Check the redirects of Early Hints preloads against CSP (finding 3)
-	581451b98318 Resolve the path before looking for /proc in file: URLs (finding 5)
-	bc30bb8e0360 Refuse encrypted streams from IPC that can't be decrypted
-	8247ba696f82 Release HTTP connections on the socket thread only
-	baa8f8fd5296 Don't crash if a TLSTransportLayer is released late in shutdown
-	9fb79f7239d8 Count private IPv4 addresses behind NAT64 and 6to4 as private
-	7715e00290ad Fix the comparison of Unix socket addresses and of ::1
-	89fd6d656467 Clone a buffered stream at its own read position
-	ecc704a8f555 Clone a sliced stream at its own read position
-	9098330a71ad Don't lose the callback of a sliced stream that arrives in pieces
-	6dcd98c9de11 Send the length "017" of test_body_length.js through a socket
+	3c7ac9d68edb Always write the framing headers of a request in the parent (finding 1)
+	585428a6f94f Don't reuse the connection after an unknown transfer coding (finding 4)
+	65a29f0c447d Don't reuse a connection with data left after the response
+	c2de07ad73a9 Keep a carriage return at the end of a read of the response head
+	bd5c24c81198 Clear the disk cache for all of several origins (finding 2)
+	3d90545d7172 Clear the rest of an origin's cache if one entry has a bad URL
+	9a78f29bc8c0 Check the redirects of Early Hints preloads against CSP (finding 3)
+	5640873bd0e6 Resolve the path before looking for /proc in file: URLs (finding 5)
+	a69fd096e8c8 Refuse encrypted streams from IPC that can't be decrypted
+	0bf685d0052e Release HTTP connections on the socket thread only
+	03908daa172c Don't crash if a TLSTransportLayer is released late in shutdown
+	0d4e3d137e2d Count private IPv4 addresses behind NAT64 and 6to4 as private
+	0af083a2c3c3 Fix the comparison of Unix socket addresses and of ::1
+	e241cbf962d5 Clone a buffered stream at its own read position
+	e026aef79469 Clone a sliced stream at its own read position
+	0271baa70735 Don't lose the callback of a sliced stream that arrives in pieces
+	bcbadffdc168 Send the length "017" of test_body_length.js through a socket
 
 ## Findings (all five confirmed by reading; none refuted)
 
@@ -64,7 +64,7 @@ Run on 2026-12-25 against the build of sec-net, and again on the final build, co
 
 ## Tests
 
-New tests, without the fixes (build `ipc`, and `sec-net-old`: prime plus only my gtests) and with them (build `sec-net`, whose source equals 9098330a71ad):
+New tests, without the fixes (build `ipc`, and `sec-net-old`: prime plus only my gtests) and with them (build `sec-net`, whose source equals 0271baa70735):
 
 - test_http1_framing.js: 7 of 8 tasks fail without; all pass with. The eighth, a body sent again for a 307 or an auth retry, is there to show that this still works.
 - test_cache2-47-clear-several-context-evictor.js: 3 of 4 tasks fail without (two base domains worked before); all pass with.
@@ -72,7 +72,7 @@ New tests, without the fixes (build `ipc`, and `sec-net-old`: prime plus only my
 - browser_103_csp_redirect.js: test_redirect_forbidden_by_both and _by_page fail without; all pass with. The other two guard against blocking too much. The other browser_103_csp*.js pass.
 - gtests: the 7 new or extended ones fail without (TestSlicedInputStream 2, TestBufferedInputStream 2, TestDNS 1, TestNetAddrLNAUtil 1 with 8 failed cases, DOM_Quota_EncryptedStream 1), nothing else does; with them 57 + 6063 + 282 tests pass (DNS, address space, streams, quota encryption, Http*, happy eyeballs, URLs).
 
-Suites on the build `sec-net` (source of 9098330a71ad):
+Suites on the build `sec-net` (source of 0271baa70735):
 
 - xpcshell netwerk/test/unit, unit_ipc, httpserver/test, netwerk/cookie, cleardata, dom/cache: 976 checks, 13 files failed; see the comparison below.
 - xpcshell webRequest, DNR and cookies tests of the extensions: all pass.
@@ -85,7 +85,7 @@ Comparison of the failures, run one after the other on `ipc` (unchanged) and on 
 
 - Fail in the same way on both: test_essential_domain_fallback.js, test_http2-proxy.js, test_http3_proxy_alt_svc_validation.js, test_retry_0rtt.js, test_retry_illegal_parameter.js, test_trr_idle_time.js, browser_test_local_network_access_notification.js.
 - Failed only in the big parallel run, pass on both when run alone: test_httpssvc_ech_with_alpn.js, test_http2-proxy-failing.js, test_pbm_cleanup.js.
-- test_body_length.js was mine: it sent "Content-Length: 017" through a channel, which now goes out as "17". Fixed in the test (6dcd98c9de11), passes.
+- test_body_length.js was mine: it sent "Content-Length: 017" through a channel, which now goes out as "17". Fixed in the test (bcbadffdc168), passes.
 - Not run on `ipc`: test_network_connectivity_service.js and test_udp_multicast.js (the sandbox has only a loopback device), test_node_execute_npm.js (the npm module left-pad is missing).
 
 ## What the owner could notice
@@ -105,30 +105,30 @@ Comparison of the failures, run one after the other on `ipc` (unchanged) and on 
 
 Branch `rev` in the same working copy, 19 commits on top of f16c626c214f:
 
-	fe0b1312cd3c Find the IPv4 address behind all prefixes in 64:ff9b:1::/48
-	ca670275f12e Know the private addresses behind the NAT64 prefix of the network
-	26ccf1ea487f Tell the addresses of abstract Unix sockets apart
-	71c993c62c61 Don't open a file to clone a rewound slice of it
-	75919d251d41 Let the clone of a buffered stream know its position
-	22088dbe4d67 Refuse to seek in an encrypted stream with an incomplete block
-	2bc1ee217b51 Only remove one carriage return at the end of a header line
-	ce95db45cf72 Don't reuse a connection after a chunked coding we didn't decode
-	09a94ed32b2f Send one CSP report for a blocked redirect of an early hint
-	a769935907a2 Block /proc behind a directory with a very long path
-	a3f2f47510ca Release connections without looking up the socket thread
-	7a5f0a518235 Finish clearing the disk cache of a site after a restart
-	2d5589fb2a7a Check the partition of a cache entry before its URL
-	f9f247d563d1 Don't log the destruction of a connection twice
-	be0ac98712df Don't reuse a connection after dropping data that followed a response
-	e9106138525c Let a TLS transport layer be closed after the socket thread is gone
-	f40dbd13c2f2 Say in the docs which redirects Early Hints preloads follow
-	eb2168a2876d Don't claim that the size of an encrypted block is trusted
-	abafda514eff Drop an argument that explicitSetUploadStream() doesn't have
+	5c11d7fcf301 Find the IPv4 address behind all prefixes in 64:ff9b:1::/48
+	2847ce105fc8 Know the private addresses behind the NAT64 prefix of the network
+	f7a9dc03f6de Tell the addresses of abstract Unix sockets apart
+	10c31a0d3c7e Don't open a file to clone a rewound slice of it
+	429123af711f Let the clone of a buffered stream know its position
+	b1457713cc69 Refuse to seek in an encrypted stream with an incomplete block
+	383549c7eeba Only remove one carriage return at the end of a header line
+	950bfa71bc86 Don't reuse a connection after a chunked coding we didn't decode
+	68930f829d92 Send one CSP report for a blocked redirect of an early hint
+	0b0a6c01df33 Block /proc behind a directory with a very long path
+	cc5238ee04ce Release connections without looking up the socket thread
+	242bcfeec686 Finish clearing the disk cache of a site after a restart
+	947c1cfc0f8f Check the partition of a cache entry before its URL
+	9edd4b9fc50f Don't log the destruction of a connection twice
+	926b2f219dcb Don't reuse a connection after dropping data that followed a response
+	4a03cdc1b36e Let a TLS transport layer be closed after the socket thread is gone
+	0bb974edcb47 Say in the docs which redirects Early Hints preloads follow
+	28c9ed522c33 Don't claim that the size of an encrypted block is trusted
+	df15f99372c5 Drop an argument that explicitSetUploadStream() doesn't have
 
 ### Real, but left
 
 - SlicedInputStream::AsyncWait keeps its callback if the wrapped stream refuses to wait at all. As upstream for the main path; nothing then calls the callback.
-- EarlyHintPreloader: a forbidden redirect of a preload that the page already uses doesn't give the page a `securitypolicyviolation` event or a report-to report, because the parent has no document. Before 5cc555c0f5fd nothing was checked or reported there at all. Needs a message to the content process.
+- EarlyHintPreloader: a forbidden redirect of a preload that the page already uses doesn't give the page a `securitypolicyviolation` event or a report-to report, because the parent has no document. Before 9a78f29bc8c0 nothing was checked or reported there at all. Needs a message to the content process.
 - The console message of the Connection Allowlists can still appear twice for one redirect.
 - NAT64: the prefix of the network is unknown until the lookup after startup or a network change has answered, only /96 is detected, an IPv4 address that ends in 0 inside 64:ff9b:1::/48 can be taken for one with a shorter prefix, and the socket process doesn't get the prefix (it's off).
 - nsBufferedInputStream around a stream that didn't start at 0: Tell() is wrong, as upstream.
@@ -138,22 +138,22 @@ Branch `rev` in the same working copy, 19 commits on top of f16c626c214f:
 ### Wrong, or no harm
 
 - SlicedInputStream: the requested count cut to 32 bits is only a hint for the wrapped stream.
-- EncryptedBlock with a block size that isn't a power of two: nothing needs that any more since 22088dbe4d67.
+- EncryptedBlock with a block size that isn't a power of two: nothing needs that any more since b1457713cc69.
 - isProcPath without "/dev/fd/" in the list: on Linux that is a link, and the path is resolved piece by piece.
 
 The remaining findings of the text reviewer are about style, the wording of commits that are on prime, and comments that leave something out without being false.
 
 ### Tests
 
-The final build is `sec-net` on aclank, made from `b11s` (exit 0, source equals the tip abafda514eff).
+The final build is `sec-net` on aclank, made from `b11s` (exit 0, source equals the tip df15f99372c5).
 
 - gtests (TestDNS, TestNetAddrLNAUtil, TestSlicedInputStream, TestBufferedInputStream, DOM_Quota_*, other streams and pipes, Http*, HappyEyeballs, URLs): 5576 run, 0 failures. The new or extended ones: NAT64PrefixOfNetwork, IPAddressSpaceCategorization, UnixSocketAddressEquality, CloneAfterRewind, CloneAfterEndOfFile, CloneAfterRead, UnalignedEnd. They weren't run without the fixes, as that would have needed one more build and link.
 - xpcshell, 47 files of the touched code (framing, cache2 evict and clear, NTLM and other auth, proxy CONNECT, early hints, DoH, /proc, private browsing storage): one failure, test_network_connectivity_service.js, which fails at the same assertion on `ipc` (the sandbox only has a loopback device). So nothing tests the new lines in NetworkConnectivityService.cpp but test_trr_nat64.js, which sets the prefix with a pref. 3 files are skipped (debug or Windows only).
 - browser_103_csp_redirect.js and seven other browser_103_*.js: all pass. This was the build before the last change to CacheFileContextEvictor.cpp.
 - No "Processing error" in any log.
 - New tests on `sec-final` (prime without this round): fail there as they should: test_http1_framing.js (chunked after a carriage return, "\r\r\n" split between reads, reuse after excess data during NTLM), test_trr_nat64.js, test_file_proc.js, browser_103_csp_redirect.js (two reports), test_cache2-47 (test_restart_during_eviction times out). The wrong order of the fields in the notes of the disk cache itself was only checked by reading, because the old code never reads them twice in one process.
-- The first version of the restart test crashed in 1 of 6 runs: an eviction still in the queue at shutdown ran without its iterators. That can only happen when a test restarts the cache, as a real shutdown stops evictions first. Fixed in 7a5f0a518235; 60 of 60 runs pass since.
-- No tests: a3f2f47510ca, f9f247d563d1 and e9106138525c (need a race, a debug build or the end of the shutdown), and 2d5589fb2a7a.
+- The first version of the restart test crashed in 1 of 6 runs: an eviction still in the queue at shutdown ran without its iterators. That can only happen when a test restarts the cache, as a real shutdown stops evictions first. Fixed in 242bcfeec686; 60 of 60 runs pass since.
+- No tests: cc5238ee04ce, 9edd4b9fc50f and 4a03cdc1b36e (need a race, a debug build or the end of the shutdown), and 947c1cfc0f8f.
 
 ### What the owner could notice
 

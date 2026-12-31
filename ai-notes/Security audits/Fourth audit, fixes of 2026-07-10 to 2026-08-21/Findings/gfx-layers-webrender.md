@@ -1,6 +1,6 @@
 # gfx-layers-webrender (fourth audit)
 
-Line numbers are for /home/at/tmp/secaudit4-src (prime 11a6f5f59bd1).
+Line numbers are for /home/at/tmp/secaudit4-src (prime 15afc8cb2a25).
 
 ## 1. `SHMBufSurfaceYUV` keeps plane offsets in `int32_t`: on Wayland, a compromised content process can make the compositor process read up to 2 GiB before a texture's shared memory
 

@@ -1,6 +1,6 @@
 # layout-style
 
-Three findings: one real security variant (upstream has it too), one crash that the fork introduced, and one pair of hardening nits without effect. File and line references are for `/home/at/tmp/secaudit4-src` (11a6f5f59bd1). Upstream was checked at `origin/main` e98bc733c15b. Reproducers are in `/home/at/tmp/secaudit4/work/layout-style/t/`; run them with `python3 run.py [--dbg] [--port P] [--wait S] PAGE` in the directory above it.
+Three findings: one real security variant (upstream has it too), one crash that the fork introduced, and one pair of hardening nits without effect. File and line references are for `/home/at/tmp/secaudit4-src` (15afc8cb2a25). Upstream was checked at `origin/main` e98bc733c15b. Reproducers are in `/home/at/tmp/secaudit4/work/layout-style/t/`; run them with `python3 run.py [--dbg] [--port P] [--wait S] PAGE` in the directory above it.
 
 ## 1. The attr() taint is lost if a custom property gets registered while a transition of it runs
 

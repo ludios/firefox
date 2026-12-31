@@ -1,6 +1,6 @@
 # js-gc-vm
 
-Tree: /home/at/tmp/secaudit4-src (11a6f5f59bd1).
+Tree: /home/at/tmp/secaudit4-src (15afc8cb2a25).
 
 ## Findings
 
@@ -19,7 +19,7 @@ Tree: /home/at/tmp/secaudit4-src (11a6f5f59bd1).
 - Reproducer: /home/at/tmp/secaudit4/work/js-gc-vm/env3.js (Mark) and `env5.js env Sweep`. The `Debugger.Object` of `{marker: 42}` has class "Object" before the GC, and class "Array" with the properties of `Array.prototype` after it, in both builds: the cell was freed and used again.
 - Refutation tried: every accessor of `Debugger.Frame` that reads the stack (js/src/debugger/Frame.cpp: `environment`, `script`, `callee`, `older`, `offset`, `type`, `this`, `arguments`, `eval`) first calls `ensureOnStack` or `ensureOnStackOrSuspendedGenerator`, which throw for suspended wasm frames, so only an environment taken before the suspension works. A continuation that is still reachable is safe. In the Finalize state the entry is gone.
 - Upstream: origin/main (e98bc733c15b) has the same code.
-- Fix: give `ContStack` a weak pointer to its `ContObject` (it has none), and let `handleUnaliasedAccess` look at it before it reads a local of a frame on a suspended stack: if the ContObject is about to be finalized, return `ACCESS_LOST`; otherwise run its read barrier (`JS::ExposeObjectToActiveJS`), which marks everything on that stack. That covers marking, sweeping and gray objects at once. A barrier on the value in `getLocal` alone covers only marking and gray objects. Refusing all reads of suspended stacks would be simpler, but js/src/jit-test/tests/debug/debug-stale-cont-env.js expects `getVariable` to work while the continuation is suspended.
+- Fix: give `ContStack` a weak pointer to its `ContObject` (it has none), and let `handleUnaliasedAccess` look at it before it reads a local of a frame on a suspended stack: if the ContObject is about to be finalized, return `ACCESS_LOST`; otherwise run its read barrier (`JS::ExposeObjectToActiveJS`), which marks everything on that stack. That covers marking, sweeping and gray objects at once. A barrier on the value in `getLocal` alone covers only marking and gray objects. Refusing all reads of suspended stacks would be simpler, but js/src/jit-test/tests/wasm/js-promise-integration/debug-stale-cont-env.js expects `getVariable` to work while the continuation is suspended.
 
 ### 2. Stale `liveEnvs` entry when the Debugger.Frame was already terminated (incomplete fix of 2056781)
 

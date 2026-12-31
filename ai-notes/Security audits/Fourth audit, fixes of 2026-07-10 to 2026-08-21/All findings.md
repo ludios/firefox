@@ -1,6 +1,6 @@
 # Fourth scan: incompletely fixed security bugs
 
-Undisclosed holes: don't put any of this into a public bug, a web search or another service.
+On 2026-12-31 the user decided to publish these reports with the fork. Still don't file bugs or search the web for them without asking.
 
 Scans so far, by the date on which upstream landed the fixes:
 
@@ -11,9 +11,9 @@ Scans so far, by the date on which upstream landed the fixes:
 | 3 | 2026-08-21 to 10-02 | ~/tmp/secaudit3 |
 | 4 | 2026-07-10 14:22 UTC to 2026-08-21 14:22 UTC | ~/tmp/secaudit4 (this one) |
 
-Not scanned: fixes from 2026-12-24 on, and those before 2026-07-10.
+Not scanned: fixes that landed after the first scan had begun on 2026-12-24, and those before 2026-07-10.
 
-384 security bugs in 13 groups, checked against `prime` 11a6f5f59bd1. 50 findings, 30 reproduced. All but M2 are also in upstream main e98bc733c15b; no commit on upstream autoland up to 61ad9dbcb059 (2026-12-31) fixes one. Details, suggested fixes and a verdict for each bug: `findings/GROUP.md`. Reproducers: `work/GROUP/`.
+384 security bugs in 13 groups, checked against `prime` 15afc8cb2a25 (from before the rebase of 2026-12-31). 50 findings, 30 reproduced. All but M2 are also in upstream main e98bc733c15b; no commit on upstream autoland up to 61ad9dbcb059 (2026-12-31) fixes one. Details, suggested fixes and a verdict for each bug that was looked at: `Findings/GROUP.md`; its IDs may differ. Reproducers: `~/tmp/secaudit4/work/GROUP/`.
 
 Tested: yes = reproduced; part = only the last step was run; no = read only. [CP] needs a compromised content process, [PA] a compromised privilegedabout process.
 

@@ -18,7 +18,7 @@ Bug 2104737 landed as "Part 1" and no Part 2 is in this base. I found no other w
 
 ## The fork's own commits
 
-`git log origin/main..HEAD -- js/src/jit` has nine commits (2d7f27382534, 99716bd06d24, d83bba6187d5, 8ec7463c6eeb, 38bb3161c22b, 384aab39be2d, c7f16ecc7505, 220d8a9e84fa, 1911fe838cac), all Xray / DOM-list CacheIR stubs. I read the full diff: none touches the fixed code or weakens a fix. None of the fork's commits touches js/src/wasm, js/src/irregexp or the per-architecture directories.
+`git log origin/main..HEAD -- js/src/jit` has nine commits (9c9f0c149bb6, 4bea0bebcfe3, d4f9651e5893, 5b866887dc74, 0c5e625a647c, 1d591c86645d, 63836ea1f966, 81df9af915fa, cb9a6051db79), all Xray / DOM-list CacheIR stubs. I read the full diff: none touches the fixed code or weakens a fix. None of the fork's commits touches js/src/wasm, js/src/irregexp or the per-architecture directories.
 
 ## Every bug in the group
 

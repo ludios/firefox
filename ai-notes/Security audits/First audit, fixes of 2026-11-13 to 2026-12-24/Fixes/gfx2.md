@@ -4,20 +4,20 @@ Working copy ~/tmp/ffperf-wk/sec-gfx2, branch `sec`, 13 commits on 8c8fbd5f298c.
 
 ## Fixed
 
-- Finding 1, 36cd17f4ad98: `IsSupportedTextureFormat` (A8 or 4 bytes per pixel) in `SupportsPattern`, so that Skia draws other surfaces, and in `AllocateTextureHandle`.
-- Finding 2, e615cd357c1f: `ReadPixelsPbo` returns what was read, `ReadInto` compares it with the request. Callers fall back to a readback without a pixel buffer, as they do for other failures. Partial reads counted as success too.
-- Finding 3, 330dab19c007: `BuildOverscrollHandoffChain` stops at a frame that is in the chain already. `FindDoubleTapHandlerFor` had the same endless loop.
-- Font descriptors, 4f01911ca522: Windows accepts only drive paths, macOS only absolute UTF-8 paths. The sender uses the same check and else sends the font data, so an honest font on a network share still works.
+- Finding 1, 4f293abe14e5: `IsSupportedTextureFormat` (A8 or 4 bytes per pixel) in `SupportsPattern`, so that Skia draws other surfaces, and in `AllocateTextureHandle`.
+- Finding 2, 49e19a7ea0ca: `ReadPixelsPbo` returns what was read, `ReadInto` compares it with the request. Callers fall back to a readback without a pixel buffer, as they do for other failures. Partial reads counted as success too.
+- Finding 3, c1d55c25fead: `BuildOverscrollHandoffChain` stops at a frame that is in the chain already. `FindDoubleTapHandlerFor` had the same endless loop.
+- Font descriptors, c5141b095f55: Windows accepts only drive paths, macOS only absolute UTF-8 paths. The sender uses the same check and else sends the font data, so an honest font on a network share still works.
 - Weak leads:
-  - 4039cebab82d: dependent surface that draws itself.
-  - 4849e332aead: filter graph cycles, depth and composite input index.
-  - aba72e359e51: `OP_COUNT` and the null path of `RecordedFill`.
-  - c037dd02e53c: table transfers with more than 2 values.
-  - d39f13ceb4e0: double fetch in `ValidateInvalidateFramebuffer`.
-  - e03b0998502d: string traits of the WebGL queue, deleted.
-  - 3410aa69d262: animation ids in the scroll data.
-  - 5efab5ad18e4: `mContentCompositorBridgeParent` in `StopAndClearResources`.
-  - 1124e2891e36: the lock in `GetCompositorBridgeParentFromWindowId`.
+  - 5b06db40c6ad: dependent surface that draws itself.
+  - 65df7e63b1b7: filter graph cycles, depth and composite input index.
+  - 54325927eb9e: `OP_COUNT` and the null path of `RecordedFill`.
+  - fc1d2c457498: table transfers with more than 2 values.
+  - ba956acdb4c2: double fetch in `ValidateInvalidateFramebuffer`.
+  - bdcf5b929ee2: string traits of the WebGL queue, deleted.
+  - 3b6d15e8551a: animation ids in the scroll data.
+  - 949f08699d25: `mContentCompositorBridgeParent` in `StopAndClearResources`.
+  - d63a027e74ac: the lock in `GetCompositorBridgeParentFromWindowId`.
 
 ## Left
 
@@ -61,9 +61,9 @@ WebGL in gtests on aclank needs `LD_LIBRARY_PATH` with libglvnd and /run/opengl-
 
 ## New bugs found on the way
 
-- Any page could crash its content process with a canvas filter of 20000 functions (stack overflow without a cycle). Fixed in 4849e332aead.
-- Endless loop in `FindDoubleTapHandlerFor`. Fixed in 330dab19c007.
-- macOS: a font path that isn't UTF-8 would crash on a null URL. Fixed in 4f01911ca522.
+- Any page could crash its content process with a canvas filter of 20000 functions (stack overflow without a cycle). Fixed in 65df7e63b1b7.
+- Endless loop in `FindDoubleTapHandlerFor`. Fixed in c1d55c25fead.
+- macOS: a font path that isn't UTF-8 would crash on a null URL. Fixed in c5141b095f55.
 - Not fixed: surfaces or filters that use the same input many times still cost exponential time without a cycle. That hangs a process, no more.
 
 ## Changes that can be noticed
@@ -80,7 +80,7 @@ WebGL in gtests on aclank needs `LD_LIBRARY_PATH` with libglvnd and /run/opengl-
 
 ## Merging
 
-- With the branch of `sec-gfx` (at 61349fa92029) there is one conflict, in `dom/canvas/gtest/moz.build`: keep the lines of both.
+- With the branch of `sec-gfx` (at 6704a8ae6af4) there is one conflict, in `dom/canvas/gtest/moz.build`: keep the lines of both.
 - `review-commits` wasn't run, since the brief rules out codex and subagents.
 - Copies of mine on aclank that can go: `sec-gfx2-old`, `sec-gfx2-winobj`, `sec-gfx2.t`, `sec-gfx2-old.t`.
 
@@ -92,16 +92,16 @@ Branch `rev` of ~/tmp/ffperf-wk/sec-gfx2, on prime's 52d2dca9e088. "Repairs" nam
 
 | Commit | What | Repairs |
 | --- | --- | --- |
-| 760fe0941df4 | A filter that is an input itself accepts filters without inputs (floods), as FilterInstance needs for an unused source graphic. No difference in optimized builds: a transparent flood and a missing input draw the same. Debug builds crashed on "missing input"; those assertions are gone, since a refused input makes null possible. | f4b091a146ae |
-| 788478665921 | Filter graphs are rendered with a loop instead of recursion; limit 4096 instead of 500 filters; no more exponential work for rects, invalidation and deferred inputs | f4b091a146ae |
-| 87ccff8b05c1 | A dependent surface is replayed 100 times at most; iframes can't draw the root of a snapshot | 07826abcc5bc |
-| 6e6ab3c40f07 | RecvCheckAndClearWRDidRasterize and ScheduleForcedComposition don't wait for WebRender under sIndirectLayerTreesLock | older, next to 624d0c2cd26f |
-| bec881fbd08d | A transfer table with one value divided zero by zero in software; now it's ignored, as in FilterSupport | older, next to dfee94abc0b7 |
-| fba566875154 | Windows: device names (C:\COM1) aren't fonts | 077dcb943d7f |
-| 70627a38de65 | macOS: leak of a CFString per font descriptor | older |
-| ed58137c14a6 | ReplayRefusesFillWithUnknownPath crashed debug builds | c246e5d9e3a9 |
-| 6a63cba24d9a | APZ gtests with a child process don't do that on Android | 657c628bc6c1 |
-| da23d78982fa | WebGL commands with sizes that are too large fail instead of crashing the GPU process | older |
+| 3485f0332633 | A filter that is an input itself accepts filters without inputs (floods), as FilterInstance needs for an unused source graphic. No difference in optimized builds: a transparent flood and a missing input draw the same. Debug builds crashed on "missing input"; those assertions are gone, since a refused input makes null possible. | 65df7e63b1b7 |
+| df046fba67dc | Filter graphs are rendered with a loop instead of recursion; limit 4096 instead of 500 filters; no more exponential work for rects, invalidation and deferred inputs | 65df7e63b1b7 |
+| 6743c4e12f8f | A dependent surface is replayed 100 times at most; iframes can't draw the root of a snapshot | 5b06db40c6ad |
+| 949233a8ead8 | RecvCheckAndClearWRDidRasterize and ScheduleForcedComposition don't wait for WebRender under sIndirectLayerTreesLock | older, next to d63a027e74ac |
+| 4e6a4d684b75 | A transfer table with one value divided zero by zero in software; now it's ignored, as in FilterSupport | older, next to fc1d2c457498 |
+| 7c8a6380c834 | Windows: device names (C:\COM1) aren't fonts | c5141b095f55 |
+| c587c821a611 | macOS: leak of a CFString per font descriptor | older |
+| 5f4c6222ebeb | ReplayRefusesFillWithUnknownPath crashed debug builds | 54325927eb9e |
+| 723057eb4293 | APZ gtests with a child process don't do that on Android | c1d55c25fead |
+| df13d61d2755 | WebGL commands with sizes that are too large fail instead of crashing the GPU process | older |
 
 How the filter graphs work now: `RenderWithInputs` sorts the graph, passes the needed rects down from the last filter to the first, and renders in the opposite order, so `Render` finds its inputs in their caches. Only the tile filter still renders its input from its own `Render`, up to a depth of 100; deeper, it requests the whole tile before. A filter counts as having an unlimited output if finding out the exact rect would visit more than 256 filters. What still recurses per filter is small, which is why there still is a limit: destructor and `Invalidate` (at most 80 bytes per filter, measured) and the accelerated `Draw` (about 120 bytes at most, estimated from the code, so up to 480 KB for 4096 filters).
 
@@ -115,7 +115,7 @@ This replaces what is said above about a limit of 500 filters and about exponent
 - macOS font check: an empty PostScript name and files that aren't regular (/dev/zero) still pass, and sizes above 4 GB are cut to 32 bits. At most a hang as far as I can see, and nothing of it can be run here.
 - Dependent surfaces can still be nested as deep as an attacker has tabs or iframes to nest; there is no limit on the depth, only on the replays.
 - Leftovers without an effect: the check for trailing empty inputs in `FilterNodeSoftware::SetInput` is off by one, some `QueueParamTraits` specializations are unused, `ReadInto` with empty bounds has no caller.
-- Commit messages that aren't quite right and weren't reworded: c6de590d38c0, 388ca701c81e, and "the 501st filter" in 788478665921 (it was the 502nd).
+- Commit messages that aren't quite right and weren't reworded: ba956acdb4c2, bdcf5b929ee2, and "the 501st filter" in df046fba67dc (it was the 502nd).
 - Not mine: widget, updater and GMP (`platform`), WebRTCParent (`fe`).
 
 ### Wrong or overstated
@@ -131,7 +131,7 @@ This replaces what is said above about a limit of 500 filters and about exponent
 - WebGL mochitests: 2204 pass, 9 fail in 6 files. The same 6 files fail 9 times on prime (llvmpipe lacks the extensions, no AAC decoder).
 - On the old sources, `FloodCanBecomeAnInputLate` and `TableTransferWithOneValue` fail, both `FilterGraphWithManyPaths` and `DependentSurfacesThatDrawTheNextOneTwice` hang (killed after 60 s), and 4 of 6 checks in `test_filter_long_chain.html` fail.
 - `DeepestFilterChainFitsOnTheStack` and `DeepestChainOfTilesFitsOnTheStack` pass on the old sources too, where the limit was 500. They only guard the new limit.
-- No test: the lock (6e6ab3c40f07) and the WebGL sizes (da23d78982fa) were only run through the existing tests. The Windows check was compiled, and tried by hand with Wine's `GetFullPathNameW`: C:\COM1, NUL, AUX, CON and lpt9: become `\\.\...`; ARIAL.TTF, console.ttf and com10.ttf stay local paths. The macOS change was never compiled.
+- No test: the lock (949233a8ead8) and the WebGL sizes (df13d61d2755) were only run through the existing tests. The Windows check was compiled, and tried by hand with Wine's `GetFullPathNameW`: C:\COM1, NUL, AUX, CON and lpt9: become `\\.\...`; ARIAL.TTF, console.ttf and com10.ttf stay local paths. The macOS change was never compiled.
 - Not measured: stack use in debug and sanitizer builds.
 
 ### What can be noticed

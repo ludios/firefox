@@ -1,27 +1,27 @@
 # gfx4: fixes in WebGL, graphics and media
 
-Working copy `~/tmp/ffperf-wk/sec-gfx4`, branch `sec`, base 3e6740940888. Hashes are of that copy. `sec-gfx4-old` is the base with only the new tests. Adapted reproducers: `~/tmp/secvar2-2026-12-26/gfx4-work/check/` (`run.sh COPY DIR CMD` on aclank, in `~/tmp/ffperf-wk/sec-gfx4-check/`).
+Working copy `~/tmp/ffperf-wk/sec-gfx4`, branch `sec`, base 3e6740940888. `sec-gfx4-old` is the base with only the new tests. Adapted reproducers: `~/tmp/secvar2-2026-12-26/gfx4-work/check/` (`run.sh COPY DIR CMD` on aclank, in `~/tmp/ffperf-wk/sec-gfx4-check/`).
 
 ## Commits
 
-1. 8b1e0dbfb18a Lock the cache of glyph widths of a gfxDWriteFont (gfx-canvas-image 1)
-2. 184edf46e40c WebGL: Fetch the right vertices for all columns of a matrix (gfx-canvas-image 2)
-3. 1482813b752d WebGL: Don't filter in undefined texels in an sRGB blit (gfx-canvas-image 3)
-4. f85d736d95f6 SWGL: Clamp the depth of fragments to 24 bits (gfx-layers-webrender 1)
-5. 2647393e1ed3 Don't destroy a TextureClient that another thread is drawing to (gfx-layers-webrender 3)
-6. e7f4265ebe77 WebRTC: Don't expose the address of a host candidate without a name (media 1)
-7. 17eb5d63fd37 WebRTC: Keep the address out of the SDP with a candidate pool (new, found on the way)
-8. 1c3a49445ba7 Don't let input pile up in SoundTouch (media 2)
-9. a5c27a158408 Camera: Check the length of a frame against its stride (media 3)
-10. 7afc5bcadfcf OTS: Limit the total work for a font (gfx-layers-webrender 2)
-11. 1934ff49f963 WebRTC: Keep a peer reflexive address out of the SDP (follow-up 1)
-12. b81191d9f0b8 Camera: Don't ask for padding after the last row of a frame (follow-up 2)
-13. bab770e7157f Copy audio chunks for SoundTouch only if they are sliced (follow-up 5)
-14. f7519426a8b6 WebRTC: Hide the address in icecandidateerror with a relay policy (follow-up 6)
+1. eb950f5e8fe2 Lock the cache of glyph widths of a gfxDWriteFont (gfx-canvas-image 1)
+2. 4ed4f88856f8 WebGL: Fetch the right vertices for all columns of a matrix (gfx-canvas-image 2)
+3. 9472a86a1c3b WebGL: Don't filter in undefined texels in an sRGB blit (gfx-canvas-image 3)
+4. 28df11559b31 SWGL: Clamp the depth of fragments to 24 bits (gfx-layers-webrender 1)
+5. 12afb517536b Don't destroy a TextureClient that another thread is drawing to (gfx-layers-webrender 3)
+6. 657f01bfb069 WebRTC: Don't expose the address of a host candidate without a name (media 1)
+7. 5b768ec22e8a WebRTC: Keep the address out of the SDP with a candidate pool (new, found on the way)
+8. 8d556b040771 Don't let input pile up in SoundTouch (media 2)
+9. d11dd805a80b Camera: Check the length of a frame against its stride (media 3)
+10. 0171f1533f2a OTS: Limit the total work for a font (gfx-layers-webrender 2)
+11. 6a321646e90f WebRTC: Keep a peer reflexive address out of the SDP (follow-up 1)
+12. 83fc5bfbc290 Camera: Don't ask for padding after the last row of a frame (follow-up 2)
+13. 321aa616e210 Copy audio chunks for SoundTouch only if they are sliced (follow-up 5)
+14. bfd04747cfd4 WebRTC: Hide the address in icecandidateerror with a relay policy (follow-up 6)
 
 No commit names one of the 211 pending commits. Commit 3 needs 2 (manifest), 7 needs 6 (test and context), 11 needs 7, 12 needs 9, 13 needs 8, 14 needs 6.
 
-Three messages name a commit of this branch, so correct them if its hash changes: 11 names 17eb5d63fd37, 12 names a5c27a158408, 13 names 1c3a49445ba7.
+Three messages name a commit of this branch, so correct them if its hash changes: 11 names 5b768ec22e8a, 12 names d11dd805a80b, 13 names 8d556b040771.
 
 ## Follow-up (commits 11 to 14)
 

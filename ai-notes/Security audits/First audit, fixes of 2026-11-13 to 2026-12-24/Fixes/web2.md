@@ -1,18 +1,18 @@
 # web2: findings 1, 2, 7 and 8 of findings/2-ipc-storage.md
 
-Working copy ~/tmp/ffperf-wk/sec-web2, branch `sec`, nine commits on top of c5ccf9ea0e9d (= 4649852fc018 from prime, to be left out). The last commit was 2a4f5e2976f5 until I corrected its message; the code is the same.
+Working copy ~/tmp/ffperf-wk/sec-web2, branch `sec`, nine commits on top of bd7f621a5b00 (= bd7f621a5b00 from prime, to be left out). The last commit was 7417ca642162 until I corrected its message; the code is the same.
 
 | Commit | Finding | Subject |
 |---|---|---|
-| a471002e2688 | 2 | Sandbox the initial about:blank of a sandboxed document's popup |
-| 92250d8c0306 | 1 | Keep the IP address space with the document, not the browsing context |
-| 853e3d738947 | 1 | Give documents from a service worker the worker's address space |
-| 111b9eef6256 | 1 | Check Early Hints preloads with the address space of the new document |
-| f58ac1af2a26 | 1, sibling | Give windows opened by a service worker its whole policy container |
-| 1469676e49fa | 7 | Inherit the embedder policy with the policy container |
-| 05c1fc4307a1 | 8 | Check every response that is read from the Cache API with COEP |
-| a662be36cc8f | 8, sibling | Check a service worker's opaque responses for credentialless pages |
-| 5470de8f2f91 | 2, sibling | Use the document's sandbox flags for its window.open() loads |
+| 18d169355769 | 2 | Sandbox the initial about:blank of a sandboxed document's popup |
+| ad3572bc9b64 | 1 | Keep the IP address space with the document, not the browsing context |
+| 35f32ecd562b | 1 | Give documents from a service worker the worker's address space |
+| 747b4e12e208 | 1 | Check Early Hints preloads with the address space of the new document |
+| f770e75c9de7 | 1, sibling | Give windows opened by a service worker its whole policy container |
+| b5fd2207063a | 7 | Inherit the embedder policy with the policy container |
+| e4b0a0249908 | 8 | Check every response that is read from the Cache API with COEP |
+| f53f30fe9f5a | 8, sibling | Check a service worker's opaque responses for credentialless pages |
+| 7417ca642162 | 2, sibling | Use the document's sandbox flags for its window.open() loads |
 
 ## 2, sandbox escape through a popup's initial about:blank: confirmed, fixed
 
@@ -67,7 +67,7 @@ All on aclank, headless, on sec-web2b, whose C++ is that of the final commits, u
 | xpcshell: LNA, dom/cache, dom/serviceworkers | 23 files, 0 unexpected |
 | gtest ServiceWorkerRegistrar, PolicyContainer, LoadInfo, CSP, OpenWindow, Cache | pass, except two LockstoreKeystoreTest tests that the filter matched by accident; not compared with the unchanged build |
 | wpt sandboxing, COOP, the-iframe-element, cache-storage, fetch/local-network-access, CORP, browsers/windows, xslt | 2,239 checks; the only unexpected result was a new pass in coep-blob-popup, whose expectation is updated |
-| wpt html/cross-origin-embedder-policy | 769 checks, 0 unexpected; on my first build, which lacked one line of f58ac1af2a26 |
+| wpt html/cross-origin-embedder-policy | 769 checks, 0 unexpected; on my first build, which lacked one line of f770e75c9de7 |
 | Fission off: windowwatcher, iframesandbox, LNA documents and navigation; wpt sandboxing and two COEP files | 360 + 80 checks, 0 unexpected |
 
 The new tests fail without the fixes: 42 unexpected results in the wpt files, 8 tasks of the LNA documents test and 2 checks of browser_sandboxed_popup_in_parent_process.js. Three tasks of the LNA documents test (inheriting documents, documents from the cache, request of a removed frame) pass on the unchanged build as well: they guard the new scheme.
@@ -109,7 +109,7 @@ Not tested: that each commit builds without the later ones. I only built the who
 
 ## Found on the way, not mine
 
-- **Back to a file: page that is a symlink killed the tab.** Open a symlinked file, go to a web page, press Back: "tab crashed". For a load from the session history the parent replaced the result principal's URL with the empty one of the history entry, so it registered the origin of the symlink. The child resolves the symlink again, its document has the origin of the target, and `BrowserParent::RecvNewWindowGlobal` kills the process. All upstream code. The coordinator fixed it in sec-all2 (9672b7bfaac1). `browser_httpToFileHistory.js` shows it, because the test's files are symlinks in the objdir.
+- **Back to a file: page that is a symlink killed the tab.** Open a symlinked file, go to a web page, press Back: "tab crashed". For a load from the session history the parent replaced the result principal's URL with the empty one of the history entry, so it registered the origin of the symlink. The child resolves the symlink again, its document has the origin of the target, and `BrowserParent::RecvNewWindowGlobal` kills the process. All upstream code. The coordinator fixed it in sec-all2 (d449ffd23eff). `browser_httpToFileHistory.js` shows it, because the test's files are symlinks in the objdir.
 - `browser_test_local_network_access_notification.js` and seven files in dom/notification/test (browser_safebrowsing_block.js, browser_userContextId_tag.js, test_notification_basics.html, _serviceworker_show, _swr_worker_show, _worker, _worker_child) fail on aclank in the same way on the unchanged build. They show real notifications, and there is probably no desktop notification service there.
 
 ## Review round
@@ -120,17 +120,17 @@ Review: /tmp/rev/r12-web2.txt (all reviewers, also claude-mythos-5-2). All of it
 
 | Commit | What was wrong |
 |---|---|
-| 8d36e1942ae6 | Repairs 885aea876187 and 78d97ca5e123: all opaque responses of a service worker counted as fetched with credentials, so a `credentialless` page got a TypeError when it read from a cache what its worker had fetched without any. The parent now sends the flag of the worker's response with OnStartRequest. |
-| 6ef9445d1847 | Older than my commits, but ccc1fd1aecff should have closed it: if only the first part of a page is in the cache, the document got the address space of the server that sent the rest with a 206 (DNS rebinding). |
-| 1a8f82c259ae | Older: the target of a redirect kept the address space of the redirecting server if it had none itself (proxy, old cache entry). |
-| 00d9ecc19aeb | Repairs 7ee12222a9d1: Early Hints of a page without an address space (proxy) used the space of the page that the tab still shows. No test: the test environment can't have a proxied document with a known one before it. |
-| 3cba714314bd | Repairs ccc1fd1aecff: Reader View, and frames that a content script points at about:blank, blob: or data:, had an unknown address space, so nothing was checked. |
-| 472ac08eb21a | Repairs 149dce789f7d: registering a worker again didn't store the new address space, so old registrations stayed Unknown. A debug assertion that all documents of an origin have the same space was wrong, too. |
-| 7ef72d867f11 | Repairs 2d33f4b269dc: blob: documents opened by a service worker inherited its policy container, but without its COEP. |
-| e4ca6e20989b | Repairs 0e43c7c5e24b: popups of documents in the parent process (chrome pages, `about:` pages without a content process) took CSP, COEP and base URL from browser.xhtml. |
-| 29fffcd8dec7 | Repairs 91e2658f62fd: a socket or a broken link can also be deleted just before IsSymlink(). On Windows, a deleted file is skipped now, too. Not tested: the test covers a regular file, and only Linux. |
-| 1d2a1827fa6b | A test only, for a popup of a sandboxed document that reuses a window (`browser.link.open_newwindow=1`), which nothing covered. |
-| 2efec4201913 | Tests only: popups and caches that were left behind, a test of COEP inheritance that passed in isolated tabs without the fix, the macOS expectation of about-blank-popup. |
+| 5328f4902fb6 | Repairs e4b0a0249908 and f53f30fe9f5a: all opaque responses of a service worker counted as fetched with credentials, so a `credentialless` page got a TypeError when it read from a cache what its worker had fetched without any. The parent now sends the flag of the worker's response with OnStartRequest. |
+| 79cec7ea269d | Older than my commits, but ad3572bc9b64 should have closed it: if only the first part of a page is in the cache, the document got the address space of the server that sent the rest with a 206 (DNS rebinding). |
+| f1ca8d35d18e | Older: the target of a redirect kept the address space of the redirecting server if it had none itself (proxy, old cache entry). |
+| cae991bc6387 | Repairs 747b4e12e208: Early Hints of a page without an address space (proxy) used the space of the page that the tab still shows. No test: the test environment can't have a proxied document with a known one before it. |
+| 02ac6dda4566 | Repairs ad3572bc9b64: Reader View, and frames that a content script points at about:blank, blob: or data:, had an unknown address space, so nothing was checked. |
+| af38db7f4413 | Repairs 35f32ecd562b: registering a worker again didn't store the new address space, so old registrations stayed Unknown. A debug assertion that all documents of an origin have the same space was wrong, too. |
+| f8bc005763f5 | Repairs f770e75c9de7: blob: documents opened by a service worker inherited its policy container, but without its COEP. |
+| 325f2ceb40fb | Repairs b5fd2207063a: popups of documents in the parent process (chrome pages, `about:` pages without a content process) took CSP, COEP and base URL from browser.xhtml. |
+| f32e9db2be88 | Repairs e41707afe1f4: a socket or a broken link can also be deleted just before IsSymlink(). On Windows, a deleted file is skipped now, too. Not tested: the test covers a regular file, and only Linux. |
+| ef14de5ade7f | A test only, for a popup of a sandboxed document that reuses a window (`browser.link.open_newwindow=1`), which nothing covered. |
+| 846a73c3b4da | Tests only: popups and caches that were left behind, a test of COEP inheritance that passed in isolated tabs without the fix, the macOS expectation of about-blank-popup. |
 | 97a06d6ab28a | Three false comments. |
 
 ### Real, but left
@@ -139,7 +139,7 @@ Review: /tmp/rev/r12-web2.txt (all reviewers, also claude-mythos-5-2). All of it
 - **A compromised content process can still choose its address space.** `WindowContext::IPAddressSpace` can be set by the owner process, and the process can send any `parentIPAddressSpace` in a LoadInfo with inner window ID 0 or with worker client info. It was like this before my commits. To close it, the parent has to check both in `NeckoParent`, and must know the space of documents that don't come from the network.
 - The serialized PolicyContainer lacks COEP, so a top-level blob: or about:blank document that is restored from the session gets the one of its new parent or none. The format's version would have to change, which older builds can't read.
 - Documents from a service worker use the address space of the registration, not that of the response that the worker returned. Old HTTP cache entries and registrations are `Unknown` until they are fetched or registered again, on purpose.
-- IndexedDB (220eace30b9e, not mine): after an unsliced copy, the quota stays charged until the actor of the slice goes away. Releasing it earlier hits `MOZ_RELEASE_ASSERT(IsOnBackgroundThread())` in `QuotaClient::AsyncDeleteFile`.
+- IndexedDB (dfb8977f53e6, not mine): after an unsliced copy, the quota stays charged until the actor of the slice goes away. Releasing it earlier hits `MOZ_RELEASE_ASSERT(IsOnBackgroundThread())` in `QuotaClient::AsyncDeleteFile`.
 - `window.open()` takes the sandbox flags of the window it is called on, not of the calling script (same origin only, old).
 - CacheOpParent rejects opaque responses whose cross-origin URL redirected back to the page's own origin. `match(url)` with `require-corp` did so before, too.
 - There is no test for a symlinked file: page in packaged builds.
@@ -157,7 +157,7 @@ Review: /tmp/rev/r12-web2.txt (all reviewers, also claude-mythos-5-2). All of it
 
 ### Behaviour that changes
 
-- Reader View of a public page, and frames that an add-on's content script loads in one, need the permission for the local network again, as before ccc1fd1aecff. This replaces "Extension frames in public pages have no address space" above.
+- Reader View of a public page, and frames that an add-on's content script loads in one, need the permission for the local network again, as before ad3572bc9b64. This replaces "Extension frames in public pages have no address space" above.
 - A `credentialless` page can read from a cache what its service worker fetched without cookies.
 - Early Hints of a proxied page aren't blocked because of the page that the tab showed before.
 - blob: windows that a service worker with COEP opens have its COEP.
@@ -169,7 +169,7 @@ On aclank with a build of all changes. Its nsWindowWatcher.cpp still has one mor
 
 | Tests | Result |
 |---|---|
-| New or extended tests: LNA documents, windowwatcher, two xpcshell files, seven WPT files | all pass. On the unchanged build, the ones for 8d36e1942ae6, 6ef9445d1847, 1a8f82c259ae, 3cba714314bd, 472ac08eb21a, 7ef72d867f11 and e4ca6e20989b fail. |
+| New or extended tests: LNA documents, windowwatcher, two xpcshell files, seven WPT files | all pass. On the unchanged build, the ones for 5328f4902fb6, 79cec7ea269d, f1ca8d35d18e, 02ac6dda4566, af38db7f4413, f8bc005763f5 and 325f2ceb40fb fail. |
 | mochitest: LNA (without the notification test), browser_103_*, windowwatcher, iframesandbox, reader, dom/cache, dom/serviceworkers | two failures, none from these commits, see below |
 | xpcshell: LNA, redirects, ranges, 304, file:, dom/cache, dom/serviceworkers | 63 files, 0 unexpected |
 | WPT: cross-origin-embedder-policy, sandboxing, the-iframe-element, cache-storage, local-network-access | 2,075 checks, 0 unexpected |

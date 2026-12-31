@@ -23,7 +23,7 @@ All with the assertion shell `/tmp/secvar/bin/js-dbg` (built from `prime` of 202
 
 - The tests of the group: pass.
 - Harness, `--gc-zeal=7,1`: wasm spec, components, gc, exceptions and JSPI tests in debug baseline (2723 pass) and with the optimizing compiler, plus tail-calls, regress and function-references (3842 pass). Stack switching: 92 pass. No assertion failed. The failures are timeouts of deep-recursion tests, and tests that don't support the chosen compiler.
-- Harness, generators, async, iterator, promise and explicit resource management, with ion-eager and `--gc-zeal=7,3`, and with baseline-eager and `--gc-zeal=14,50`: no assertion failed. Two module tests fail because the shell is older than fork commit b07ae8ddde25.
+- Harness, generators, async, iterator, promise and explicit resource management, with ion-eager and `--gc-zeal=7,3`, and with baseline-eager and `--gc-zeal=14,50`: no assertion failed. Two module tests fail because the shell is older than fork commit 3015918bb4f4.
 - `oomTest` over small programs (`/home/at/tmp/secaudit3/work/js-gc-wasm-vm/oom/`): wasm GC types, exceptions, tail calls and debug baseline; modules with top-level await; regexps; WeakRef, FinalizationRegistry and symbols as weak map keys; disposable stacks; Intl.Collator and RelativeTimeFormat. Three configurations each, no failure.
 - Random programs whose results are compared over JIT and gczeal configurations (scripts in `/home/at/tmp/secaudit3/work/js-gc-wasm-vm/t/`): see the table.
 
@@ -91,7 +91,7 @@ All with the assertion shell `/tmp/secvar/bin/js-dbg` (built from `prime` of 202
 
 ## Fork commits
 
-Read against these fixes, nothing wrong: cbd2048ca064, 356f73203125, cb6d179c263e, 92a30ee1d464, b07ae8ddde25, 2d7f27382534. Not read in depth: 4ddb720d443f and the commits that add CacheIR stubs for Xrays.
+Read against these fixes, nothing wrong: 658fb86b2afa, df9e34074e03, 43b9d542eff6, 425cd120bda5, 3015918bb4f4, 9c9f0c149bb6. Not read in depth: 811bb17ae00a and the commits that add CacheIR stubs for Xrays.
 
 ## Not covered
 

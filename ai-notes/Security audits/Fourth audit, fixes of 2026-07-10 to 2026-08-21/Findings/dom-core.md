@@ -2,6 +2,8 @@
 
 File and line references are for /home/at/tmp/secaudit4-src. Tests are in /home/at/tmp/secaudit4/work/dom-core/.
 
+`../All findings.md` has other IDs: B1 is H1 there, A1 H2, A2 H3, A3 H4, F1 H5, B2 H6, R1 H7, C1 H8.
+
 # Findings
 
 ## B1. Saving a page: the JSON viewer exception turns a URL chosen by the content process into a principal, past the check of 2054631

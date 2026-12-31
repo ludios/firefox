@@ -1,31 +1,31 @@
 # Fixes: layout and style
 
-Working copy: `~/tmp/ffperf-wk/sec-layout`, branch `sec`, 18 commits on 8c8fbd5f298c. State: all fixes are committed and built (opt and debug, both `exit 0`). The coordinator has taken 29bc2ed0c548 into the combined build; nothing came after it.
+Working copy: `~/tmp/ffperf-wk/sec-layout`, branch `sec`, 18 commits on 8c8fbd5f298c. State: all fixes are committed and built (opt and debug, both `exit 0`). The coordinator has taken 3645fffdc3a1 into the combined build; nothing came after it.
 
 ## Fixed, in commit order
 
 | Commit | Finding | Fix |
 |---|---|---|
 | 933f44c5fa46 | layout-style 2: absolutely positioned table that breaks before (print) | relands bug 2103842 with a narrower condition, see below |
-| c3980cde4d6d | (needed for the next commit) | a text frame takes text back from a next-in-flow with another bidi level |
-| db571fd212d3 | weak lead: crash half of bug 2096565 | relanded unchanged, see below |
-| fb6249f8cceb | hang x7.html | two wrong cases in the `mIsTopOfPage` decision of `nsColumnSetFrame::ReflowColumns` |
-| 0a011e1a72e8 | layout-style 3: `content` change on `::backdrop` | early return in `UpdateGeneratedContentTextIfNeeded` |
-| 021c96be18c3 | layout-style 4: `text-decoration-inset` on a floated `::first-letter` | uses the letter frame's box; a failed line lookup falls back to the block's content box |
+| 176c3215a057 | (needed for the next commit) | a text frame takes text back from a next-in-flow with another bidi level |
+| f1fc907086c0 | weak lead: crash half of bug 2096565 | relanded unchanged, see below |
+| 40de44869798 | hang x7.html | two wrong cases in the `mIsTopOfPage` decision of `nsColumnSetFrame::ReflowColumns` |
+| 1b97a3498c44 | layout-style 3: `content` change on `::backdrop` | early return in `UpdateGeneratedContentTextIfNeeded` |
+| 1157a28df450 | layout-style 4: `text-decoration-inset` on a floated `::first-letter` | uses the letter frame's box; a failed line lookup falls back to the block's content box |
 | 568148ce1355 | weak lead: flex item at the block-start edge | `mIsTopOfPage` is set if the container can't be pushed |
-| 4fb3a8840123 | weak lead: continuation of a block math element | right frame class |
-| 1a339575ea57 | weak lead: `StealFramesAfter` | right list; nothing reaches it, so no test |
-| fd33fd4775c5 | 2-diffonly 5: float edges in a block line | only for inline lines |
-| a8fd8b2ef643 | 2-diffonly 6: `text-wrap: balance` with `line-clamp: auto` | leaves the loop after the ellipsis line |
-| 72ceccbb8b05 | 2-diffonly 4: null child in `nsFirstLetterFrame::Reflow`, and the weak lead "ruby line break assertion" | the style of the text after a `::first-letter` lacked the flag that forbids breaks in ruby |
-| 0af580591342 | 2-diffonly 4, second way to the same null child | an inline box ended its line after an empty `::first-letter` |
-| 25344cc67ecf | 2-diffonly weak lead: `::first-line` after a removal | recreates the block's frames in that case |
-| 5b6b22091cf8 | layout-style 1: autofill preview changes measurable sizes | `forms.css`: the previewed text gets the control's own line height; for `textarea` also a clipped box of fixed size |
-| 220eae9d639b | new, found by fuzzing | in a block with `::first-letter` and `white-space: pre-line` or `pre-wrap`, all lines after a line with right-to-left text were missing |
-| 63f26e8cee7f | new, found on the way | mixed left-to-right and right-to-left text in a block with an inline `::first-letter` didn't wrap |
-| 29bc2ed0c548 | new, found by fuzzing | endless layout if border and padding with `box-decoration-break: clone` fill the column or page: `ReflowInput` keeps at least 1px for the content, as css-break asks |
+| 24b297f21fb3 | weak lead: continuation of a block math element | right frame class |
+| bc8a4d6ef5b6 | weak lead: `StealFramesAfter` | right list; nothing reaches it, so no test |
+| d833274fdd49 | 2-diffonly 5: float edges in a block line | only for inline lines |
+| 89961ed822ae | 2-diffonly 6: `text-wrap: balance` with `line-clamp: auto` | leaves the loop after the ellipsis line |
+| 752bbcbc5fd5 | 2-diffonly 4: null child in `nsFirstLetterFrame::Reflow`, and the weak lead "ruby line break assertion" | the style of the text after a `::first-letter` lacked the flag that forbids breaks in ruby |
+| 63e49dce2792 | 2-diffonly 4, second way to the same null child | an inline box ended its line after an empty `::first-letter` |
+| 8dcfd69d8f16 | 2-diffonly weak lead: `::first-line` after a removal | recreates the block's frames in that case |
+| e94dc8849e9c | layout-style 1: autofill preview changes measurable sizes | `forms.css`: the previewed text gets the control's own line height; for `textarea` also a clipped box of fixed size |
+| 8b1efb4bfd75 | new, found by fuzzing | in a block with `::first-letter` and `white-space: pre-line` or `pre-wrap`, all lines after a line with right-to-left text were missing |
+| 696488217694 | new, found on the way | mixed left-to-right and right-to-left text in a block with an inline `::first-letter` didn't wrap |
+| 3645fffdc3a1 | new, found by fuzzing | endless layout if border and padding with `box-decoration-break: clone` fill the column or page: `ReflowInput` keeps at least 1px for the content, as css-break asks |
 
-Each commit has a test that fails on the unchanged build `ipc`, except 1a339575ea57 (unreachable) and the pair c3980cde4d6d and db571fd212d3: their shared test crashes only with the second commit and without the first one. The tests of fd33fd4775c5 and a8fd8b2ef643 fail only in a debug build. The tests of 220eae9d639b and 63f26e8cee7f were compared with their references as screenshots in both builds: different on `ipc`, identical on mine. For 29bc2ed0c548, four of the eight boxes in the test hang on `ipc`.
+Each commit has a test that fails on the unchanged build `ipc`, except bc8a4d6ef5b6 (unreachable) and the pair 176c3215a057 and f1fc907086c0: their shared test crashes only with the second commit and without the first one. The tests of d833274fdd49 and 89961ed822ae fail only in a debug build. The tests of 8b1efb4bfd75 and 696488217694 were compared with their references as screenshots in both builds: different on `ipc`, identical on mine. For 3645fffdc3a1, four of the eight boxes in the test hang on `ipc`.
 
 ### Why bug 2103842 was reverted twice
 
@@ -52,7 +52,7 @@ On its own, the crash hit a page that works today: `::first-letter`, `white-spac
 
 ## Tests
 
-On the final build (opt, 29bc2ed0c548):
+On the final build (opt, 3645fffdc3a1):
 
 - crashtest `layout`: 2412 passed, 0 unexpected.
 - mochitest `layout/forms/test`: 1798 passed, 0 failed. On `ipc`, 6 fail: 5 in the new preview test and one in test_bug287446, which passed this time.
@@ -62,11 +62,11 @@ On the final build (opt, 29bc2ed0c548):
 On earlier builds only, not repeated:
 
 - without the last three commits: wpt css-text, css-ruby, css-inline, css-flexbox, css-text-decor, css-content, line-clamp, CSS2/pagination, CSS2/floats-clear, mathml/relations. No failure that `ipc` doesn't have.
-- without the last three commits, c3980cde4d6d and 0af580591342: wpt css-page and the rest of mathml. No failure that `ipc` doesn't have, apart from one timeout in printing that hasn't come back.
+- without the last three commits, 176c3215a057 and 63e49dce2792: wpt css-page and the rest of mathml. No failure that `ipc` doesn't have, apart from one timeout in printing that hasn't come back.
 
-Debug build: all reproducers and new tests ran without an assertion on the first 17 commits, apart from the one for `p3.html` above; with 29bc2ed0c548 on top, only its own test ran, also without one. The suites themselves ran only on opt builds.
+Debug build: all reproducers and new tests ran without an assertion on the first 17 commits, apart from the one for `p3.html` above; with 3645fffdc3a1 on top, only its own test ran, also without one. The suites themselves ran only on opt builds.
 
-Random pages: about 160000 with `::first-letter`, ruby and bidi text on opt builds without a crash or hang, all before 29bc2ed0c548. That commit was tested with its own test, the two pages that hung, and the suites, but not with random pages.
+Random pages: about 160000 with `::first-letter`, ruby and bidi text on opt builds without a crash or hang, all before 3645fffdc3a1. That commit was tested with its own test, the two pages that hung, and the suites, but not with random pages.
 
 ## Leftovers
 
@@ -79,18 +79,18 @@ Branch `rev` in `~/tmp/ffperf-wk/sec-layout`, eight commits on f16c626c214f.
 
 ### Fixed
 
-- 00e915e1d76c (repairs c4e7bcda8e5e): a float with `box-decoration-break: clone` that started near the end of a column or page stuck out of it instead of moving on. The minimum of 1px for the content now applies to continuations only; those are the ones that can be created endlessly. This also settles the margins that `nsBlockReflowContext` subtracts afterwards, because continuations have none.
-- 5f11a3c3eedd (repairs 46eb48ec8b1e): in a column set with a fixed height that isn't at the top of its own column or page, a tall float, image or `break-inside: avoid` box landed in the first overflow column, outside the container. It now goes into the second column. All such pages hung before 46eb48ec8b1e.
-- 11f18dd086c5 (repairs fa680bed1200): a textarea with one row of short lines got a scroll bar during the autofill preview, and accents were cut off. Now the preview shows the same glyphs as typed text, without a scroll bar, and the page can't measure it.
-- f16b3819f2cd (completes b9d79f5a9c45): `DrainOverflowFrames` had the same check. Nothing visible.
-- e268797a6721, d7b9e0ad1b15 (complete 14331716b669): `::first-line` after the removal of a block at the edge of a column, or of an anonymous table.
-- 6926b9703b25: the comments in gfxSkipChars.h, and the unused include.
-- 226e3e2f575c (completes 2ef9004eb2d5, older): the end value and percentages of `text-decoration-inset` on a `::first-letter`. The entry under "Left" above is done with this.
+- 946af4e8e458 (repairs 3645fffdc3a1): a float with `box-decoration-break: clone` that started near the end of a column or page stuck out of it instead of moving on. The minimum of 1px for the content now applies to continuations only; those are the ones that can be created endlessly. This also settles the margins that `nsBlockReflowContext` subtracts afterwards, because continuations have none.
+- a53e45dd9435 (repairs 40de44869798): in a column set with a fixed height that isn't at the top of its own column or page, a tall float, image or `break-inside: avoid` box landed in the first overflow column, outside the container. It now goes into the second column. All such pages hung before 40de44869798.
+- 1d1820f259b4 (repairs e94dc8849e9c): a textarea with one row of short lines got a scroll bar during the autofill preview, and accents were cut off. Now the preview shows the same glyphs as typed text, without a scroll bar, and the page can't measure it.
+- 58802a76bb18 (completes 696488217694): `DrainOverflowFrames` had the same check. Nothing visible.
+- 523e7bad8a96, c3d247e349f0 (complete 8dcfd69d8f16): `::first-line` after the removal of a block at the edge of a column, or of an anonymous table.
+- 4555247929f7: the comments in gfxSkipChars.h, and the unused include.
+- 10762551c9c7 (completes 1157a28df450, older): the end value and percentages of `text-decoration-inset` on a `::first-letter`. The entry under "Left" above is done with this.
 
 ### Real, but left
 
 - A flex container with `flex-flow: column wrap` ignores a break before its first item (bug 1806717), so an item with `break-inside: avoid` can stick out of the column or page. I tried to force the item to fit there, as 782307699e73 does for other containers. That split items with a fixed height which now move to the next column as a whole, so I dropped it.
-- In the column sets of 5f11a3c3eedd, the first column stays empty if a float that doesn't fit comes first. If the first column forced content, column sets that now move to the next page as a whole would stay and be cut off.
+- In the column sets of a53e45dd9435, the first column stays empty if a float that doesn't fit comes first. If the first column forced content, column sets that now move to the next page as a whole would stay and be cut off.
 - A `column-fill: auto` column set in a new block formatting context that isn't at the top of the outer column forces its content (`NS_FRAME_HAS_MULTI_COLUMN_ANCESTOR` isn't inherited). As before my commits.
 - FormAutofillHandler: if the next highlighted entry has no value for a select, the select keeps showing the label of the previous entry, because `previewFields` doesn't clear `previewValue` there. Older, and in another component. Setting it to "" where the state goes back to normal, and where no option matches, should do.
 - A negative `text-decoration-inset` on a floated `::first-letter` is cut off at the glyph's ink. The overflow is computed before the frame has its size.
@@ -101,11 +101,11 @@ Branch `rev` in `~/tmp/ffperf-wk/sec-layout`, eight commits on f16c626c214f.
 
 ### Wrong
 
-- "An operator that is alone in a later column loses its spacing since d27427df3dab": `IsMrowLike` does answer for that column only, but the spacing is right on prime's build in 14 variants (resizing, changed fonts, attributes and text, a replaced operator). The first column always tries to take the operator first, and the values from there are kept. I dropped the change that I had for it.
+- "An operator that is alone in a later column loses its spacing since 24b297f21fb3": `IsMrowLike` does answer for that column only, but the spacing is right on prime's build in 14 variants (resizing, changed fonts, attributes and text, a replaced operator). The first column always tries to take the operator first, and the values from there are kept. I dropped the change that I had for it.
 - "The saturated sum turns into an unconstrained size": yes, but that ends the layout. It takes more than 17 million px of border and padding, which leave no space for content on any page; capping it one unit lower would bring the endless loop back. Two such pages finish at once. A comment says so now.
 - "`field-sizing: content` makes the textarea grow during the preview": `:autofill` sets `field-sizing: fixed`, also during a preview.
 - "The computed font of a select exposes that the entry has a match": `:autofill` matches during a preview, so the page can see that state anyway, in upstream Firefox too.
-- "first-letter-bidi-preserved-newline-crash.html needs a left-to-right first line to reach 69c4edb6ab33 again": the test really doesn't reach that code any more, but neither does the suggested case. A build without the code survived 630 combinations of text, direction and `white-space` with 252 sequences of widths each. d2bc582f3f20 splits the frames first, so the code is a second line of defence now, and I left the test as it is.
+- "first-letter-bidi-preserved-newline-crash.html needs a left-to-right first line to reach 176c3215a057 again": the test really doesn't reach that code any more, but neither does the suggested case. A build without the code survived 630 combinations of text, direction and `white-space` with 252 sequences of widths each. 8b1efb4bfd75 splits the frames first, so the code is a second line of defence now, and I left the test as it is.
 
 ### What an honest user could notice
 
@@ -123,5 +123,5 @@ The opt build that I tested has the C++ and CSS of the eight commits, plus the m
 - crashtests layout/base, layout/generic, layout/mathml: 1412 loaded, 0 unexpected.
 - mochitest test_autofill_preview_size.html: passed.
 - reftests forms/textarea, forms/select, columns, pagination, first-line, first-letter, mathml, text-decoration: 527 successful, 4 unexpected. decoration-css21 fails on `ipc` too; first-line/parent-style-2 and -3 look the same on `ipc` (see "Tests" above). The fourth was my new autofill-preview-short-line: its reference had another width. With that corrected, forms/textarea passes completely (27).
-- The new or extended tests of 00e915e1d76c, 5f11a3c3eedd, 11f18dd086c5, e268797a6721, d7b9e0ad1b15 and 226e3e2f575c fail on the build of prime without my changes, as they should.
-- No "Processing error" in any log. No debug build this time, and no random pages apart from the check for 69c4edb6ab33.
+- The new or extended tests of 946af4e8e458, a53e45dd9435, 1d1820f259b4, 523e7bad8a96, c3d247e349f0 and 10762551c9c7 fail on the build of prime without my changes, as they should.
+- No "Processing error" in any log. No debug build this time, and no random pages apart from the check for 176c3215a057.

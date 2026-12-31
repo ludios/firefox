@@ -1,6 +1,6 @@
 # platform-os-mobile
 
-Files and lines are those of `/home/at/tmp/secaudit4-src` (11a6f5f59bd1). "Upstream" is `origin/main` in the main checkout; I compared the code quoted in each finding with `git show origin/main:FILE`.
+Files and lines are those of `/home/at/tmp/secaudit4-src` (15afc8cb2a25). "Upstream" is `origin/main` in the main checkout; I compared the code quoted in each finding with `git show origin/main:FILE`.
 
 Test scripts: `/home/at/tmp/secaudit4/work/platform-os-mobile/broker/t1.py`, `t2.py`, `t3.py` (opt build, headless, ports 30320 to 30322).
 

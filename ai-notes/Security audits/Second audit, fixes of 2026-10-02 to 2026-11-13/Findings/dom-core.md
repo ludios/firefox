@@ -162,7 +162,7 @@ File and line references are for `/home/at/tmp/secvar2-src`. "Upstream" is `orig
 | 2082119 | import map parse errors | complete, no variants found (diff; seen in the first audit) |
 | 2082127 | `AddToIdTable` | complete, no variants found |
 | 2082130 | WindowProxy clearing | complete, no variants found |
-| 2082327 | inline handlers in `<svg:use>` | see finding 5 of the first audit's `origin-policy-ipc.md` |
+| 2082327 | inline handlers in `<svg:use>` | see finding 5 of this audit's `origin-policy-ipc.md` |
 | 2082798 | nested fullscreen iframes | complete, no variants found |
 | 2083909 | WindowProxy of an unlinked inner | complete, no variants found |
 | 2084004 | FedCM pref checks | complete; weak leads |

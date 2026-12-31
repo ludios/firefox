@@ -26,7 +26,7 @@ Refutation tried: looked for an honest sender (setters of LoadingSessionHistoryI
 
 Fix: in `WindowGlobalParent::RecvLoadURI`/`RecvInternalLoad` and `BrowserBridgeParent::RecvLoadURL`, IPC_FAIL if the load state has a LoadingSessionHistoryInfo; drop the NavigationAPIState unless the sender's document principal is same-origin with the target's.
 
-## 2. A web process can load any extension page, in itself or in the extension process, which undoes 73b03e702a70
+## 2. A web process can load any extension page, in itself or in the extension process, which undoes 3f11768d8cd1
 
 CONFIRMED: the loads were reproduced; the last step (storage) is by reading. [CP]. Moderate: the fork's fix "Validate extension principals from web processes in the parent" (known.md item 82) is incomplete. Upstream accepts every moz-extension principal anyway.
 

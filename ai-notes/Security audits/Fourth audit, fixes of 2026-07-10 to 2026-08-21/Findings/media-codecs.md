@@ -1,6 +1,6 @@
 # media-codecs
 
-Written 2026-12-31 against `prime` 11a6f5f59bd1. Not run at all: Windows, macOS and Android code (read only), and anything that needs a GPU (hardware decoders, WebGL, WebGPU).
+Written 2026-12-31 against `prime` 15afc8cb2a25. Not run at all: Windows, macOS and Android code (read only), and anything that needs a GPU (hardware decoders, WebGL, WebGPU).
 
 ## Findings
 

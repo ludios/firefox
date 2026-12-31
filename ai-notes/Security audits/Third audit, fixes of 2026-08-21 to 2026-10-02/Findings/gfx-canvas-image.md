@@ -200,6 +200,6 @@ For each, the diff, the bug comments (where public) and the code around the fix 
 ## Not covered
 
 - Shared font list and the members of `gfxFontFamily`/`gfxPlatformFontList`: only the lock annotations were skimmed.
-- Fork commits 8a2bbbde3e3d (data: image URIs) and 36079943e5f0 (image cache keys) were set aside by subject, not reviewed.
+- Fork commits 4e094dd7017b (data: image URIs) and 3796e7c72221 (image cache keys) were set aside by subject, not reviewed.
 - `ReadPixelsPbo` offsets and `CheckBindBufferRange` weren't read again (an earlier audit did, for 2079072).
 - EXIF parsing, nsIconDecoder.

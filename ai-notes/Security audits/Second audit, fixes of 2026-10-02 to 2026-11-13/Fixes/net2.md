@@ -1,26 +1,26 @@
 # net2: fixes in fetch, HTTP headers, cookies and session history
 
-Working copy `~/tmp/ffperf-wk/sec-net2`, branch `sec`, base 3e6740940888. Hashes are of that copy.
+Working copy `~/tmp/ffperf-wk/sec-net2`, branch `sec`, base 3e6740940888.
 
 ## Commits
 
-1. 679ef9bde82c PFetch: only accept the requests of fetch() from content processes (network-streams-cache 1)
-2. dee3c71724c6 Check again what a content process gets of a fetch in the parent (network-streams-cache 1, second line of defence)
-3. d39a243cba13 PFetch: ignore an Origin header that a content process sends (found on the way)
-4. 771a95777a4d Don't send HTTP credentials to content processes (network-streams-cache 2)
-5. 94ae271206ec Let only processes of secure pages set cookies for a secure URL (network-streams-cache 3)
-6. ff687f158fcd Don't change shared history state while reading a SessionHistoryInfo (origin-policy-ipc 2)
-7. a80b3201088e Ignore history messages from a process that didn't load the entry (origin-policy-ipc 3)
-8. 658949646dd9 Let only the process of a document set its opener policy (origin-policy-ipc 4)
-9. d7eb1d8d17e2 Don't let content processes clear CurrentInnerWindowId (weak lead)
-10. 01a98d0f5551 Reject zip files without an End Of Central Directory record (weak lead)
-11. 5855e57bc2c0 Fix the endless recursion in nsViewSourceChannel::Open (weak lead)
-12. 2d376154dc28 MutableBlobStorage: don't lock the mutex twice at shutdown (weak lead)
-13. 98716aa75702 browser_test_child_requests.js: wait for the right process to be killed (follow-up to 1)
-14. 8056657c1df4 Only store the scroll position in the entry of the same process (follow-up to 7)
-15. 1894916224a2 PdfStreamConverter: allow for a failed copy of the cookie jar settings (follow-up to 4)
+1. 168c85368d2c PFetch: only accept the requests of fetch() from content processes (network-streams-cache 1)
+2. 53c08aedd24c Check again what a content process gets of a fetch in the parent (network-streams-cache 1, second line of defence)
+3. 5b9dbb316601 PFetch: ignore an Origin header that a content process sends (found on the way)
+4. 6d65faf3ae3f Don't send HTTP credentials to content processes (network-streams-cache 2)
+5. e549dc5b3b71 Let only processes of secure pages set cookies for a secure URL (network-streams-cache 3)
+6. 093649794499 Don't change shared history state while reading a SessionHistoryInfo (origin-policy-ipc 2)
+7. 6712a4f37e32 Ignore history messages from a process that didn't load the entry (origin-policy-ipc 3)
+8. 0bba6cb32708 Let only the process of a document set its opener policy (origin-policy-ipc 4)
+9. 78f7a7a75cfb Don't let content processes clear CurrentInnerWindowId (weak lead)
+10. b95e4d1a397a Reject zip files without an End Of Central Directory record (weak lead)
+11. d94f355881d8 Fix the endless recursion in nsViewSourceChannel::Open (weak lead)
+12. 17a5071c5a1b MutableBlobStorage: don't lock the mutex twice at shutdown (weak lead)
+13. 9ed5473d0d4f browser_test_child_requests.js: wait for the right process to be killed (follow-up to 1)
+14. 441b5af5b743 Only store the scroll position in the entry of the same process (follow-up to 7)
+15. 6d7109bfe7c3 PdfStreamConverter: allow for a failed copy of the cookie jar settings (follow-up to 4)
 
-The hashes that messages 10 and 11 name (bc27b23f5847, 2ea46a230d80) are upstream commits. Message 14 names a80b3201088e, commit 7 of this list, by its hash in this copy. No pending commit of the fork is named. All findings of the task were real; none dropped.
+The hashes that messages 10 and 11 name (bc27b23f5847, 2ea46a230d80) are upstream commits. Message 14 names 6712a4f37e32, commit 7 of this list, by its hash in this copy. No pending commit of the fork is named. All findings of the task were real; none dropped.
 
 ## PFetch: who sends what
 

@@ -1,6 +1,6 @@
 # dom-markup-workers
 
-All file and line references are for `/home/at/tmp/secaudit4-src` (prime 11a6f5f59bd1). Reproducers are in `/home/at/tmp/secaudit4/work/dom-markup-workers/`.
+All file and line references are for `/home/at/tmp/secaudit4-src` (prime 15afc8cb2a25). Reproducers are in `/home/at/tmp/secaudit4/work/dom-markup-workers/`.
 
 Four new findings, all low or low to moderate, all reproduced. None needs a compromised process. I found no new memory-safety hole in this group.
 

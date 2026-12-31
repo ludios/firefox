@@ -1,31 +1,31 @@
 # Fixes for findings/media.md (A to I, weak leads) and finding 2 with the media leads of findings/2-diffonly.md
 
-Working copy ~/tmp/ffperf-wk/sec-media, branch `sec`, base 8c8fbd5f298c. Hashes are those of that branch. Test results are at the end.
+Working copy ~/tmp/ffperf-wk/sec-media, branch `sec`, base 8c8fbd5f298c. Test results are at the end.
 
 ## Fixed
 
-- F: 3eaf2a27e2d5 relands bug 2054725 (author and message kept, adapted to `RemoteType` as a struct and to GeckoChildID). It also answers LaunchGMP when `SendInitGMPContentChild` fails.
-- F: 4dd2cf19dda0 replaces its rule. The original compared origin and top-level origin with the remote type of the process. In an isolated iframe the top-level origin is of another site, so honest EME in cross-site iframes was refused. That is why test_eme_createMediaKeys_iframes.html failed and the change was backed out (100490def163). Now only the origin counts, checked with `ValidatePrincipal` against the origins that the process has loaded (`LoadedOriginSet`); opaque and empty origins are allowed. RecvGetGMPNodeId has the same check. A refused launch resolves with an error, a refused node ID is empty; neither kills the process, because a message can come late.
+- F: 90dcfffb1221 relands bug 2054725 (author and message kept, adapted to `RemoteType` as a struct and to GeckoChildID). It also answers LaunchGMP when `SendInitGMPContentChild` fails.
+- F: 7d99a778c171 replaces its rule. The original compared origin and top-level origin with the remote type of the process. In an isolated iframe the top-level origin is of another site, so honest EME in cross-site iframes was refused. That is why test_eme_createMediaKeys_iframes.html failed and the change was backed out (100490def163). Now only the origin counts, checked with `ValidatePrincipal` against the origins that the process has loaded (`LoadedOriginSet`); opaque and empty origins are allowed. RecvGetGMPNodeId has the same check. A refused launch resolves with an error, a refused node ID is empty; neither kills the process, because a message can come late.
   - Not checked: the top-level origin. A process can ask for the ID of its own origin under any top-level site.
-- G: f9d7f6408844. The stored origins are compared on a hit. If they match, the old directory and its ID stay in use, so DRM storage of existing sites is kept. If not, or for a new site, the directory is named by the first 128 bits of the SHA-256 of both origins. IDs of private windows are keyed by the origins themselves.
-- H: 5f0a5925784b. The box size is compared with `INT64_MAX - offset` before adding. The rest of dom/media/mp4 and the WebM, FLAC, Ogg and ADTS demuxers don't have the pattern; MP3Demuxer.cpp has a signed addition of that kind that can't overflow (left).
-- A: ab138319c4bd. `MFCDMParent::GetCDMById` also takes the manager and only finds CDMs of the same content process.
-- B: 62e414f8f290. Null checks in RecvInitMediaEngine, RecvSetPlaybackRate, RecvNotifyEndOfStream, GetMediaEngineStream and MFMediaSource::NotifyEndOfStream; such messages are ignored, since they can come late.
-- C: 444b24335807 refuses null audio in RecvEncode; 634284214375 checks in ParamTraits that every sample has a buffer (weak lead).
-- D: b9928429313e.
-- E: 75a08410ed9a. FFmpeg master has no check as of 2026-12-25. Local patch av1dec-tile-group-start.patch, listed in README_MOZILLA. CBS already refuses groups that go back, but not gaps.
-- I: 51b72c9a8f9c. IPC_FAIL if a content process asks for more than the private browsing keys. The only honest sender in a content process (last-pb-context-exited) asks for those.
+- G: 07df3503ce61. The stored origins are compared on a hit. If they match, the old directory and its ID stay in use, so DRM storage of existing sites is kept. If not, or for a new site, the directory is named by the first 128 bits of the SHA-256 of both origins. IDs of private windows are keyed by the origins themselves.
+- H: 862718f3d4c0. The box size is compared with `INT64_MAX - offset` before adding. The rest of dom/media/mp4 and the WebM, FLAC, Ogg and ADTS demuxers don't have the pattern; MP3Demuxer.cpp has a signed addition of that kind that can't overflow (left).
+- A: b5a88a8a33fb. `MFCDMParent::GetCDMById` also takes the manager and only finds CDMs of the same content process.
+- B: e6d741b664eb. Null checks in RecvInitMediaEngine, RecvSetPlaybackRate, RecvNotifyEndOfStream, GetMediaEngineStream and MFMediaSource::NotifyEndOfStream; such messages are ignored, since they can come late.
+- C: 658f4f70fda9 refuses null audio in RecvEncode; 08eb2b552a6d checks in ParamTraits that every sample has a buffer (weak lead).
+- D: 92bd77c21fab.
+- E: 0b2ba753fe2e. FFmpeg master has no check as of 2026-12-25. Local patch av1dec-tile-group-start.patch, listed in README_MOZILLA. CBS already refuses groups that go back, but not gaps.
+- I: 6e4b1ca9c411. IPC_FAIL if a content process asks for more than the private browsing keys. The only honest sender in a content process (last-pb-context-exited) asks for those.
 - Weak: 88514a895948 ImageDecoder loop. It is easier to reach than the finding says: a GIF with a broken second frame in a stream that stays open hangs the tab every time.
-- Weak: 3bb8c2f04505 CopyExtradataToDescription (OOM).
-- Weak: f33e0ea34672 surplus camera frames are answered with IPC_FAIL, not with a crash of the parent process.
+- Weak: 19ef9173dd8e CopyExtradataToDescription (OOM).
+- Weak: ba58ebe4ee76 surplus camera frames are answered with IPC_FAIL, not with a crash of the parent process.
 
 From 2-diffonly.md:
 
-- Finding 2: 437e35abfc0f. All 13 tasks of the decoder and encoder templates that close after an error go through `QueueCloseOnError()`, which checks the reset generation. Three web platform tests ("reset() cancels queued ... configure() error ...") were marked as failing because of it. By the letter of the specification such an error still closes the codec; those tests want the opposite.
-- New, same area: 708ecc1e4c03, `EncoderAgent::Drain()` had no error state, unlike its siblings.
-- New, VideoEncoder.cpp: af0a28624a4e. `encoder.configure()` a second time with only a `displayWidth` crashed the content process (release assertion in `Maybe::value()`), every time.
-- Weak: 8d8a450590a5, GIF animations whose first frame has no delay were downscaled. Left: a GIF that is still loading and has shown one frame so far.
-- Weak: 2fd458af13df MFTEncoder::CreateInputSample, f03aedca7e47 D3D11DXVA2Manager::SupportsConfig (H.264 and HEVC).
+- Finding 2: fab03f5c40fe. All 13 tasks of the decoder and encoder templates that close after an error go through `QueueCloseOnError()`, which checks the reset generation. Three web platform tests ("reset() cancels queued ... configure() error ...") were marked as failing because of it. By the letter of the specification such an error still closes the codec; those tests want the opposite.
+- New, same area: 5458a339c341, `EncoderAgent::Drain()` had no error state, unlike its siblings.
+- New, VideoEncoder.cpp: f77d825f34cb. `encoder.configure()` a second time with only a `displayWidth` crashed the content process (release assertion in `Maybe::value()`), every time.
+- Weak: 2a1768c5ab6e, GIF animations whose first frame has no delay were downscaled. Left: a GIF that is still loading and has shown one frame so far.
+- Weak: 6b346301a8b8 MFTEncoder::CreateInputSample, b1ce64594c0f D3D11DXVA2Manager::SupportsConfig (H.264 and HEVC).
 
 ## Left
 
@@ -44,7 +44,7 @@ From 2-diffonly.md:
 
 ## Checks
 
-"Final" is the branch as built on aclank before its last two amendments: two unused lambda captures removed (437e35abfc0f, compiled on its own without warnings) and types in TestGMPNodeIdAllowed.cpp (4dd2cf19dda0, compiled and run). "Unchanged" is the build `ipc`; "old" is 3eaf2a27e2d5 with the new tests. The commits weren't built one by one. On aclank the final build is `sec-media`, the old one `sec-media-old`; the log files `sec-media-old.t-*` are those of the final build, because the names were swapped at the time.
+"Final" is the branch as built on aclank before its last two amendments: two unused lambda captures removed (fab03f5c40fe, compiled on its own without warnings) and types in TestGMPNodeIdAllowed.cpp (7d99a778c171, compiled and run). "Unchanged" is the build `ipc`; "old" is 90dcfffb1221 with the new tests. The commits weren't built one by one. On aclank the final build is `sec-media`, the old one `sec-media-old`; the log files `sec-media-old.t-*` are those of the final build, because the names were swapped at the time.
 
 - gtests, final: 435 of 435 pass, each with its own PASS line.
 - gtests, old: the collision, MP4 box and AV1 tests fail; the camera pool test kills the process (mach doesn't count that as a failure).
@@ -67,16 +67,16 @@ Branch `rev` of the same working copy, base 52d2dca9e088. Hashes of commits on p
 
 Fixed:
 
-- 36459b631340 (repairs 3cd552ae3e4c): ShmemPool::Put() only takes back a buffer that it gave out and that is still in use. The slots of such buffers still refer to them, so no list was needed. That covers unknown IDs (empty Shmem), shared memory of other PBackground actors and double releases in larger pools. The reviewers wanted `MOZ_ALWAYS_TRUE` in ShmemRecycleAllocator::ReleaseBuffer(); that would be wrong, because RemoteMediaDataEncoder releases its tickets after ActorDestroy has cleaned up the pool when the process of the encoder dies.
-- efe653e6ca50 (repairs ea79d7dd3ccf): the container and the private browsing mode of the origin have to be those of the process, for the remote types of web pages, by the same rule as 78e80a109d84 (written inline; that one is part of NeckoParent::IsValidLoadInfoFrom()). Files and extensions share a process across these, so no check there. Also refuses `data:` as the origin, and logs a refused node ID.
-- 38f3a8973521: opaque origins (`moz-nullprincipal:`) get a random node ID that isn't stored, like "null".
-- 9b02b41c9aa8 (repairs 7dceec4e14e9): origins above 4096 bytes are treated like opaque ones, GMP names above 255 characters are refused.
-- fac2092dcd45: MFMediaEngineParent::SetMediaInfo() returns the HRESULT of the source.
-- 02d649f0a43e (repairs da11d5369a84): mProxyId is set once the CDM has been found.
-- c32109e6eeca: MFMediaSource::mState starts as Initialized.
-- 4223d2c3aa5f (repairs 1f02b29ae0d9): README_MOZILLA lists av1dec-tile-group-end.patch.
-- 0287849539b6 (repairs eaa7b9588606): after a broken frame, ImageDecoder refuses the known frames behind it at once and no longer waits for the end of the stream.
-- 213b542c9f6f (repairs 4dfd8b3e838c): the description of SanitizeOriginKeys() said that content processes can clear the persistent keys, and gave milliseconds instead of microseconds.
+- 2777abd8bae5 (repairs ba58ebe4ee76): ShmemPool::Put() only takes back a buffer that it gave out and that is still in use. The slots of such buffers still refer to them, so no list was needed. That covers unknown IDs (empty Shmem), shared memory of other PBackground actors and double releases in larger pools. The reviewers wanted `MOZ_ALWAYS_TRUE` in ShmemRecycleAllocator::ReleaseBuffer(); that would be wrong, because RemoteMediaDataEncoder releases its tickets after ActorDestroy has cleaned up the pool when the process of the encoder dies.
+- 4636ef70469e (repairs 7d99a778c171): the container and the private browsing mode of the origin have to be those of the process, for the remote types of web pages, by the same rule as 0cea85156d1d (written inline; that one is part of NeckoParent::IsValidLoadInfoFrom()). Files and extensions share a process across these, so no check there. Also refuses `data:` as the origin, and logs a refused node ID.
+- 9b70c5028551: opaque origins (`moz-nullprincipal:`) get a random node ID that isn't stored, like "null".
+- 4c72c0ef877e (repairs 07df3503ce61): origins above 4096 bytes are treated like opaque ones, GMP names above 255 characters are refused.
+- 47cac24e40db: MFMediaEngineParent::SetMediaInfo() returns the HRESULT of the source.
+- 0abe15eaf1c6 (repairs b5a88a8a33fb): mProxyId is set once the CDM has been found.
+- 74db1344b226: MFMediaSource::mState starts as Initialized.
+- c6193cbed106 (repairs 0b2ba753fe2e): README_MOZILLA lists av1dec-tile-group-end.patch.
+- f6c7585de20b (repairs eaa7b9588606): after a broken frame, ImageDecoder refuses the known frames behind it at once and no longer waits for the end of the stream.
+- dc5396828d09 (repairs 6e4b1ca9c411): the description of SanitizeOriginKeys() said that content processes can clear the persistent keys, and gave milliseconds instead of microseconds.
 
 Real, but left:
 

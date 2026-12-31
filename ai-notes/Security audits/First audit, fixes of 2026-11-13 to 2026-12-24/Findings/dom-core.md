@@ -104,7 +104,7 @@ HEAD d126de8347ce, upstream origin/main 878c1c96d855. Reproducers ran in the exi
 | 2090587 | GetGlobalJSObjectPreserveColor misuse | complete, no variants found |
 | 2090631 | sync loop ran tasks of another loop | complete, no variants found |
 | 2090661 | transferables of WebCodecs objects | not examined, because it's in dom/media; saw only the log |
-| 2090662 | IndexedDB key extraction errors | complete; the fork's a4dfeb65ab9d was read and doesn't weaken it |
+| 2090662 | IndexedDB key extraction errors | complete; the fork's f36b8271d34f was read and doesn't weaken it |
 | 2090667 | stale style data after moveBefore | not examined beyond the start of the diff (layout) |
 | 2090897 | fullscreen state not reset | complete, but see the weak lead about its test |
 | 2091113 | tests | not security; one test backed out, see weak leads |
@@ -141,4 +141,4 @@ HEAD d126de8347ce, upstream origin/main 878c1c96d855. Reproducers ran in the exi
 | 2106932 | structured clone read | complete, no variants found |
 | 2107212 | serializer escaping in createContextualFragment | complete, weak leads only |
 
-Fork commits read for weakening a fix: a4dfeb65ab9d, d5312256910d, 24db752a4212, aae69a559178. None does. Of f6e0cb6ce20e, 2d7f27382534, e33a6180fa04 and 384aab39be2d I read only the commit messages.
+Fork commits read for weakening a fix: f36b8271d34f, c6d67d001503, 050f06d1e06c, f4124ef6d06b. None does. Of e4524ed670ca, 9c9f0c149bb6, def8ce53f5d9 and 1d591c86645d I read only the commit messages.

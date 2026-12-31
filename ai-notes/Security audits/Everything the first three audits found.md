@@ -1,12 +1,12 @@
 # Known bugs from the three earlier audits
 
-Nearly all of these have been fixed in the tree since; see `ai-notes/Security fixes that upstream lacks.md` in the tree ("Known holes that are left" are the exceptions) and `/home/at/tmp/secaudit4/fork-commits.txt`.
+The texts are what the audits' sessions reported at the time (2026-12-25 to 30). Since then the fork has fixed nearly all of it; the exceptions are "Known holes that are left" in `../Security fixes that upstream lacks.md` and low-impact ones that the user didn't want fixed, e.g. the `linear()` panic, `CrossShadowBoundaryRange::ContentWillBeRemoved` and the color string in nsColorPicker.mm. Line numbers are of the trees that were read. Other reports cite this file as `known.md`.
 
 ## Third audit (fixes of 2026-08-21 to 2026-10-02)
 
 All 12 agents are done: this audit found **37 problems where a security fix was incomplete or the same mistake exists nearby**. We reproduced 18, 5 more in part, and 14 come only from reading the code. I read the code behind every finding.
 
-It covers upstream commits from 2026-08-21 to 2026-10-02, the six weeks before the last audit's cutoff (380 security bugs, 468 commits). Upstream has all 37 weaknesses, and nothing on its main or autoland branches as of this morning fixes any. The last area, JS GC and wasm (46 bugs), had no findings. I haven't changed any code.
+It covers upstream commits from 2026-08-21 to 2026-10-02, the six weeks before the last audit's cutoff (380 security bugs, 468 commits). Upstream has all 37 weaknesses, and nothing on its main or autoland branches at the time fixes any. The last area, JS GC and wasm (46 bugs), had no findings.
 
 "Yes" below means we reproduced it.
 
@@ -14,31 +14,31 @@ It covers upstream commits from 2026-08-21 to 2026-10-02, the six weeks before t
 
 | Severity | Problem | Where | Related bug | Reproduced |
 |---|---|---|---|---|
-| Moderate to high | Windows: a page and its worker change the same glyph width table without a lock (use-after-free) | [gfxDWriteFonts.cpp:638](gfx/thebes/gfxDWriteFonts.cpp#L638) | 2070264 | no |
-| Moderate to high | An image map with `aria-owns` corrupts the accessibility tree; only matters with a screen reader or similar active | [HTMLImageMapAccessible.cpp:39](accessible/html/HTMLImageMapAccessible.cpp#L39) | 2061327 | crash yes, use-after-free not shown |
-| High if the driver behaves as documented | macOS with Intel GPU: WebGL reads far outside a vertex buffer | [WebGLContextDraw.cpp:773](dom/canvas/WebGLContextDraw.cpp#L773) | 2061503 | only a harmless side effect |
-| Moderate | Requests bypass a proxy or VPN that was just turned on, by joining an open direct connection | [nsHttpConnectionMgr.cpp:860](netwerk/protocol/http/nsHttpConnectionMgr.cpp#L860) | 2063020 | yes |
-| Moderate | macOS: `blitFramebuffer` mixes stale GPU memory into the result | [WebGLFramebuffer.cpp:1680](dom/canvas/WebGLFramebuffer.cpp#L1680) | 2061499 | yes, on Linux with GL forced to 4.1 |
-| Moderate upstream | Push notification icons skip the local network check. In this fork the icons never load, which hides the hole | [Declarative.cpp:173](dom/push/Declarative.cpp#L173) | 2001265 | missing icons only |
-| Low to moderate | `getStats()` shows any page your local IP address, with default settings | [MediaTransportHandler.cpp:1677](dom/media/webrtc/jsapi/MediaTransportHandler.cpp#L1677) | 2059658 | yes, 10 of 10 |
-| Low to moderate | A page gets around its storage quota by moving a folder | [FileSystemDatabaseManagerVersion001.cpp:1373](dom/fs/parent/datamodel/FileSystemDatabaseManagerVersion001.cpp#L1373) | 2058651 | yes |
-| Low to moderate | A CSS `matrix3d` freezes all windows (software rendering on x86) | [rasterize.h:345](gfx/wr/swgl/src/rasterize.h#L345) | 2068434 | yes |
-| Low to moderate | A trailing dot in the host gets an extension onto blocked sites | [WebExtensionPolicy.cpp:416](toolkit/components/extensions/WebExtensionPolicy.cpp#L416) | 2044525 | yes |
-| Low to moderate | Worker canvas drawing races with texture teardown after the GPU process dies | [TextureClient.cpp:483](gfx/layers/client/TextureClient.cpp#L483) | 2068438 | no, only likely |
-| Low by default | SoundTouch buffer overflow: only a tab crash with the wasm sandbox, a heap overflow in builds without it | [RateTransposer.cpp:237](media/libsoundtouch/src/RateTransposer.cpp#L237) | 2047723 | yes |
+| Moderate to high | Windows: a page and its worker change the same glyph width table without a lock (use-after-free) | [gfxDWriteFonts.cpp:638](../../gfx/thebes/gfxDWriteFonts.cpp#L638) | 2070264 | no |
+| Moderate to high | An image map with `aria-owns` corrupts the accessibility tree; only matters with a screen reader or similar active | [HTMLImageMapAccessible.cpp:39](../../accessible/html/HTMLImageMapAccessible.cpp#L39) | 2061327 | crash yes, use-after-free not shown |
+| High if the driver behaves as documented | macOS with Intel GPU: WebGL reads far outside a vertex buffer | [WebGLContextDraw.cpp:773](../../dom/canvas/WebGLContextDraw.cpp#L773) | 2061503 | only a harmless side effect |
+| Moderate | Requests bypass a proxy or VPN that was just turned on, by joining an open direct connection | [nsHttpConnectionMgr.cpp:860](../../netwerk/protocol/http/nsHttpConnectionMgr.cpp#L860) | 2063020 | yes |
+| Moderate | macOS: `blitFramebuffer` mixes stale GPU memory into the result | [WebGLFramebuffer.cpp:1680](../../dom/canvas/WebGLFramebuffer.cpp#L1680) | 2061499 | yes, on Linux with GL forced to 4.1 |
+| Moderate upstream | Push notification icons skip the local network check. In this fork the icons never load, which hides the hole | [Declarative.cpp:173](../../dom/push/Declarative.cpp#L173) | 2001265 | missing icons only |
+| Low to moderate | `getStats()` shows any page your local IP address, with default settings | [MediaTransportHandler.cpp:1677](../../dom/media/webrtc/jsapi/MediaTransportHandler.cpp#L1677) | 2059658 | yes, 10 of 10 |
+| Low to moderate | A page gets around its storage quota by moving a folder | [FileSystemDatabaseManagerVersion001.cpp:1373](../../dom/fs/parent/datamodel/FileSystemDatabaseManagerVersion001.cpp#L1373) | 2058651 | yes |
+| Low to moderate | A CSS `matrix3d` freezes all windows (software rendering on x86) | [rasterize.h:345](../../gfx/wr/swgl/src/rasterize.h#L345) | 2068434 | yes |
+| Low to moderate | A trailing dot in the host gets an extension onto blocked sites | [WebExtensionPolicy.cpp:416](../../toolkit/components/extensions/WebExtensionPolicy.cpp#L416) | 2044525 | yes |
+| Low to moderate | Worker canvas drawing races with texture teardown after the GPU process dies | [TextureClient.cpp:483](../../gfx/layers/client/TextureClient.cpp#L483) | 2068438 | no, only likely |
+| Low by default | SoundTouch buffer overflow: only a tab crash with the wasm sandbox, a heap overflow in builds without it | [RateTransposer.cpp:237](../../media/libsoundtouch/src/RateTransposer.cpp#L237) | 2047723 | yes |
 
 ## Needs a compromised content process
 
 | Severity | Problem | Where | Related bug | Reproduced |
 |---|---|---|---|---|
-| Moderate | The process turns off SameSite cookie protection | [HttpChannelParent.cpp:681](netwerk/protocol/http/HttpChannelParent.cpp#L681) | 2070633 | yes |
-| Moderate | Any extension page loads in a web process; this fork's own fix 73b03e702a70 is incomplete | [nsDocShellLoadState.cpp:116](docshell/base/nsDocShellLoadState.cpp#L116) | 2069258 | loads yes, data access no |
-| Moderate | Loads that claim to come from session history skip the parent's checks | [nsDocShellLoadState.cpp:1263](docshell/base/nsDocShellLoadState.cpp#L1263) | 2049792 | no |
-| Moderate | Android: any address in the address bar, and the lock icon stays | [ReaderViewFeature.kt:297](mobile/android/android-components/components/feature/readerview/src/main/java/mozilla/components/feature/readerview/ReaderViewFeature.kt#L297) | 2058790 | no |
-| Moderate | Android: camera without a prompt, if the app already has the permission | [GeckoViewPermissionParent.sys.mjs:38](mobile/shared/actors/GeckoViewPermissionParent.sys.mjs#L38) | leftover from the first audit | no |
-| Moderate | Windows: the file picker leaks the user's login to a network server | [FilePickerParent.cpp:304](dom/ipc/FilePickerParent.cpp#L304) | 2068406 | no |
-| Low to moderate | Extension messages with a forged sender address | [WindowGlobalParent.cpp:495](dom/ipc/WindowGlobalParent.cpp#L495) | 2057988 | no |
-| Low | A dragged link becomes a `javascript:` bookmark without the dialog | [DataTransfer.cpp:1826](dom/events/DataTransfer.cpp#L1826) | 2066019, 2058417 | in part |
+| Moderate | The process turns off SameSite cookie protection | [HttpChannelParent.cpp:681](../../netwerk/protocol/http/HttpChannelParent.cpp#L681) | 2070633 | yes |
+| Moderate | Any extension page loads in a web process; this fork's own fix 3f11768d8cd1 is incomplete | [nsDocShellLoadState.cpp:116](../../docshell/base/nsDocShellLoadState.cpp#L116) | 2069258 | loads yes, data access no |
+| Moderate | Loads that claim to come from session history skip the parent's checks | [nsDocShellLoadState.cpp:1263](../../docshell/base/nsDocShellLoadState.cpp#L1263) | 2049792 | no |
+| Moderate | Android: any address in the address bar, and the lock icon stays | [ReaderViewFeature.kt:297](../../mobile/android/android-components/components/feature/readerview/src/main/java/mozilla/components/feature/readerview/ReaderViewFeature.kt#L297) | 2058790 | no |
+| Moderate | Android: camera without a prompt, if the app already has the permission | [GeckoViewPermissionParent.sys.mjs:38](../../mobile/shared/actors/GeckoViewPermissionParent.sys.mjs#L38) | leftover from the first audit | no |
+| Moderate | Windows: the file picker leaks the user's login to a network server | [FilePickerParent.cpp:304](../../dom/ipc/FilePickerParent.cpp#L304) | 2068406 | no |
+| Low to moderate | Extension messages with a forged sender address | [WindowGlobalParent.cpp:495](../../dom/ipc/WindowGlobalParent.cpp#L495) | 2057988 | no |
+| Low | A dragged link becomes a `javascript:` bookmark without the dialog | [DataTransfer.cpp:1826](../../dom/events/DataTransfer.cpp#L1826) | 2066019, 2058417 | in part |
 
 ## Other
 - **Moderate, but the pref is off:** a hostile PipeWire camera source makes the parent read out of bounds (partly reproduced).
@@ -63,55 +63,42 @@ Nothing is missing from the tree. The backed-out fixes for 2068336, 2072411 and 
 
 ## Limits
 - We ran nothing on Windows, macOS, Android or arm64, so findings there rest on reading or on Linux stand-ins.
-- The browser tests used a build without assertions and without the 211 security commits that aren't on `prime` yet.
+- The browser tests used a build without assertions and without the 211 security commits of the first audit's second round.
 - Severities are our estimates.
-
-## Next step
-Should I start fixing these? I'd go in this order:
-1. The image map, glyph table and Intel WebGL bugs, which are the possible memory problems.
-2. The proxy bypass and the local IP leak, which any site can use today.
-3. SameSite, then the other compromised-process findings.
-4. The rest. Most of the fixes look small.
-
-The first audit's session is still working on its own fixes and has taken on the second audit's, so I'd put mine on a separate branch.
-
-The reports, including weaker leads and some ordinary bugs, are in `~/tmp/secaudit3/findings/`, and the test pages are in `~/tmp/secaudit3/work/`.
 
 ## Second and first audit
 
-# Known bugs
-
-Part 1: found by the second audit; since fixed in the tree, except as noted in "Known holes that are left". Details: `~/tmp/secvar2-2026-12-26/findings/*.md`.
+Part 1: found by the second audit; since fixed in the tree, except as noted in "Known holes that are left". Details: the second audit's `Findings/`.
 Part 2: found by the first audit and fixed in the tree, unless noted.
 
 ## Part 1
 
 You were right, there was more: 38 findings, 24 of them reproduced. The worst are a use after free in style sheets and a way for a compromised content process to read other sites' responses. The JIT group had none.
 
-This covers the six weeks before the first audit's window (2 October to 13 November): 518 bugs, mostly restricted ones. I checked the tree with the first audit's 211 unlanded fixes included. I read the code behind every finding and it matches, but I didn't rerun the agents' reproducers. All but one also affect upstream, and nothing there had fixed any of them as of this morning.
+This covers the six weeks before the first audit's window (2 October to 13 November): 518 bugs, mostly restricted ones. I checked the tree with the first audit's 211 unlanded fixes included. I read the code behind every finding and it matches, but I didn't rerun the agents' reproducers. All but one also affect upstream, and nothing there had fixed any of them at the time.
 
 ## Reachable from an ordinary web page
 
 | Finding | Where | Related bug | Reproduced |
 |---|---|---|---|
-| **High:** use after free of a style sheet's document or owner while it is being wrapped for JS | [StyleSheetInlines.h:14](layout/style/StyleSheetInlines.h#L14) | 2079687, 2081980, 2081982, 2089704 incomplete | crash, but GC timing was forced with privileged calls |
-| **Moderate:** use after free when an inline handler has a syntax error and the DevTools Inspector is open | [EventListenerManager.cpp:1910](dom/events/EventListenerManager.cpp#L1910) | near 2068362 | yes, by calling the Inspector's function directly |
-| **Low to moderate:** `mozCaptureStream()` can read media that was redirected through another site | [HTMLMediaElement.cpp:6832](dom/media/mediaelement/HTMLMediaElement.cpp#L6832) | sibling of 2050626 | yes |
-| **Moderate at most:** `<svg:use>` runs handlers from forbidden nodes of a same-origin SVG | [SVGUseElement.cpp:437](dom/svg/SVGUseElement.cpp#L437) | 2080652, 2082327 incomplete | yes |
-| **Low:** handlers in `<svg:use>` clones run once the clone is detached | [EventListenerManager.cpp:1136](dom/events/EventListenerManager.cpp#L1136) | 2082327 incomplete | yes |
-| **Low to moderate:** a cached style sheet applies even if its `integrity` hash is wrong | [Loader.cpp:157](layout/style/Loader.cpp#L157) | near 2079209 | yes |
+| **High:** use after free of a style sheet's document or owner while it is being wrapped for JS | [StyleSheetInlines.h:14](../../layout/style/StyleSheetInlines.h#L14) | 2079687, 2081980, 2081982, 2089704 incomplete | crash, but GC timing was forced with privileged calls |
+| **Moderate:** use after free when an inline handler has a syntax error and the DevTools Inspector is open | [EventListenerManager.cpp:1910](../../dom/events/EventListenerManager.cpp#L1910) | near 2068362 | yes, by calling the Inspector's function directly |
+| **Low to moderate:** `mozCaptureStream()` can read media that was redirected through another site | [HTMLMediaElement.cpp:6832](../../dom/media/mediaelement/HTMLMediaElement.cpp#L6832) | sibling of 2050626 | yes |
+| **Moderate at most:** `<svg:use>` runs handlers from forbidden nodes of a same-origin SVG | [SVGUseElement.cpp:437](../../dom/svg/SVGUseElement.cpp#L437) | 2080652, 2082327 incomplete | yes |
+| **Low:** handlers in `<svg:use>` clones run once the clone is detached | [EventListenerManager.cpp:1136](../../dom/events/EventListenerManager.cpp#L1136) | 2082327 incomplete | yes |
+| **Low to moderate:** a cached style sheet applies even if its `integrity` hash is wrong | [Loader.cpp:157](../../layout/style/Loader.cpp#L157) | near 2079209 | yes |
 
 ## Needs a compromised content process
 
 | Finding | Where | Related bug | Reproduced |
 |---|---|---|---|
-| **High:** a forged request type returns other sites' full responses | [FetchParent.cpp:92](dom/fetch/FetchParent.cpp#L92) | 2045704 incomplete | yes |
-| **Moderate to high:** WebGL can read another site's video frames (Windows, Android) | [WebGLParent.cpp:98](dom/canvas/WebGLParent.cpp#L98) | see report | no |
-| **Moderate to high:** the parent opens a DLL path that a child names, so a network path can leak Windows credentials | [UntrustedModulesDataSerializer.cpp:132](toolkit/components/telemetry/other/UntrustedModulesDataSerializer.cpp#L132) | variant of 2057112 | no |
-| **Moderate:** proxy and HTTP passwords reach every content process | [HttpChannelParent.cpp:1204](netwerk/protocol/http/HttpChannelParent.cpp#L1204) | 2061509 incomplete | yes |
-| **Moderate:** a failed WebGL upload exposes stale GPU memory from other sites | [TexUnpackBlob.cpp:944](dom/canvas/TexUnpackBlob.cpp#L944) | variant of 2075815 | yes, software rendering only |
-| **Low to moderate:** a process can overwrite any session history entry's state | [SessionHistoryEntry.cpp:1600](docshell/shistory/SessionHistoryEntry.cpp#L1600) | 2046558 incomplete | no |
-| **Low:** an http page's process can write the https site's Secure cookies | [CookieServiceParent.cpp:345](netwerk/cookie/CookieServiceParent.cpp#L345) | 2054666 incomplete | no |
+| **High:** a forged request type returns other sites' full responses | [FetchParent.cpp:92](../../dom/fetch/FetchParent.cpp#L92) | 2045704 incomplete | yes |
+| **Moderate to high:** WebGL can read another site's video frames (Windows, Android) | [WebGLParent.cpp:98](../../dom/canvas/WebGLParent.cpp#L98) | see report | no |
+| **Moderate to high:** the parent opens a DLL path that a child names, so a network path can leak Windows credentials | [UntrustedModulesDataSerializer.cpp:132](../../toolkit/components/telemetry/other/UntrustedModulesDataSerializer.cpp#L132) | variant of 2057112 | no |
+| **Moderate:** proxy and HTTP passwords reach every content process | [HttpChannelParent.cpp:1204](../../netwerk/protocol/http/HttpChannelParent.cpp#L1204) | 2061509 incomplete | yes |
+| **Moderate:** a failed WebGL upload exposes stale GPU memory from other sites | [TexUnpackBlob.cpp:944](../../dom/canvas/TexUnpackBlob.cpp#L944) | variant of 2075815 | yes, software rendering only |
+| **Low to moderate:** a process can overwrite any session history entry's state | [SessionHistoryEntry.cpp:1600](../../docshell/shistory/SessionHistoryEntry.cpp#L1600) | 2046558 incomplete | no |
+| **Low:** an http page's process can write the https site's Secure cookies | [CookieServiceParent.cpp:345](../../netwerk/cookie/CookieServiceParent.cpp#L345) | 2054666 incomplete | no |
 
 ## Lower-ranked
 - **Memory safety:**
@@ -130,7 +117,7 @@ This covers the six weeks before the first audit's window (2 October to 13 Novem
   - links copied in private windows aren't marked private
   - link previews in private windows write to the normal disk cache
 - **Local user:** `chrome:` pages blocked by enterprise policy open if the URL is percent-encoded.
-- **Fork only:** a sandbox can get an outdated method through [CacheIR.cpp:1599](js/src/jit/CacheIR.cpp#L1599). It's memory-safe and very low severity.
+- **Fork only:** a sandbox can get an outdated method through [CacheIR.cpp:1599](../../js/src/jit/CacheIR.cpp#L1599). It's memory-safe and very low severity.
 
 The remaining low ones are only in the reports.
 
@@ -142,16 +129,9 @@ Upstream backed out **2072070** and never relanded it, so shared caches ignore m
 - I haven't shown that a page alone can trigger the style sheet use after free.
 - Some smaller fixes, including 27 of the 64 layout bugs, were only read as diffs.
 
-## Next steps
-I'd fix the style sheet bug and `FetchParent` first, then the Inspector bug, the WebGL uploads, the proxy passwords and the DLL path. I haven't changed, committed or reported anything.
-
-**Should I start fixing these?** I'd make one commit per bug, on top of the other session's 211 unlanded commits because some touch the same files. I can also write a grouped list for Mozilla like last time.
-
-The reports, with suggested fixes and reproducers, are in `~/tmp/secvar2-2026-12-26/`; start with `findings/`.
-
 ## Part 2
 
-# Known bugs: already found on 2026-12-25/26 and fixed in this tree, unless noted
+### Known bugs: already found on 2026-12-25/26 and fixed in this tree, unless noted
 
 ## First list
 

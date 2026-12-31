@@ -1,16 +1,16 @@
 # plat2: Windows modules, D-Bus, profiler, Android, touch
 
-Working copy `~/tmp/ffperf-wk/sec-plat2`, branch `sec`, base 3e6740940888. Hashes are of that copy. All of `findings/platform-os-mobile.md`.
+Working copy `~/tmp/ffperf-wk/sec-plat2`, branch `sec`, base 3e6740940888. All of `findings/platform-os-mobile.md`.
 
 ## Commits
 
-1. f140a1f65e76 Don't open the DLL paths that a child process sends to telemetry (1 and 1b, Windows)
-2. 711ef84b6b3a MPRIS: Unregister the objects if closed before the name is acquired (2)
-3. 17413e34f7a2 GNOME search provider: Unregister the object if shut down early (2)
-4. e2cbf8bbd7d1 Profiler: Don't open network paths that a child process names (3)
-5. 8520a60eea21 Treat eTouchPointerCancel like eTouchCancel for APZ (5)
-6. bcfe2952ca6e Android: Replace all control and format characters in file names (4)
-7. 7ca62498aa83 GeckoView: Deliver a push only if its own origin may notify (weak lead)
+1. e7a2a8ffaebc Don't open the DLL paths that a child process sends to telemetry (1 and 1b, Windows)
+2. 1b26121ef84e MPRIS: Unregister the objects if closed before the name is acquired (2)
+3. d7f93eb93661 GNOME search provider: Unregister the object if shut down early (2)
+4. 40e7c54f81ee Profiler: Don't open network paths that a child process names (3)
+5. a49715b8ada4 Treat eTouchPointerCancel like eTouchCancel for APZ (5)
+6. 2b4be0ef4a82 Android: Replace all control and format characters in file names (4)
+7. 280545e0fcd7 GeckoView: Deliver a push only if its own origin may notify (weak lead)
 
 ## Files that the Linux build doesn't compile
 
