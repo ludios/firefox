@@ -402,7 +402,7 @@ class SandboxPolicyCommon : public SandboxPolicyBase {
     if ((flags & ~AT_EACCESS) == 0) {
       return broker->Access(path, mode);
     }
-    return ConvertError(ENOSYS);
+    return -ENOSYS;
   }
 
   static intptr_t StatAtTrap(ArgsRef aArgs, void* aux) {
