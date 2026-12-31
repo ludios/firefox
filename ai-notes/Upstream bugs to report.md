@@ -8,6 +8,7 @@ Found while reviewing and testing the fork. As of 2026-12-29, nothing here has b
 - With `layout.css.system-ui.enabled` = false, content processes don't share the built-in style sheets, and a page can measure the preview of an autofill value with a font called `system-ui`: 3a93df761467. Because of the latter, report it as a security bug.
 - Holding PgUp or PgDn with smooth scrolling off shows blank areas: 3ef99cf0d10c with 5f206b718cba (small and independent), 1d217eea0689 with ea264051e1a5 (what bug 2039711 proposes), 80cd3cb6d3fa with 6bcba61a4600, cef613960183 and 21b1546beae2. See `Blank areas while scrolling with PgUp and PgDn.md`.
 - `window.scrollBy()` fires two `scrollend` events for an instant scroll: f14b0d270bf0 with 6d385c75075f. `helper_scrollend_bubbles.html` even runs its checks twice because of that.
+- The sidebar adds another listener for Escape each time `sidebar.revamp` is toggled, so two of upstream's tests fail when the whole directory runs: 63b95a38690d.
 
 ## Not fixed here
 
