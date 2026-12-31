@@ -310,12 +310,18 @@ class FileDialogInputProtector final : public IFileDialogEvents {
       return S_OK;
     }
 
-    bool const isTooEarly =
-        mFolderChangeTime.IsNull() ||
-        nsBaseFilePicker::IsWithinInputProtectionTimeRange(
-            mFolderChangeTime, mozilla::TimeStamp::Now(), delayMs);
     // S_FALSE keeps the dialog open and ignores this confirmation.
-    return isTooEarly ? S_FALSE : S_OK;
+    if (mFolderChangeTime.IsNull()) {
+      return S_FALSE;
+    }
+    auto const now = mozilla::TimeStamp::Now();
+    if (nsBaseFilePicker::IsWithinInputProtectionTimeRange(mFolderChangeTime,
+                                                           now, delayMs)) {
+      // Start the time anew, so that a repeating key doesn't confirm either.
+      mFolderChangeTime = now;
+      return S_FALSE;
+    }
+    return S_OK;
   }
   IFACEMETHODIMP OnFolderChanging(IFileDialog*, IShellItem*) override {
     return S_OK;

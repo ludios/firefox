@@ -455,11 +455,16 @@ bool nsBaseFilePicker::IsContentInitiated() const {
   return true;
 }
 
-bool nsBaseFilePicker::IsPickerInputProtected() const {
-  return IsContentInitiated() &&
-         IsWithinInputProtectionTimeRange(
-             mShowTime, mozilla::TimeStamp::Now(),
-             mozilla::StaticPrefs::security_notification_enable_delay());
+bool nsBaseFilePicker::ShouldIgnoreConfirmation() {
+  const mozilla::TimeStamp now = mozilla::TimeStamp::Now();
+  if (!IsContentInitiated() ||
+      !IsWithinInputProtectionTimeRange(
+          mShowTime, now,
+          mozilla::StaticPrefs::security_notification_enable_delay())) {
+    return false;
+  }
+  mShowTime = now;
+  return true;
 }
 
 bool nsBaseFilePicker::ShouldRunContentAnalysis() const {

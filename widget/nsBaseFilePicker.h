@@ -62,7 +62,7 @@ class nsBaseFilePicker : public nsIFilePicker {
 
   // This is split out (and public) only so the logic can be unit-tested
   // without a live picker, pref, or clock; callers should use
-  // IsPickerInputProtected() instead.
+  // ShouldIgnoreConfirmation() instead.
   static bool IsWithinInputProtectionTimeRange(mozilla::TimeStamp aShowTime,
                                                mozilla::TimeStamp aNow,
                                                uint32_t aProtectionMs);
@@ -86,9 +86,10 @@ class nsBaseFilePicker : public nsIFilePicker {
   // Returns true while the picker has been showing for less than
   // security.notification_enable_delay. Platform subclasses use this to
   // ignore a confirmation that arrives too soon after the picker appeared.
+  // The time then starts anew, so that a repeating key doesn't confirm either.
   // Only content-initiated pickers (e.g. <input type=file>) are protected;
   // see IsContentInitiated().
-  bool IsPickerInputProtected() const;
+  bool ShouldIgnoreConfirmation();
 
   // True when this picker was opened by untrusted web content rather than by
   // the browser UI. We only apply input protection to these so that chrome

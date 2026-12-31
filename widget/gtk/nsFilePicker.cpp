@@ -882,7 +882,7 @@ void nsFilePicker::DoneNonPortal(GtkWidget* file_chooser, gint response) {
   // has passed, leaving the dialog open. (GTK emits GTK_RESPONSE_ACCEPT on a
   // double-click.)
   if ((response == GTK_RESPONSE_OK || response == GTK_RESPONSE_ACCEPT) &&
-      IsPickerInputProtected()) {
+      ShouldIgnoreConfirmation()) {
     return;
   }
 

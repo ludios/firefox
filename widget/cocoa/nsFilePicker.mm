@@ -77,7 +77,7 @@ const char kShowHiddenFilesPref[] = "filepicker.showHiddenFiles";
   // url is intentionally unused: the file we return is read from the panel
   // when it finally closes, so an ignored early confirmation can't pin a
   // stale selection.
-  if (mFilePicker && mFilePicker->IsPickerInputProtected()) {
+  if (mFilePicker && mFilePicker->ShouldIgnoreConfirmation()) {
     if (outError) {
       *outError = nil;
     }
