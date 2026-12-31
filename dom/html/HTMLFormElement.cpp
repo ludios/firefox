@@ -1947,6 +1947,10 @@ void HTMLFormElement::NodeInfoChanged(Document* aOldDoc) {
   // for parser inserted form controls, and we do that at the time the form
   // control element is inserted into its original document by the parser.
   mFormNumber = -1;
+
+  // The checks of a deferred submission, e.g. CSP form-action, were made for the
+  // old document.
+  mPendingSubmission = nullptr;
 }
 
 bool HTMLFormElement::IsSubmitting() const {
