@@ -151,9 +151,6 @@ add_task(async function () {
     for (const crop of CROPS) {
       for (const scales of RESIZES) {
         for (const premultiplyAlpha of ["default", "none", "premultiply"]) {
-          if (name == "svg" && premultiplyAlpha == "none") {
-            continue;
-          }
           for (const imageOrientation of ["from-image", "flipY"]) {
             for (const colorSpaceConversion of ["default", "none"]) {
               const expected = expectedPixels(crop, {

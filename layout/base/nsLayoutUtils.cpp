@@ -7575,7 +7575,8 @@ SurfaceFromElementResult nsLayoutUtils::SurfaceFromElement(
     const auto& format = result.mSourceSurface->GetFormat();
     if (IsOpaque(format)) {
       result.mAlphaType = gfxAlphaType::Opaque;
-    } else if (frameFlags & imgIContainer::FLAG_DECODE_NO_PREMULTIPLY_ALPHA) {
+    } else if (frameFlags & imgIContainer::FLAG_DECODE_NO_PREMULTIPLY_ALPHA &&
+               imgContainer->GetType() == imgIContainer::TYPE_RASTER) {
       result.mAlphaType = gfxAlphaType::NonPremult;
     } else {
       result.mAlphaType = gfxAlphaType::Premult;
