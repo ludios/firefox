@@ -1,0 +1,174 @@
+<!DOCTYPE HTML>
+<title>createImageBitmap() with combinations of its options</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<script>
+"use strict";
+
+const SIZE = 4;
+const CROPS = [null, [1, 0, 2, 4], [3, 3, -2, -3], [2, 1, 4, 4]];
+const RESIZES = [
+  {},
+  { resizeWidth: 2 },
+  { resizeHeight: 2 },
+  { resizeWidth: 3, resizeHeight: 2 },
+];
+
+// Four quadrants of 2x2 pixels, not premultiplied.
+function sourcePixel(x, y) {
+  if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) {
+    return [0, 0, 0, 0];
+  }
+  if (y < SIZE / 2) {
+    return x < SIZE / 2 ? [255, 0, 0, 255] : [0, 255, 0, 128];
+  }
+  return x < SIZE / 2 ? [0, 0, 255, 128] : [255, 255, 0, 255];
+}
+
+function sourceImageData() {
+  const imageData = new ImageData(SIZE, SIZE);
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      imageData.data.set(sourcePixel(x, y), (y * SIZE + x) * 4);
+    }
+  }
+  return imageData;
+}
+
+async function loadImage(url) {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
+function fillCanvas(canvas) {
+  canvas.getContext("2d").putImageData(sourceImageData(), 0, 0);
+  return canvas;
+}
+
+async function createSources() {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = SIZE;
+  fillCanvas(canvas);
+  const blob = await new Promise(resolve => canvas.toBlob(resolve));
+
+  const larger = new OffscreenCanvas(SIZE + 2, SIZE + 2);
+  larger.getContext("2d").putImageData(sourceImageData(), 1, 1);
+
+  return {
+    canvas,
+    offscreenCanvas: fillCanvas(new OffscreenCanvas(SIZE, SIZE)),
+    imageData: sourceImageData(),
+    blob,
+    img: await loadImage(URL.createObjectURL(blob)),
+    bitmapFromCanvas: await createImageBitmap(canvas),
+    bitmapFromImageData: await createImageBitmap(sourceImageData()),
+    bitmapNotPremultiplied: await createImageBitmap(canvas, {
+      premultiplyAlpha: "none",
+    }),
+    bitmapFromCrop: await createImageBitmap(larger, 1, 1, SIZE, SIZE),
+  };
+}
+
+function expectedPixels(crop, options) {
+  let [x, y, width, height] = crop ?? [0, 0, SIZE, SIZE];
+  if (width < 0) {
+    x += width;
+    width = -width;
+  }
+  if (height < 0) {
+    y += height;
+    height = -height;
+  }
+  const xScale = options.resizeWidth;
+  const yScale = options.resizeHeight;
+  const outWidth = width * (xScale ?? yScale ?? 1);
+  const outHeight = height * (yScale ?? xScale ?? 1);
+  const pixels = [];
+  for (let outY = 0; outY < outHeight; outY++) {
+    for (let outX = 0; outX < outWidth; outX++) {
+      const inX = Math.floor((outX * width) / outWidth);
+      const inY = Math.floor((outY * height) / outHeight);
+      pixels.push(
+        sourcePixel(
+          x + inX,
+          y + (options.imageOrientation == "flipY" ? height - 1 - inY : inY)
+        )
+      );
+    }
+  }
+  return { width, height, outWidth, outHeight, pixels };
+}
+
+function check(bitmap, expected, message) {
+  if (
+    bitmap.width != expected.outWidth ||
+    bitmap.height != expected.outHeight
+  ) {
+    ok(
+      false,
+      `${message}: ${bitmap.width}x${bitmap.height} instead of ` +
+        `${expected.outWidth}x${expected.outHeight}`
+    );
+    return;
+  }
+  const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+  const context = canvas.getContext("2d");
+  context.drawImage(bitmap, 0, 0);
+  const { data } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+  const wrong = expected.pixels.findIndex((pixel, i) =>
+    pixel.some((value, j) => Math.abs(value - data[i * 4 + j]) > 2)
+  );
+  ok(
+    wrong == -1,
+    wrong == -1
+      ? message
+      : `${message}: pixel ${wrong} is ${data.slice(wrong * 4, wrong * 4 + 4)}` +
+          ` instead of ${expected.pixels[wrong]}`
+  );
+}
+
+add_task(async function () {
+  const sources = await createSources();
+  for (const [name, source] of Object.entries(sources)) {
+    for (const crop of CROPS) {
+      for (const scales of RESIZES) {
+        for (const premultiplyAlpha of ["default", "none", "premultiply"]) {
+          for (const imageOrientation of ["from-image", "flipY"]) {
+            for (const colorSpaceConversion of ["default", "none"]) {
+              const expected = expectedPixels(crop, {
+                ...scales,
+                imageOrientation,
+              });
+              const options = {
+                premultiplyAlpha,
+                imageOrientation,
+                colorSpaceConversion,
+                resizeQuality: "pixelated",
+              };
+              if (scales.resizeWidth) {
+                options.resizeWidth = expected.outWidth;
+              }
+              if (scales.resizeHeight) {
+                options.resizeHeight = expected.outHeight;
+              }
+              const message = `${name} ${crop} ${JSON.stringify(options)}`;
+              try {
+                const bitmap = await createImageBitmap(
+                  source,
+                  ...(crop ?? []),
+                  options
+                );
+                check(bitmap, expected, message);
+              } catch (e) {
+                ok(false, `${message}: ${e}`);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+});
+</script>

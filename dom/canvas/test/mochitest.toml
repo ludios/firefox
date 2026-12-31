@@ -295,6 +295,9 @@ tags = "imagebitmap"
 ["test_imagebitmap_on_worker.html"]
 tags = "imagebitmap"
 
+["test_imagebitmap_options.html"]
+tags = "imagebitmap"
+
 ["test_imagebitmap_structuredclone.html"]
 tags = "imagebitmap"
 

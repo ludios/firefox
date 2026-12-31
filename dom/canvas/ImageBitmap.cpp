@@ -1180,12 +1180,13 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateImageBitmapInternal(
       dataSurface = surface->GetDataSurface();
     };
 
-    surface = ScaleDataSourceSurface(dataSurface, aOptions);
-    if (NS_WARN_IF(!surface)) {
+    dataSurface = ScaleDataSourceSurface(dataSurface, aOptions);
+    if (NS_WARN_IF(!dataSurface)) {
       aRv.ThrowInvalidStateError("Failed to create resized image");
       return nullptr;
     }
 
+    surface = dataSurface;
     needToReportMemoryAllocation = true;
     cropRect.SetRect(0, 0, surface->GetSize().width, surface->GetSize().height);
   }
