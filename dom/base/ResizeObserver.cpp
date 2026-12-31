@@ -14,6 +14,7 @@
 #include "nsIContent.h"
 #include "nsIContentInlines.h"
 #include "nsLayoutUtils.h"
+#include "nsRFPService.h"
 
 namespace mozilla::dom {
 
@@ -45,6 +46,17 @@ static uint32_t GetNodeDepth(nsINode* aNode) {
   }
 
   return depth;
+}
+
+// The value that goes with window.devicePixelRatio, which can be spoofed.
+static double GetAppUnitsPerDevPixel(const nsIFrame& aFrame) {
+  nsPresContext* pc = aFrame.PresContext();
+  if (pc->Document()->ShouldResistFingerprinting(
+          RFPTarget::WindowDevicePixelRatio)) {
+    return AppUnitsPerCSSPixel() /
+           nsRFPService::GetDevicePixelRatioAtZoom(pc->GetFullZoom());
+  }
+  return pc->AppUnitsPerDevPixel();
 }
 
 static nsSize GetContentRectSize(const nsIFrame& aFrame) {
@@ -93,9 +105,10 @@ AutoTArray<LogicalPixelSize, 1> ResizeObserver::CalculateBoxSize(
       // {inline|block} length, in integral device pixels, so we round the final
       // result.
       // https://drafts.csswg.org/resize-observer/#dom-resizeobserverboxoptions-device-pixel-content-box
+      const CSSToLayoutDeviceScale scale(
+          float(AppUnitsPerCSSPixel() / GetAppUnitsPerDevPixel(*frame)));
       const LayoutDeviceIntSize snappedSize =
-          RoundedToInt(CSSSize::FromUnknownSize(size) *
-                       frame->PresContext()->CSSToDevPixelScale());
+          RoundedToInt(CSSSize::FromUnknownSize(size) * scale);
       return {LogicalPixelSize(wm, gfx::Size(snappedSize.ToUnknownSize()))};
     }
     size.width = zoom.Unzoom(size.width);
@@ -132,8 +145,7 @@ AutoTArray<LogicalPixelSize, 1> ResizeObserver::CalculateBoxSize(
         const auto contentSize = GetContentRectSize(*aFrame);
         // Casting to double here is deliberate to minimize rounding error in
         // upcoming operations.
-        const auto appUnitsPerDevPixel =
-            static_cast<double>(aFrame->PresContext()->AppUnitsPerDevPixel());
+        const double appUnitsPerDevPixel = GetAppUnitsPerDevPixel(*aFrame);
         // Calculation here is a greatly simplified version of
         // `NSRectToSnappedRect` as 1) we're not actually drawing (i.e. no draw
         // target), and 2) transform does not need to be taken into account.
