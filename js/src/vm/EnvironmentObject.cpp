@@ -6,6 +6,7 @@
 
 #include "builtin/Array.h"
 #include "builtin/ModuleObject.h"
+#include "gc/GC.h"  // js::gc::FinishGC
 #include "gc/PublicIterators.h"
 #include "js/EnvironmentChain.h"  // JS::EnvironmentChain
 #include "js/Exception.h"
@@ -1999,6 +2000,17 @@ class DebugEnvironmentProxyHandler : public NurseryAllocableProxyHandler {
     }
 
     if (env->is<WasmFunctionCallObject>()) {
+#ifdef ENABLE_WASM_JSPI
+      // An unfinished GC may have found a suspended continuation dead, but not
+      // purged its frames yet, whose locals may refer to dead things.
+      if (maybeLiveEnv &&
+          cx->wasm().findStackForAddress(
+              cx, reinterpret_cast<uintptr_t>(
+                      maybeLiveEnv->frame().asWasmDebugFrame()))) {
+        gc::FinishGC(cx);
+        maybeLiveEnv = DebugEnvironments::hasLiveEnvironment(*env);
+      }
+#endif
       if (maybeLiveEnv) {
         Rooted<Scope*> scope(cx, getEnvironmentScope(*env));
         uint32_t index = 0;
@@ -2018,6 +2030,8 @@ class DebugEnvironmentProxyHandler : public NurseryAllocableProxyHandler {
             ReportOutOfMemory(cx);
             return false;
           }
+          // What a suspended continuation refers to can be gray.
+          JS::ExposeValueToActiveJS(vp);
           *accessResult = ACCESS_UNALIASED;
         } else {  // if (action == SET)
                   // TODO
