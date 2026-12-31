@@ -814,7 +814,7 @@ NS_IMETHODIMP CacheStorageService::ClearBaseDomain(
         }
 
         nsAutoCString host;
-        nsresult rv = uri->GetHost(host);
+        nsresult rv = nsContentUtils::GetHostOrIPv6WithBrackets(uri, host);
         // Some entries may not have valid hosts. We can skip them.
         if (NS_FAILED(rv) || host.IsEmpty()) {
           continue;

@@ -3,6 +3,7 @@
 const URL = "http://example.net";
 const URL_SUBDOMAIN = "http://subdomain.example.net";
 const URL2 = "http://foo.bar";
+const URL_IPV6 = "http://[::1]";
 
 /**
  * Helper to wrap the OpenCallback in a Promise.
@@ -42,6 +43,9 @@ async function run_test() {
     info(`Verify entry for ${URL2}/a`);
     await OpenCallbackPromise(NORMAL, "f1m", "f1d", URL2 + "/a");
 
+    info(`Create entry for ${URL_IPV6}/a`);
+    await OpenCallbackPromise(NEW, "i1m", "i1d", URL_IPV6 + "/a");
+
     info(`Clear base domain associated with ${URL}`);
     const url = Services.io.newURI(URL);
     const principal = Services.scriptSecurityManager.createContentPrincipal(
@@ -55,6 +59,18 @@ async function run_test() {
 
     info(`${URL_SUBDOMAIN}/a entry should be new after clearing`);
     await OpenCallbackPromise(NEW, "es1m", "es1d", URL_SUBDOMAIN + "/a");
+
+    info(`${URL2}/a entry should still exist`);
+    await OpenCallbackPromise(NORMAL, "f1m", "f1d", URL2 + "/a");
+
+    info(`${URL_IPV6}/a entry should still exist`);
+    await OpenCallbackPromise(NORMAL, "i1m", "i1d", URL_IPV6 + "/a");
+
+    info(`Clear base domain associated with ${URL_IPV6}`);
+    Services.cache2.clearBaseDomain("[::1]");
+
+    info(`${URL_IPV6}/a entry should be new after clearing`);
+    await OpenCallbackPromise(NEW, "i1m", "i1d", URL_IPV6 + "/a");
 
     info(`${URL2}/a entry should still exist`);
     await OpenCallbackPromise(NORMAL, "f1m", "f1d", URL2 + "/a");

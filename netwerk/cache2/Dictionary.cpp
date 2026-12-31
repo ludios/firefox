@@ -1467,7 +1467,7 @@ void DictionaryCache::RemoveDictionariesForOrigin(nsIURI* aURI) {
   nsCString origin(temp);
   aURI->GetUserPass(temp);
   origin += "://"_ns + temp;
-  aURI->GetHost(temp);
+  nsContentUtils::GetHostOrIPv6WithBrackets(aURI, temp);
   origin += temp;
 
   DICTIONARY_LOG(("Removing all dictionaries for origin of %s (%zu)",

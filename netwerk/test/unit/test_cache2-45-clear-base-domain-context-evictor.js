@@ -10,6 +10,7 @@ const BASE_DOMAIN = "example.net";
 const ORIGIN = "http://example.net";
 const SUBDOMAIN = "http://subdomain.example.net";
 const OTHER = "http://foo.bar";
+const IPV6 = "http://[::1]";
 const PARTITION_KEY = "(http,example.net)";
 
 function openEntry(behavior, meta, data, url, lci = null) {
@@ -39,21 +40,32 @@ add_task(async function test_clear_base_domain_through_context_evictor() {
   await openEntry(NEW | WAITFORWRITE, "s1m", "s1d", SUBDOMAIN + "/a");
   await openEntry(NEW | WAITFORWRITE, "f1m", "f1d", OTHER + "/a");
   await openEntry(NEW | WAITFORWRITE, "p1m", "p1d", OTHER + "/b", partitioned);
+  await openEntry(NEW | WAITFORWRITE, "i1m", "i1d", IPV6 + "/a");
 
   await restart_cache2();
-  Assert.equal(await count_cache2_entry_files(), 4, "four entries on disk");
+  Assert.equal(await count_cache2_entry_files(), 5, "five entries on disk");
 
   Services.cache2.clearBaseDomain(BASE_DOMAIN);
   await wait_for_context_eviction();
 
   Assert.equal(
     await count_cache2_entry_files(),
+    2,
+    "the evictor kept only the entries unrelated to the cleared base domain"
+  );
+
+  Services.cache2.clearBaseDomain("[::1]");
+  await wait_for_context_eviction();
+
+  Assert.equal(
+    await count_cache2_entry_files(),
     1,
-    "the evictor kept only the entry unrelated to the cleared base domain"
+    "the evictor removed the entry of the IPv6 address"
   );
 
   await openEntry(NEW, "e1m", "e1d", ORIGIN + "/a");
   await openEntry(NEW, "s1m", "s1d", SUBDOMAIN + "/a");
   await openEntry(NEW, "p1m", "p1d", OTHER + "/b", partitioned);
+  await openEntry(NEW, "i1m", "i1d", IPV6 + "/a");
   await openEntry(NORMAL, "f1m", "f1d", OTHER + "/a");
 });

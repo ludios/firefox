@@ -242,7 +242,7 @@ static bool MatchesOriginOrBaseDomain(
 
   nsAutoCString host;
   bool hasRootDomain = false;
-  return NS_SUCCEEDED(uri->GetHost(host)) &&
+  return NS_SUCCEEDED(nsContentUtils::GetHostOrIPv6WithBrackets(uri, host)) &&
          NS_SUCCEEDED(HasRootDomain(
              host, NS_ConvertUTF16toUTF8(aEvictorEntry.mBaseDomain),
              &hasRootDomain)) &&
