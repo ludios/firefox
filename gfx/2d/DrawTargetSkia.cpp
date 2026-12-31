@@ -1351,11 +1351,16 @@ void DrawTargetSkia::DrawGlyphs(ScaledFont* aFont, const GlyphBuffer& aBuffer,
         std::min(aBuffer.mNumGlyphs - offset, kMaxGlyphBatchSize);
     if (haveClusters) {
       // Each batch only includes the source text for its own glyphs, so avoid
-      // splitting glyphs which share a cluster across batches.
+      // splitting glyphs which share a cluster across batches. If a cluster is
+      // larger than a batch, only the last of its batches gets the text.
       const uint32_t* clusters = aBuffer.mClusters + offset;
-      while (offset + batchSize < aBuffer.mNumGlyphs && batchSize > 1 &&
-             clusters[batchSize] == clusters[batchSize - 1]) {
-        --batchSize;
+      uint32_t textBatchSize = batchSize;
+      while (offset + textBatchSize < aBuffer.mNumGlyphs && textBatchSize > 0 &&
+             clusters[textBatchSize] == clusters[textBatchSize - 1]) {
+        --textBatchSize;
+      }
+      if (textBatchSize > 0) {
+        batchSize = textBatchSize;
       }
     }
     uint32_t minByte = 0;
@@ -1372,17 +1377,19 @@ void DrawTargetSkia::DrawGlyphs(ScaledFont* aFont, const GlyphBuffer& aBuffer,
                                    : aBuffer.mTextLength;
       textSize = maxByte - minByte;
     }
+    // Skia gives no buffer for the clusters if there's no text.
+    const bool useText = textSize > 0;
     SkTextBlobBuilder builder;
-    auto runBuffer = haveClusters
+    auto runBuffer = useText
                          ? builder.allocRunTextPos(font, batchSize, textSize)
                          : builder.allocRunPos(font, batchSize);
-    if (haveClusters) {
+    if (useText) {
       memcpy(runBuffer.utf8text, aBuffer.mText + minByte, textSize);
     }
     for (uint32_t i = 0; i < batchSize; i++, offset++) {
       runBuffer.glyphs[i] = aBuffer.mGlyphs[offset].mIndex;
       runBuffer.points()[i] = PointToSkPoint(aBuffer.mGlyphs[offset].mPosition);
-      if (haveClusters) {
+      if (useText) {
         runBuffer.clusters[i] = aBuffer.mClusters[offset] - minByte;
       }
     }

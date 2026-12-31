@@ -69,6 +69,9 @@ skip-if = [
   "os == 'win' && os_version == '11.26200' && debug && verify",
 ]
 
+["browser_print_large_cluster.js"]
+support-files = ["file_print_large_cluster.html"]
+
 ["browser_print_margins.js"]
 
 ["browser_print_page_range.js"]
