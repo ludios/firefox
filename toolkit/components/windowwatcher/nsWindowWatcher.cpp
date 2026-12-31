@@ -26,6 +26,7 @@
 #include "nsIDocShellTreeOwner.h"
 #include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/BrowsingContextGroup.h"
+#include "mozilla/dom/ContentChild.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/DocumentInlines.h"
 #include "mozilla/dom/PolicyContainer.h"
@@ -597,6 +598,24 @@ nsWindowWatcher::OpenWindowWithRemoteTab(nsIRemoteTab* aRemoteTab,
   newBrowserParent.forget(aResult);
   return NS_OK;
 #endif
+}
+
+// If aContext is in a document PiP window, ends the fullscreen of the page that
+// controls that window. The page can clear the opener, so don't rely on that.
+static void ExitFullscreenOfPiPController(BrowsingContext* aContext) {
+  if (!aContext || !aContext->Top()->GetIsDocumentPiP()) {
+    return;
+  }
+  for (const auto& context : aContext->Group()->Toplevels()) {
+    if (!context->GetControlsDocumentPiP()) {
+      continue;
+    }
+    if (Document* doc = context->GetExtantDocument()) {
+      Document::AsyncExitFullscreen(doc);
+    } else if (ContentChild* contentChild = ContentChild::GetSingleton()) {
+      contentChild->SendMaybeExitFullscreen(context);
+    }
+  }
 }
 
 nsresult nsWindowWatcher::OpenWindowInternal(
@@ -1508,6 +1527,7 @@ nsresult nsWindowWatcher::OpenWindowInternal(
        chromeFlags & nsIWebBrowserChrome::CHROME_DOCUMENT_PIP) &&
       !hasChromeParent && !isCallerChrome && parentOuterWin) {
     Document::AsyncExitFullscreen(parentOuterWin->GetDoc());
+    ExitFullscreenOfPiPController(parentOuterWin->GetBrowsingContext());
   }
 
   if (aForceNoOpener && windowIsNew) {
