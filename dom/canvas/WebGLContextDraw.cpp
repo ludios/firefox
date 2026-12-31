@@ -981,8 +981,8 @@ void WebGLContext::DrawElementsInstanced(const GLenum mode,
   if (fakeVertCount == UINT64_MAX) {  // Ok well that's too many!
     const auto exactMaxVertId =
         indexBuffer->GetIndexedFetchMaxVert(type, byteOffset, indexCount);
-    MOZ_RELEASE_ASSERT(exactMaxVertId);
-    fakeVertCount = uint32_t{*exactMaxVertId};
+    // Nothing means only primitive restarts, which fetch no vertex.
+    fakeVertCount = exactMaxVertId.valueOr(0);
     fakeVertCount += 1;
   }
 
@@ -1012,7 +1012,8 @@ void WebGLContext::DrawElementsInstanced(const GLenum mode,
 
       const auto exactMaxVertId =
           indexBuffer->GetIndexedFetchMaxVert(type, byteOffset, indexCount);
-      maxVertId = exactMaxVertId.value();
+      if (!exactMaxVertId) return true;
+      maxVertId = *exactMaxVertId;
       return maxVertId < fetchLimits->maxVerts;
     }();
     if (!isFetchValid) {

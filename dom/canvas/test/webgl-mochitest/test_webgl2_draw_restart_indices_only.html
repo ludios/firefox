@@ -1,0 +1,56 @@
+<!DOCTYPE HTML>
+<meta charset="utf-8">
+<title>WebGL2 test: drawElements with nothing but primitive restart indices</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" href="/tests/SimpleTest/test.css">
+<script id="attribVert" type="x-shader/x-vertex">#version 300 es
+layout(location = 0) in vec4 pos;
+void main() { gl_Position = pos; }
+</script>
+<script id="noAttribVert" type="x-shader/x-vertex">#version 300 es
+void main() { gl_Position = vec4(float(gl_VertexID)); }
+</script>
+<script id="frag" type="x-shader/x-fragment">#version 300 es
+precision mediump float;
+out vec4 color;
+void main() { color = vec4(0, 1, 0, 1); }
+</script>
+<body>
+<canvas id="c" width="4" height="4"></canvas>
+<script src="webgl-util.js"></script>
+<script>
+"use strict";
+SimpleTest.waitForExplicitFinish();
+
+function test(gl) {
+  const attribProg = WebGLUtil.createProgramByIds(gl, "attribVert", "frag");
+  const noAttribProg = WebGLUtil.createProgramByIds(gl, "noAttribVert", "frag");
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(3 * 4), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+  for (const [ArrayType, type] of [[Uint8Array, gl.UNSIGNED_BYTE],
+                                   [Uint16Array, gl.UNSIGNED_SHORT],
+                                   [Uint32Array, gl.UNSIGNED_INT]]) {
+    // The buffer has 3 vertices, so index 5 is out of bounds.
+    const indices = new ArrayType([-1, -1, -1, 5]);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+
+    gl.useProgram(attribProg);
+    gl.drawElements(gl.TRIANGLES, 3, type, 0);
+    is(gl.getError(), gl.NO_ERROR, `${ArrayType.name}: only restarts`);
+    gl.drawElements(gl.TRIANGLES, 3, type, indices.BYTES_PER_ELEMENT);
+    is(gl.getError(), gl.INVALID_OPERATION, `${ArrayType.name}: with index 5`);
+
+    gl.useProgram(noAttribProg);
+    gl.drawElements(gl.TRIANGLES, 3, type, 0);
+    is(gl.getError(), gl.NO_ERROR, `${ArrayType.name}: without attributes`);
+  }
+}
+
+SpecialPowers.pushPrefEnv({set: [["webgl.force-index-validation", 1]]}).then(
+  () => WebGLUtil.withWebGL2("c", test, SimpleTest.finish));
+</script>
