@@ -129,6 +129,9 @@ class TextEncoderStreamAlgorithms : public TransformerAlgorithmsWrapper {
     JS::Rooted<JSObject*> outView(aCx);
     // Passing a Decoder for a reason, see the comments in the method.
     EncodeNative(aCx, mEncoderStream->Decoder(), aInput, aFlush, &outView, aRv);
+    if (aRv.Failed()) {
+      return;
+    }
 
     if (JS_GetTypedArrayLength(outView) > 0) {
       // Step 4.2.2.2. Enqueue chunk into encoder’s transform.
