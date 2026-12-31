@@ -478,6 +478,20 @@ TEST(Layers, TextureDestroyWhilePooled)
   EXPECT_TRUE(client->IsValid());
 }
 
+TEST(Layers, YCbCrBufferSizeFitsInInt32)
+{
+  auto bufferSize = [](uint32_t aCrOffset) {
+    return ImageDataSerializer::ComputeYCbCrBufferSize(
+        IntRect(0, 0, 8, 8), IntSize(8, 8), 8, IntSize(4, 4), 4, 0, 64,
+        aCrOffset, ColorDepth::COLOR_8,
+        ChromaSubsampling::HALF_WIDTH_AND_HEIGHT);
+  };
+  EXPECT_EQ(bufferSize(80), Some(96u));
+  EXPECT_EQ(bufferSize(INT32_MAX - 16), Some(uint32_t(INT32_MAX)));
+  EXPECT_EQ(bufferSize(INT32_MAX - 15), Nothing());
+  EXPECT_EQ(bufferSize(uint32_t(INT32_MAX) + 1), Nothing());
+}
+
 TEST(Layers, TextureYCbCrRejectsDisplayRectExceedingYSize)
 {
   // The gtest harness sets XPCOM_DEBUG_BREAK=stack-and-abort, so the

@@ -125,9 +125,10 @@ Maybe<uint32_t> ComputeYCbCrBufferSize(
   CheckedInt<uint32_t> crEnd = aCrOffset;
   crEnd += cbCrLength.value();
 
+  // Some users of the offsets, such as SHMBufSurface, keep them in an int32_t.
   if (!yEnd.isValid() || !cbEnd.isValid() || !crEnd.isValid() ||
       yEnd.value() > aCbOffset || cbEnd.value() > aCrOffset ||
-      crEnd.value() < minBufLen.value()) {
+      crEnd.value() < minBufLen.value() || crEnd.value() > INT32_MAX) {
     return Nothing();
   }
 
