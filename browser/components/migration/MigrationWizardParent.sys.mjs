@@ -49,6 +49,15 @@ let gHasOpenedBefore = false;
  * the associated MigrationWizardChild.
  */
 export class MigrationWizardParent extends JSWindowActorParent {
+  /**
+   * The path that the user picked in the last file picker for a passwords file,
+   * until it is used for a migration. It isn't sent to the child, which must not
+   * be able to name another file.
+   *
+   * @type {string|null}
+   */
+  #manualPasswordFilePath = null;
+
   didDestroy() {
     Services.obs.notifyObservers(this, "MigrationWizard:Destroyed");
     MigrationUtils.finishMigration();
@@ -321,17 +330,19 @@ export class MigrationWizardParent extends JSWindowActorParent {
 
   /**
    * Handles a request to open a native file picker to get the path to a
-   * CSV file that contains passwords exported from another browser. The
-   * returned path is in the form of a string, or `null` if the user cancelled
-   * the native picker. We use this for browsers or platforms that do not
-   * allow us to import passwords automatically.
+   * CSV file that contains passwords exported from another browser, and keeps
+   * that path for the migration that follows. We use this for browsers or
+   * platforms that do not allow us to import passwords automatically.
    *
    * @param {DOMWindow} window
    *   The window that the native file picker should be associated with. This
    *   cannot be null. See nsIFilePicker.init for more details.
-   * @returns {Promise<string|null>}
+   * @returns {Promise<boolean>}
+   *   Resolves to false if the user cancelled the native picker.
    */
   async #selectManualPasswordFile(window) {
+    this.#manualPasswordFilePath = null;
+
     let fileMigrator = MigrationUtils.getFileMigrator(
       lazy.PasswordFileMigrator.key
     );
@@ -358,10 +369,11 @@ export class MigrationWizardParent extends JSWindowActorParent {
       // If the user cancels out of the file picker, the migration wizard should
       // still be in the state that lets the user re-open the file picker if
       // they closed it by accident, so we don't have to do anything else here.
-      return null;
+      return false;
     }
 
-    return path;
+    this.#manualPasswordFilePath = path;
+    return true;
   }
 
   /**
@@ -390,6 +402,11 @@ export class MigrationWizardParent extends JSWindowActorParent {
     ) {
       entrypoint = MigrationUtils.MIGRATION_ENTRYPOINTS.UNKNOWN;
     }
+
+    let manualPasswordFilePath = migrationDetails.hasManualPasswordFile
+      ? this.#manualPasswordFilePath
+      : null;
+    this.#manualPasswordFilePath = null;
 
     Glean.browserMigration.sourceBrowser.accumulateSingleSample(
       MigrationUtils.getSourceIdForTelemetry(migrationDetails.key)
@@ -420,7 +437,7 @@ export class MigrationWizardParent extends JSWindowActorParent {
       }
     }
 
-    if (migrationDetails.manualPasswordFilePath) {
+    if (manualPasswordFilePath) {
       // The caller supplied a password export file for another browser. We're
       // going to pretend that there was a PASSWORDS resource to represent the
       // state of importing from that file.
@@ -438,7 +455,7 @@ export class MigrationWizardParent extends JSWindowActorParent {
 
       try {
         let summary = await lazy.LoginCSVImport.importFromCSV(
-          migrationDetails.manualPasswordFilePath
+          manualPasswordFilePath
         );
         let quantity = summary.filter(entry => entry.result == "added").length;
 
@@ -488,10 +505,7 @@ export class MigrationWizardParent extends JSWindowActorParent {
 
     // It's possible that only a Safari password file path was sent up, and
     // there's nothing left to migrate, in which case we're done here.
-    if (
-      migrationDetails.manualPasswordFilePath &&
-      !migrationDetails.resourceTypes.length
-    ) {
+    if (manualPasswordFilePath && !migrationDetails.resourceTypes.length) {
       return extraArgs;
     }
 

@@ -34,6 +34,8 @@ support-files = ["dummy_file.csv"]
 
 ["browser_import_improvements.js"]
 
+["browser_manual_password_file.js"]
+
 ["browser_misc_telemetry.js"]
 
 ["browser_no_browsers_state.js"]

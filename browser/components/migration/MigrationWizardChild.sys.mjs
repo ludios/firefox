@@ -140,9 +140,9 @@ export class MigrationWizardChild extends JSWindowActorChild {
       }
 
       case "MigrationWizard:SelectManualPasswordFile": {
-        let path = await this.sendQuery("SelectManualPasswordFile");
-        if (path) {
-          event.detail.manualPasswordFilePath = path;
+        let selected = await this.sendQuery("SelectManualPasswordFile");
+        if (selected) {
+          event.detail.hasManualPasswordFile = true;
 
           let passwordResourceIndex = event.detail.resourceTypes.indexOf(
             MigrationWizardConstants.DISPLAYED_RESOURCE_TYPES.PASSWORDS
@@ -363,7 +363,7 @@ export class MigrationWizardChild extends JSWindowActorChild {
       migrationDetails.resourceTypes.includes(
         MigrationWizardConstants.DISPLAYED_RESOURCE_TYPES.PASSWORDS
       ) &&
-      !migrationDetails.manualPasswordFilePath
+      !migrationDetails.hasManualPasswordFile
     ) {
       if (migrationDetails.key == "safari") {
         this.#sendTelemetryEvent("safariPasswordFile");
