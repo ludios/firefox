@@ -638,7 +638,10 @@ support-files = ["redundant_font_download.sjs"]
 ["test_resource_cache.html"]
 
 ["test_resource_cache_integrity.html"]
-support-files = ["file_resource_cache_integrity.sjs"]
+support-files = [
+  "file_resource_cache_integrity.sjs",
+  "slow_ok_sheet.sjs",
+]
 
 ["test_restyle_table_wrapper.html"]
 

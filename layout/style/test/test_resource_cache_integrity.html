@@ -73,4 +73,32 @@ add_task(async function preload_matches_expired_and_fresh() {
   }
   is(counts.join(), ids.map(() => 2).join(), "The preloads don't load again");
 });
+
+add_task(async function duplicate_hashes() {
+  const HASH = "sha256-KjSntEVdV9Jmxv0vNyMgFSLmBF8PLQfUDIigrFdmZcg=";
+  const frames = [0, 1].map(() => document.createElement("iframe"));
+  document.body.append(...frames);
+  const results = [];
+  const add = (frame, attributes) => {
+    const doc = frame.contentDocument;
+    const link = Object.assign(doc.createElement("link"), attributes);
+    results.push(new Promise(resolve => {
+      link.onload = link.onerror = e => resolve(e.type);
+    }));
+    doc.head.append(link);
+  };
+  // Alternate sheets wait for these.
+  const id = `duplicate${Date.now()}`;
+  frames.forEach((frame, i) => add(frame, { ...SHEET, href: `${SERVER}?id=${id}-${i}` }));
+
+  const ALTERNATE = { rel: "alternate stylesheet", title: "alternate" };
+  const href = `slow_ok_sheet.sjs?${id}`;
+  const integrity = `${HASH} ${RED} ${BLUE}`;
+  add(frames[0], { ...ALTERNATE, href, integrity });
+  add(frames[1], { ...ALTERNATE, href, integrity: `${HASH} ${HASH} ${RED}` });
+  add(frames[0], { ...PRELOAD, href, integrity });
+  is((await Promise.all(results)).join(), "load,load,load,load,load",
+     "Sheets with different sets of hashes load independently");
+  frames.forEach(frame => frame.remove());
+});
 </script>
