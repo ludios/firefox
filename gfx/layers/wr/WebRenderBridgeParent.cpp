@@ -4,6 +4,8 @@
 
 #include "mozilla/layers/WebRenderBridgeParent.h"
 
+#include <unordered_set>
+
 #include "CompositableHost.h"
 #include "GLContext.h"
 #include "GLContextProvider.h"
@@ -1545,13 +1547,19 @@ bool WebRenderBridgeParent::SetDisplayList(
 }
 
 // Clear every referent id that the parent process's own record of the frame
-// tree doesn't confirm as embedded by aOwnLayersId.
-static void ClearUnconfirmedReferentIds(WebRenderScrollData& aScrollData,
-                                        LayersId aOwnLayersId) {
-  for (size_t i = 0; i < aScrollData.GetLayerCount(); i++) {
+// tree doesn't confirm as embedded by aOwnLayersId, and all but one of the
+// references to the same frame: APZ visits the frame's layers once per
+// reference, so with nested frames the visits would multiply. In a print
+// preview, each page that a frame spans has a reference to it. The layer on the
+// first page comes last.
+static void ClearInvalidReferentIds(WebRenderScrollData& aScrollData,
+                                    LayersId aOwnLayersId) {
+  std::unordered_set<LayersId, LayersId::HashFn> seen;
+  for (size_t i = aScrollData.GetLayerCount(); i-- > 0;) {
     WebRenderLayerScrollData* layer = aScrollData.GetLayerData(i);
     Maybe<LayersId> referent = layer->GetReferentId();
-    if (referent && !IsEmbeddedBy(*referent, aOwnLayersId)) {
+    if (referent && (!seen.insert(*referent).second ||
+                     !IsEmbeddedBy(*referent, aOwnLayersId))) {
       layer->ClearReferentId();
     }
   }
@@ -1567,7 +1575,7 @@ void WebRenderBridgeParent::SanitizeScrollData(
   if (IsRootWebRenderBridgeParent()) {
     return;
   }
-  ClearUnconfirmedReferentIds(aScrollData, GetLayersId());
+  ClearInvalidReferentIds(aScrollData, GetLayersId());
   // APZ sets the transforms of these ids for the whole window.
   for (size_t i = 0; i < aScrollData.GetLayerCount(); i++) {
     aScrollData.GetLayerData(i)->RetainAnimationIds(
