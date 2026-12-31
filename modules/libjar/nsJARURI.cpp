@@ -97,6 +97,23 @@ nsJARURI::Read(nsIObjectInputStream* aStream) {
   return NS_ERROR_NOT_IMPLEMENTED;
 }
 
+// Make sure the deserialized URL is valid.
+static bool AreJARPartsCanonical(nsIURI* aJARFile, nsIURL* aJAREntry) {
+  nsAutoCString entrySpec;
+  if (NS_FAILED(aJAREntry->GetSpec(entrySpec))) {
+    return false;
+  }
+
+  // Parsing a jar: spec splits it at the last "!/", so an entry can neither
+  // carry a delimiter of its own nor use a scheme other than the bogus one.
+  if (!StringBeginsWith(entrySpec, NS_BOGUS_ENTRY_SCHEME) ||
+      entrySpec.Find(NS_JAR_DELIMITER) != kNotFound) {
+    return false;
+  }
+
+  return true;
+}
+
 nsresult nsJARURI::ReadPrivate(nsIObjectInputStream* aInputStream) {
   nsresult rv;
 
@@ -110,8 +127,12 @@ nsresult nsJARURI::ReadPrivate(nsIObjectInputStream* aInputStream) {
   rv = aInputStream->ReadObject(true, getter_AddRefs(supports));
   NS_ENSURE_SUCCESS(rv, rv);
 
-  mJAREntry = do_QueryInterface(supports);
+  mJAREntry = do_QueryInterface(supports, &rv);
   NS_ENSURE_SUCCESS(rv, rv);
+
+  if (!AreJARPartsCanonical(mJARFile, mJAREntry)) {
+    return NS_ERROR_MALFORMED_URI;
+  }
 
   rv = aInputStream->ReadCString(mCharsetHint);
   return rv;
@@ -683,23 +704,6 @@ nsJARURI::GetInnerURI(nsIURI** aURI) {
 NS_IMETHODIMP
 nsJARURI::GetInnermostURI(nsIURI** uri) {
   return NS_ImplGetInnermostURI(this, uri);
-}
-
-// Make sure the deserialized IPC URL is valid.
-static bool AreJARPartsCanonical(nsIURI* aJARFile, nsIURL* aJAREntry) {
-  nsAutoCString entrySpec;
-  if (NS_FAILED(aJAREntry->GetSpec(entrySpec))) {
-    return false;
-  }
-
-  // Parsing a jar: spec splits it at the last "!/", so an entry can neither
-  // carry a delimiter of its own nor use a scheme other than the bogus one.
-  if (!StringBeginsWith(entrySpec, NS_BOGUS_ENTRY_SCHEME) ||
-      entrySpec.Find(NS_JAR_DELIMITER) != kNotFound) {
-    return false;
-  }
-
-  return true;
 }
 
 void nsJARURI::Serialize(URIParams& aParams) {
