@@ -12,6 +12,7 @@
 #include "TelemetryTestHelpers.h"
 #include "gtest/gtest.h"
 #include "js/Conversions.h"
+#include "mozilla/EndianUtils.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/gtest/MozAssertions.h"
 #include "mozilla/gtest/ScopedPrefSetter.h"
@@ -627,6 +628,49 @@ TEST(MoofParser, test_case_track_id_0_reads_crypto_metadata)
          "failed to parse some expected crypto!";
   EXPECT_TRUE(parser.mSampleDescriptions[0].mIsEncryptedEntry)
       << "Sample description should be marked as encrypted!";
+}
+
+TEST(MoofParser, sinf_constant_iv_size)
+{
+  auto isValid = [](uint8_t aConstantIVSize) {
+    // The sizes of sinf, schi and tenc are set below.
+    constexpr char kBoxes[] =
+        "\0\0\0\0sinf"
+        "\0\0\0\x14schm\0\0\0\0cbcs\0\1\0\0"
+        "\0\0\0\0schi"
+        "\0\0\0\0tenc"
+        "\1\0\0\0"           // Version and flags
+        "\0\x19"             // Reserved, crypt and skip pattern
+        "\1\0"               // Encrypted, no per-sample IV
+        "0123456789abcdef";  // Key ID
+    nsTArray<uint8_t> buffer;
+    buffer.AppendElements(reinterpret_cast<const uint8_t*>(kBoxes),
+                          sizeof(kBoxes) - 1);
+    buffer.AppendElement(aConstantIVSize);
+    for (uint32_t i = 0; i < aConstantIVSize; i++) {
+      buffer.AppendElement(0xab);
+    }
+    for (uint32_t offset : {0, 28, 36}) {
+      BigEndian::writeUint32(buffer.Elements() + offset,
+                             buffer.Length() - offset);
+    }
+
+    RefPtr<ByteStream> stream =
+        new TestStream(buffer.Elements(), buffer.Length());
+    const MediaByteRangeSet byteRanges(
+        MediaByteRange(0, int64_t(buffer.Length())));
+    BoxContext context(stream, byteRanges);
+    Box box(&context, 0);
+    EXPECT_TRUE(box.IsType("sinf"));
+    return Sinf(box).IsValid();
+  };
+
+  for (uint8_t size : {8, 16}) {
+    EXPECT_TRUE(isValid(size)) << "constant IV size " << uint32_t(size);
+  }
+  for (uint8_t size : {0, 7, 15, 17, 255}) {
+    EXPECT_FALSE(isValid(size)) << "constant IV size " << uint32_t(size);
+  }
 }
 
 // The MoofParser may be asked to parse metadata for multiple tracks, but then

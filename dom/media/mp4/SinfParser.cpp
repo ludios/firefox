@@ -87,6 +87,12 @@ Result<Ok, nsresult> SinfParser::ParseTenc(const Box& aBox) {
 
   if (isEncrypted && mSinf.mDefaultIVSize == 0) {
     uint8_t defaultConstantIVSize = MOZ_TRY(reader->ReadU8());
+    if (defaultConstantIVSize != 8 && defaultConstantIVSize != 16) {
+      MOZ_LOG_FMT(gMediaDemuxerLog, LogLevel::Warning,
+                  "SinfParser: unexpected default constant IV size {}",
+                  static_cast<unsigned>(defaultConstantIVSize));
+      return Err(NS_ERROR_FAILURE);
+    }
     if (!mSinf.mDefaultConstantIV.SetLength(defaultConstantIVSize,
                                             mozilla::fallible)) {
       return Err(NS_ERROR_FAILURE);
