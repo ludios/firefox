@@ -482,8 +482,8 @@ void CrossProcessPaint::QueuePaint(dom::CanonicalBrowsingContext* aBc) {
       [self = RefPtr{this}, bc = RefPtr{aBc}]() {
         RefPtr<dom::WindowGlobalParent> wgp = bc->GetCurrentWindowGlobal();
         if (!wgp) {
-          CPP_LOG("Skipping BrowsingContext(%p) with no current WGP.\n",
-                  bc.get());
+          CPP_LOG("Lost BrowsingContext(%p) with no current WGP.\n", bc.get());
+          self->Clear(NS_ERROR_LOSS_OF_SIGNIFICANT_DATA);
           return;
         }
         MOZ_ASSERT(!self->mReceivedFragments.Contains(GetTabId(wgp)));
