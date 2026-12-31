@@ -74,6 +74,17 @@ add_task(async function test_resize_clamped_to_screen() {
       "resizeBy() far beyond the screen is clamped in height."
     );
 
+    // The largest value must not overflow and end below the minimum size. Waive
+    // the Xray, because callers with the system principal aren't limited.
+    for (let method of ["resizeTo", "resizeBy"]) {
+      win.resizeTo(400, 400);
+      await settle();
+      win.wrappedJSObject[method](0x7fffffff, 0x7fffffff);
+      await settle();
+      Assert.greater(win.outerWidth, 400, `${method}() grows the width.`);
+      Assert.greater(win.outerHeight, 400, `${method}() grows the height.`);
+    }
+
     info("Closing popup.");
     win.close();
   });

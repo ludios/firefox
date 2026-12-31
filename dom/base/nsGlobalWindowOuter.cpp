@@ -3716,20 +3716,16 @@ void nsGlobalWindowOuter::CheckSecurityWidthAndHeight(int32_t* aWidth,
   if (aCallerType != CallerType::System) {
     // if attempting to resize the window, hide any open popups
     nsContentUtils::HidePopupsInDocument(mDoc);
-  }
 
-  // This one is easy. Just ensure the variable is greater than 100;
-  if ((aWidth && *aWidth < 100) || (aHeight && *aHeight < 100)) {
-    // Check security state for use in determing window dimensions
-
-    if (aCallerType != CallerType::System) {
-      // sec check failed
-      if (aWidth && *aWidth < 100) {
-        *aWidth = 100;
-      }
-      if (aHeight && *aHeight < 100) {
-        *aHeight = 100;
-      }
+    // The maximum is far beyond any screen, but the size in device pixels still
+    // fits in 32 bits.
+    constexpr int32_t kMinSize = 100;
+    constexpr int32_t kMaxSize = 1 << 24;
+    if (aWidth) {
+      *aWidth = std::clamp(*aWidth, kMinSize, kMaxSize);
+    }
+    if (aHeight) {
+      *aHeight = std::clamp(*aHeight, kMinSize, kMaxSize);
     }
   }
 }
@@ -3795,15 +3791,14 @@ void nsGlobalWindowOuter::CheckSecurityLeftAndTop(int32_t* aLeft, int32_t* aTop,
       int32_t screenTop = screen->AvailTop();
 #endif
 
+      // *aLeft and *aTop can be any int32_t, so don't add anything to them.
       if (aLeft) {
-        if (screenLeft + screenWidth < *aLeft + winRect.width)
-          *aLeft = screenLeft + screenWidth - winRect.width;
-        if (screenLeft > *aLeft) *aLeft = screenLeft;
+        int32_t maxLeft = screenLeft + screenWidth - winRect.width;
+        *aLeft = std::max(screenLeft, std::min(*aLeft, maxLeft));
       }
       if (aTop) {
-        if (screenTop + screenHeight < *aTop + winRect.height)
-          *aTop = screenTop + screenHeight - winRect.height;
-        if (screenTop > *aTop) *aTop = screenTop;
+        int32_t maxTop = screenTop + screenHeight - winRect.height;
+        *aTop = std::max(screenTop, std::min(*aTop, maxTop));
       }
     } else {
       if (aLeft) *aLeft = 0;
@@ -5363,8 +5358,11 @@ void nsGlobalWindowOuter::MoveByOuter(int32_t aXDif, int32_t aYDif,
   auto cssScale = CSSToDevScaleForBaseWindow(treeOwnerAsWin);
   CSSIntPoint cssPos = RoundedToInt(treeOwnerAsWin->GetPosition() / cssScale);
 
-  cssPos.x += aXDif;
-  cssPos.y += aYDif;
+  // As in ResizeByOuter(), the sums can be too large for 32 bits.
+  cssPos.x = int32_t(std::clamp<int64_t>(int64_t(cssPos.x.value) + aXDif,
+                                         INT32_MIN, INT32_MAX));
+  cssPos.y = int32_t(std::clamp<int64_t>(int64_t(cssPos.y.value) + aYDif,
+                                         INT32_MIN, INT32_MAX));
 
   CheckSecurityLeftAndTop(&cssPos.x.value, &cssPos.y.value, aCallerType);
 
