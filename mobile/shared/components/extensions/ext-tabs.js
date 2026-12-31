@@ -166,10 +166,16 @@ this.tabs = class extends ExtensionAPIPersistent {
     const module = "tabs";
 
     function getTabOrActive(tabId) {
-      if (tabId !== null) {
-        return tabTracker.getTab(tabId);
+      const tab =
+        tabId !== null ? tabTracker.getTab(tabId) : tabTracker.activeTab;
+      if (!tab || !tabManager.canAccessTab(tab)) {
+        throw new ExtensionError(
+          tabId === null
+            ? "Cannot access activeTab"
+            : `Invalid tab ID: ${tabId}`
+        );
       }
-      return tabTracker.activeTab;
+      return tab;
     }
 
     async function promiseTabWhenReady(tabId) {
