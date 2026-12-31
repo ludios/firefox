@@ -247,17 +247,20 @@ void AppleVTDecoder::ProcessDecode(MediaRawData* aSample) {
   VTDecodeInfoFlags infoFlags;
   OSStatus rv;
 
-  // FIXME: This copies the sample data. I think we can provide
-  // a custom block source which reuses the aSample buffer.
-  // But note that there may be a problem keeping the samples
-  // alive over multiple frames.
+  // Copy the sample data, because aSample can go away before VideoToolbox has
+  // decoded the frame.
   rv = CMBlockBufferCreateWithMemoryBlock(
       kCFAllocatorDefault,  // Struct allocator.
-      const_cast<uint8_t*>(aSample->Data()), aSample->Size(),
-      kCFAllocatorNull,  // Block allocator.
-      nullptr,           // Block source.
-      0,                 // Data offset.
-      aSample->Size(), false, block.Receive());
+      nullptr,              // Let the block allocate its memory.
+      aSample->Size(),
+      kCFAllocatorDefault,  // Block allocator.
+      nullptr,              // Block source.
+      0,                    // Data offset.
+      aSample->Size(), kCMBlockBufferAssureMemoryNowFlag, block.Receive());
+  if (rv == noErr) {
+    rv = CMBlockBufferReplaceDataBytes(aSample->Data(), block, 0,
+                                       aSample->Size());
+  }
   if (rv != noErr) {
     NS_ERROR("Couldn't create CMBlockBuffer");
     MonitorAutoLock mon(mMonitor);
