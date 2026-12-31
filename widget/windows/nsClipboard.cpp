@@ -1144,7 +1144,10 @@ nsresult nsClipboard::GetNativeDataOffClipboard(IDataObject* aDataObject,
   }
 
   if (fe.cfFormat == pngFlavor) {
-    MOZ_ASSERT(!strcmp(aMIMEFlavor, kPNGImageMime));
+    // "PNG" itself could be the flavor, but only image types get a stream.
+    if (!aMIMEFlavor || strcmp(aMIMEFlavor, kPNGImageMime) != 0) {
+      return NS_ERROR_FAILURE;
+    }
     uint32_t allocLen = 0;
     const char* clipboardData = nullptr;
     auto const _freeClipboardData =
