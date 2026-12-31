@@ -139,7 +139,7 @@ index 0f7571ee7a1ba..a116989b1f4bc 100644
 +                av_log(avctx, AV_LOG_ERROR,
 +                       "Error setting temporal layer id %d on frame pts % " PRId64 "\n",
 +                       layer_id.temporal_layer_id, frame->pts);
-+                return res;
++                return AVERROR(EINVAL);
 +            }
 +        }
 

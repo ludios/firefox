@@ -1555,7 +1555,7 @@ static int aom_encode(AVCodecContext *avctx, AVPacket *pkt,
                 av_log(avctx, AV_LOG_ERROR,
                        "Error setting temporal layer id %d on frame pts % " PRId64 "\n",
                        layer_id.temporal_layer_id, frame->pts);
-                return res;
+                return AVERROR(EINVAL);
             }
         }
 
