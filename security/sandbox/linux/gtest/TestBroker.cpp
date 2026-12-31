@@ -14,6 +14,8 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <string>
+
 #include "SandboxBrokerClient.h"
 #include "broker/SandboxBroker.h"
 #include "broker/SandboxBrokerUtils.h"
@@ -262,6 +264,29 @@ static void PrePostTestCleanup(void) {
   rmdir("/tmp/nope");
   unlink("/tmp/blublublu");
   rmdir("/tmp/blublublu");
+}
+
+TEST_F(SandboxBrokerTest, OpenSymlink) {
+  PrePostTestCleanup();
+
+  ASSERT_EQ(0, symlink("/dev/zero", "/tmp/blublu"));
+  int fd = Open("/tmp/blublu", O_RDONLY);
+  EXPECT_GE(fd, 0) << "Opening a symlink to a file failed.";
+  close(fd);
+
+  const int ownFd = open("/dev/zero", O_RDONLY | O_CLOEXEC);
+  ASSERT_GE(ownFd, 0);
+  const std::string link = "/proc/self/fd/" + std::to_string(ownFd);
+  for (const char* target :
+       {link.c_str(), "/proc/self/fd", "/proc/self/environ"}) {
+    ASSERT_EQ(0, unlink("/tmp/blublu"));
+    ASSERT_EQ(0, symlink(target, "/tmp/blublu"));
+    EXPECT_LT(Open("/tmp/blublu", O_RDONLY), 0)
+        << "Opening a symlink to " << target << " succeeded.";
+  }
+  close(ownFd);
+
+  PrePostTestCleanup();
 }
 
 TEST_F(SandboxBrokerTest, Chmod) {

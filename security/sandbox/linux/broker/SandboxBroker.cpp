@@ -7,10 +7,12 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <linux/magic.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/un.h>
+#include <sys/vfs.h>
 #include <unistd.h>
 
 #ifdef XP_LINUX
@@ -525,6 +527,40 @@ static bool AllowOpen(int aReqFlags, int aPerms) {
   return (aPerms & needed) == needed;
 }
 
+// The policy has rules of its own for /proc. Any other path must not lead to a
+// procfs, e.g. through a symlink to /proc/self/fd: its files would be those of
+// this process, not of the child, and its magic links give access to whatever
+// this process has open. (Those still work where openat2 is missing: on kernels
+// before 5.6 and in some containers.)
+static int DoOpen(const char* aPath, int aFlags) {
+  const mode_t mode = 0600;
+  if (strncmp(aPath, "/proc/", 6) == 0) {
+    return open(aPath, aFlags, mode);
+  }
+
+  // struct open_how, which old kernel headers lack.
+  struct {
+    uint64_t mFlags;
+    uint64_t mMode;
+    uint64_t mResolve;
+  } how = {};
+  how.mFlags = aFlags | O_LARGEFILE;
+  how.mMode = (aFlags & O_CREAT) ? mode : 0;
+  how.mResolve = 0x02;  // RESOLVE_NO_MAGICLINKS
+  int fd = syscall(__NR_openat2, AT_FDCWD, aPath, &how, sizeof(how));
+  if (fd < 0 && (errno == ENOSYS || errno == EPERM)) {
+    fd = open(aPath, aFlags, mode);
+  }
+
+  struct statfs fs;
+  if (fd >= 0 && fstatfs(fd, &fs) == 0 && fs.f_type == PROC_SUPER_MAGIC) {
+    close(fd);
+    errno = EACCES;
+    return -1;
+  }
+  return fd;
+}
+
 static int DoStat(const char* aPath, statstruct* aBuff, int aFlags) {
   if (aFlags & O_NOFOLLOW) {
     return lstatsyscall(aPath, aBuff);
@@ -858,7 +894,7 @@ void SandboxBroker::ThreadMain(void) {
             // ever a problem we can change the protocol (but really we
             // should be trying to remove uses of MAY_CREATE, not add
             // new ones).
-            openedFd = open(pathBuf, req.mFlags | kRequiredOpenFlags, 0600);
+            openedFd = DoOpen(pathBuf, req.mFlags | kRequiredOpenFlags);
             if (openedFd >= 0) {
               resp.mError = 0;
             } else {

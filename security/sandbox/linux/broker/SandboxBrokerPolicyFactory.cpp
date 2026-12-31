@@ -873,6 +873,11 @@ UniquePtr<SandboxBroker::Policy> SandboxBrokerPolicyFactory::GetContentPolicy(
   if (level <= 2 || aFileProcess) {
     policy->RemoveAllDenyRules();
     policy->AddTree(rdonly, "/");
+    // The broker opens files as the parent process, so its memory and open
+    // files would be readable here. Rules for single files in /proc still
+    // apply.
+    policy->AddFutureDir(deny, "/proc");
+    policy->AddFutureDir(deny, "/dev/fd");
     // Any other read-only rules will be removed as redundant by
     // Policy::FixRecursivePermissions, so there's no need to
     // early-return here.

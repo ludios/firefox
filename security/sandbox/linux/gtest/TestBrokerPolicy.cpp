@@ -2,8 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <unistd.h>
+
 #include "broker/SandboxBroker.h"
+#include "broker/SandboxBrokerPolicyFactory.h"
 #include "gtest/gtest.h"
+#include "mozilla/Preferences.h"
+#include "nsPrintfCString.h"
 
 namespace mozilla {
 
@@ -12,6 +17,7 @@ static const int MAY_READ = SandboxBroker::MAY_READ;
 static const int MAY_WRITE = SandboxBroker::MAY_WRITE;
 // static const int MAY_CREATE = SandboxBroker::MAY_CREATE;
 // static const int RECURSIVE = SandboxBroker::RECURSIVE;
+static const int FORCE_DENY = SandboxBroker::FORCE_DENY;
 static const auto AddAlways = SandboxBroker::Policy::AddAlways;
 
 TEST(SandboxBrokerPolicyLookup, Simple)
@@ -94,6 +100,25 @@ TEST(SandboxBrokerPolicyLookup, Empty)
   SandboxBroker::Policy p;
   p.AddDynamic(MAY_READ, "");
   EXPECT_EQ(0, p.Lookup("/etc/passwd")) << "An empty path matched another one.";
+}
+
+TEST(SandboxBrokerPolicyLookup, FileProcess)
+{
+  Preferences::SetInt("security.sandbox.content.level", 6);
+  SandboxBrokerPolicyFactory factory;
+  auto p = factory.GetContentPolicy(getpid(), /* aFileProcess */ true);
+  Preferences::ClearUser("security.sandbox.content.level");
+  ASSERT_TRUE(p);
+
+  const nsPrintfCString maps("/proc/%d/maps", getpid());
+  for (const char* path :
+       {"/etc/passwd", "/some/file", "/process", "/proc/cpuinfo", maps.get()}) {
+    EXPECT_EQ(MAY_ACCESS | MAY_READ, p->Lookup(path)) << path;
+  }
+  for (const char* path : {"/proc", "/proc/self/mem", "/proc/self/fd/5",
+                           "/proc/1/environ", "/dev/fd/5"}) {
+    EXPECT_NE(0, p->Lookup(path) & FORCE_DENY) << path;
+  }
 }
 
 }  // namespace mozilla
