@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<title>CSS Values and Units Test: attr() taint in an interpolation towards a tainted value</title>
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#attr-security">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@property --n {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+div {
+  --image: image-set(url("data:,x") calc(1x * var(--n)));
+  background-image: var(--image);
+  transition: --n 1000s steps(1, start);
+}
+#target { --n: attr(data-n type(<number>)); }
+#control { --n: 2; }
+@starting-style {
+  #target, #control { --n: 1; }
+}
+</style>
+<div id="target" data-n="2"></div>
+<div id="control"></div>
+<script>
+  promise_test(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    for (const element of [target, control]) {
+      assert_equals(element.getAnimations().length, 1);
+      assert_equals(getComputedStyle(element).getPropertyValue("--n"), "2");
+    }
+    assert_not_equals(getComputedStyle(control).backgroundImage, "none");
+    assert_equals(getComputedStyle(target).backgroundImage, "none");
+  }, "A transition from an untainted to an attr()-tainted number is tainted");
+</script>
