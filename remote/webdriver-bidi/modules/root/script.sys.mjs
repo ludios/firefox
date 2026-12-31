@@ -946,8 +946,11 @@ class ScriptModule extends RootBiDiModule {
       realms = [realms];
     }
 
+    // The result for a context that refused the command, e.g. because it is
+    // privileged, is null.
     return realms
       .flat()
+      .filter(realm => realm !== null)
       .map(realm => {
         const context = realm.context;
         // Resolve browsing context to a TabManager id.

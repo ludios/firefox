@@ -140,3 +140,21 @@ add_task(async function test_session_data() {
     });
   }
 });
+
+add_task(async function test_getRealms() {
+  await withSession(false, async session => {
+    await BrowserTestUtils.withNewTab(PRIVILEGED_URL, async () => {
+      await BrowserTestUtils.withNewTab(WEB_URL, async () => {
+        const { realms } = await session.execute("script", "getRealms", {});
+        ok(
+          realms.some(realm => realm.origin === "https://example.com"),
+          "The realm of the web page is listed"
+        );
+        ok(
+          !realms.some(realm => realm.origin.startsWith("about:")),
+          "The realm of the privileged page is not listed"
+        );
+      });
+    });
+  });
+});
