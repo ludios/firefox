@@ -458,3 +458,74 @@ add_task(async function test_import_web_accessible_after_page() {
   await extension.unload();
   await contentPage.close();
 });
+
+// An import() can wait for a module that another one is already fetching. It
+// must not be completed again if its frame is removed before the fetch ends.
+add_task(async function test_waiting_import_in_removed_frame() {
+  server.registerPathHandler("/frame", (request, response) => {
+    response.setHeader("Content-Type", "text/html", false);
+    response.write("<!DOCTYPE html><html></html>");
+  });
+
+  let extension = ExtensionTestUtils.loadExtension({
+    manifest: {
+      content_scripts: [
+        {
+          matches: ["http://example.com/dummy"],
+          js: ["main.js"],
+        },
+        {
+          matches: ["http://example.com/frame"],
+          js: ["frame.js"],
+          all_frames: true,
+        },
+      ],
+      web_accessible_resources: ["importer.js", "text.txt"],
+    },
+
+    files: {
+      "main.js": function () {
+        browser.test.onMessage.addListener(async () => {
+          // These fetches start after the ones of the frame.
+          for (let i = 0; i < 5; i++) {
+            await browser.test.assertRejects(
+              import(browser.runtime.getURL("text.txt")),
+              /error loading dynamically imported module/,
+              "A text file is not a module"
+            );
+          }
+          browser.test.sendMessage("done");
+        });
+        let frame = document.createElement("iframe");
+        frame.src = "/frame";
+        document.body.append(frame);
+      },
+      "frame.js": async function () {
+        let importer = browser.runtime.getURL("importer.js");
+        await browser.test.assertRejects(
+          import(importer),
+          /error loading dynamically imported module/,
+          "The module imports a text file"
+        );
+        // importer.js is in the module map now, but text.txt isn't. So this one
+        // starts to fetch text.txt right away, and the next one waits for that.
+        import(importer).catch(() => {});
+        import(browser.runtime.getURL("text.txt")).catch(() => {});
+        browser.test.sendMessage("importing");
+        window.frameElement.remove();
+      },
+      "importer.js": `import "./text.txt";`,
+      "text.txt": "text",
+    },
+  });
+
+  await extension.startup();
+  let contentPage = await ExtensionTestUtils.loadContentPage(
+    "http://example.com/dummy"
+  );
+  await extension.awaitMessage("importing");
+  extension.sendMessage("import");
+  await extension.awaitMessage("done");
+  await extension.unload();
+  await contentPage.close();
+});

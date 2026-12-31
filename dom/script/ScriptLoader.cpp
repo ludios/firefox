@@ -2356,6 +2356,7 @@ void ScriptLoader::CancelAndClearScriptLoadRequests() {
   }
 
   for (ModuleLoader* loader : mWebExtModuleLoaders) {
+    loader->CancelFetchingModules();
     loader->CancelAndClearDynamicImports();
   }
 
