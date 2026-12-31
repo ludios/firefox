@@ -1644,10 +1644,8 @@ void WebGLFramebuffer::BlitFramebuffer(WebGLContext* webgl, GLint _srcX0,
         if (!fb) return false;
 
         bool hasColorAttachment = false;
-        for (size_t i = 0; i < fb->mColorDrawBuffers.size(); ++i) {
-          const auto& cur = fb->mColorDrawBuffers[i];
+        for (const auto& cur : fb->mColorDrawBuffers) {
           if (!cur->HasAttachment()) continue;
-          if (!fb->mDrawBufferEnabled[i]) continue;
           if (hasColorAttachment) return true;
           hasColorAttachment = true;
 
