@@ -503,11 +503,19 @@ CookieStoreParent::SetReturnType CookieStoreParent::SetRequestOnMainThread(
   // If aDomain is `domain.com` then domainWithDot will be `.domain.com`.
   // When aDomain is empty, domain and domainWithDot both fall back to the
   // host of aCookieURI (a host-only cookie).
+  nsAutoCString host;
+  rv = nsContentUtils::GetHostOrIPv6WithBrackets(aCookieURI, host);
+  if (NS_FAILED(rv)) {
+    return eSilentFailure;
+  }
   if (domain.IsEmpty()) {
-    rv = nsContentUtils::GetHostOrIPv6WithBrackets(aCookieURI, domain);
-    if (NS_FAILED(rv)) {
-      return eSilentFailure;
-    }
+    domain = host;
+  } else if (requireHostMatch
+                 ? domain != host
+                 : !CookieCommons::IsSubdomainOf(host, domain) ||
+                       !CookieCommons::IsSubdomainOf(domain, baseDomain)) {
+    // An honest child has refused this in ValidateCookieDomain.
+    return eSilentFailure;
   } else if (!requireHostMatch) {
     domainWithDot.Insert('.', 0);
   }
