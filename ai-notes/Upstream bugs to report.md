@@ -4,11 +4,11 @@ Found while reviewing and testing the fork. As of 2026-12-29, nothing here has b
 
 ## Fixed here, worth sending
 
-- Extensions that use `webRequest.filterResponseData()`: responses hang or lose data: 8daa70d8577c, 46f7c16246d5, 19aab12d069d, e68c2702d84c, 8ed78b4d5472, a6d4aa1d6045, 733769c1a939.
-- With `layout.css.system-ui.enabled` = false, content processes don't share the built-in style sheets, and a page can measure the preview of an autofill value with a font called `system-ui`: 3a93df761467. Because of the latter, report it as a security bug.
-- Holding PgUp or PgDn with smooth scrolling off shows blank areas: 3ef99cf0d10c with 5f206b718cba (small and independent), 1d217eea0689 with ea264051e1a5 (what bug 2039711 proposes), 80cd3cb6d3fa with 6bcba61a4600, cef613960183 and 21b1546beae2. See `Blank areas while scrolling with PgUp and PgDn.md`.
-- `window.scrollBy()` fires two `scrollend` events for an instant scroll: f14b0d270bf0 with 6d385c75075f. `helper_scrollend_bubbles.html` even runs its checks twice because of that.
-- The sidebar adds another listener for Escape each time `sidebar.revamp` is toggled, so two of upstream's tests fail when the whole directory runs: 63b95a38690d.
+- Extensions that use `webRequest.filterResponseData()`: responses hang or lose data: e3728f201fc7, dcd430bcc473, f6115b0e5f1f, 20b8f6533227, 0ab509b9d592, 38e4f3565c6d, 9c6a050ae17a.
+- With `layout.css.system-ui.enabled` = false, content processes don't share the built-in style sheets, and a page can measure the preview of an autofill value with a font called `system-ui`: 46836b4a461d. Because of the latter, report it as a security bug.
+- Holding PgUp or PgDn with smooth scrolling off shows blank areas: 02a6bbe31fb8 with 8f74a8732a69 (small and independent), 8747c78e5a9c with a6186379a43c (what bug 2039711 proposes), 501b68cf25b1 with f8bb9788a068, 5ef18d0ab238 and 089be27f55c5. See `Blank areas while scrolling with PgUp and PgDn.md`.
+- `window.scrollBy()` fires two `scrollend` events for an instant scroll: 8becf822be0c with 6266e92b7078. `helper_scrollend_bubbles.html` even runs its checks twice because of that.
+- The sidebar adds another listener for Escape each time `sidebar.revamp` is toggled, so two of upstream's tests fail when the whole directory runs: 4c2bc4dd5173.
 
 ## Not fixed here
 
