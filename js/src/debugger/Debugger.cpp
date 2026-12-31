@@ -2641,7 +2641,6 @@ static bool ContStackChainHasAddress(wasm::ContStack* resumeBase,
 /* static */
 void DebugAPI::onLeaveWasmCont(JSContext* cx, wasm::ContStack* resumeBase) {
   JS::GCContext* gcx = cx->gcContext();
-  size_t terminatedFrames = 0;
   JSRuntime* rt = cx->runtime();
   for (Debugger* dbg = rt->debuggerList().getFirst(); dbg;
        dbg = dbg->getNext()) {
@@ -2661,7 +2660,6 @@ void DebugAPI::onLeaveWasmCont(JSContext* cx, wasm::ContStack* resumeBase) {
         continue;
       }
       Debugger::terminateDebuggerFrame(gcx, dbg, frameObj, fp, &iter, nullptr);
-      terminatedFrames++;
     }
   }
 
@@ -2676,16 +2674,12 @@ void DebugAPI::onLeaveWasmCont(JSContext* cx, wasm::ContStack* resumeBase) {
   // the WeakHeapPtr<DebugEnvironmentProxy*> value of the entry. It scans both
   // maps by raw frame address instead.
   //
-  // Such entries are only created through DebuggerFrame, so a frame with one
-  // was in dbg->frames and got terminated above. Unless the dying-instance
-  // pass in DebugAPI::sweepAll terminated it first, in which case traceWeak
-  // dropped the entry too (an entry keeps its WasmInstanceObject alive through
-  // WasmInstanceScope). Nothing terminated means nothing to purge.
-  if (terminatedFrames > 0) {
-    DebugEnvironments::onDiscardWasmCont(rt, [&](uintptr_t addr) {
-      return ContStackChainHasAddress(resumeBase, addr);
-    });
-  }
+  // There can be such entries even if no frame was terminated above: if the
+  // Debugger that made them has died or removed the debuggee since, its frames
+  // are gone, but the entries stay as long as the realm has another Debugger.
+  DebugEnvironments::onDiscardWasmCont(rt, [&](uintptr_t addr) {
+    return ContStackChainHasAddress(resumeBase, addr);
+  });
 }
 #endif  // ENABLE_WASM_JSPI
 
