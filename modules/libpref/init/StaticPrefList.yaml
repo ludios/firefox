@@ -4894,6 +4894,12 @@
   value: true
   mirror: always
 
+# SimpleDB is only used by tests. It has no web-facing interface.
+- name: dom.simpleDB.enabled
+  type: RelaxedAtomicBool
+  value: false
+  mirror: always
+
 # A pref that is used to slow down database initialization for testing purposes.
 - name: dom.simpledb.databaseInitialization.pauseOnIOThreadMs
   type: RelaxedAtomicUint32

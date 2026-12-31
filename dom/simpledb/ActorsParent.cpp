@@ -26,6 +26,7 @@
 #include "mozilla/Result.h"
 #include "mozilla/ResultExtensions.h"
 #include "mozilla/SpinEventLoopUntil.h"
+#include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/StaticPtr.h"
 #include "mozilla/dom/PBackgroundSDBConnection.h"
 #include "mozilla/dom/PBackgroundSDBConnectionParent.h"
@@ -530,6 +531,10 @@ already_AddRefed<PBackgroundSDBConnectionParent>
 AllocPBackgroundSDBConnectionParent(const PersistenceType& aPersistenceType,
                                     const PrincipalInfo& aPrincipalInfo) {
   AssertIsOnBackgroundThread();
+
+  if (NS_WARN_IF(!StaticPrefs::dom_simpleDB_enabled())) {
+    return nullptr;
+  }
 
   if (NS_WARN_IF(QuotaClient::IsShuttingDownOnBackgroundThread())) {
     return nullptr;
