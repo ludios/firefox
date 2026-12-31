@@ -627,6 +627,9 @@ void Http3WebTransportStream::Reset(uint64_t aErrorCode) {
         // neqo will drop the last piece of data.
         NS_DispatchToCurrentThread(
             NS_NewRunnableFunction("Http3WebTransportStream::Reset", [self]() {
+              if (!self->mSession) {
+                return;
+              }
               self->mSession->ResetWebTransportStream(self, *self->mResetError);
               self->mSession->StreamHasDataToWrite(self);
               self->mSession->ConnectSlowConsumer(self);
