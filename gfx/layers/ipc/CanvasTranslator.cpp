@@ -1893,15 +1893,15 @@ mozilla::ipc::IPCResult CanvasTranslator::RecvSnapshotExternalCanvas(
 
   ExternalSnapshot snapshot =
       CaptureExternalWebGLSnapshot(aManagerId, aCanvasId);
-  if (!snapshot.mDescriptor && !snapshot.mData) {
-    // Release the replay barrier before reporting the snapshot failure.
-    SyncTranslation(aSyncId);
-    return IPC_FAIL(this, "SnapshotExternalCanvas failed to get surface.");
+  if (snapshot.mDescriptor || snapshot.mData) {
+    // Store the snapshot first. SyncTranslation can resume replay immediately
+    // and consume it through RecordedResolveExternalSnapshot.
+    mExternalSnapshots.insert({aSyncId, std::move(snapshot)});
+  } else {
+    // The WebGL context may have been lost or destroyed since the request was
+    // sent. Nothing is drawn then.
+    gfxWarning() << "SnapshotExternalCanvas failed to get surface.";
   }
-
-  // Store the snapshot first. SyncTranslation can resume replay immediately
-  // and consume it through RecordedResolveExternalSnapshot.
-  mExternalSnapshots.insert({aSyncId, std::move(snapshot)});
 
   SyncTranslation(aSyncId);
   return IPC_OK();
