@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<title>CSS Values and Units Test: attr() taint in a transition of a property that gets registered</title>
+<link rel="help" href="https://drafts.csswg.org/css-values-5/#attr-security">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+#target, #control {
+  background-image: var(--w);
+}
+#target {
+  --w: url("data:,harmless");
+  transition: --w 1000s allow-discrete;
+}
+@starting-style {
+  #target { --w: attr(data-leak type(<url>)); }
+}
+#control {
+  --w: url("data:,harmless");
+}
+</style>
+<div id="target" data-leak='url("private")'></div>
+<div id="control"></div>
+<script>
+  promise_test(async () => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    assert_equals(getComputedStyle(target).getPropertyValue("--w"), 'url("private")');
+    assert_equals(getComputedStyle(target).backgroundImage, "none");
+
+    const style = document.createElement("style");
+    style.textContent = `@property --w {
+      syntax: "<url>";
+      inherits: true;
+      initial-value: url("data:,initial");
+    }`;
+    document.head.append(style);
+
+    for (let i = 0; i < 3; i++) {
+      assert_equals(target.getAnimations().length, 1);
+      assert_false(getComputedStyle(target).backgroundImage.includes("private"));
+      assert_equals(getComputedStyle(control).backgroundImage, 'url("data:,harmless")');
+      await new Promise(requestAnimationFrame);
+    }
+  }, "Registering a property during its transition must not lose the attr() taint");
+</script>

@@ -939,7 +939,7 @@ impl<'a, 'b, 'c, 't> SubstitutionReplacementContext<'a, 'b, 'c, 't> {
                 Cow::Borrowed(result),
                 first_token_type,
                 last_token_type,
-                Default::default(),
+                source.explicitly_attr_tainted,
             ));
         }
 

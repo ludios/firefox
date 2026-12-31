@@ -10,7 +10,7 @@ use super::{
         Component as SyntaxComponent, ComponentName, Descriptor, Multiplier, data_type::DataType,
     },
 };
-use crate::custom_properties::ComputedValue as ComputedPropertyValue;
+use crate::custom_properties::{ComputedValue as ComputedPropertyValue, compute_variable_value};
 use crate::derives::*;
 use crate::parser::{Parse, ParserContext};
 use crate::properties;
@@ -689,22 +689,14 @@ impl CustomAnimatedValue {
                     .stylist
                     .unwrap()
                     .get_custom_property_registration(&declaration.name);
-                if registration.is_universal() {
-                    // FIXME: Do we need to perform substitution here somehow?
-                    ComputedValue::universal(Arc::clone(value))
-                } else {
-                    let mut input = CSSParser::new(&value.css);
-                    SpecifiedValue::compute(
-                        &mut input,
-                        registration,
-                        &value.url_data,
-                        context,
-                        AllowComputationallyDependent::Yes,
-                        /* attr_taint */ Default::default(),
-                        Some(PropertyIdRef::from(&declaration.name)),
-                    )
-                    .unwrap_or_else(|_| ComputedValue::universal(Arc::clone(value)))
-                }
+                // FIXME: Do we need to perform substitution here somehow?
+                compute_variable_value(
+                    value,
+                    registration,
+                    context,
+                    Some(PropertyIdRef::from(&declaration.name)),
+                )
+                .unwrap_or_else(|| ComputedValue::universal(Arc::clone(value)))
             }),
             properties::CustomDeclarationValue::Parsed(ref v) => Some(v.to_computed_value(context)),
             properties::CustomDeclarationValue::CSSWideKeyword(keyword) => {

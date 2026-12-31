@@ -21,9 +21,9 @@ use crate::stylesheets::UrlExtraData;
 use crate::stylesheets::container_rule::AttrReferenceSet;
 use crate::stylist::Stylist;
 use crate::substitution::{
-    AttrTaint, ReferenceFlags, References, SubstitutionArgument, SubstitutionFunction,
-    SubstitutionFunctionKind, SubstitutionFunctionReference, SubstitutionParserContext,
-    SubstitutionReplacementContext, parse_declaration_value,
+    AttrTaint, ReferenceFlags, References, Substitution, SubstitutionArgument,
+    SubstitutionFunction, SubstitutionFunctionKind, SubstitutionFunctionReference,
+    SubstitutionParserContext, SubstitutionReplacementContext, parse_declaration_value,
 };
 use crate::typed_om::{
     ToTyped, TypedValue, UnparsedSegment, UnparsedValue, VariableReferenceValue,
@@ -91,15 +91,9 @@ pub(crate) fn compute_variable_value(
     if registration.is_universal() {
         return Some(ComputedRegisteredValue::universal(Arc::clone(value)));
     }
-    compute_value(
-        &value.css,
-        &value.url_data,
-        registration,
-        computed_context,
-        AttrTaint::default(),
-        property_id,
-    )
-    .ok()
+    Substitution::from_borrowed_value(value, value.is_attr_tainted())
+        .into_value(&value.url_data, registration, computed_context, property_id)
+        .ok()
 }
 
 // For all purposes, we want values to be considered equal if their css text is equal.
