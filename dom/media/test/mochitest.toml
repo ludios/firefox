@@ -885,6 +885,8 @@ tags = "mtg"
 
 ["test_mediatrack_replay_from_end.html"]
 
+["test_metadata_cross_origin.html"]
+
 ["test_midflight_redirect_blocked.html"]
 
 ["test_mixed_principals.html"]

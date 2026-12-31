@@ -3980,7 +3980,7 @@ void HTMLMediaElement::MozGetMetadata(JSContext* aCx,
     aRv.Throw(NS_ERROR_FAILURE);
     return;
   }
-  if (mTags) {
+  if (mTags && IsCORSSameOrigin()) {
     for (const auto& entry : *mTags) {
       nsString wideValue;
       CopyUTF8toUTF16(entry.GetData(), wideValue);

@@ -123,7 +123,8 @@ partial interface HTMLMediaElement {
 
   // Mozilla extension: return embedded metadata from the stream as a
   // JSObject with key:value pairs for each tag. This can be used by
-  // player interfaces to display the song title, artist, etc.
+  // player interfaces to display the song title, artist, etc. The object is
+  // empty if the media data isn't CORS-same-origin.
   [Throws]
   object? mozGetMetadata();
 

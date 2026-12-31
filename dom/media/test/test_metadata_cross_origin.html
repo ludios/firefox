@@ -1,0 +1,35 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>mozGetMetadata() returns only the tags of CORS-same-origin media</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+  <script type="text/javascript" src="manifest.js"></script>
+</head>
+<body>
+<script>
+const kCrossOrigin = "http://example.org/tests/dom/media/test/";
+const kFile = "small-shot.ogg";
+const kTags = { title: "Pew SFX" };
+
+async function checkTags(src, crossOrigin, expected) {
+  const audio = document.createElement("audio");
+  audio.preload = "metadata";
+  audio.crossOrigin = crossOrigin;
+  audio.src = src;
+  await once(audio, "loadedmetadata");
+  isDeeply(audio.mozGetMetadata(), expected, `${src}, crossorigin=${crossOrigin}`);
+  removeNodeAndSource(audio);
+}
+
+add_task(async function () {
+  await checkTags(kFile, null, kTags);
+  await checkTags(kFile, "anonymous", kTags);
+  await checkTags(`${kCrossOrigin}${kFile}`, null, {});
+  await checkTags(`redirect.sjs?domain=example.org&file=${kFile}`, null, {});
+  await checkTags(`${kCrossOrigin}allowed.sjs?${kFile}`, null, {});
+  await checkTags(`${kCrossOrigin}allowed.sjs?${kFile}`, "anonymous", kTags);
+});
+</script>
+</body>
+</html>
