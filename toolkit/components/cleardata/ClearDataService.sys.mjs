@@ -439,8 +439,8 @@ const CertCleaner = {
           aOriginAttributesPattern
         )
       )
-      .forEach(({ asciiHost, port }) =>
-        overrideService.clearValidityOverride(asciiHost, port, {})
+      .forEach(({ asciiHost, port, originAttributes }) =>
+        overrideService.clearValidityOverride(asciiHost, port, originAttributes)
       );
   },
 

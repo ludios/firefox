@@ -232,3 +232,40 @@ add_task(async function test_deleteByBaseDomain() {
   // Cleanup
   overrideService.clearAllOverrides();
 });
+
+add_task(async function test_deleteBySite_originAttributes() {
+  const cert = certDB.constructX509FromBase64(CERT_TEST);
+  // hasMatchingOverride falls back to the override of normal windows.
+  const privateBrowsingIds = () =>
+    overrideService
+      .getOverrides()
+      .map(({ originAttributes }) => originAttributes.privateBrowsingId)
+      .sort();
+
+  for (const privateBrowsingId of [0, 1]) {
+    overrideService.rememberValidityOverride(
+      "example.com",
+      443,
+      { privateBrowsingId },
+      cert,
+      false
+    );
+  }
+  Assert.deepEqual(privateBrowsingIds(), [0, 1], "Both overrides were added");
+
+  await new Promise(resolve => {
+    Services.clearData.deleteDataFromSite(
+      "example.com",
+      { privateBrowsingId: 1 },
+      true /* user request */,
+      Ci.nsIClearDataService.CLEAR_CERT_EXCEPTIONS,
+      value => {
+        Assert.equal(value, 0);
+        resolve();
+      }
+    );
+  });
+  Assert.deepEqual(privateBrowsingIds(), [0], "The private one was cleared");
+
+  overrideService.clearAllOverrides();
+});
