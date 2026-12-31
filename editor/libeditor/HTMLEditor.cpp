@@ -6334,8 +6334,7 @@ nsresult HTMLEditor::SetAttributeOrEquivalent(Element* aElement,
         }
         NS_WARNING(
             "CSSEditUtils::SetCSSEquivalentToStyle() failed, but ignored");
-      }
-      if (count.inspect()) {
+      } else if (count.inspect()) {
         // we found an equivalence ; let's remove the HTML attribute itself if
         // it is set
         nsAutoString existingValue;

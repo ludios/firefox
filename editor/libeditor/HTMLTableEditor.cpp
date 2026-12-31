@@ -1202,10 +1202,11 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
         }
         NS_WARNING(
             "EditorBase::InsertNodeWithTransaction() failed, but ignored");
+      } else {
+        // We'll update selection later.
+        insertNewRowResult.inspect().IgnoreCaretPointSuggestion();
       }
       firstInsertedTRElement = std::move(newRowElement);
-      // We'll update selection later.
-      insertNewRowResult.inspect().IgnoreCaretPointSuggestion();
     }
     return firstInsertedTRElement;
   }();
