@@ -797,21 +797,20 @@ AsyncGeneratorRequest* AsyncGeneratorRequest::create(
       return false;
     }
 
+    // See the comment for AsyncGeneratorAwaitReturnFulfilled.
+    generator->setDrainingQueue();
+
     // Step 8.a. Perform AsyncGeneratorCompleteStep(generator,
     //           promiseCompletion, true).
     if (!AsyncGeneratorCompleteStepThrow(cx, generator, value)) {
       return false;
     }
 
-    MOZ_ASSERT(!generator->isExecuting());
-    MOZ_ASSERT(!generator->isExecuting_AwaitingYieldReturn());
-    if (generator->isDrainingQueue_AwaitingReturn()) {
-      return true;
-    }
-
     // Step 8.b. Perform AsyncGeneratorDrainQueue(generator).
     // Step 8.c. Return unused.
-    return AsyncGeneratorDrainQueue(cx, generator);
+    //
+    // NOTE: The loop in AsyncGeneratorDrainQueue, the only caller, does this,
+    //       so that a long queue doesn't need a deep recursion.
   }
 
   return true;
@@ -848,11 +847,11 @@ AsyncGeneratorRequest* AsyncGeneratorRequest::create(
 
       // Step 3.c.i. Perform AsyncGeneratorAwaitReturn(generator).
       // Step 3.c.ii. Return unused.
-      return AsyncGeneratorAwaitReturn(cx, generator, value);
-    }
-
-    // Step 3.d. Else,
-    if (completionKind == CompletionKind::Throw) {
+      if (!AsyncGeneratorAwaitReturn(cx, generator, value)) {
+        return false;
+      }
+    } else if (completionKind == CompletionKind::Throw) {
+      // Step 3.d. Else,
       value = next->completionValue();
 
       // Step 3.d.ii. Perform AsyncGeneratorCompleteStep(generator, completion,
@@ -1149,7 +1148,10 @@ bool js::AsyncGeneratorReturn(JSContext* cx, unsigned argc, Value* vp) {
     generator->setDrainingQueue();
 
     // Step 8.b. Perform AsyncGeneratorAwaitReturn(generator).
-    if (!AsyncGeneratorAwaitReturn(cx, generator, completionValue)) {
+    //
+    // NOTE: AsyncGeneratorDrainQueue does this for the request that was
+    //       enqueued above.
+    if (!AsyncGeneratorDrainQueue(cx, generator)) {
       return false;
     }
   } else if (generator->isSuspendedYield()) {

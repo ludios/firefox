@@ -69,5 +69,47 @@
   assertEq(fulfilledValue, "caught:broken constructor");
 }
 
+// The generator completes after a failed return, also if there's a long queue.
+for (const count of [1, 100000]) {
+  async function* gen() {
+    yield 1;
+  }
+
+  const bp = Promise.resolve();
+  Object.defineProperty(bp, "constructor", {
+    get() { throw "broken constructor"; }
+  });
+
+  const g = gen();
+  let rejected = 0;
+  const reject = e => {
+    assertEq(e, "broken constructor");
+    rejected++;
+  };
+  // Wait for this one, so that the others are queued.
+  let returned;
+  g.return(Promise.resolve(2)).then(v => { returned = v; });
+  for (let i = 0; i < count; i++) {
+    g.return(bp).catch(reject);
+  }
+  let next, threw;
+  g.next().then(v => { next = v; });
+  g.throw("error").catch(e => { threw = e; });
+  drainJobQueue();
+  assertEq(returned.value, 2);
+  assertEq(rejected, count);
+  assertEq(next.done, true);
+  assertEq(next.value, undefined);
+  assertEq(threw, "error");
+
+  g.return(bp).catch(reject);
+  let last;
+  g.return(3).then(v => { last = v; });
+  drainJobQueue();
+  assertEq(rejected, count + 1);
+  assertEq(last.value, 3);
+  assertEq(last.done, true);
+}
+
 if (typeof reportCompare === "function")
   reportCompare(0, 0);
