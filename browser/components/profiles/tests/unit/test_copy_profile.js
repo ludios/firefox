@@ -191,3 +191,38 @@ add_task(async function test_copy_profile_with_encryption() {
     "Copied profile has the same theme"
   );
 });
+
+add_task(async function test_copy_profile_with_login() {
+  const { currentProfile } = getSelectableProfileService();
+
+  let logins = {
+    nextId: 2,
+    logins: [{ id: 1, hostname: "https://example.com" }],
+    version: 3,
+  };
+  await IOUtils.writeJSON(
+    PathUtils.join(currentProfile.path, "logins.json"),
+    logins
+  );
+  let keyDB = await lazy.Sqlite.openConnection({
+    path: PathUtils.join(currentProfile.path, "key4.db"),
+  });
+  await keyDB.execute("CREATE TABLE IF NOT EXISTS copy_test (a)");
+  await keyDB.close();
+
+  let copiedProfile = await currentProfile.copyProfile();
+
+  Assert.deepEqual(
+    await IOUtils.readJSON(PathUtils.join(copiedProfile.path, "logins.json")),
+    logins,
+    "Copied profile has the logins"
+  );
+  let copiedKeyDB = await lazy.Sqlite.openConnection({
+    path: PathUtils.join(copiedProfile.path, "key4.db"),
+  });
+  Assert.ok(
+    await copiedKeyDB.tableExists("copy_test"),
+    "Copied profile has the keys that decrypt the logins"
+  );
+  await copiedKeyDB.close();
+});

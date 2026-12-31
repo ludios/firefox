@@ -562,7 +562,11 @@ export class SelectableProfile {
       await backupServiceInstance.recoverFromSnapshotFolderIntoSelectableProfile(
         result.stagingPath,
         true, // shouldLaunch
-        this // copiedProfile
+        this, // copiedProfile
+        null, // profileRootPath
+        null, // manifest
+        false, // replaceCurrentProfile
+        true // wasEncrypted
       );
 
     copiedProfile.theme = this.theme;
