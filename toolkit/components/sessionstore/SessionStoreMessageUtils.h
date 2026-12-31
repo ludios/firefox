@@ -35,6 +35,7 @@ struct ParamTraits<mozilla::dom::SessionStoreRestoreData*> {
       return;
     }
     WriteParam(aWriter, aParam->mURI);
+    WriteParam(aWriter, aParam->mOrigin);
     WriteParam(aWriter, aParam->mInnerHTML);
     WriteParam(aWriter, aParam->mScroll);
     WriteParam(aWriter, aParam->mEntries);
@@ -52,6 +53,7 @@ struct ParamTraits<mozilla::dom::SessionStoreRestoreData*> {
     }
     auto data = mozilla::MakeRefPtr<mozilla::dom::SessionStoreRestoreData>();
     if (!ReadParam(aReader, &data->mURI) ||
+        !ReadParam(aReader, &data->mOrigin) ||
         !ReadParam(aReader, &data->mInnerHTML) ||
         !ReadParam(aReader, &data->mScroll) ||
         !ReadParam(aReader, &data->mEntries)) {

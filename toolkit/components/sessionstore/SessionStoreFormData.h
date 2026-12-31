@@ -39,6 +39,8 @@ class SessionStoreFormData final : public nsISupports,
 
   void GetUrl(nsACString& aUrl) const;
 
+  void GetOrigin(nsACString& aOrigin) const;
+
   void GetId(JSContext* aCx,
              Nullable<Record<nsString, OwningStringOrBooleanOrObject>>& aId);
 
@@ -68,6 +70,7 @@ class SessionStoreFormData final : public nsISupports,
   bool mParseSessionData = false;
   bool mHasData = false;
   nsCString mUrl;
+  nsCString mOrigin;
   nsTArray<sessionstore::FormEntry> mId;
   nsTArray<sessionstore::FormEntry> mXpath;
   nsString mInnerHTML;

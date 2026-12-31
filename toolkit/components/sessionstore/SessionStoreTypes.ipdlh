@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+include "mozilla/dom/PermissionMessageUtils.h";
+
 using struct CollectedInputDataValue from "mozilla/dom/SessionStoreMessageUtils.h";
 using struct nsPoint from "nsPoint.h";
 
@@ -53,6 +55,7 @@ struct FormData {
   FormEntry[] xpath;
   nsString innerHTML;
   nsCString uri;
+  nullable nsIPrincipal principal;
 };
 
 struct DocShellRestoreState {

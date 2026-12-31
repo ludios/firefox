@@ -663,6 +663,9 @@
         "url": {
           "type": "string"
         },
+        "origin": {
+          "type": "string"
+        },
         "id": {
           "type": "object"
         },

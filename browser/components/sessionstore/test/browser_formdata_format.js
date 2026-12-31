@@ -156,7 +156,7 @@ async function testTabRestoreData(aFormData, aExpectedValue) {
     );
     // validate that there are no old keys
     for (let key of Object.keys(restoredFormData)) {
-      if (!["id", "xpath", "url"].includes(key)) {
+      if (!["id", "xpath", "url", "origin"].includes(key)) {
         ok(false, "FormData format is invalid.");
       }
     }

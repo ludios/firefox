@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+  </head>
+  <body>
+    <iframe id="blank" onload="this.contentDocument.designMode = 'on'"></iframe>
+    <iframe id="srcdoc" srcdoc="<input id='txt'>"></iframe>
+    <iframe id="data" src="data:text/html,<input id='txt'>"></iframe>
+    <iframe id="http" src="browser_formdata_sample.html"></iframe>
+    <iframe id="sandboxedHttp" sandbox src="browser_formdata_sample.html"></iframe>
+    <iframe id="sandboxedSrcdoc" sandbox srcdoc="<input id='txt'>"></iframe>
+  </body>
+</html>

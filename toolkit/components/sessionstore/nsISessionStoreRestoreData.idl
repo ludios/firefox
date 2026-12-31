@@ -8,6 +8,9 @@
 interface nsISessionStoreRestoreData : nsISupports {
   // Setters for form data.
   attribute AUTF8String url;
+  // The origin of the document that the data comes from, as in
+  // SessionStoreFormData. Sessions saved by older versions don't have it.
+  attribute ACString origin;
   attribute AString innerHTML;
 
   // Setters for scroll data.

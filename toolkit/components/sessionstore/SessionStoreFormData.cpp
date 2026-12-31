@@ -42,6 +42,14 @@ void SessionStoreFormData::GetUrl(nsACString& aUrl) const {
   }
 }
 
+void SessionStoreFormData::GetOrigin(nsACString& aOrigin) const {
+  if (mOrigin.IsEmpty()) {
+    aOrigin.SetIsVoid(true);
+  } else {
+    aOrigin = mOrigin;
+  }
+}
+
 void SessionStoreFormData::GetId(
     JSContext* aCx,
     Nullable<Record<nsString, OwningStringOrBooleanOrObject>>& aId) {
@@ -111,7 +119,7 @@ void SessionStoreFormData::ToJSON(JSContext* aCx,
 
   if (!IsEmpty()) {
     for (const auto& name :
-         {u"url"_ns, u"id"_ns, u"xpath"_ns, u"innerHTML"_ns}) {
+         {u"url"_ns, u"origin"_ns, u"id"_ns, u"xpath"_ns, u"innerHTML"_ns}) {
       if (!SessionStoreUtils::CopyProperty(aCx, result, self, name)) {
         return;
       }
@@ -125,6 +133,7 @@ void SessionStoreFormData::ToJSON(JSContext* aCx,
 
 void SessionStoreFormData::Update(const CollectedType& aFormData) {
   SessionStoreFormData_Binding::ClearCachedUrlValue(this);
+  SessionStoreFormData_Binding::ClearCachedOriginValue(this);
   SessionStoreFormData_Binding::ClearCachedIdValue(this);
   SessionStoreFormData_Binding::ClearCachedXpathValue(this);
   SessionStoreFormData_Binding::ClearCachedInnerHTMLValue(this);
@@ -133,6 +142,7 @@ void SessionStoreFormData::Update(const CollectedType& aFormData) {
     mParseSessionData = false;
     mHasData = false;
     mUrl = ""_ns;
+    mOrigin.Truncate();
     mId.Clear();
     mXpath.Clear();
     mInnerHTML = u""_ns;
@@ -148,6 +158,8 @@ void SessionStoreFormData::Update(const CollectedType& aFormData) {
   // further causes an explosion of escape characters. cf. bug 467409
   mParseSessionData =
       mUrl == "about:sessionrestore"_ns || mUrl == "about:welcomeback"_ns;
+
+  SessionStoreUtils::GetOriginForFormData(aFormData.principal(), mOrigin);
 
   mInnerHTML = aFormData.innerHTML();
 

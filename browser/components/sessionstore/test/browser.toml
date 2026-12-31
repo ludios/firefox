@@ -154,6 +154,9 @@ https_first_disabled = true
 
 ["browser_formdata_max_size.js"]
 
+["browser_formdata_origin.js"]
+support-files = ["file_formdata_origin.html"]
+
 ["browser_formdata_password.js"]
 support-files = ["file_formdata_password.html"]
 

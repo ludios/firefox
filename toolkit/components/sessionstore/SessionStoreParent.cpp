@@ -14,6 +14,7 @@
 #include "mozilla/dom/ContentParent.h"
 #include "mozilla/dom/InProcessChild.h"
 #include "mozilla/dom/InProcessParent.h"
+#include "mozilla/dom/ProcessIsolation.h"
 #include "mozilla/dom/SessionStoreChild.h"
 #include "mozilla/dom/SessionStoreUtilsBinding.h"
 #include "nsISessionStoreFunctions.h"
@@ -227,6 +228,12 @@ mozilla::ipc::IPCResult SessionStoreParent::RecvIncrementalSessionStoreUpdate(
       return IPC_OK();
     }
     if (aFormData.isSome()) {
+      if (!InProcessParent::ChildActorFor(this) && aFormData->hasData() &&
+          !static_cast<BrowserParent*>(Manager())->Manager()->ValidatePrincipal(
+              aFormData->principal(),
+              {ValidatePrincipalOptions::AllowSystemIfLoaded})) {
+        return IPC_OK();
+      }
       mHasNewFormData = true;
     }
     if (aScrollPosition.isSome()) {

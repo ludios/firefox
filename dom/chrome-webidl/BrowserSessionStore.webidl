@@ -10,6 +10,10 @@ interface SessionStoreFormData {
   [Cached, Pure]
   readonly attribute ByteString? url;
 
+  // See SessionStoreUtils::GetOriginForFormData.
+  [Cached, Pure]
+  readonly attribute ByteString? origin;
+
   [Cached, Pure]
   readonly attribute record<DOMString, FormDataValue>? id;
 

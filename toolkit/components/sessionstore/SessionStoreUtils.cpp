@@ -11,6 +11,7 @@
 #include "jsapi.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/ErrorResult.h"
+#include "mozilla/NullPrincipal.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/dom/AutocompleteInfoBinding.h"
 #include "mozilla/dom/CanonicalBrowsingContext.h"
@@ -1391,6 +1392,23 @@ void SessionStoreUtils::RestoreFormData(
     if (node) {
       RestoreFormEntry(node, entry.mData.value());
     }
+  }
+}
+
+/* static */
+void SessionStoreUtils::GetOriginForFormData(nsIPrincipal* aPrincipal,
+                                             nsACString& aOrigin) {
+  if (!aPrincipal->GetIsNullPrincipal()) {
+    (void)aPrincipal->GetOriginNoSuffix(aOrigin);
+    return;
+  }
+
+  aOrigin.AssignLiteral(NS_NULLPRINCIPAL_SCHEME ":?");
+  nsCOMPtr<nsIPrincipal> precursor = aPrincipal->GetPrecursorPrincipal();
+  if (precursor && precursor->GetIsContentPrincipal()) {
+    nsAutoCString origin;
+    (void)precursor->GetOriginNoSuffix(origin);
+    aOrigin.Append(origin);
   }
 }
 

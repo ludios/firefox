@@ -89,6 +89,7 @@ The `data` argument is an object described by the idl interface:
 interface nsISessionStoreRestoreData : nsISupports {
   // Setters for form data.
   attribute AUTF8String url;
+  attribute ACString origin;
   attribute AString innerHTML;
 
   // Setters for scroll data.

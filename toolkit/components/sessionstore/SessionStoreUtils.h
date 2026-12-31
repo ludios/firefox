@@ -13,6 +13,7 @@
 #include "SessionStoreRestoreData.h"
 
 class nsIDocument;
+class nsIPrincipal;
 class nsGlobalWindowInner;
 
 namespace mozilla {
@@ -97,6 +98,12 @@ class SessionStoreUtils {
   MOZ_CAN_RUN_SCRIPT static void RestoreFormData(
       Document& aDocument, const nsString& aInnerHTML,
       const nsTArray<SessionStoreRestoreData::Entry>& aEntries);
+
+  // Gets the origin to save with the form data of a document, without origin
+  // attributes. An opaque origin is never the same again, so for those this is
+  // "moz-nullprincipal:?", followed by the origin of the precursor.
+  static void GetOriginForFormData(nsIPrincipal* aPrincipal,
+                                   nsACString& aOrigin);
 
   static void ComposeInputData(const nsTArray<CollectedInputDataValue>& aData,
                                InputElementData& ret);

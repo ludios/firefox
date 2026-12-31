@@ -19,7 +19,7 @@ class SessionStoreRestoreData final : public nsISessionStoreRestoreData {
   SessionStoreRestoreData() = default;
   bool IsEmpty();
   SessionStoreRestoreData* FindDataForChild(BrowsingContext* aContext);
-  bool CanRestoreInto(nsIURI* aDocumentURI);
+  bool CanRestoreInto(nsIURI* aDocumentURI, nsIPrincipal* aPrincipal);
   MOZ_CAN_RUN_SCRIPT bool RestoreInto(RefPtr<BrowsingContext> aContext);
 
   NS_DECL_ISUPPORTS
@@ -38,6 +38,7 @@ class SessionStoreRestoreData final : public nsISessionStoreRestoreData {
 
   nsCString mScroll;
   nsCOMPtr<nsIURI> mURI;
+  nsCString mOrigin;
   nsString mInnerHTML;
   nsTArray<Entry> mEntries;
   nsTArray<RefPtr<SessionStoreRestoreData>> mChildren;

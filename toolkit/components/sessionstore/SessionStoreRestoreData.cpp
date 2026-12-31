@@ -10,6 +10,7 @@
 #include "mozilla/dom/SessionStoreUtils.h"
 #include "mozilla/dom/sessionstore/SessionStoreTypes.h"
 #include "mozilla/dom/WindowContext.h"
+#include "nsIPrincipal.h"
 #include "nsISessionStoreRestoreData.h"
 #include "nsNetUtil.h"
 
@@ -41,7 +42,8 @@ SessionStoreRestoreData* SessionStoreRestoreData::FindDataForChild(
   return data;
 }
 
-bool SessionStoreRestoreData::CanRestoreInto(nsIURI* aDocumentURI) {
+bool SessionStoreRestoreData::CanRestoreInto(nsIURI* aDocumentURI,
+                                             nsIPrincipal* aPrincipal) {
   if (!mURI) {
     // This should mean that we don't have form data. It's fine to restore this
     // data into any document — the worst that will happen is that we restore an
@@ -51,9 +53,27 @@ bool SessionStoreRestoreData::CanRestoreInto(nsIURI* aDocumentURI) {
     return true;
   }
   bool equalsExceptRef = false;
-  return (aDocumentURI &&
-          NS_SUCCEEDED(mURI->EqualsExceptRef(aDocumentURI, &equalsExceptRef)) &&
-          equalsExceptRef);
+  if (!aDocumentURI ||
+      NS_FAILED(mURI->EqualsExceptRef(aDocumentURI, &equalsExceptRef)) ||
+      !equalsExceptRef) {
+    return false;
+  }
+
+  bool isBlankOrSrcdoc = NS_IsAboutBlankOrSrcdoc(mURI);
+  if (mOrigin.IsEmpty()) {
+    // The session was saved before the origin was part of it, so the URL has to
+    // tell the origin.
+    return !isBlankOrSrcdoc && !mURI->SchemeIs("data");
+  }
+
+  if (isBlankOrSrcdoc && aPrincipal->GetIsNullPrincipal()) {
+    // The precursor may have several such documents, and not trust all of them.
+    return false;
+  }
+
+  nsAutoCString origin;
+  SessionStoreUtils::GetOriginForFormData(aPrincipal, origin);
+  return origin == mOrigin;
 }
 
 bool SessionStoreRestoreData::RestoreInto(RefPtr<BrowsingContext> aContext) {
@@ -69,7 +89,7 @@ bool SessionStoreRestoreData::RestoreInto(RefPtr<BrowsingContext> aContext) {
     }
     if (mURI) {
       if (nsCOMPtr<Document> doc = window->GetExtantDoc()) {
-        if (!CanRestoreInto(doc->GetDocumentURI())) {
+        if (!CanRestoreInto(doc->GetDocumentURI(), doc->NodePrincipal())) {
           return false;
         }
         SessionStoreUtils::RestoreFormData(*doc, mInnerHTML, mEntries);
@@ -103,6 +123,18 @@ NS_IMETHODIMP
 SessionStoreRestoreData::SetUrl(const nsACString& aURL) {
   nsresult rv = NS_NewURI(getter_AddRefs(mURI), aURL);
   NS_ENSURE_SUCCESS(rv, rv);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+SessionStoreRestoreData::GetOrigin(nsACString& aOrigin) {
+  aOrigin = mOrigin;
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+SessionStoreRestoreData::SetOrigin(const nsACString& aOrigin) {
+  mOrigin = aOrigin;
   return NS_OK;
 }
 

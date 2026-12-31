@@ -92,7 +92,7 @@ add_task(async function test_url_check() {
   async function restoreStateWithURL(url) {
     let state = {
       entries: [{ url: URL, triggeringPrincipal_base64 }],
-      formdata: { id: { input: VALUE } },
+      formdata: { origin: "moz-nullprincipal:?", id: { input: VALUE } },
     };
 
     if (url) {
@@ -127,6 +127,7 @@ add_task(async function test_nested() {
     children: [
       {
         url: "data:text/html;charset=utf-8,<input/>",
+        origin: "moz-nullprincipal:?",
         xpath: { "/xhtml:html/xhtml:body/xhtml:input": "m" },
       },
     ],

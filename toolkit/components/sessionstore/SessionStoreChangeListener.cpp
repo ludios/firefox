@@ -176,6 +176,8 @@ static void CollectFormData(Document* aDocument,
     return;
   }
 
+  formData.principal() = aDocument->NodePrincipal();
+
   nsIURI* documentURI = aDocument->GetDocumentURI();
   if (!documentURI) {
     return;

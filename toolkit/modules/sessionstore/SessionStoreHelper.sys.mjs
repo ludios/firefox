@@ -83,6 +83,7 @@ var SessionStoreHelperInternal = {
     }
     if (formdata?.hasOwnProperty("url")) {
       root.url = formdata.url;
+      root.origin = formdata.origin ?? "";
       if (formdata.hasOwnProperty("innerHTML")) {
         // eslint-disable-next-line no-unsanitized/property
         root.innerHTML = formdata.innerHTML;

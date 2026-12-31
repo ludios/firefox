@@ -3574,7 +3574,8 @@ void CanonicalBrowsingContext::RequestRestoreTabContent(
 
     mRestoreState->mRequests++;
 
-    if (data->CanRestoreInto(aWindow->GetDocumentURI())) {
+    if (data->CanRestoreInto(aWindow->GetDocumentURI(),
+                             aWindow->DocumentPrincipal())) {
       if (!aWindow->IsInProcess()) {
         aWindow->SendRestoreTabContent(WrapNotNull(data.get()),
                                        onTabRestoreComplete,
