@@ -2283,14 +2283,21 @@ void SSLTokensCache::RemoveByHostMatchAndOAPattern(
       });
 }
 
+// Sites have brackets around an IPv6 address, but the keys of the cache don't.
+static nsCString WithoutBrackets(const nsACString& aHost) {
+  nsCString host(aHost);
+  host.Trim("[]");
+  return host;
+}
+
 // static
 void SSLTokensCache::RemoveByHostAndOAPattern(
     const nsACString& aHost, const mozilla::OriginAttributesPattern& aPattern) {
   LOG(("SSLTokensCache::RemoveByHostAndOAPattern"));
+  nsCString host = WithoutBrackets(aHost);
   RemoveByHostMatchAndOAPattern(
       aPattern,
-      [host = nsCString(aHost),
-       colonHost = nsCString(":"_ns + aHost)](const nsACString& aKeyHost) {
+      [host, colonHost = nsCString(":"_ns + host)](const nsACString& aKeyHost) {
         return aKeyHost.Equals(host) || StringEndsWith(aKeyHost, colonHost);
       });
 }
@@ -2313,10 +2320,11 @@ void SSLTokensCache::RemoveBySiteAndOAPattern(
   //   "sub.example.com"   — subdomain                → ends with "."_ns + aSite
   //   "anon:example.com"  — connection-type prefix   → ends with ":"_ns + aSite
   // (Prefixed subdomains like "anon:sub.example.com" are caught by dotSite.)
+  nsCString site = WithoutBrackets(aSite);
   RemoveByHostMatchAndOAPattern(
       aPattern,
-      [site = nsCString(aSite), dotSite = nsCString("."_ns + aSite),
-       colonSite = nsCString(":"_ns + aSite)](const nsACString& aHost) {
+      [site, dotSite = nsCString("."_ns + site),
+       colonSite = nsCString(":"_ns + site)](const nsACString& aHost) {
         return aHost.Equals(site) || StringEndsWith(aHost, dotSite) ||
                StringEndsWith(aHost, colonSite);
       });

@@ -8,11 +8,15 @@
 "use strict";
 
 const kSiteRemoved = [
+  "::1:443",
+  "anon:::1:443",
   "anon:site-b.org:443",
   "site-b.org:443",
   "sub.site-b.org:443",
 ];
+const kHostRemoved = ["::2:443", "anon:::2:443"];
 const kKept = [
+  "1::1:443",
   "host-a.example.com:443^userContextId=1",
   "notsite-b.org:443",
   "other.example.com:443",
@@ -23,6 +27,7 @@ add_task(async function test_ssl_token_cache_removals_during_load() {
   let { cache, testCache } = startHeldLoad([
     ...kHostARows,
     ...kSiteRemoved,
+    ...kHostRemoved,
     ...kKept,
   ]);
   Assert.equal(testCache.countSSLTokens(), 0, "the held load loaded nothing");
@@ -32,9 +37,12 @@ add_task(async function test_ssl_token_cache_removals_during_load() {
     JSON.stringify({ userContextId: 0 })
   );
   cache.removeSSLTokensBySiteAndOriginAttributesPattern("site-b.org", "{}");
+  // Sites and hosts have brackets around an IPv6 address, the keys don't.
+  cache.removeSSLTokensBySiteAndOriginAttributesPattern("[::1]", "{}");
+  cache.removeSSLTokensByHostAndOriginAttributesPattern("[::2]", "{}");
   await releaseHeldLoad(testCache);
 
-  Assert.equal(testCache.countSSLTokens(), 4, "only kKept was loaded");
+  Assert.equal(testCache.countSSLTokens(), 5, "only kKept was loaded");
   Assert.deepEqual(
     await readCacheKeys(),
     kKept,
