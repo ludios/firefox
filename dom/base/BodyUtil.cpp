@@ -16,7 +16,6 @@
 #include "mozilla/dom/MimeType.h"
 #include "mozilla/dom/Promise.h"
 #include "nsCRT.h"
-#include "nsCharSeparatedTokenizer.h"
 #include "nsDOMString.h"
 #include "nsError.h"
 #include "nsIGlobalObject.h"
@@ -109,6 +108,36 @@ class MOZ_STACK_CLASS FormDataParser {
     return false;
   }
 
+  // Removes the first parameter from aRest and returns it. Semicolons between
+  // quotes don't end it. There are no backslash escapes.
+  static nsCString TakeParameter(nsDependentCSubstring& aRest) {
+    uint32_t end = 0;
+    bool inQuotes = false;
+    for (; end < aRest.Length() && (inQuotes || aRest[end] != ';'); ++end) {
+      inQuotes ^= aRest[end] == '"';
+    }
+    nsCString parameter(Substring(aRest, 0, end));
+    parameter.Trim(" \t");
+    aRest.Rebind(aRest, end + 1);
+    return parameter;
+  }
+
+  static bool ParseParameterValue(const nsACString& aInput, nsCString& aValue) {
+    if (!StringBeginsWith(aInput, "\""_ns)) {
+      aValue = aInput;
+      return true;
+    }
+    if (aInput.Length() < 2 ||
+        aInput.FindChar('"', 1) != int32_t(aInput.Length() - 1)) {
+      return false;
+    }
+    aValue = Substring(aInput, 1, aInput.Length() - 2);
+    aValue.ReplaceSubstring("%0A", "\n");
+    aValue.ReplaceSubstring("%0D", "\r");
+    aValue.ReplaceSubstring("%22", "\"");
+    return true;
+  }
+
   bool ParseHeader(nsACString::const_iterator& aStart,
                    nsACString::const_iterator& aEnd, bool* aWasEmptyHeader) {
     nsAutoCString headerName, headerValue;
@@ -122,26 +151,25 @@ class MOZ_STACK_CLASS FormDataParser {
 
     if (headerName.LowerCaseEqualsLiteral("content-disposition")) {
       bool seenFormData = false;
-      for (const nsACString& token :
-           nsCCharSeparatedTokenizer(headerValue, ';').ToRange()) {
-        if (token.IsEmpty()) {
-          continue;
-        }
-
+      nsDependentCSubstring rest(headerValue);
+      while (!rest.IsEmpty()) {
+        nsCString token = TakeParameter(rest);
         if (token.EqualsLiteral("form-data")) {
           seenFormData = true;
           continue;
         }
 
         if (seenFormData && StringBeginsWith(token, "name="_ns)) {
-          mName = StringTail(token, token.Length() - 5);
-          mName.Trim(" \"");
+          if (!ParseParameterValue(Substring(token, 5), mName)) {
+            return false;
+          }
           continue;
         }
 
         if (seenFormData && StringBeginsWith(token, "filename="_ns)) {
-          mFilename = StringTail(token, token.Length() - 9);
-          mFilename.Trim(" \"");
+          if (!ParseParameterValue(Substring(token, 9), mFilename)) {
+            return false;
+          }
           continue;
         }
       }

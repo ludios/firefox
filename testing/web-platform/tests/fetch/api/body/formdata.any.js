@@ -23,3 +23,25 @@ promise_test(async t => {
   assert_true(formdataWithLowercaseBody.has("foo"));
   assert_equals(formdataWithLowercaseBody.get("foo").type, "application/json");
 }, 'Consume multipart/form-data headers case-insensitively');
+
+for (const name of [
+  'a.txt; name=isAdmin',
+  'holiday; filename=photo.html',
+  'x"; name="isAdmin',
+  ' spaces   and\ttabs ',
+  'line\r\nbreak',
+  'back\\slash\\',
+]) {
+  promise_test(async t => {
+    const formdata = new FormData();
+    formdata.append(name, 'value');
+    formdata.append(name, new File(['content'], name));
+    const [[key, value], [fileKey, file]] =
+      await new Response(formdata).formData();
+    assert_equals(key, name);
+    assert_equals(value, 'value');
+    assert_equals(fileKey, name);
+    assert_equals(file.name, name);
+    assert_equals(await file.text(), 'content');
+  }, `Names survive a round trip through multipart/form-data: ${JSON.stringify(name)}`);
+}

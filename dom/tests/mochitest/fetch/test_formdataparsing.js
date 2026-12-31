@@ -279,7 +279,7 @@ function testFormDataParsing(fn) {
           f instanceof File,
           "Entry with filename attribute should be read as File."
         );
-        is(f.name, "[@", "Filename should match.");
+        is(f.name, "[@;xt", "Filename should match.");
       },
     ],
     [
@@ -295,8 +295,61 @@ function testFormDataParsing(fn) {
           f instanceof File,
           "Entry with filename attribute should be read as File."
         );
-        is(f.name, "file with spaces", "Filename should match.");
+        is(f.name, "file with   spaces", "Filename should match.");
       },
+    ],
+    [
+      true,
+      boundary +
+        // Semicolons in quotes, escapes, and a parameter that isn't known.
+        '\r\nContent-Disposition: form-data; x="; name=x"; name="a; name=b"; filename="%22c%0D%0A%0d; filename=d;"\r\n\r\n\r\n' +
+        boundary +
+        "-",
+
+      function (fd) {
+        is([...fd.keys()].join(), "a; name=b", "Name should match.");
+        is(
+          fd.get("a; name=b").name,
+          '"c\r\n%0d; filename=d;',
+          "Filename should match."
+        );
+      },
+    ],
+    [
+      true,
+      boundary +
+        // Unquoted values aren't unescaped.
+        "\r\nContent-Disposition: form-data ;name=a%22 ; filename=\r\n\r\n\r\n" +
+        boundary +
+        "-",
+
+      function (fd) {
+        is(fd.get("a%22").name, "", "Filename should be empty.");
+      },
+    ],
+    [
+      false,
+      boundary +
+        // No closing quote.
+        '\r\nContent-Disposition: form-data; name="file; filename=a\r\n\r\n\r\n' +
+        boundary +
+        "-",
+    ],
+    [
+      false,
+      boundary +
+        // Only a quote.
+        '\r\nContent-Disposition: form-data; name="\r\n\r\n\r\n' +
+        boundary +
+        "-",
+    ],
+    [
+      false,
+      boundary +
+        // Backslashes don't escape quotes.
+        '\r\nContent-Disposition: form-data; name="file"; filename="a\\"b.txt"\r\n\r\n\r\n' +
+        boundary +
+        "-",
     ],
     [
       true,

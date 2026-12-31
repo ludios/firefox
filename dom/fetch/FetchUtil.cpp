@@ -162,7 +162,7 @@ bool FetchUtil::ExtractHeader(nsACString::const_iterator& aStart,
   if (!NS_IsReasonableHTTPHeaderValue(aHeaderValue)) {
     return false;
   }
-  aHeaderValue.CompressWhitespace();
+  aHeaderValue.Trim(" \t");
 
   return PushOverLine(aStart, aEnd);
 }
