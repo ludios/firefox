@@ -198,6 +198,10 @@ Finally, apply the patches:
 - vp8-reference-row-clamp.patch to not wait for a negative row of a VP8
   reference frame (bug 2047722 / FFmpeg `b772f5033c72`). Drop this patch when
   ffvpx picks up that upstream commit.
+- vaapi-vp8-partition-size.patch to refuse VP8 frames whose header ends past
+  the first partition. The size of the rest of that partition wrapped around
+  and went to the VA-API driver as a size of nearly 4 GiB. Drop this patch if
+  it is ever fixed upstream.
 - vp9-get-format-rollback.patch to fix a VP9 decoder error handling issue.
 - vp9-flush-unref-next-refs.patch to also release the next frame's references
   when the VP9 decoder is flushed (bug 2047721 / FFmpeg `a024f8c5413d`). Drop

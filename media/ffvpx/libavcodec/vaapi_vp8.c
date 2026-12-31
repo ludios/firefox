@@ -206,6 +206,12 @@ static int vaapi_vp8_decode_slice(AVCodecContext *avctx,
         .num_of_partitions = s->num_coeff_partitions + 1,
     };
 
+    if ((sp.macroblock_offset + 7) / 8 > s->header_partition_size) {
+        av_log(avctx, AV_LOG_ERROR, "Frame header ends past its partition\n");
+        err = AVERROR_INVALIDDATA;
+        goto fail;
+    }
+
     sp.partition_size[0] = s->header_partition_size - ((sp.macroblock_offset + 7) / 8);
     for (i = 0; i < 8; i++)
         sp.partition_size[i+1] = s->coeff_partition_size[i];
