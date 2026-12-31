@@ -620,7 +620,8 @@ class CreateImageFromRawDataInMainThreadSyncTask final
  */
 template <class ElementType>
 static already_AddRefed<SourceSurface> GetSurfaceFromElement(
-    nsIGlobalObject* aGlobal, ElementType& aElement, bool* aWriteOnly,
+    nsIGlobalObject* aGlobal, ElementType& aElement,
+    const Maybe<IntRect>& aCropRect, bool* aWriteOnly,
     const ImageBitmapOptions& aOptions, gfxAlphaType* aAlphaType,
     ErrorResult& aRv) {
   uint32_t flags = nsLayoutUtils::SFE_WANT_FIRST_FRAME_IF_IMAGE |
@@ -655,6 +656,11 @@ static already_AddRefed<SourceSurface> GetSurfaceFromElement(
   }
   SurfaceFromElementResult res = nsLayoutUtils::SurfaceFromElement(
       &aElement, resizeWidth, resizeHeight, flags);
+  if (aCropRect && res.mSize != res.mIntrinsicSize) {
+    // aCropRect is relative to the image before it was scaled.
+    res = nsLayoutUtils::SurfaceFromElement(&aElement, Nothing(), Nothing(),
+                                            flags);
+  }
 
   RefPtr<SourceSurface> surface = res.GetSourceSurface();
   if (NS_WARN_IF(!surface)) {
@@ -1230,7 +1236,7 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
   // Get the SourceSurface out from the image element and then do security
   // checking.
   RefPtr<SourceSurface> surface = GetSurfaceFromElement(
-      aGlobal, aImageEl, &writeOnly, aOptions, &alphaType, aRv);
+      aGlobal, aImageEl, aCropRect, &writeOnly, aOptions, &alphaType, aRv);
 
   if (NS_WARN_IF(aRv.Failed())) {
     return nullptr;
@@ -1252,7 +1258,7 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
   // Get the SourceSurface out from the image element and then do security
   // checking.
   RefPtr<SourceSurface> surface = GetSurfaceFromElement(
-      aGlobal, aImageEl, &writeOnly, aOptions, &alphaType, aRv);
+      aGlobal, aImageEl, aCropRect, &writeOnly, aOptions, &alphaType, aRv);
 
   if (NS_WARN_IF(aRv.Failed())) {
     return nullptr;
@@ -1334,7 +1340,7 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
   gfxAlphaType alphaType = gfxAlphaType::NonPremult;
 
   RefPtr<SourceSurface> surface = GetSurfaceFromElement(
-      aGlobal, aCanvasEl, &writeOnly, aOptions, &alphaType, aRv);
+      aGlobal, aCanvasEl, aCropRect, &writeOnly, aOptions, &alphaType, aRv);
 
   if (NS_WARN_IF(aRv.Failed())) {
     return nullptr;

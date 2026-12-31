@@ -35,6 +35,21 @@ function sourceImageData() {
   return imageData;
 }
 
+function svgURL() {
+  let svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}"` +
+    ` shape-rendering="crispEdges">`;
+  for (let y = 0; y < SIZE; y++) {
+    for (let x = 0; x < SIZE; x++) {
+      const [r, g, b, a] = sourcePixel(x, y);
+      svg +=
+        `<rect x="${x}" y="${y}" width="1" height="1"` +
+        ` fill="rgb(${r},${g},${b})" fill-opacity="${a / 255}"/>`;
+    }
+  }
+  return `data:image/svg+xml,${encodeURIComponent(svg + "</svg>")}`;
+}
+
 async function loadImage(url) {
   const img = new Image();
   img.src = url;
@@ -62,6 +77,7 @@ async function createSources() {
     imageData: sourceImageData(),
     blob,
     img: await loadImage(URL.createObjectURL(blob)),
+    svg: await loadImage(svgURL()),
     bitmapFromCanvas: await createImageBitmap(canvas),
     bitmapFromImageData: await createImageBitmap(sourceImageData()),
     bitmapNotPremultiplied: await createImageBitmap(canvas, {
@@ -135,6 +151,9 @@ add_task(async function () {
     for (const crop of CROPS) {
       for (const scales of RESIZES) {
         for (const premultiplyAlpha of ["default", "none", "premultiply"]) {
+          if (name == "svg" && premultiplyAlpha == "none") {
+            continue;
+          }
           for (const imageOrientation of ["from-image", "flipY"]) {
             for (const colorSpaceConversion of ["default", "none"]) {
               const expected = expectedPixels(crop, {
