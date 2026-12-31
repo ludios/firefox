@@ -8,6 +8,7 @@ SOURCES += [
     "TestBigBuffer.cpp",
     "TestDataPipe.cpp",
     "TestLogging.cpp",
+    "TestPickle.cpp",
     "TestRandomAccessStreamUtils.cpp",
     "TestRemoteLazyInputStream.cpp",
     "TestSharedMemory.cpp",

@@ -262,6 +262,12 @@ class Pickle {
     return ConstantAligner<sizeof(memberAlignmentType)>::align(bytes);
   }
 
+  // Lengths that come from another process have to pass this before AlignInt,
+  // which crashes if the result doesn't fit.
+  static bool CanAlignInt(uint32_t bytes) {
+    return bytes <= UINT32_MAX - (sizeof(memberAlignmentType) - 1);
+  }
+
   static uint32_t AlignCapacity(size_t bytes) {
     return ConstantAligner<kSegmentAlignment>::align(bytes);
   }

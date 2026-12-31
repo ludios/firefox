@@ -288,7 +288,7 @@ bool Pickle::ReadWString(PickleIterator* iter, std::wstring* result) const {
 
 bool Pickle::ReadBytesInto(PickleIterator* iter, void* data,
                            uint32_t length) const {
-  if (AlignInt(length) < length) {
+  if (!CanAlignInt(length)) {
     return false;
   }
 
@@ -300,7 +300,7 @@ bool Pickle::ReadBytesInto(PickleIterator* iter, void* data,
 }
 
 bool Pickle::IgnoreBytes(PickleIterator* iter, uint32_t length) const {
-  if (AlignInt(length) < length) {
+  if (!CanAlignInt(length)) {
     return false;
   }
 
