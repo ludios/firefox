@@ -570,10 +570,19 @@ AntiTrackingUtils::GetStoragePermissionStateInParent(nsIChannel* aChannel) {
     RefPtr<net::HttpBaseChannel> httpChannel = do_QueryObject(aChannel);
     bool crossSiteInitiated = false;
     bool triggeringWindowHasStorageAccess = false;
-    if (bc && bc->GetParent()->GetCurrentWindowContext()) {
+    if (bc->GetParent() && bc->GetParent()->GetCurrentWindowContext()) {
+      RemoteType triggeringRemoteType;
+      rv = loadInfo->GetTriggeringRemoteType(triggeringRemoteType);
+      if (NS_WARN_IF(NS_FAILED(rv))) {
+        return nsILoadInfo::NoStoragePermission;
+      }
       RefPtr<WindowGlobalParent> triggeringWGP =
           WindowGlobalParent::GetByInnerWindowId(triggeringWindowId);
-      if (triggeringWGP && triggeringWGP->DocumentPrincipal()) {
+      // The id comes from the process that started the load, which may only
+      // name a window of its own.
+      if (triggeringWGP && triggeringWGP->DocumentPrincipal() &&
+          (triggeringRemoteType.IsNotRemote() ||
+           triggeringRemoteType == triggeringWGP->GetRemoteType())) {
         rv = triggeringWGP->DocumentPrincipal()->IsThirdPartyPrincipal(
             channelResultPrincipal, &crossSiteInitiated);
         if (NS_FAILED(rv)) {
