@@ -91,3 +91,30 @@ add_task(async function test_resize_clamped_to_screen() {
 
   await BrowserTestUtils.removeTab(tab);
 });
+
+// The size in the features of window.open() has the same limits.
+add_task(async function test_open_with_largest_size() {
+  let tab = await BrowserTestUtils.openNewForegroundTab(
+    window.gBrowser,
+    "https://example.net"
+  );
+
+  await SpecialPowers.spawn(tab.linkedBrowser, [], async () => {
+    let win = this.content.open(
+      "https://example.net",
+      "",
+      `width=${0x7fffffff},height=${0x7fffffff}`
+    );
+    await ContentTaskUtils.waitForEvent(win, "load");
+
+    let { innerWidth, innerHeight, outerWidth, outerHeight, screen } = win;
+    Assert.lessOrEqual(outerWidth, screen.width, "The width fits the screen.");
+    Assert.lessOrEqual(outerHeight, screen.height, "The height fits, too.");
+    Assert.greaterOrEqual(innerWidth, 100, "The width is large enough.");
+    Assert.greaterOrEqual(innerHeight, 100, "The height is large enough.");
+
+    win.close();
+  });
+
+  BrowserTestUtils.removeTab(tab);
+});

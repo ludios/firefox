@@ -2372,6 +2372,11 @@ static void SizeOpenedWindow(nsIDocShellTreeOwner* aTreeOwner,
   if (!enabled) {
     // Security check failed.  Ensure all args meet minimum reqs.
 
+    // Far beyond any screen, but the sums and products below fit in 32 bits.
+    constexpr int32_t kMaxSize = 1 << 24;
+    width = std::min<int32_t>(width, kMaxSize);
+    height = std::min<int32_t>(height, kMaxSize);
+
     int32_t oldTop = top, oldLeft = left;
 
     // We'll also need the screen dimensions
