@@ -9,7 +9,9 @@
 #include "mozilla/ipc/URIUtils.h"
 #include "mozilla/net/NeckoParent.h"
 #include "mozilla/NotNull.h"
+#include "nsContentUtils.h"
 #include "nsIAuthPromptProvider.h"
+#include "nsIScriptSecurityManager.h"
 #include "nsISecureBrowserUI.h"
 
 namespace mozilla::net {
@@ -175,6 +177,21 @@ bool GeckoViewContentChannelParent::Init(
                                             getter_AddRefs(loadInfo));
   if (MOZ_UNLIKELY(NS_FAILED(rv))) {
     return false;
+  }
+
+  // AsyncOpen skips most of its security check, because the load info says that
+  // the child has already done it. Don't rely on that.
+  nsIPrincipal* triggeringPrincipal = loadInfo->TriggeringPrincipal();
+  if (!dom::ContentParent::Cast(Manager()->Manager())
+           ->ValidatePrincipal(
+               triggeringPrincipal,
+               {dom::ValidatePrincipalOptions::AllowSystemIfLoaded,
+                dom::ValidatePrincipalOptions::AllowExpanded}) ||
+      NS_FAILED(nsContentUtils::GetSecurityManager()->CheckLoadURIWithPrincipal(
+          triggeringPrincipal, uri,
+          nsIScriptSecurityManager::DONT_REPORT_ERRORS, 0))) {
+    rv = NS_ERROR_CONTENT_BLOCKED;
+    return true;
   }
 
   nsCOMPtr<nsIIOService> ios(do_GetIOService(&rv));
