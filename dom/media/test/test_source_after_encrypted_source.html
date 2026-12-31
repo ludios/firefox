@@ -1,0 +1,61 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>The init data of a refused source element isn't used for the next one</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+  <script type="text/javascript" src="manifest.js"></script>
+</head>
+<body>
+<script>
+// Encrypted media only plays through MSE (media.eme.mse-only).
+const kEncryptedVideo =
+  "https://example.org/tests/dom/media/test/sintel-short-clearkey-subsample-encrypted-video.webm";
+
+async function loadAfterEncryptedVideo(src) {
+  const video = document.createElement("video");
+  video.muted = true;
+  video.preload = "auto";
+  let encryptedEvents = 0;
+  video.addEventListener("encrypted", () => encryptedEvents++);
+  for (const url of [kEncryptedVideo, src]) {
+    const source = document.createElement("source");
+    source.src = url;
+    video.append(source);
+  }
+  const errors = [];
+  for (const source of video.children) {
+    source.addEventListener("error", () => errors.push(source));
+  }
+  document.body.append(video);
+  await Promise.race([
+    once(video, "loadeddata"),
+    once(video.lastChild, "error"),
+  ]);
+  is(errors.length, 1, "One source fails");
+  is(errors[0], video.firstChild, "The encrypted source fails");
+  is(encryptedEvents, 0, "The next source isn't encrypted");
+  video.replaceChildren();
+  removeNodeAndSource(video);
+}
+
+add_task(async function clearFile() {
+  await loadAfterEncryptedVideo("vp9-short.webm");
+});
+
+add_task(async function clearMediaSource() {
+  const mediaSource = new MediaSource();
+  mediaSource.addEventListener(
+    "sourceopen",
+    async () => {
+      const buffer = mediaSource.addSourceBuffer('video/webm; codecs="vp9"');
+      const response = await fetch("vp9-short.webm");
+      buffer.appendBuffer(await response.arrayBuffer());
+    },
+    { once: true }
+  );
+  await loadAfterEncryptedVideo(URL.createObjectURL(mediaSource));
+});
+</script>
+</body>
+</html>

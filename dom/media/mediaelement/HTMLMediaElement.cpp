@@ -2647,6 +2647,7 @@ void HTMLMediaElement::ShutdownDecoder() {
   DDUNLINKCHILD(mDecoder.get());
   mDecoder = nullptr;
   mFragmentStart = mFragmentEnd = -1.0;
+  mPendingEncryptedInitData.Reset();
   // The next decoder may have another principal, so it must not inherit the
   // current image.
   ResetState();

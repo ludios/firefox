@@ -993,6 +993,9 @@ support-files = [
   "vp9-invalid-after-1s.webm^headers^",
 ]
 
+["test_source_after_encrypted_source.html"]
+scheme = "https"
+
 ["test_blob_from_arraybuffer_video_plays.html"]
 
 ["test_blob_from_cachestorage_audio_seeks.html"]
