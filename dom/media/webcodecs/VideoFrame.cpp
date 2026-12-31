@@ -240,10 +240,13 @@ static Result<RefPtr<gfx::DataSourceSurface>, MediaResult> AllocateBGRASurface(
                            "The allocated BGRA surface is not writable"_ns));
   }
 
-  gfx::SwizzleData(surfaceMap.GetData(), surfaceMap.GetStride(),
-                   aSurface->GetFormat(), bgraMap.GetData(),
-                   bgraMap.GetStride(), bgraSurface->GetFormat(),
-                   bgraSurface->GetSize());
+  if (!gfx::SwizzleData(surfaceMap.GetData(), surfaceMap.GetStride(),
+                        aSurface->GetFormat(), bgraMap.GetData(),
+                        bgraMap.GetStride(), bgraSurface->GetFormat(),
+                        bgraSurface->GetSize())) {
+    return Err(MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
+                           "Failed to convert the surface to BGRA"_ns));
+  }
 
   return bgraSurface;
 }
