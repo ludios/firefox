@@ -1160,8 +1160,8 @@ void WebGLFramebuffer::DrawBuffers(const std::vector<GLenum>& buffers) {
 
   std::vector<const WebGLFBAttachPoint*> newColorDrawBuffers;
   newColorDrawBuffers.reserve(buffers.size());
+  decltype(mDrawBufferEnabled) newDrawBufferEnabled;
 
-  mDrawBufferEnabled.reset();
   for (const auto i : IntegerRange(buffers.size())) {
     // "If the GL is bound to a draw framebuffer object, the `i`th buffer listed
     // in bufs must be COLOR_ATTACHMENTi or NONE. Specifying a buffer out of
@@ -1178,7 +1178,7 @@ void WebGLFramebuffer::DrawBuffers(const std::vector<GLenum>& buffers) {
     if (cur == LOCAL_GL_COLOR_ATTACHMENT0 + i) {
       const auto& attach = mColorAttachments[i];
       newColorDrawBuffers.push_back(&attach);
-      mDrawBufferEnabled[i] = true;
+      newDrawBufferEnabled[i] = true;
     } else if (cur != LOCAL_GL_NONE) {
       const bool isColorEnum = (cur >= LOCAL_GL_COLOR_ATTACHMENT0 &&
                                 cur < mContext->LastColorAttachmentEnum());
@@ -1197,6 +1197,7 @@ void WebGLFramebuffer::DrawBuffers(const std::vector<GLenum>& buffers) {
   ////
 
   mColorDrawBuffers = std::move(newColorDrawBuffers);
+  mDrawBufferEnabled = newDrawBufferEnabled;
   RefreshDrawBuffers();  // Calls glDrawBuffers.
 }
 
