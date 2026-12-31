@@ -1,0 +1,59 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>AV1 with a scalability mode needs a bitrate</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+// Without a bitrate, libaom isn't in CBR mode and refuses the temporal layers.
+const kConfig = {
+  codec: "av01.0.04M.08",
+  width: 64,
+  height: 64,
+  bitrateMode: "constant",
+  scalabilityMode: "L1T2",
+};
+
+async function encode(config) {
+  const chunks = [];
+  let error = null;
+  const encoder = new VideoEncoder({
+    output: chunk => chunks.push(chunk),
+    error: e => (error = e),
+  });
+  encoder.configure(config);
+  for (let i = 0; i < 4; i++) {
+    const frame = new VideoFrame(new Uint8Array(64 * 64 * 4), {
+      format: "RGBA",
+      codedWidth: 64,
+      codedHeight: 64,
+      timestamp: i * 33333,
+    });
+    encoder.encode(frame);
+    frame.close();
+  }
+  await encoder.flush().catch(() => {});
+  return { chunks, error };
+}
+
+add_task(async function withoutBitrate() {
+  const { supported } = await VideoEncoder.isConfigSupported(kConfig);
+  ok(!supported, "Not a supported configuration");
+  const { chunks, error } = await encode(kConfig);
+  is(error?.name, "NotSupportedError", "configure() fails");
+  is(chunks.length, 0, "No output");
+});
+
+add_task(async function withBitrate() {
+  const config = { ...kConfig, bitrate: 100000 };
+  const { supported } = await VideoEncoder.isConfigSupported(config);
+  ok(supported, "A supported configuration");
+  const { chunks, error } = await encode(config);
+  is(error, null, "No error");
+  is(chunks.length, 4, "Every frame is encoded");
+});
+</script>
+</body>
+</html>

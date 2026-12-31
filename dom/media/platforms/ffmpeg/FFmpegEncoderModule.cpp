@@ -119,8 +119,8 @@ EncodeSupportSet FFmpegEncoderModule<V>::Supports(
   // libvpx and libaom for now.
   if ((aConfig.mScalabilityMode != ScalabilityMode::None)) {
     if (aConfig.mCodec == CodecType::AV1) {
-      // libaom only supports SVC in CBR mode.
-      if (aConfig.mBitrateMode != BitrateMode::Constant) {
+      // libaom only supports SVC in CBR mode, which needs a bitrate.
+      if (aConfig.mBitrateMode != BitrateMode::Constant || !aConfig.mBitrate) {
         return EncodeSupportSet{};
       }
     } else if (aConfig.mCodec != CodecType::VP8 &&

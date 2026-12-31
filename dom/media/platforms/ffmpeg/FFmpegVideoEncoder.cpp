@@ -624,7 +624,8 @@ MediaResult FFmpegVideoEncoder<LIBAV_VER>::InitEncoderInternal(bool aHardware) {
   if (SvcEnabled()) {
     if (Maybe<SVCSettings> settings = GetSVCSettings()) {
       if (mCodecName == "libaom-av1") {
-        if (mConfig.mBitrateMode != BitrateMode::Constant) {
+        if (mConfig.mBitrateMode != BitrateMode::Constant ||
+            !mConfig.mBitrate) {
           return MediaResult(NS_ERROR_DOM_MEDIA_NOT_SUPPORTED_ERR,
                              "AV1 with SVC only supports constant bitrate"_ns);
         }

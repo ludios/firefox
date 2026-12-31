@@ -81,6 +81,12 @@ run-if = [
   "os == 'win'", # Tests the WMF decoder
 ]
 
+["test_videoEncoder_av1_svc_bitrate.html"]
+scheme = "https"
+skip-if = [
+  "os == 'android'", # WebCodecs isn't enabled yet on Android
+]
+
 ["test_videoEncoder_h264_timestamps_gpu.html"]
 scheme = "https"
 tags = "webcodecs media-gpu"
