@@ -15,6 +15,8 @@ Later audits: [Overview](<../Overview.md>).
 
 384 security bugs in 13 groups, checked against `prime` 15afc8cb2a25 (from before the rebase of 2026-12-31). 50 findings, 30 reproduced. All but M2 are also in upstream main e98bc733c15b; no commit on upstream autoland up to 61ad9dbcb059 (2026-12-31) fixes one. Details, suggested fixes and a verdict for each bug that was looked at: `Findings/GROUP.md`; its IDs may differ. Reproducers: `~/tmp/secaudit4/work/GROUP/`.
 
+Fixed on 2026-12-31 in 93816e8f6fed^..bf882804a214, except E4 and the WebRender part of F3; where a report was wrong about something, `Fixes/` says so. The endless pagination at the end of this page is still open.
+
 Tested: yes = reproduced; part = only the last step was run; no = read only. [CP] needs a compromised content process, [PA] a compromised privilegedabout process.
 
 | ID | Severity | Problem | Where | Related | Tested |
@@ -83,7 +85,7 @@ Tested: yes = reproduced; part = only the last step was run; no = read only. [CP
 | M1 | moderate, web (CSS injection) | `attr()` taint lost when a property is registered during a transition | servo/components/style/substitution/mod.rs `substitute_chunk`, properties_and_values/value.rs `from_declaration` | 2059168 | yes |
 | M2 | low, **fork only** | duplicate `integrity` hashes crash the content process | layout/style/SharedSubResourceCache.h `LoadStarted`, dom/security/SRIMetadata.cpp | fork e183dbe0274c | yes |
 
-Still open from the third scan: `nsHtml5TreeOperation::CanInsert` lets an element be inserted into itself; the content process runs out of stack.
+Still open from the third scan: `nsHtml5TreeOperation::CanInsert` lets an element be inserted into itself; the content process runs out of stack. (Fixed since: f08a89b5f2d4.)
 
 ## Not security, but wrong
 

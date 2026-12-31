@@ -4,6 +4,8 @@ On 2026-12-25, agents read upstream's security fixes of the previous six weeks (
 
 OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to d830cd230909 and b3cfc5080d78, and then those of the 212 repairs and of 28 commits of the audits (576aafc0cae0^..1d9479ee9e1c), which led to 0383ebb8928d^..58db059e55ed.
 
+A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31. A fifth found 54 more holes, which are still open: [its list](<Security audits/Fifth audit, fixes of 2026-05-29 to 2026-07-10/All findings.md>).
+
 The reports of the audits, with ways to use the holes: [Security audits](<Security audits/Overview.md>).
 
 ## For a rebase
@@ -23,13 +25,13 @@ For when something seems broken. The commit messages have the details.
 Privacy and network:
 
 - A cross-origin frame reaches local addresses only with `allow="local-network"` or `allow="loopback-network"`, even if its own site has the permission. The Local Network Access prompt also covers popups, frames, pages of service workers, Early Hints, Reader View, and private IPv4 addresses inside NAT64 and 6to4 ones; DNS over HTTPS answers with those are refused.
-- Cookies: requests of documents without a window carry no SameSite cookies to other sites; workers in third-party frames don't use first-party cookies; cookie extensions don't see or delete cookies of restricted and quarantined domains; Reader View sends no cookies after a redirect to another site if first-party isolation is on.
+- Cookies: requests of documents without a window carry no SameSite cookies to other sites; workers in third-party frames don't use first-party cookies; cookie extensions don't see or delete cookies of restricted and quarantined domains; `cookieStore` tells a page only of changes to cookies that it can read, now also to partitioned ones of a third-party frame; Reader View sends no cookies after a redirect to another site if first-party isolation is on.
 - "Exclude from DNS over HTTPS" and "Continue" for HTTPS-Only work only on real error pages of the tab itself, the former only after a failed name lookup.
 - DRM licenses of sandboxed documents aren't kept, and a site whose salt file is damaged gets a new ID and loses its licenses.
 - Icons of declarative push messages from a public site don't load from the local network.
 - Requests through a proxy never join a direct HTTP/2 connection.
 - WebRTC: `getStats()` gives `null` as the address of a local candidate until it has its mDNS name. With `media.peerconnection.ice.no_host`, host addresses stay hidden, also from sites that may use the camera; with a relay-only policy, `icecandidateerror` has no address. A TURN server can't redirect to loopback or link-local addresses.
-- Connections are closed after unknown transfer codings and after data beyond the end of a response. Extensions can't send `Transfer-Encoding` or an invalid `Content-Length`.
+- Connections are closed after unknown transfer codings and after data beyond the end of a response. So are those of a 205 response, unless it says `Content-Length: 0`. Extensions can't send `Transfer-Encoding` or an invalid `Content-Length`.
 - Remote Settings ignores bundles that aren't newer than what is there, and keeps the local data when its certificate has expired.
 
 Pages:
@@ -38,7 +40,7 @@ Pages:
 - Popups of sandboxed frames are sandboxed from the start. A cross-origin `<frame>` can't use the camera or microphone.
 - Text directives (`:~:text=`) don't show up in `hashchange` events or in URLs of service workers.
 - `history.replaceState()` in a frame isn't undone when another frame goes back.
-- `file:///dev/fd`, `/dev/std*` and links in `/proc` don't load.
+- `file:///dev/fd`, `/dev/std*`, `/etc/mtab`, links in `/proc` and most files there don't load.
 - Documents with a different embedder, integrity or style policy don't share cached style sheets, scripts and images. The same style sheet with and without `integrity` is loaded twice.
 - Shared scripts, style sheets and images are revalidated if the response has a `Vary` header that names more than the usual ones (`Accept-Encoding`, `Origin`, `Accept`, `Sec-Fetch-Dest`, `Sec-Fetch-Mode`).
 - Media without `crossorigin` that another site redirected can't be captured or read, even if it ends at the page's own site.
@@ -47,17 +49,34 @@ Pages:
 - Script in a `srcdoc` or similar document can't read the CSP nonces either.
 - A `<select>` opened by script has no saved row selected, and a click on an autofill row does nothing in the first half second after the row replaced another one.
 - A camera or screen permission that the page doesn't use within a minute expires. Prompts don't name a frame that an outer page may have named.
+- Restoring a tab fills in a form only if its document has the same origin as the one that was saved. Sandboxed `srcdoc` and `about:blank` frames get nothing back, and neither do `about:blank`, `srcdoc` and `data:` frames in sessions that an older version saved.
+- `Response.formData()` is as strict as the specification: it refuses names with an unclosed quote or with text after the closing one, keeps repeated spaces and decodes `%22`, `%0A` and `%0D`.
+- `form.submit()` in a click does nothing if the form then moves to another document.
+- A policy in a part of a `multipart/x-mixed-replace` response only adds to the policy of the response.
+- Workers in third-party frames get "denied" from `pushManager.permissionState()`.
+- A page leaves fullscreen when its Picture-in-Picture window opens a popup.
+- Repeated hashes in an `integrity` attribute count once.
+- A value of a registered custom property that is computed in a transition or animation can't be used in `url()` or `image-set()` if either end comes from `attr()`.
+- With `privacy.resistFingerprinting`, `devicePixelContentBoxSize` goes with the spoofed `devicePixelRatio`.
 
 Graphics and media:
 
 - A frame draws at most 131072 pieces of repeated images; see below. Filter chains end at 4096 nodes.
 - Fonts with extremely long outlines or deeply nested glyphs are refused.
 - AV1 frames with missing tiles are refused. WebCodecs no longer reports errors from before a `reset()`.
+- When a `<source>` of a video fails to decode, the video is blank until the next one has a frame. `mozGetMetadata()` gives no tags of files from other sites. WebCodecs refuses AV1 with temporal layers but without a bitrate.
+- `createImageBitmap()` scales an SVG image from its natural size if it is cropped, too, so the result is less sharp than without a crop.
 - Windows: fonts on network shares are sent as data; playback fails at the start if the media source can't be created.
 
 Browser and desktop:
 
 - What the UI copies in a private window has the mark that clipboard managers use to skip it.
+- Copying a profile copies the logins too, but not the cookies: upstream leaves these out of backups since bug 1994875, and copying uses the same code.
+- "Allow for session" for a site and "clear on shutdown" also clear its subdomains, except those with an "allow" of their own.
+- Text typed after a pasted link isn't part of the link.
+- An empty entry in `security.sandbox.content.read_path_whitelist` or `write_path_whitelist` does nothing; for all files, write `/`.
+- A file picker that a page opened can be confirmed 500 ms after the last Enter that came too early, so holding the key doesn't confirm it.
+- A WebDriver BiDi client without system access gets no console messages, debugger data, preload scripts or geolocation override in privileged pages, e.g. `about:home`.
 - The DevTools WebSocket server refuses connections from web pages. Tools may send no `Origin` or the server's own address.
 - If an extension adds an `Authorization` header to the load of a PDF, the viewer's range requests lack it, so a jump to the end of a big file waits for the rest. The JSON viewer doesn't show that header.
 - Policies such as `BlockAboutConfig` cover every spelling of the `chrome:` URL.
@@ -75,6 +94,7 @@ Extensions:
 - A web process can open the pages of an extension only if they are web-accessible or the extension already runs in that process.
 - Restricted, quarantined and policy-blocked hosts also match with a trailing dot.
 - `inspectedWindow.eval("0n")` gives an error, as `1n` does. A discarded tab that `tabs.update` sends to about:blank ends up in the extension process.
+- A content script can get "can't access dead object" for a window that is going away.
 
 ## Known holes that are left
 
@@ -85,6 +105,8 @@ A compromised content process can still:
 - set `Host` and `Cookie` headers, decide whether a request needs a CORS preflight, and read the headers of responses that fail CORS;
 - open the pages of an extension that has a content script in it, and use such a page's address as `sender.url` in messages to an extension that runs on all sites (extension frames in web pages run in the page's process, so the parent can't refuse it);
 - set the `window.name` that the previous site of a tab gets back;
+- name the same frame in WebRender's display lists many times, which takes the compositor long;
+- set the title of an app prompt on Android;
 - send any `cookieJarSettings`, third-party state and browsing context with a `fetch()` of a worker;
 - choose the IP address space of its documents and requests, which decides about the Local Network Access prompt;
 - name the same site in another container (upstream bug 2064204);
@@ -97,6 +119,10 @@ A compromised content process can still:
 
 Others:
 
+- A page can estimate the size of the headers of another site's response: it puts the response in the Cache API and looks at the storage usage. Padding doesn't help, because the database keeps its size when the entries are gone; the usage would have to be reported in coarser steps.
+- With `browser.sessionstore.privacy_level` = 1, form data of `about:blank`, `srcdoc` and `data:` frames in encrypted pages is still saved.
+- Low impact, left on purpose: a page can crash its own tab with a second percentage in `linear()`, or by removing nodes from a selection across a slot; a color string that is too short from a compromised content process crashes the browser on macOS (`nsColorPicker::GetNSColorFromHexString`).
+- Linux before 5.6, and containers without `openat2`: a symlink that the user has can still lead a compromised `file:` process to what the browser has open, except files in `/proc` itself.
 - Android and macOS: a compromised content process can guess the number of another process's video surface (`SurfaceTextureDescriptor`, `SurfaceDescriptorMacIOSurface`). Clients there really send these, so they need an owner check.
 - `FT_Load_Sfnt_Table` runs without the lock of the shared font face; a lock there would deadlock with `gfxFT2FontBase::GetFTGlyphExtents`.
 - `Unknown` as the IP address space still allows everything. It is left for documents that came through a proxy or from outside the web.
@@ -110,5 +136,5 @@ Others:
 
 - Never compiled here: macOS, Kotlin and Java code.
 - Windows: the gtests and about a hundred checks of the browser ran in a virtual machine without a GPU, but no mochitests. The updater, the maintenance service and the file picker on a network path were only compiled.
-- Never run: real cameras, PipeWire cameras, screen sharing on Wayland, encrypted MP4, GTK drags from other programs and to them on Wayland.
+- Never run: real cameras, PipeWire cameras, screen sharing on Wayland, encrypted MP4, VP8 decoding with VA-API, GTK drags from other programs and to them on Wayland.
 - Fixes against a compromised content process mostly have no test, because that needs a patched process. Many were shown once with one.

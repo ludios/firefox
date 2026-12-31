@@ -9,7 +9,7 @@ The reports say how to use holes that upstream still has. On 2026-12-31 the user
 | [First](<First audit, fixes of 2026-11-13 to 2026-12-24/>) | 2026-11-13 to 12-24 | about 145, with the second round | yes, except "Known holes that are left" in [Security fixes that upstream lacks](<../Security fixes that upstream lacks.md>) | `~/tmp/secvar-2026-12-25` |
 | [Second](<Second audit, fixes of 2026-10-02 to 2026-11-13/>) | 2026-10-02 to 11-13 | 38 | yes, except low-impact ones | `~/tmp/secvar2-2026-12-26` |
 | [Third](<Third audit, fixes of 2026-08-21 to 2026-10-02/>) | 2026-08-21 to 10-02 | 37 | yes, except low-impact ones | `~/tmp/secaudit3` |
-| [Fourth](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/>) | 2026-07-10 to 08-21 | [50](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/All findings.md>) | in progress since 2026-12-31 | `~/tmp/secaudit4` |
+| [Fourth](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/>) | 2026-07-10 to 08-21 | [50](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/All findings.md>) | yes, except low-impact ones and E4 | `~/tmp/secaudit4` |
 | [Fifth](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/>) | 2026-05-29 to 07-10 | [54](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/All findings.md>) | not yet | `~/tmp/secaudit5` |
 
 Not audited: fixes since 2026-12-24, and those before 2026-05-29 14:22 UTC.
