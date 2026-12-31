@@ -1229,17 +1229,24 @@ static CryptoInfoResult GetCryptoInfoFromSample(const MediaRawData* aSample) {
   uint32_t numSubSamples = std::min<uint32_t>(
       cryptoObj.mPlainSizes.Length(), cryptoObj.mEncryptedSizes.Length());
 
-  uint32_t totalSubSamplesSize = 0;
+  CheckedUint32 totalSubSamplesSize = 0;
   for (const auto& size : cryptoObj.mPlainSizes) {
     totalSubSamplesSize += size;
   }
   for (const auto& size : cryptoObj.mEncryptedSizes) {
     totalSubSamplesSize += size;
   }
+  // The conversion to Annex B drops bytes that don't belong to a NAL unit, but
+  // keeps the subsample sizes.
+  if (!totalSubSamplesSize.isValid() ||
+      totalSubSamplesSize.value() > aSample->Size()) {
+    return CryptoInfoResult(NS_ERROR_DOM_MEDIA_DECODE_ERR);
+  }
 
   // Deep copy the plain sizes so we can modify them.
   nsTArray<uint32_t> plainSizes = cryptoObj.mPlainSizes.Clone();
-  uint32_t codecSpecificDataSize = aSample->Size() - totalSubSamplesSize;
+  uint32_t codecSpecificDataSize =
+      aSample->Size() - totalSubSamplesSize.value();
   // Size of codec specific data("CSD") for Android java::sdk::MediaCodec usage
   // should be included in the 1st plain size if it exists.
   if (codecSpecificDataSize > 0 && !plainSizes.IsEmpty()) {
