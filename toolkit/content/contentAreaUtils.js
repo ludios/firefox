@@ -118,6 +118,8 @@ function saveBrowser(aBrowser, aSkipPrompt, aBrowsingContext = null) {
     return;
   }
   let stack = Components.stack.caller;
+  let { documentChannel } =
+    (aBrowsingContext ?? aBrowser.browsingContext)?.currentWindowGlobal ?? {};
   persistable.startPersistence(aBrowsingContext, {
     onDocumentReady(document) {
       if (!document || !(document instanceof Ci.nsIWebBrowserPersistDocument)) {
@@ -125,23 +127,23 @@ function saveBrowser(aBrowser, aSkipPrompt, aBrowsingContext = null) {
       }
 
       // If we are downloading a document that is saving as a URL, we should use
-      // a principal constructed from the document URL. This is important for
-      // documents whose URL is different that their principal, e.g files in the
-      // JSON viewer. The partition key has to match that principal, or the
-      // download would count as third-party.
+      // the principal of that URL. This is important for documents whose URL is
+      // different that their principal, e.g files in the JSON viewer. Take it
+      // from the parent's channel, because document.documentURI is whatever the
+      // content process says. The partition key has to match that principal, or
+      // the download would count as third-party.
       let principal = null;
       let { cookieJarSettings } = document;
-      if (document.principal?.spec == "resource://devtools/client/jsonview/") {
+      if (
+        document.principal?.spec == "resource://devtools/client/jsonview/" &&
+        documentChannel
+      ) {
         let ssm = Services.scriptSecurityManager;
-        let uri = makeURI(document.documentURI);
-        principal = ssm.createContentPrincipal(
-          uri,
-          document.principal.originAttributes
-        );
+        principal = ssm.getChannelURIPrincipal(documentChannel);
         cookieJarSettings = E10SUtils.deserializeCookieJarSettings(
           E10SUtils.serializeCookieJarSettings(cookieJarSettings)
         );
-        cookieJarSettings.initWithURI(uri, document.isPrivate);
+        cookieJarSettings.initWithURI(principal.URI, document.isPrivate);
       }
 
       internalSave(

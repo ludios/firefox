@@ -71,6 +71,31 @@ add_task(async function test_save_jsonview() {
   MockFilePicker.cleanup();
 });
 
+add_task(async function test_save_jsonview_local_file() {
+  let source = FileTestUtils.getTempFile("local.json");
+  await IOUtils.writeUTF8(source.path, '{"local":true}');
+
+  let MockFilePicker = SpecialPowers.MockFilePicker;
+  MockFilePicker.init();
+  MockFilePicker.setFiles([FileTestUtils.getTempFile("saved.json")]);
+  let list = await Downloads.getList(Downloads.PUBLIC);
+  let downloadFinishedPromise = promiseDownloadFinished(list);
+
+  let url = PathUtils.toFileURI(source.path);
+  let download = await BrowserTestUtils.withNewTab(url, browser => {
+    Assert.equal(
+      browser.contentPrincipal.spec,
+      "resource://devtools/client/jsonview/"
+    );
+    saveBrowser(browser);
+    return downloadFinishedPromise;
+  });
+  Assert.equal(download.source.url, url);
+  Assert.equal(await IOUtils.readUTF8(download.target.path), '{"local":true}');
+
+  MockFilePicker.cleanup();
+});
+
 add_task(async function test_save_jsonview_cookieJarSettings() {
   let principal =
     Services.scriptSecurityManager.createContentPrincipalFromOrigin(
@@ -102,5 +127,35 @@ add_task(async function test_save_jsonview_cookieJarSettings() {
   Assert.ok(
     cookieJarSettings.isOnContentBlockingAllowList,
     "The exception of the site applies to the download too"
+  );
+});
+
+// The document of another tab stands in for what a compromised content process
+// can send: the principal of the JSON viewer and the URL of a local file.
+add_task(async function test_save_jsonview_forged_url() {
+  let source = FileTestUtils.getTempFile("secret.json");
+  await IOUtils.writeUTF8(source.path, '{"secret":true}');
+
+  let originalInternalSave = window.internalSave;
+  let principal = await BrowserTestUtils.withNewTab(
+    "https://example.org/",
+    ({ contentPrincipal, browsingContext }) =>
+      BrowserTestUtils.withNewTab(
+        PathUtils.toFileURI(source.path),
+        ({ frameLoader }) => {
+          let { promise, resolve } = Promise.withResolvers();
+          window.internalSave = (...args) => {
+            resolve(args.find(arg => arg instanceof Ci.nsIPrincipal));
+          };
+          saveBrowser({ contentPrincipal, browsingContext, frameLoader });
+          return promise;
+        }
+      )
+  );
+  window.internalSave = originalInternalSave;
+  Assert.equal(
+    principal.origin,
+    "https://example.org",
+    "The file is requested on behalf of the site that is open in the tab"
   );
 });
