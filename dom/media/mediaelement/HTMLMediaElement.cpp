@@ -2647,6 +2647,9 @@ void HTMLMediaElement::ShutdownDecoder() {
   DDUNLINKCHILD(mDecoder.get());
   mDecoder = nullptr;
   mFragmentStart = mFragmentEnd = -1.0;
+  // The next decoder may have another principal, so it must not inherit the
+  // current image.
+  ResetState();
 }
 
 void HTMLMediaElement::AbortExistingLoads() {
@@ -2848,6 +2851,12 @@ void HTMLMediaElement::QueueLoadFromSourceTask() {
     // Reset readyState to HAVE_NOTHING since we're going to load a new decoder.
     ShutdownDecoder();
     ChangeReadyState(HAVE_NOTHING);
+    if (IsVideo() && HasVideo()) {
+      // Stop painting the image of the old decoder, but keep its size until the
+      // next source has metadata.
+      Invalidate(ImageSizeChanged::Yes, Some(mMediaInfo.mVideo.mDisplay),
+                 Nothing(), ForceInvalidate::No);
+    }
   }
 
   AssertReadyStateIsNothing();

@@ -1,0 +1,89 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>A source element that fails after its first frames leaves no image for the next one</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+  <script type="text/javascript" src="manifest.js"></script>
+</head>
+<body>
+<script>
+// 64x48, red, and no frame can be decoded from the first second on.
+const kCrossOriginVideo =
+  "https://example.org/tests/dom/media/test/vp9-invalid-after-1s.webm";
+
+function readPixel(video) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 8;
+  const context = canvas.getContext("2d");
+  try {
+    context.drawImage(video, 0, 0, 8, 8);
+    return context.getImageData(4, 4, 1, 1).data.join();
+  } catch (e) {
+    return e.name;
+  }
+}
+
+async function loadAfterCrossOriginVideo(src) {
+  const video = document.createElement("video");
+  video.muted = true;
+  for (const url of [kCrossOriginVideo, src]) {
+    const source = document.createElement("source");
+    source.src = url;
+    video.append(source);
+  }
+  document.body.append(video);
+  const stream = video.mozCaptureStream();
+  const failed = once(video.firstChild, "error");
+  const loaded = once(video, "loadeddata");
+  video.play().catch(() => {});
+
+  await loaded;
+  is(video.videoWidth, 64, "The first source is shown");
+  is(readPixel(video), "SecurityError", "The first source is cross-origin");
+
+  await failed;
+  await once(video, "loadedmetadata");
+  is(video.currentSrc, video.lastChild.src, "The second source is used");
+  return { video, stream };
+}
+
+add_task(async function audioAfterVideo() {
+  const { video, stream } = await loadAfterCrossOriginVideo(
+    "r11025_s16_c1-short.wav"
+  );
+  if (video.readyState < video.HAVE_CURRENT_DATA) {
+    await once(video, "loadeddata");
+  }
+  is(video.videoWidth, 0, "Audio has no width");
+  is(readPixel(video), "0,0,0,0", "Nothing to draw into a canvas");
+  await createImageBitmap(video).then(
+    () => ok(false, "Nothing to make an ImageBitmap of"),
+    () => ok(true, "Nothing to make an ImageBitmap of")
+  );
+  try {
+    new VideoFrame(video);
+    ok(false, "Nothing to make a VideoFrame of");
+  } catch (e) {
+    is(e.name, "InvalidStateError", "Nothing to make a VideoFrame of");
+  }
+  is(stream.getVideoTracks().length, 0, "No video track is captured");
+  video.replaceChildren();
+  removeNodeAndSource(video);
+});
+
+add_task(async function videoAfterVideo() {
+  const { video } = await loadAfterCrossOriginVideo("vp9cake-short.webm");
+  is(video.videoWidth, 360, "Width of the second source");
+  is(video.videoHeight, 640, "Height of the second source");
+  if (video.readyState < video.HAVE_CURRENT_DATA) {
+    await once(video, "loadeddata");
+  }
+  const [red] = readPixel(video).split(",").map(Number);
+  ok(red < 200, `Not the red frame of the first source: ${red}`);
+  video.replaceChildren();
+  removeNodeAndSource(video);
+});
+</script>
+</body>
+</html>

@@ -986,6 +986,13 @@ skip-if = [
 ["test_setSinkId_after_loop.html"]
 scheme = "https"
 
+["test_source_after_decode_error.html"]
+scheme = "https"
+support-files = [
+  "vp9-invalid-after-1s.webm",
+  "vp9-invalid-after-1s.webm^headers^",
+]
+
 ["test_blob_from_arraybuffer_video_plays.html"]
 
 ["test_blob_from_cachestorage_audio_seeks.html"]
