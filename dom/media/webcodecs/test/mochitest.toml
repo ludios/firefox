@@ -23,6 +23,12 @@ support-files = [
 ["test_audioData_crossCompartment.html"]
 scheme = "https"
 
+["test_audioDecoder_vorbis_codebook.html"]
+scheme = "https"
+skip-if = [
+  "os == 'android'", # WebCodecs isn't enabled yet on Android
+]
+
 ["test_bug1921817.html"]
 scheme = "https"
 

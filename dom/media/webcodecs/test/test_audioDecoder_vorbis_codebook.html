@@ -1,0 +1,67 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Vorbis codebooks with a value mapping need at least one dimension</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+// Descriptions that differ in the number of dimensions of their first codebook,
+// by its value mapping type.
+const kDescriptions = {
+  1: {
+    0: "Ah4QAXZvcmJpcwAAAAABgLsAAAAAAAAAAAAAAAAAALgBA3ZvcmJpcwAAAAAAAAAAAQV2b3JiaXMBQkNWAAABAACAAAAAAAAAAAB4QkNWAQABAAAAAAAAgAAAAAEAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAACA==",
+    1: "Ah4QAXZvcmJpcwAAAAABgLsAAAAAAAAAAAAAAAAAALgBA3ZvcmJpcwAAAAAAAAAAAQV2b3JiaXMBQkNWAQABAACAAAAAAAAAAAB4AABCQ1YBAAEAAAAAAACAAAAAAQAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAI",
+  },
+  2: {
+    0: "Ah4QAXZvcmJpcwAAAAABgLsAAAAAAAAAAAAAAAAAALgBA3ZvcmJpcwAAAAAAAAAAAQV2b3JiaXMBQkNWAAABAAAAAQAAAAAAAAB4QkNWAQABAAAAAAAAgAAAwAEAAAAAAEAAAAcAAEBAAAAAAAAAAAAAAAAAAAg=",
+    1: "Ah4QAXZvcmJpcwAAAAABgLsAAAAAAAAAAAAAAAAAALgBA3ZvcmJpcwAAAAAAAAAAAQV2b3JiaXMBQkNWAQABAAAAAQAAAAAAAAB4AABCQ1YBAAEAAAAAAACAAADAAQAAAAAAQAAABwAAQEAAAAAAAAAAAAAAAAAACA==",
+  },
+};
+
+async function decode(type, dimensions) {
+  let outputs = 0;
+  let error = null;
+  const decoder = new AudioDecoder({
+    output: data => {
+      outputs++;
+      data.close();
+    },
+    error: e => (error = e),
+  });
+  decoder.configure({
+    codec: "vorbis",
+    sampleRate: 48000,
+    numberOfChannels: 1,
+    description: Uint8Array.from(atob(kDescriptions[type][dimensions]), c =>
+      c.charCodeAt(0)
+    ),
+  });
+  for (let i = 0; i < 4; i++) {
+    decoder.decode(
+      new EncodedAudioChunk({
+        type: "key",
+        timestamp: i * 5000,
+        data: new Uint8Array([2, 255, 3, 0, 0, 0, 0, 0]),
+      })
+    );
+  }
+  await decoder.flush().catch(() => {});
+  return { outputs, error };
+}
+
+add_task(async function () {
+  for (const type of [1, 2]) {
+    const bad = await decode(type, 0);
+    ok(bad.error, `Mapping type ${type} without dimensions: ${bad.error}`);
+    is(bad.outputs, 0, `Mapping type ${type} without dimensions: no output`);
+
+    const good = await decode(type, 1);
+    is(good.error, null, `Mapping type ${type} with one dimension: no error`);
+    ok(good.outputs, `Mapping type ${type} with one dimension: output`);
+  }
+});
+</script>
+</body>
+</html>

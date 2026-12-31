@@ -1,0 +1,30 @@
+diff --git a/lib/vorbis_codebook.c b/lib/vorbis_codebook.c
+index 2945af80e022..ef6c18d03449 100644
+--- a/lib/vorbis_codebook.c
++++ b/lib/vorbis_codebook.c
+@@ -145,13 +145,15 @@ int vorbis_staticbook_pack(const static_codebook *c,oggpack_buffer *opb){
+ 
+ /* unpacks a codebook from the packet buffer into the codebook struct */
+ int vorbis_decbook_unpack(dec_codebook *c,oggpack_buffer *opb){
+-  long i;
++  long i,dim;
+ 
+   /* make sure alignment is correct */
+   if(oggpack_read(opb,24)!=0x564342)goto _eofout;
+ 
+   /* first the basic parameters */
+-  c->dim=(signed char)oggpack_read(opb,16);
++  dim=oggpack_read(opb,16);
++  if(dim<0||dim>127)goto _eofout;
++  c->dim=(signed char)dim;
+   c->entries=(ogg_int32_t)oggpack_read(opb,24);
+   if(c->entries==-1)goto _eofout;
+ 
+@@ -235,6 +237,7 @@ int vorbis_decbook_unpack(dec_codebook *c,oggpack_buffer *opb){
+   case 1: case 2:
+     /* implicitly populated value mapping */
+     /* explicitly populated value mapping */
++    if(c->dim<1)goto _errout;
+ 
+     c->q_min=(ogg_uint32_t)oggpack_read(opb,32);
+     c->q_delta=(ogg_uint32_t)oggpack_read(opb,32);

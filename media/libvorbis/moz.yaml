@@ -170,5 +170,6 @@ vendoring:
         - action: move-file
           from: '{vendor_dir}/lib/block.c'
           to: '{vendor_dir}/lib/vorbis_block.c'
-
-
+    - name: patches
+      patches:
+        - codebook-dimensions.patch
