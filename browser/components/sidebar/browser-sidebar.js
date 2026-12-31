@@ -604,7 +604,7 @@ var SidebarController = {
           { global: "current" }
         );
       }
-      this._sidebarMainKeydownHandler = e => {
+      this._sidebarMainKeydownHandler ??= e => {
         if (e.key === "Escape") {
           this.collapseOnEscape();
         }
