@@ -297,3 +297,57 @@ add_task(async function subDomains4() {
   // Cleaning up permissions
   PermissionTestUtils.remove(originA, "persist-data-on-shutdown");
 });
+
+// No clear on shutdown, but a session-only cookie permission for mozilla.org: it
+// also covers the subdomains, except one with a permission of its own.
+add_task(async function subDomainsOfSessionOnlyDomain() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["privacy.sanitize.sanitizeOnShutdown", false]],
+  });
+
+  // Let's clean up all the data.
+  await new Promise(resolve => {
+    Services.clearData.deleteData(Ci.nsIClearDataService.CLEAR_ALL, resolve);
+  });
+
+  let allowed = "https://allowed.mozilla.org";
+  PermissionTestUtils.add(
+    "https://mozilla.org",
+    "cookie",
+    Ci.nsICookiePermission.ACCESS_SESSION
+  );
+  PermissionTestUtils.add(
+    allowed,
+    "cookie",
+    Ci.nsICookiePermission.ACCESS_ALLOW
+  );
+
+  let cleared = [
+    "https://mozilla.org",
+    "https://www.mozilla.org",
+    "https://sub.www.mozilla.org",
+  ];
+  let kept = [allowed, "https://notmozilla.org", "https://example.org"];
+  for (let origin of [...cleared, ...kept]) {
+    SiteDataTestUtils.addToCookies({ origin });
+    await SiteDataTestUtils.addToIndexedDB(origin);
+  }
+
+  await Sanitizer.runSanitizeOnShutdown();
+
+  for (let origin of cleared) {
+    ok(!SiteDataTestUtils.hasCookies(origin), "No cookies for " + origin);
+    ok(!(await SiteDataTestUtils.hasIndexedDB(origin)), "No IDB for " + origin);
+  }
+  for (let origin of kept) {
+    ok(SiteDataTestUtils.hasCookies(origin), "Cookies for " + origin);
+    ok(await SiteDataTestUtils.hasIndexedDB(origin), "IDB for " + origin);
+  }
+
+  PermissionTestUtils.remove("https://mozilla.org", "cookie");
+  PermissionTestUtils.remove(allowed, "cookie");
+  await new Promise(resolve => {
+    Services.clearData.deleteData(Ci.nsIClearDataService.CLEAR_ALL, resolve);
+  });
+  await SpecialPowers.popPrefEnv();
+});

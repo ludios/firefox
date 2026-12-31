@@ -1377,11 +1377,16 @@ async function cleanupAfterSanitization(flags) {
   );
 }
 
-// Extracts the principals matching matchUri as root domain.
+// Extracts the principals of matchHost, of its parent domains, and of those of
+// its subdomains that don't have a permission of their own to keep cookies.
 function extractMatchingPrincipals(principals, matchHost) {
-  return principals.filter(principal => {
-    return Services.eTLD.hasRootDomain(matchHost, principal.host);
-  });
+  return principals.filter(
+    principal =>
+      Services.eTLD.hasRootDomain(matchHost, principal.host) ||
+      (Services.eTLD.hasRootDomain(principal.host, matchHost) &&
+        Services.perms.testPermissionFromPrincipal(principal, "cookie") !=
+          Ci.nsICookiePermission.ACCESS_ALLOW)
+  );
 }
 
 /**
