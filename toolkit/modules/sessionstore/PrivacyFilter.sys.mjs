@@ -82,10 +82,11 @@ export var PrivacyFilter = Object.freeze({
 
     for (let key of Object.keys(data)) {
       if (key === "children") {
-        let recurse = child => this.filterFormData(child);
-        let children = data.children.map(recurse).filter(child => child);
+        // The position of a child tells which frame it belongs to, so leave null
+        // where we drop one.
+        let children = data.children.map(child => this.filterFormData(child));
 
-        if (children.length) {
+        if (children.some(child => child)) {
           retval.children = children;
         }
         // Only copy keys other than "children" if we have a valid URL in

@@ -86,6 +86,20 @@ add_task(async function test_PrivacyLevelAndFilter() {
     "Filtered data matches for secure data with encrypted privacy."
   );
 
+  Assert.deepEqual(
+    PrivacyFilter.filterFormData({
+      children: [kFormSecureData, null, kFormInsecureData],
+    }),
+    { children: [null, null, kFormInsecureData] },
+    "Filtered data of frames keeps its position."
+  );
+
+  Assert.equal(
+    PrivacyFilter.filterFormData({ children: [kFormSecureData] }),
+    null,
+    "Nothing is left if the data of all frames is dropped."
+  );
+
   Services.prefs.setIntPref(kPref, PRIVACY_FULL);
   Assert.ok(
     !PrivacyLevel.check(
