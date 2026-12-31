@@ -13,6 +13,20 @@ const DIALOGS = [
   "promptCheck",
 ];
 
+// The prompts that content processes ask for. The parent process shows all
+// others, e.g. those for logins and files, and gets the answers.
+const CONTENT_PROMPT_TYPES = [
+  "alert",
+  "button",
+  "choice",
+  "datetime",
+  "folderUpload",
+  "popup",
+  "redirect",
+  "repost",
+  "text",
+];
+
 export class GeckoViewPrompterParent extends GeckoViewActorParent {
   constructor() {
     super();
@@ -22,6 +36,12 @@ export class GeckoViewPrompterParent extends GeckoViewActorParent {
   get rootActor() {
     return this.browsingContext.top.currentWindowGlobal.getActor(
       "GeckoViewPrompter"
+    );
+  }
+
+  isPromptAllowed(prompt) {
+    return (
+      this.manager.isInProcess || CONTENT_PROMPT_TYPES.includes(prompt?.type)
     );
   }
 
@@ -142,12 +162,19 @@ export class GeckoViewPrompterParent extends GeckoViewActorParent {
         );
       }
       case "GeckoView:Prompt:Update": {
+        if (!this.isPromptAllowed(data.prompt)) {
+          return undefined;
+        }
         return this.eventDispatcher.sendRequest(
           "GeckoView:Prompt:Update",
           data
         );
       }
       case "GeckoView:Prompt": {
+        if (!this.isPromptAllowed(data.prompt)) {
+          // Treated as a dismissal.
+          return null;
+        }
         return this.eventDispatcher.sendRequestForResult(
           "GeckoView:Prompt",
           data
