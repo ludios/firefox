@@ -2812,10 +2812,19 @@ nsresult nsHttpTransaction::HandleContentStart() {
           mPreserveStream = true;
           [[fallthrough]];  // to other no content cases:
         case 204:
-        case 205:
         case 304:
           mNoContent = true;
           LOG(("this response should not contain a body.\n"));
+          break;
+        case 205:
+          mNoContent = true;
+          // Unlike the above, a 205 is framed like a 200 (RFC 9112 section
+          // 6.3), so a proxy may have relayed a body.
+          if (mConnection->Version() < HttpVersion::v2_0 &&
+              (mResponseHead->ContentLength() != 0 ||
+               mResponseHead->HasHeader(nsHttp::Transfer_Encoding))) {
+            mConnection->DontReuse();
+          }
           break;
         case 408: {
           LOG(("408 Server Timeouts"));

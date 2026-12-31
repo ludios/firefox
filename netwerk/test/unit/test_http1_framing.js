@@ -63,7 +63,12 @@ async function respond(output, request) {
     response = response(request);
   }
   for (const part of [response].flat()) {
-    output.write(part, part.length);
+    try {
+      output.write(part, part.length);
+    } catch (e) {
+      // The client has closed the connection.
+      return;
+    }
     // Let the client read this part before the next one arrives.
     await new Promise(resolve => do_timeout(100, resolve));
   }
@@ -142,7 +147,11 @@ function makeChannel(url, body = null, headers = {}) {
 async function load(channel) {
   const [request, data] = await new Promise(resolve =>
     channel.asyncOpen(
-      new ChannelListener((...args) => resolve(args), null, CL_ALLOW_UNKNOWN_CL)
+      new ChannelListener(
+        (...args) => resolve(args),
+        null,
+        CL_ALLOW_UNKNOWN_CL | CL_IGNORE_CL
+      )
     )
   );
   Assert.equal(request.status, Cr.NS_OK);
@@ -332,6 +341,41 @@ add_task(async function test_reuse_after_excess_data() {
       "OK"
     ))
   );
+});
+
+// A 205 has no content, but a message body can come with it all the same.
+add_task(async function test_reuse_after_reset_content() {
+  const SMUGGLED_OK = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nevil";
+  for (const status of [204, 304]) {
+    Assert.ok(
+      await isConnectionReused(`HTTP/1.1 ${status} Status\r\n\r\n`, ""),
+      `reused after ${status}`
+    );
+  }
+  const head = fields => `HTTP/1.1 205 Reset Content\r\n${fields}\r\n`;
+  Assert.ok(await isConnectionReused(head("Content-Length: 0\r\n"), ""));
+  // The parts arrive one after the other, so the transaction is already over
+  // when the body comes.
+  for (const [name, response] of Object.entries({
+    "Content-Length": [
+      head(`Content-Length: ${SMUGGLED_OK.length}\r\n`),
+      SMUGGLED_OK,
+    ],
+    "Transfer-Encoding": [
+      head("Transfer-Encoding: chunked\r\n"),
+      `${SMUGGLED_OK.length.toString(16)}\r\n${SMUGGLED_OK}\r\n0\r\n\r\n`,
+    ],
+    "Transfer-Encoding and Content-Length": [
+      head("Transfer-Encoding: chunked\r\nContent-Length: 0\r\n"),
+      "0\r\n\r\n",
+    ],
+    "no length": [head(""), SMUGGLED_OK],
+  })) {
+    Assert.ok(
+      !(await isConnectionReused(response, "")),
+      `not reused after a 205 with ${name}`
+    );
+  }
 });
 
 // NTLM authenticates a connection, so all of its requests have to use the same
