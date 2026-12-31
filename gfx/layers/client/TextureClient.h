@@ -59,6 +59,7 @@ class TextureData;
 class ShmemHolder;
 class GPUVideoTextureData;
 class TextureClient;
+class ITextureClientAllocationHelper;
 class ITextureClientRecycleAllocator;
 class SharedSurfaceTextureData;
 class TextureForwarder;
@@ -590,6 +591,13 @@ class TextureClient : public AtomicRefCountedWithFinalize<TextureClient> {
    * concurrently with Destroy().
    */
   bool ToSurfaceDescriptor(SurfaceDescriptor& aDescriptor);
+
+  /**
+   * Returns whether aHelper can reuse this texture, and false if the
+   * TextureData has already been destroyed. Safe to call from any thread
+   * concurrently with Destroy().
+   */
+  bool IsCompatibleWith(ITextureClientAllocationHelper& aHelper);
 
   uint64_t GetSerial() const { return mSerial; }
   void GetSurfaceDescriptorRemoteDecoder(

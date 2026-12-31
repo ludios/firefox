@@ -49,6 +49,7 @@ class ITextureClientAllocationHelper {
 
   virtual already_AddRefed<TextureClient> Allocate(
       KnowsCompositor* aKnowsCompositor) = 0;
+  // Use TextureClient::IsCompatibleWith(), which keeps the TextureData alive.
   virtual bool IsCompatible(TextureClient* aTextureClient) = 0;
 
   const gfx::SurfaceFormat mFormat;

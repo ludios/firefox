@@ -18,6 +18,7 @@
 #include "mozilla/layers/ImageDataSerializer.h"
 #include "mozilla/layers/LayersSurfaces.h"
 #include "mozilla/layers/TextureClient.h"
+#include "mozilla/layers/TextureClientRecycleAllocator.h"
 #include "mozilla/layers/TextureHost.h"
 
 using namespace mozilla;
@@ -446,6 +447,35 @@ TEST(Layers, TextureDestroyDuringLock)
   client->Destroy();
   EXPECT_FALSE(client->IsValid());
   EXPECT_FALSE(client->Lock(OpenMode::OPEN_READ_WRITE));
+}
+
+TEST(Layers, TextureDestroyWhilePooled)
+{
+  RefPtr<ImageBridgeChild> imageBridge = ImageBridgeChild::GetSingleton();
+  if (!imageBridge || !imageBridge->IPCOpen()) {
+    return;
+  }
+  PlanarYCbCrData data;
+  data.mPictureRect = IntRect(0, 0, 8, 8);
+  data.mYStride = 8;
+  data.mCbCrStride = 4;
+  data.mChromaSubsampling = ChromaSubsampling::HALF_WIDTH_AND_HEIGHT;
+  YCbCrTextureClientAllocationHelper helper(data, IntSize(8, 8), IntSize(4, 4),
+                                            TextureFlags::DEALLOCATE_CLIENT);
+  auto allocator = MakeRefPtr<TextureClientRecycleAllocator>(imageBridge);
+
+  RefPtr<TextureClient> client = allocator->CreateOrRecycle(helper).unwrap();
+  const uint64_t serial = client->GetSerial();
+  client = nullptr;
+  client = allocator->CreateOrRecycle(helper).unwrap();
+  EXPECT_EQ(client->GetSerial(), serial);
+
+  TextureClient* pooled = client;
+  client = nullptr;
+  pooled->Destroy();
+  client = allocator->CreateOrRecycle(helper).unwrap();
+  EXPECT_NE(client->GetSerial(), serial);
+  EXPECT_TRUE(client->IsValid());
 }
 
 TEST(Layers, TextureYCbCrRejectsDisplayRectExceedingYSize)

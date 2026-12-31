@@ -1089,6 +1089,11 @@ bool TextureClient::ToSurfaceDescriptor(SurfaceDescriptor& aOutDescriptor) {
   return mData ? mData->Serialize(aOutDescriptor) : false;
 }
 
+bool TextureClient::IsCompatibleWith(ITextureClientAllocationHelper& aHelper) {
+  MutexAutoLock lock(mMutex);
+  return mData && aHelper.IsCompatible(this);
+}
+
 // static
 already_AddRefed<PTextureChild> TextureClient::CreateIPDLActor() {
   return MakeAndAddRef<TextureChild>();

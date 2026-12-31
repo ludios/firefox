@@ -165,7 +165,7 @@ TextureClientRecycleAllocator::CreateOrRecycle(
       LayersIPCChannel* allocator =
           textureHolder->GetTextureClient()->GetAllocator();
       if (!allocator || !allocator->IPCOpen() ||
-          !aHelper.IsCompatible(textureHolder->GetTextureClient())) {
+          !textureHolder->GetTextureClient()->IsCompatibleWith(aHelper)) {
         // Release TextureClient.
         RefPtr task = MakeRefPtr<TextureClientReleaseTask>(
             textureHolder->GetTextureClient());
