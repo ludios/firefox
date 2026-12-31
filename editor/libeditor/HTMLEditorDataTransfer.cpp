@@ -979,24 +979,16 @@ Result<EditActionResult, nsresult> HTMLEditor::HTMLWithContextInserter::Run(
   if (insertionPointWasInLink) {
     return EditActionResult::HandledResult();
   }
-  if (Element* const parentElement =
-          insertNodeResult.GetNewNode()->GetParentElement()) {
-    const RefPtr<Element> linkElement = GetLinkElement(parentElement);
-    if (MOZ_LIKELY(!linkElement)) {
-      return EditActionResult::HandledResult();
-    }
-
-    // Note that the caret point may be outside the found link. So, let's check
-    // it before trying to split the link.
-    if (linkElement->IsInclusiveDescendantOf(pointToPutCaret.GetContainer()))
-        [[likely]] {
-      nsresult rv = MoveCaretOutsideOfLink(*linkElement, pointToPutCaret);
-      if (NS_FAILED(rv)) {
-        NS_WARNING(
-            "HTMLEditor::HTMLWithContextInserter::MoveCaretOutsideOfLink() "
-            "failed");
-        return Err(rv);
-      }
+  // Look for the link from the caret point because the last inserted content
+  // may be the link itself or contain it.
+  if (const RefPtr<Element> linkElement =
+          GetLinkElement(pointToPutCaret.GetContainer())) {
+    nsresult rv = MoveCaretOutsideOfLink(*linkElement, pointToPutCaret);
+    if (NS_FAILED(rv)) {
+      NS_WARNING(
+          "HTMLEditor::HTMLWithContextInserter::MoveCaretOutsideOfLink() "
+          "failed");
+      return Err(rv);
     }
   }
 

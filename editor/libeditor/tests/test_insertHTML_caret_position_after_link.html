@@ -1,0 +1,75 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Caret position after inserting a link with insertHTML</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<div contenteditable></div>
+<script>
+"use strict";
+
+SimpleTest.waitForExplicitFinish();
+SimpleTest.waitForFocus(() => {
+  const editor = document.querySelector("div[contenteditable]");
+  editor.focus();
+
+  for (const test of [
+    {
+      description: "a link at end of a paragraph",
+      innerHTML: "<p>abc</p>",
+      caretOffset: 3,
+      insert: `<a href="#">link</a>`,
+      expectedInnerHTML: `<p>abc<a href="#">link</a>X</p>`,
+    },
+    {
+      description: "a link in the middle of text",
+      innerHTML: "<p>abc</p>",
+      caretOffset: 1,
+      insert: `<a href="#">link</a>`,
+      expectedInnerHTML: `<p>a<a href="#">link</a>Xbc</p>`,
+    },
+    {
+      description: "a link in an inline element",
+      innerHTML: "<p>abc</p>",
+      caretOffset: 3,
+      insert: `<b><a href="#">link</a></b>`,
+      expectedInnerHTML: `<p>abc<b><a href="#">link</a>X</b></p>`,
+    },
+    {
+      description: "a link that ends with an inline element",
+      innerHTML: "<p>abc</p>",
+      caretOffset: 3,
+      insert: `<a href="#">li<b>nk</b></a>`,
+      expectedInnerHTML: `<p>abc<a href="#">li<b>nk</b></a>X</p>`,
+    },
+    {
+      description: "text into a link",
+      innerHTML: `<p><a href="#">link</a></p>`,
+      caretOffset: 2,
+      insert: "<b>B</b>",
+      expectedInnerHTML: `<p><a href="#">li<b>BX</b>nk</a></p>`,
+    },
+  ]) {
+    editor.innerHTML = test.innerHTML;
+    const text = document
+      .createTreeWalker(editor, NodeFilter.SHOW_TEXT)
+      .nextNode();
+    getSelection().collapse(text, test.caretOffset);
+
+    document.execCommand("insertHTML", false, test.insert);
+    document.execCommand("insertText", false, "X");
+    is(
+      editor.innerHTML,
+      test.expectedInnerHTML,
+      `Typed text after inserting ${test.description}`
+    );
+  }
+
+  SimpleTest.finish();
+});
+</script>
+</body>
+</html>
