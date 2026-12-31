@@ -10,6 +10,7 @@
 #include "nsCRT.h"
 #include "nsComponentManagerUtils.h"
 #include "nsContentSecurityManager.h"
+#include "nsContentSecurityUtils.h"
 #include "nsHttp.h"
 #include "nsHttpHeaderArray.h"
 #include "nsIHttpChannel.h"
@@ -1035,15 +1036,20 @@ nsresult nsMultiMixedConv::ProcessHeader() {
       mContentSecurityPolicy = mResponseHeaderValue;
       mContentSecurityPolicy.CompressWhitespace();
       nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(mChannel);
-      if (httpChannel) {
+      // A policy with frame-ancestors makes X-Frame-Options ignored, so if the
+      // response's own headers don't allow the framing, leave them as they are
+      // for the check that blocks the load.
+      if (httpChannel &&
+          nsContentSecurityUtils::CheckCSPFrameAncestorAndXFO(mChannel)) {
         nsCString resultCSP = mRootContentSecurityPolicy;
         if (!mContentSecurityPolicy.IsEmpty()) {
           // We are updating the root channel CSP header respectively for
           // each part as: CSP-root + CSP-partN, where N is the part number.
           // Here we append current part's CSP to root CSP and reset CSP
-          // header for each part.
+          // header for each part. The comma keeps them separate policies, so
+          // that a part can't loosen the root CSP.
           if (!resultCSP.IsEmpty()) {
-            resultCSP.Append(";");
+            resultCSP.Append(", ");
           }
           resultCSP.Append(mContentSecurityPolicy);
         }

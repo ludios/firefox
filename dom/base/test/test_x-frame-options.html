@@ -117,6 +117,21 @@ var testFramesLoaded = async function() {
     Assert.equal(test14, "sameorigin-multipart2", "test sameorigin-multipart2");
   });
 
+  // iframe from different origin, X-F-O: SAMEORIGIN, multipart with
+  // frame-ancestors in the CSP of the part - should not load
+  frame = harness.getElementById("sameorigin-multipart3");
+  await SpecialPowers.spawn(frame, [], () => {
+    var test15 = this.content.document.getElementById("test");
+    Assert.equal(test15, null, "test sameorigin-multipart3");
+  });
+
+  // iframe from same origin, X-F-O: SAMEORIGIN, multipart with frame-ancestors
+  // in the CSP of the part - should load
+  frame = harness.getElementById("sameorigin-multipart4");
+  await SpecialPowers.spawn(frame, [], () => {
+    var test16 = this.content.document.getElementById("test").textContent;
+    Assert.equal(test16, "sameorigin-multipart4", "test sameorigin-multipart4");
+  });
 
   // frames from bug 836132 tests, no longer supported allow-from
   {

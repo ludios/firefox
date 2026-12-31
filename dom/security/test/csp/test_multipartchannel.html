@@ -10,6 +10,7 @@
 <body>
 <iframe style="width:100%;" id="testframe"></iframe>
 <iframe style="width:100%;" id="testPartCSPframe"></iframe>
+<iframe style="width:100%;" id="testPartCSPWidenframe"></iframe>
 
 <script class="testbody" type="text/javascript">
 
@@ -17,6 +18,7 @@ var testsToRunMultipartCSP = {
   rootCSP_test: false,
   part1CSP_test: false,
   part2CSP_test: false,
+  partCSPWiden_test: false,
 };
 
 SimpleTest.waitForExplicitFinish();
@@ -37,6 +39,7 @@ function checkTestsCompleted() {
  * We also provide CSP for each part and try to load an image in each
  * part and make sure the image is loaded in first part and blocked in
  * second part correctly based on its CSP accordingly.
+ * And a part's CSP can't allow what the CSP of the channel blocks.
  */
 
 window.addEventListener("message", receiveMessage);
@@ -62,6 +65,15 @@ function receiveMessage(event) {
 document.getElementById("testframe").src = "file_multipart_testserver.sjs?doc";
 document.getElementById("testPartCSPframe").src =
                                     "file_multipart_testserver.sjs?partcspdoc";
+
+const widenFrame = document.getElementById("testPartCSPWidenframe");
+widenFrame.addEventListener("load", () => {
+  is(widenFrame.contentDocument.querySelector("p").textContent, "part",
+     "script should be blocked by the root CSP");
+  testsToRunMultipartCSP.partCSPWiden_test = true;
+  checkTestsCompleted();
+}, { once: true });
+widenFrame.src = "file_multipart_testserver.sjs?partcspwiden";
 
 </script>
 </body>

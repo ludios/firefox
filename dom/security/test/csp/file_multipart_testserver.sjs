@@ -69,6 +69,15 @@ var RESPONSE2 = `
   </body>
 `;
 
+var RESPONSE3 = `
+  <body>
+  <p>part</p>
+  <script>
+  document.querySelector("p").textContent = "script has run";
+  </script>
+  </body>
+`;
+
 function setGlobalState(data, key) {
   x = {
     data,
@@ -116,6 +125,23 @@ function handleRequest(request, response) {
     response.processAsync();
     response.write("--" + BOUNDARY + "\r\n");
     sendNextPart(response, 1);
+    return;
+  }
+
+  if (request.queryString == "partcspwiden") {
+    response.setHeader("Content-Security-Policy", "default-src 'none'", false);
+    response.setHeader(
+      "Content-Type",
+      "multipart/x-mixed-replace; boundary=" + BOUNDARY,
+      false
+    );
+    response.write("--" + BOUNDARY + "\r\n");
+    response.write("Content-Type: text/html\r\n");
+    response.write(
+      "Content-Security-Policy: script-src 'unsafe-inline'\r\n\r\n"
+    );
+    response.write(RESPONSE3);
+    response.write("--" + BOUNDARY + "--\r\n");
     return;
   }
 

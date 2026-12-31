@@ -16,7 +16,11 @@ function handleRequest(request, response) {
     response.setHeader("Cache-Control", "no-cache", false);
     response.setStatusLine(request.httpVersion, 200, "OK");
     response.write("--" + BOUNDARY + "\r\n");
-    response.write("Content-Type: text/html\r\n\r\n");
+    response.write("Content-Type: text/html\r\n");
+    if (query.partcsp == "1") {
+      response.write("Content-Security-Policy: frame-ancestors *\r\n");
+    }
+    response.write("\r\n");
   } else {
     response.setHeader("Content-Type", "text/html", false);
     response.setHeader("Cache-Control", "no-cache", false);
