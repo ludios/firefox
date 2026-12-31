@@ -5,7 +5,7 @@ One finding, then weak leads, then a table of all bugs in the group.
 ## 1. A worker can drop the last reference to a downloaded font's gfxFontEntry, whose destructor changes the main-thread-only UserFontCache table [WEB on Windows; any platform when a font gets installed or removed]. CONFIRMED (assertion reproduced on Linux with a font installed at run time; the web-only trigger on Windows is read, not run)
 
 - Severity guess: sec-high. Data race on a non-thread-safe hashtable of raw `gfxFontEntry*` in a content process, with both sides driven by the page: use after free of the table's storage while it is iterated, or resurrection of an entry whose count is already 0.
-- Original fixes: bug 2045607 (a6be51af182f) and bug 2045518 (b32d1393cbea), which put `gfxUserFontEntry::mPlatformFontEntry` under `mLock` and hand out strong references; and bug 2028879 (2546f3295f38), which made the user font cache main-thread-only and proxied the release in `~gfxUserFontEntry`. The other place that releases `mPlatformFontEntry` was missed.
+- Original fixes: bug 2082451 (182a4bbf2e7b, 2026-11-03), which put `gfxUserFontEntry::mPlatformFontEntry` under `mLock` and added `SetPlatformFontEntry` (the second audit rated it complete); in this audit's range bug 2045607 (a6be51af182f), a strong reference in `GetFontAt`, and bug 2045518 (b32d1393cbea), the lock for `mFamilyName`; and bug 2028879 (2546f3295f38), which made the user font cache main-thread-only and proxied the release in `~gfxUserFontEntry`. The other place that releases `mPlatformFontEntry` was missed.
 - Where: `gfx/thebes/gfxUserFontSet.h`, `gfxUserFontEntry::SetPlatformFontEntry`:
 
       void SetPlatformFontEntry(RefPtr<gfxFontEntry>&& aFontEntry) MOZ_EXCLUDES(mLock) {

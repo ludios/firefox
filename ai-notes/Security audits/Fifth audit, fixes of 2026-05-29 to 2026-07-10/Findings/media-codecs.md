@@ -61,7 +61,7 @@ Lines are for `/home/at/tmp/secaudit4-src`. The table at the end tells what was 
 
 - Rating: CONFIRMED, reproduced (twice, optimized build).
 - Severity guess: low, a safe abort: `std::vector::at` throws `std::out_of_range`, which ends in `mozalloc_abort`. [WEB] or a local file, all platforms, content process.
-- Original: bug 2027160 (675ee68c723b, "Fix VBR header state confusion in MP3 demuxer"), just before this audit's range. It parses Xing first and VBRI only if Xing "didn't succeed", so that `mType` and `mTOC` can't come from different headers. But a failing `ParseXing` leaves its state behind.
+- Original: bug 2027160 (675ee68c723b, "Fix VBR header state confusion in MP3 demuxer"), of 2026-03-30, so before this audit's range. It parses Xing first and VBRI only if Xing "didn't succeed", so that `mType` and `mTOC` can't come from different headers. But a failing `ParseXing` leaves its state behind.
 - Variant: `FrameParser::VBRHeader::ParseXing` in `dom/media/mp3/MP3FrameParser.cpp`, line 402:
 
 ```cpp

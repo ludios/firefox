@@ -11,7 +11,7 @@ Scans so far, by the date on which upstream landed the fixes:
 | 3 | 2026-08-21 to 10-02 | ~/tmp/secaudit3 |
 | 4 | 2026-07-10 14:22 UTC to 2026-08-21 14:22 UTC | ~/tmp/secaudit4 (this one) |
 
-Not scanned: fixes that landed after the first scan had begun on 2026-12-24, and those before 2026-07-10.
+Later audits: [Overview](<../Overview.md>).
 
 384 security bugs in 13 groups, checked against `prime` 15afc8cb2a25 (from before the rebase of 2026-12-31). 50 findings, 30 reproduced. All but M2 are also in upstream main e98bc733c15b; no commit on upstream autoland up to 61ad9dbcb059 (2026-12-31) fixes one. Details, suggested fixes and a verdict for each bug that was looked at: `Findings/GROUP.md`; its IDs may differ. Reproducers: `~/tmp/secaudit4/work/GROUP/`.
 

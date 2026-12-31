@@ -88,7 +88,7 @@ References are to `/home/at/tmp/secaudit4-src` (15afc8cb2a25). Reproducers are i
 - **Variants:** `Notification::LoadImageAndShow`, dom/notification/Notification.cpp:859, and `nsCSPContext::SendReportsToURIs`, dom/security/nsCSPContext.cpp:1386, in the branch without a document. Both call `NS_NewChannel` with a principal and no `aCookieJarSettings`.
 - **Reproducer:** `unshare -rn python3 no-key.py`. `unshare -rn python3 partition-sweep.py` makes about 55 kinds of requests from a page and its workers and lists those without a key: only these two (icons from windows, workers and service workers), besides the wrong key of finding 1.
 - **Upstream:** same code in `origin/main`.
-- **Minimal fix:** pass the cookie jar settings of the global: `Notification` can take them from its window or worker, `nsCSPContext` needs them next to `mLoadingPrincipal`. That also lets the reports of workers carry cookies, as those of documents may; add `SEC_COOKIES_OMIT` if they shouldn't.
+- **Minimal fix:** pass the cookie jar settings of the global: `Notification` can take them from its window or worker, `nsCSPContext` needs them next to `mLoadingPrincipal`. The reports still carry no cookies, because `SendReportsToURIs` sets `LOAD_ANONYMOUS` on all of them.
 
 ### 8. A `Partitioned` cookie from script shadows an HttpOnly cookie, even a `__Host-` one (1966397, backed out and not relanded)
 

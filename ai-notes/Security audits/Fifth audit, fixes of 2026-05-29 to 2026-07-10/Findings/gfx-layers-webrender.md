@@ -62,8 +62,8 @@ Tree: /home/at/tmp/secaudit4-src (prime 15afc8cb2a25). Upstream compared: origin
 | Bug | What | Result |
 |---|---|---|
 | 2022635 | PlanarYCbCrImage data race | complete, no variants found |
-| 2024852 | ANGLE uniform blocks | not examined for variants; one of two diffs read; fix is in through the newer ANGLE (76fb6f485785) |
-| 2029402 | ANGLE gl_FragColor broadcast | not examined, because ANGLE was replaced by a newer version (76fb6f485785); diff not read |
+| 2024852 | ANGLE uniform blocks | not examined for variants; one of two diffs read; fix is in through the newer ANGLE (its revision 76fb6f485785, vendored by 68fd455f3f2d) |
+| 2029402 | ANGLE gl_FragColor broadcast | not examined, because ANGLE was replaced by a newer version (its revision 76fb6f485785, vendored by 68fd455f3f2d); diff not read |
 | 2037290 | cairo font subsetting | not applicable: cairo was removed by bug 2101641 (6c9f27c51696); SkPDF read instead, nothing found |
 | 2039726 | ANGLE | not examined, as 2029402 |
 | 2040119 | external image ownership | complete; for the update message that belongs to it see 2 |

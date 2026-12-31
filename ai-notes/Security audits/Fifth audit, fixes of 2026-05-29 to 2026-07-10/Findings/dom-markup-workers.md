@@ -29,13 +29,13 @@ and `GetParentIPAddressSpace` (netwerk/base/nsNetUtil.cpp:4413) finds neither a 
 
 **Upstream:** has it too (the same fallback in LoadInfo.cpp and the same code in nsCSPContext.cpp; ReportDeliver.cpp and ServiceWorkerScriptCache.cpp are identical).
 
-**Fix:** (c) after creating the channel, `loadInfo->SetParentIpAddressSpace(...)` with `mRegistration->GetIPAddressSpace()`, as image/FetchDecodedImage.cpp does for push icons. (b) Store the address space of the reporting global in `ReportData` and set it on the request's channel. (a) Give nsCSPContext the address space of its policy container (or the client info of the worker) and set it on the report channel. More general: let the fallback be `Unknown` or `Public` for content principals and `Local` only for the system principal; that would also catch the next such caller, but needs a run of the LNA tests.
+**Fix:** (c) after creating the channel, `loadInfo->SetParentIpAddressSpace(...)` with `mRegistration->GetIPAddressSpace()`, as image/FetchDecodedImage.cpp does for push icons. (b) Store the address space of the reporting global in `ReportData` and set it on the request's channel. (a) Give nsCSPContext the address space of its policy container (or the client info of the worker) and set it on the report channel. More general: let the fallback be `Public` for content principals (not `Unknown`, which `IsLocalHostAccess` and `IsPrivateNetworkAccess` allow everything) and `Local` only for the system principal; that would also catch the next such caller, but needs a run of the LNA tests.
 
 ## 2. A service worker sees the subresources of cross-origin style sheets (bug 1201160: backed out, still open)
 
 **CONFIRMED** (reproduced, sw_css.py). **[WEB]**, all platforms. Upstream rates it sec-moderate: an information leak from another site.
 
-**State:** 2ff46f1d2b54 and 49b906cb0e4f landed, 909008cca9d4 reverted them on 2026-06-03, and the bug is open again. No fork commit covers it.
+**State:** 596b0965fb77 landed on 2026-01-13, 909008cca9d4 reverted it on 2026-06-03, and the bug is open again. No fork commit covers it.
 
 **What is open:** a page with a service worker loads `<link rel=stylesheet href=https://other/x.css>` without CORS. `cssRules` throws, but the page's worker gets a fetch event with the full URL of every `@import`, image and font in that sheet, which may depend on the user's cookies at the other site. `ServiceWorkerInterceptController::ShouldPrepareForIntercept` (dom/serviceworkers/ServiceWorkerInterceptController.cpp:64) decides for subresources only by `*aShouldIntercept = controller.ref().HandlesFetch();`, with an exception for media range requests only.
 
@@ -89,7 +89,7 @@ After `r2 = new Response(r1.body)` both InternalResponses hold the same nsIInput
 
 ## Fix that is backed out: bug 2036601
 
-c7d9cbd36dee checked in LoadInfoArgsToLoadInfo that the principals a content process sends fit its remote type; 8dd34b491a0f reverted it on 2026-07-02 and it hasn't relanded. ipc/glue/BackgroundUtils.cpp has no such check. The fork closes only the case of a system principal (057eceeb8f2b, HttpChannelParent). The rest is number 79 in known.md, so not a new finding; this group shows nothing worse about it.
+c7d9cbd36dee checked in LoadInfoArgsToLoadInfo that the principals a content process sends fit its remote type; 8dd34b491a0f reverted it on 2026-07-02 and it hasn't relanded. ipc/glue/BackgroundUtils.cpp has no such check. The fork checks the loading and the triggering principal of HTTP channels and WebSockets itself (0cea85156d1d, `NeckoParent::IsValidLoadInfoFrom`; for the system principal see also 057eceeb8f2b). It is number 79 in known.md, so not a new finding. The other principals in `LoadInfoArgs`, such as the one to inherit, weren't examined.
 
 ## Weak leads
 
@@ -111,7 +111,7 @@ c7d9cbd36dee checked in LoadInfoArgsToLoadInfo that the principals a content pro
 | 2025067 | XSLT exempt from strict-dynamic | complete, no variants found (strict_dynamic.py: 15 kinds of markup without a nonce, among them modulepreload, preload, SVG, srcdoc and XSLT; none ran a script) |
 | 2026301 | worker script loading, request handles across threads | complete, no variants found |
 | 2029840 | wrong namespace in UnsetAttr | complete, no variants found |
-| 2036601 | principals in LoadInfoArgs not validated | backed out; rest is known 79 |
+| 2036601 | principals in LoadInfoArgs not validated | backed out; the fork has its own check, see above |
 | 2036929 | stream listener freed during its own callback | complete, no variants found (searched the member listener calls and ScopeExits in netwerk, dom, uriloader, image) |
 | 2038476 | is attribute not escaped by the serializer | complete; weak leads |
 | 2040696 | structured clone holder clean-up | complete; weak lead |
@@ -122,7 +122,7 @@ c7d9cbd36dee checked in LoadInfoArgsToLoadInfo that the principals a content pro
 | 2043143 | test for 2042268 | tests only |
 | 2043845 | FORCE_ALLOWED_DTD from content | complete, no variants found |
 | 2044063 | MIME check of imported scripts | complete; weak lead |
-| 2045396 | object loading in the parser runs script | complete; the fork closed it more broadly (0f6a348263ae, a336f2fcea16, c84f6f50ddb9) |
+| 2045396 | object loading in the parser runs script | complete; upstream closed it more broadly later (0f6a348263ae, a336f2fcea16), and so did the fork (c84f6f50ddb9) |
 | 2045397 | cache load failure while the network load runs | complete; code reworked since |
 | 2045417 | template handling in the tree builder | complete, no variants found |
 | 2045496 | SVG animation of href, xlink namespace | complete, no variants found (sanitizer.py) |

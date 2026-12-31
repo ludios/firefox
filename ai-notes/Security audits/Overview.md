@@ -12,9 +12,9 @@ The reports say how to use holes that upstream still has. On 2026-12-31 the user
 | [Fourth](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/>) | 2026-07-10 to 08-21 | [50](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/All findings.md>) | in progress since 2026-12-31 | `~/tmp/secaudit4` |
 | [Fifth](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/>) | 2026-05-29 to 07-10 | [54](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/All findings.md>) | not yet | `~/tmp/secaudit5` |
 
-Not audited: fixes since 2026-12-24, and those before 2026-05-29.
+Not audited: fixes since 2026-12-24, and those before 2026-05-29 14:22 UTC.
 
-- To check whether something is new: [Everything the first three audits found](<Everything the first three audits found.md>), which the reports call `known.md`, and the `All findings.md` of the fourth and the fifth.
+- To check whether something is new: [Everything the first three audits found](<Everything the first three audits found.md>), and the `All findings.md` of the fourth and the fifth. The reports call the first `known.md`; in the fifth's it also has the fourth's list, so A5 there means that one, not 5A5.
 - `Findings/`: one report for each area, with verdicts on upstream's fixes, weak leads and what wasn't covered. `Fixes/`: what was done about them, dropped or left.
 - `Brief for the auditors.md`, `Brief for the fixers.md`: the prompts that the agents got. Before you reuse one, replace the paths, base commits, build names and the `Session-file`.
 - Hashes of the fork's commits were updated by subject on 2026-12-31. Those of trees that were read or built are old, and so are about 20 whose commits were squashed or renamed.
