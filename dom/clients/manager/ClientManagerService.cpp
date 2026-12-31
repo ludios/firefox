@@ -296,7 +296,9 @@ bool ClientManagerService::RemoveSource(ClientSourceParent* aSource) {
   AssertIsOnBackgroundThread();
   MOZ_ASSERT(aSource);
   auto entry = mSourceTable.Lookup(aSource->Info().Id());
-  if (NS_WARN_IF(!entry)) {
+  // A source that AddSource() refused must not remove the one that has its id.
+  if (NS_WARN_IF(!entry || !entry.Data().is<ClientSourceParent*>() ||
+                 entry.Data().as<ClientSourceParent*>() != aSource)) {
     return false;
   }
   entry.Remove();
