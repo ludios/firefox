@@ -26,7 +26,9 @@
 
 #include "js/CallAndConstruct.h"  // JS::Call, JS::Construct, JS::IsCallable
 #include "js/ColumnNumber.h"      // JS::ColumnNumberOneOrigin
+#include "js/ErrorReport.h"       // JS_ReportErrorNumberASCII
 #include "js/experimental/TypedData.h"  // JS_GetTypedArrayLength
+#include "js/friend/ErrorMessages.h"    // js::GetErrorMessage, JSMSG_*
 #include "js/friend/WindowProxy.h"      // js::IsWindowProxy
 #include "js/friend/XrayJitInfo.h"      // JS::XrayJitInfo
 #include "js/Object.h"  // JS::GetClass, JS::GetCompartment, JS::GetReservedSlot, JS::SetReservedSlot
@@ -1365,6 +1367,13 @@ bool XrayTraits::getExpandoObjectInternal(JSContext* cx, JSObject* expandoChain,
   // Use the cached expando if this wrapper has exclusive access to it.
   if (exclusiveWrapper) {
     JSObject* expandoWrapper = GetCachedXrayExpando(exclusiveWrapper);
+    // The expando's wrapper can be nuked before the xray.
+    if (expandoWrapper && JS_IsDeadWrapper(expandoWrapper)) {
+      JSAutoRealm ar(cx, expandoWrapper);
+      JS_ReportErrorNumberASCII(cx, js::GetErrorMessage, nullptr,
+                                JSMSG_DEAD_OBJECT);
+      return false;
+    }
     expandoObject.set(expandoWrapper ? UncheckedUnwrap(expandoWrapper)
                                      : nullptr);
 #ifdef DEBUG
