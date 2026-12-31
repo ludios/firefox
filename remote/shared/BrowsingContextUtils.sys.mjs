@@ -104,24 +104,26 @@ export function isParentProcess(browsingContext) {
  *     True if the browsing context has elevated privileges.
  */
 export function isPrivilegedContext(browsingContext) {
+  let principal, remoteType;
   if (CanonicalBrowsingContext.isInstance(browsingContext)) {
-    const remoteType = browsingContext.currentWindowGlobal?.remoteType;
-
-    if (
-      remoteType &&
-      (lazy.E10SUtils.isWebRemoteType(remoteType) ||
-        remoteType === lazy.E10SUtils.FILE_REMOTE_TYPE)
-    ) {
-      return false;
-    }
-
-    const principal = browsingContext.currentWindowGlobal?.documentPrincipal;
-    return principal != null && !principal.isNullPrincipal;
+    remoteType = browsingContext.currentWindowGlobal?.remoteType;
+    principal = browsingContext.currentWindowGlobal?.documentPrincipal;
+  } else {
+    // If `browsingContext` is not a `CanonicalBrowsingContext`, then we are
+    // necessarily in a content process page.
+    remoteType = Services.appinfo.remoteType;
+    principal = browsingContext.window?.document.nodePrincipal;
   }
 
-  // If `browsingContext` is not a `CanonicalBrowsingContext`, then we are
-  // necessarily in a content process page.
-  return false;
+  if (
+    remoteType &&
+    (lazy.E10SUtils.isWebRemoteType(remoteType) ||
+      remoteType === lazy.E10SUtils.FILE_REMOTE_TYPE)
+  ) {
+    return false;
+  }
+
+  return principal != null && !principal.isNullPrincipal;
 }
 
 /**

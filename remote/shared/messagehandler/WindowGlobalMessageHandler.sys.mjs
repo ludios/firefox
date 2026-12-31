@@ -10,10 +10,20 @@ ChromeUtils.defineESModuleGetters(lazy, {
   error: "chrome://remote/content/shared/webdriver/Errors.sys.mjs",
   getMessageHandlerFrameChildActor:
     "chrome://remote/content/shared/messagehandler/transports/js-window-actors/MessageHandlerFrameChild.sys.mjs",
+  isPrivilegedContext:
+    "chrome://remote/content/shared/BrowsingContextUtils.sys.mjs",
+  RemoteAgent: "chrome://remote/content/components/RemoteAgent.sys.mjs",
   RootMessageHandler:
     "chrome://remote/content/shared/messagehandler/RootMessageHandler.sys.mjs",
   WindowRealm: "chrome://remote/content/shared/Realm.sys.mjs",
 });
+
+/**
+ * Modules that only report navigations and requests, which the client also gets
+ * from the parent process for privileged pages. The session data of all other
+ * modules requires system access there, as commands do.
+ */
+const MODULES_FOR_PRIVILEGED_PAGES = ["browsingContext", "network"];
 
 /**
  * A WindowGlobalMessageHandler is dedicated to debugging a single window
@@ -185,10 +195,19 @@ export class WindowGlobalMessageHandler extends MessageHandler {
 
     // Create a Map with the structure moduleName -> category -> relevant session data items.
     const structuredUpdates = new Map();
+    const requiresSystemAccess =
+      !lazy.RemoteAgent.allowSystemAccess &&
+      lazy.isPrivilegedContext(this.context);
     for (const sessionDataItem of sessionDataItems) {
       const { category, contextDescriptor, moduleName } = sessionDataItem;
 
       if (!this.matchesContext(contextDescriptor)) {
+        continue;
+      }
+      if (
+        requiresSystemAccess &&
+        !MODULES_FOR_PRIVILEGED_PAGES.includes(moduleName)
+      ) {
         continue;
       }
       if (!structuredUpdates.has(moduleName)) {

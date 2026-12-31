@@ -28,6 +28,7 @@ const DEFAULT_PORT = 9222;
 const ENV_ALLOW_SYSTEM_ACCESS = "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS";
 
 const SHARED_DATA_ACTIVE_KEY = "RemoteAgent:Active";
+const SHARED_DATA_ALLOW_SYSTEM_ACCESS_KEY = "RemoteAgent:AllowSystemAccess";
 const SHARED_DATA_IS_BROWSER_AUTOMATION_KEY =
   "RemoteAgent:IsBrowserAutomationRunning";
 
@@ -216,12 +217,17 @@ class RemoteAgentParentProcess {
   }
 
   /**
-   * Syncs the WebDriver active flag with the web content processes.
+   * Syncs the WebDriver active flag, and whether system access is allowed, with
+   * the web content processes.
    *
    * @param {boolean} value - Flag indicating if Remote Agent is active or not.
    */
   updateWebdriverActiveFlag(value) {
     Services.ppmm.sharedData.set(SHARED_DATA_ACTIVE_KEY, value);
+    Services.ppmm.sharedData.set(
+      SHARED_DATA_ALLOW_SYSTEM_ACCESS_KEY,
+      this.#allowSystemAccess
+    );
     Services.ppmm.sharedData.set(
       SHARED_DATA_IS_BROWSER_AUTOMATION_KEY,
       value && this.#isBrowserAutomation
@@ -778,6 +784,12 @@ class RemoteAgentParentProcess {
 }
 
 class RemoteAgentContentProcess {
+  get allowSystemAccess() {
+    return (
+      Services.cpmm.sharedData.get(SHARED_DATA_ALLOW_SYSTEM_ACCESS_KEY) ?? false
+    );
+  }
+
   get running() {
     return Services.cpmm.sharedData.get(SHARED_DATA_ACTIVE_KEY) ?? false;
   }
