@@ -89,3 +89,20 @@ add_task(async function test_like_search_same() {
   Assert.equal(2, stmt.getInt32(0));
   stmt.finalize();
 });
+
+add_task(async function test_leading_byte_order_mark() {
+  const db = getOpenedDatabase();
+  db.createFunction("identity", 1, args => args.getString(0));
+
+  for (const string of ["\uFEFFa", "\uFEFF\uFEFFa", "\uFEFF", "\uFFFE\u6100"]) {
+    const stmt = createStatement(
+      "SELECT ?1, identity(?1), ?1 IN ('a', '', char(0x6100))"
+    );
+    stmt.bindByIndex(0, string);
+    Assert.ok(stmt.executeStep());
+    Assert.equal(stmt.getString(0), string, "The parameter keeps its mark");
+    Assert.equal(stmt.getString(1), string, "The result keeps its mark");
+    Assert.equal(stmt.getInt32(2), 0, "The string differs from one without it");
+    stmt.finalize();
+  }
+});

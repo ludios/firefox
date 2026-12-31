@@ -75,6 +75,12 @@ int variantToSQLiteT(T aObj, nsIVariant* aValue) {
       // their own variant, but that's their problem).
       nsresult rv = aValue->GetAsAString(value);
       NS_ENSURE_SUCCESS(rv, SQLITE_MISMATCH);
+      // SQLite takes a leading U+FEFF or U+FFFE for a byte-order mark and
+      // removes it, but only one, so put one in front.
+      if (!value.IsEmpty() &&
+          (value.First() == 0xFEFF || value.First() == 0xFFFE)) {
+        value.Insert(char16_t(0xFEFF), 0);
+      }
       return sqlite3_T_text16(aObj, value);
     }
     case nsIDataType::VTYPE_VOID:

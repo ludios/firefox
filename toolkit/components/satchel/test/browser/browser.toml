@@ -24,4 +24,6 @@ skip-if = [
 
 ["browser_privbrowsing_perwindowpb.js"]
 
+["browser_searchbar_history_from_content.js"]
+
 ["browser_smartformfill_source_pills.js"]
