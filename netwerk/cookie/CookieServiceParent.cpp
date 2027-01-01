@@ -63,6 +63,9 @@ void CookieServiceParent::RemoveBatchDeletedCookies(nsIArray* aCookieList) {
   for (uint32_t i = 0; i < len; i++) {
     nsCOMPtr<nsICookie> xpcCookie = do_QueryElementAt(aCookieList, i);
     const auto& cookie = xpcCookie->AsCookie();
+    if (!ContentProcessHasCookie(cookie)) {
+      continue;
+    }
     attrs = cookie.OriginAttributesRef();
     cookieStruct = cookie.ToIPC();
 
@@ -74,7 +77,9 @@ void CookieServiceParent::RemoveBatchDeletedCookies(nsIArray* aCookieList) {
     cookieStructList.AppendElement(cookieStruct);
     attrsList.AppendElement(attrs);
   }
-  (void)SendRemoveBatchDeletedCookies(cookieStructList, attrsList);
+  if (!cookieStructList.IsEmpty()) {
+    (void)SendRemoveBatchDeletedCookies(cookieStructList, attrsList);
+  }
 }
 
 void CookieServiceParent::RemoveAll() { (void)SendRemoveAll(); }

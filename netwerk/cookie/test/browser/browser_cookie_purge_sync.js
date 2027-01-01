@@ -7,8 +7,10 @@
 // 1. stale-cookie update from content process
 // 2. delete cookie by host from parent process
 // 3. clear all cookies from parent process
+// and that a purge isn't sent to the process of a site without such cookies.
 
 const URL_EXAMPLE = "https://example.com";
+const URL_OTHER_SITE = "https://example.org";
 const COOKIE_NAMEVALUE = "name=value";
 const COOKIE_NAMEVALUE_2 = COOKIE_NAMEVALUE + "2";
 const COOKIE_STRING = COOKIE_NAMEVALUE + "; Secure; SameSite=None";
@@ -47,6 +49,10 @@ add_task(async function test_purge_sync_batch_and_deleted() {
   const browser2 = gBrowser.getBrowserForTab(tab2);
   await BrowserTestUtils.browserLoaded(browser2);
 
+  const tab3 = BrowserTestUtils.addTab(gBrowser, URL_OTHER_SITE);
+  const browser3 = gBrowser.getBrowserForTab(tab3);
+  await BrowserTestUtils.browserLoaded(browser3);
+
   let firstCookieAdded = SpecialPowers.spawn(
     browser2,
     ["content-added-cookie", COOKIE_NAMEVALUE],
@@ -75,6 +81,25 @@ add_task(async function test_purge_sync_batch_and_deleted() {
     });
   });
 
+  const otherSiteNotified = SpecialPowers.spawn(browser3, [], () => {
+    let notified = false;
+    const observer = () => (notified = true);
+    Services.obs.addObserver(observer, "content-batch-deleted-cookies");
+    return new Promise(resolve => {
+      content.addEventListener(
+        "test-purge-done",
+        () => {
+          Services.obs.removeObserver(
+            observer,
+            "content-batch-deleted-cookies"
+          );
+          resolve(notified);
+        },
+        { once: true }
+      );
+    });
+  });
+
   // BATCH_DELETED/BatchDeleted pathway
   let batchDeletedPromise = SpecialPowers.spawn(
     browser,
@@ -90,6 +115,14 @@ add_task(async function test_purge_sync_batch_and_deleted() {
     }
   );
   await batchDeletedPromise;
+
+  await SpecialPowers.spawn(browser3, [], () => {
+    content.dispatchEvent(new content.Event("test-purge-done"));
+  });
+  const notified = await otherSiteNotified;
+  if (SpecialPowers.useRemoteSubframes) {
+    ok(!notified, "Another site's process isn't told about the purged cookie");
+  }
 
   // COOKIE_DELETED/RemoveCookie pathway
   let cookieRemovedPromise = SpecialPowers.spawn(
@@ -138,4 +171,5 @@ add_task(async function test_purge_sync_batch_and_deleted() {
 
   BrowserTestUtils.removeTab(tab1);
   BrowserTestUtils.removeTab(tab2);
+  BrowserTestUtils.removeTab(tab3);
 });
