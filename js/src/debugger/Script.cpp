@@ -176,6 +176,10 @@ struct MOZ_STACK_CLASS DebuggerScript::CallData {
   Rooted<DebuggerScriptReferent> referent;
   RootedScript script;
 
+  // Set by ensureScript(), so that a GC during the rest of the method can't
+  // relazify the script.
+  Maybe<JSScript::AutoKeepDelazified> keepDelazified;
+
   CallData(JSContext* cx, const CallArgs& args, Handle<DebuggerScript*> obj)
       : cx(cx),
         args(args),
@@ -200,6 +204,7 @@ struct MOZ_STACK_CLASS DebuggerScript::CallData {
     if (!script) {
       return false;
     }
+    keepDelazified.emplace(cx, script);
     return true;
   }
 
@@ -892,6 +897,7 @@ class DebuggerScript::GetPossibleBreakpointsMatcher {
     if (!script) {
       return false;
     }
+    JSScript::AutoKeepDelazified keepDelazified(cx_, script);
 
     // Second pass: build the result array.
     result_.set(NewDenseEmptyArray(cx_));
@@ -992,6 +998,7 @@ class DebuggerScript::GetOffsetMetadataMatcher {
     if (!script) {
       return false;
     }
+    JSScript::AutoKeepDelazified keepDelazified(cx_, script);
 
     if (!EnsureScriptOffsetIsValid(cx_, script, offset_)) {
       return false;
