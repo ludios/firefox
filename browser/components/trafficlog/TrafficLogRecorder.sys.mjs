@@ -71,6 +71,21 @@ function headersToJSON(visitHeaders) {
   return JSON.stringify(headers);
 }
 
+/**
+ * @param {nsIInputStream|null} stream
+ * @param {nsIOutputStream} sink
+ * @param {(isComplete: boolean) => void} callback
+ */
+function copy(stream, sink, callback) {
+  if (stream) {
+    NetUtil.asyncCopy(stream, sink, status =>
+      callback(Components.isSuccessCode(status))
+    );
+  } else {
+    callback(false);
+  }
+}
+
 function getResponseHeader(channel, name) {
   return orNull(() => channel.getResponseHeader(name)) ?? "";
 }
@@ -171,8 +186,9 @@ class Body {
   }
 
   /**
-   * @param {string} encoding
-   *   What is still to be undone, like the value of Content-Encoding.
+   * @param {string|null} encoding
+   *   What is still to be undone, like the value of Content-Encoding. It is
+   *   null if the end is missing.
    */
   finish(encoding) {
     this.close();
@@ -342,18 +358,19 @@ export class TrafficLogRecorder {
     if (stream instanceof Ci.nsIMIMEInputStream) {
       stream = stream.data;
     }
-    // Streams that the page is still producing aren't seekable.
-    if (
-      !(stream instanceof Ci.nsISeekableStream) ||
-      !(stream instanceof Ci.nsICloneableInputStream) ||
-      !stream.cloneable
-    ) {
+    if (!stream) {
       return;
     }
+    // Streams that the page is still producing aren't seekable.
+    let canClone =
+      stream instanceof Ci.nsISeekableStream &&
+      stream instanceof Ci.nsICloneableInputStream &&
+      stream.cloneable;
+    let clone = canClone ? stream.clone() : null;
     let body = this.#createBody(exchange, MAX_COPY_SEGMENTS);
     row.request_body = body.id;
-    NetUtil.asyncCopy(stream.clone(), body.sink, () =>
-      this.#finishBody(body, "")
+    copy(clone, body.sink, isComplete =>
+      this.#finishBody(body, isComplete ? "" : null)
     );
   }
 
@@ -408,13 +425,15 @@ export class TrafficLogRecorder {
       }
     }
 
-    let body = this.#createBody(exchange);
-    row.response_body = body.id;
     let tee = Cc["@mozilla.org/network/stream-listener-tee;1"].createInstance(
       Ci.nsIStreamListenerTee
     );
-    channel.QueryInterface(Ci.nsITraceableChannel);
-    tee.init(channel.setNewListener(tee), body.sink);
+    let listener = channel
+      .QueryInterface(Ci.nsITraceableChannel)
+      .setNewListener(tee);
+    let body = this.#createBody(exchange);
+    row.response_body = body.id;
+    tee.init(listener, body.sink);
     exchange.response = body;
   }
 
@@ -455,9 +474,9 @@ export class TrafficLogRecorder {
       : getResponseHeader(channel, "Content-Encoding");
     let cacheEntryId = row.result == "NS_OK" ? getCacheEntryId(channel) : null;
 
-    let finish = body => {
-      this.#finishBody(body, encoding);
-      if (cacheEntryId !== null && body.isInOneFile) {
+    let finish = (body, isComplete) => {
+      this.#finishBody(body, isComplete ? encoding : null);
+      if (isComplete && cacheEntryId !== null && body.isInOneFile) {
         this.file.bodiesByCacheEntry.set(cacheEntryId, body.id);
       }
     };
@@ -466,7 +485,7 @@ export class TrafficLogRecorder {
       !(channel instanceof Ci.nsICacheInfoChannel) ||
       !channel.alternativeDataType
     ) {
-      finish(response);
+      finish(response, true);
       return;
     }
 
@@ -477,13 +496,8 @@ export class TrafficLogRecorder {
     row.response_body = source.id;
     channel.getOriginalInputStream({
       QueryInterface: ChromeUtils.generateQI(["nsIInputStreamReceiver"]),
-      onInputStreamReady(stream) {
-        if (stream) {
-          NetUtil.asyncCopy(stream, source.sink, () => finish(source));
-        } else {
-          finish(source);
-        }
-      },
+      onInputStreamReady: stream =>
+        copy(stream, source.sink, isComplete => finish(source, isComplete)),
     });
   }
 
