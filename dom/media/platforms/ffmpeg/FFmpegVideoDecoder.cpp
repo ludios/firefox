@@ -763,10 +763,14 @@ MediaResult FFmpegVideoDecoder<LIBAV_VER>::InitVulkanDecoder() {
 
   auto releaseVulkanDecoder =
       MakeScopeExit([&]() MOZ_NO_THREAD_SAFETY_ANALYSIS {
+        // The same order as in ProcessShutdown().
+        ReleaseCodecContext();
+        if (mVulkanDecoder.mDevice) {
+          mVulkanDecoder.Cleanup();
+        }
         if (mVulkanDeviceContext) {
           mLib->av_buffer_unref(&mVulkanDeviceContext);
         }
-        ReleaseCodecContext();
         VulkanDeviceHolder::Drop(mVulkanDeviceHolder);
       });
 
