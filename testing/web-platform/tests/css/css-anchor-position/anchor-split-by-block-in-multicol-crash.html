@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>CSS Anchor Positioning: Crash with an inline anchor whose fragments are in several columns</title>
+<link rel="help" href="https://drafts.csswg.org/css-anchor-position-1/">
+<style>
+.cb {
+  contain: layout;
+}
+.anchor {
+  anchor-name: --a;
+}
+.target {
+  position: fixed;
+  position-anchor: --a;
+}
+</style>
+PASS if no crash
+<!-- The anchor's last part is in an earlier column than the overflow of the
+     block that splits the anchor. -->
+<div style="columns: 2; column-fill: auto; height: 100px">
+  <div class="cb">
+    <span class="anchor">
+      <div style="height: 150px"><div style="height: 350px"></div></div>
+    </span>
+    <div class="target"></div>
+  </div>
+</div>
+<!-- The anchor's first part doesn't reach the end of the first column. -->
+<div style="columns: 2; column-fill: auto; height: 50px; line-height: 20px">
+  <div class="cb">
+    <span class="anchor">x<br>x<br>x<br>x</span>
+    <div class="target"></div>
+  </div>
+</div>

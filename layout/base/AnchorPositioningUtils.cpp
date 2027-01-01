@@ -1631,12 +1631,9 @@ nsRect AnchorPositioningUtils::ReassembleAnchorRect(
 
   const auto* prev = fragRect.mSkippedPrevContinuation;
   const auto* prevCb = matchingCB->GetPrevContinuation();
-  while (prev) {
-    MOZ_ASSERT(unfragmentedAnchorRect.BStart(cbwm) == 0,
-               "Prev continuation exists but this continuation didn't hit "
-               "block-start?");
-    MOZ_ASSERT(nsLayoutUtils::IsProperAncestorFrame(prevCb, prev));
-
+  // If a block splits an inline anchor, the anchor's last part can be in an
+  // earlier containing block fragment than the overflow of that block.
+  while (prev && prevCb && nsLayoutUtils::IsProperAncestorFrame(prevCb, prev)) {
     const auto r = GetCombinedFragmentRects(
         prev, prevCb, UnionFragments::SameContainingBlockOnly,
         ApplyTransform::No);
@@ -1645,8 +1642,6 @@ nsRect AnchorPositioningUtils::ReassembleAnchorRect(
 
     relevantCbSize.BSize(cbwm) += prevCBBSize;
     LogicalRect rect{cbwm, r.mRect, inkOverflowSize};
-    MOZ_ASSERT(rect.BEnd(cbwm) == prevCBBSize,
-               "Prev contination doesn't end at block-end?");
 
     // Use the previous continuation's rect as a base, using its origin, and
     // extending its inline/block size
@@ -1675,11 +1670,7 @@ nsRect AnchorPositioningUtils::ReassembleAnchorRect(
   // Assemble fragments in the next block flow fragment.
   const auto* next = fragRect.mSkippedNextContinuation;
   const auto* nextCb = matchingCB->GetNextContinuation();
-  while (next) {
-    MOZ_ASSERT(
-        unfragmentedAnchorRect.BEnd(cbwm) == relevantCbSize.BSize(cbwm),
-        "Next continuation exists this continuation didn't hit block-end?");
-    MOZ_ASSERT(nsLayoutUtils::IsProperAncestorFrame(nextCb, next));
+  while (next && nextCb && nsLayoutUtils::IsProperAncestorFrame(nextCb, next)) {
     const auto r = GetCombinedFragmentRects(
         next, nextCb, UnionFragments::SameContainingBlockOnly,
         ApplyTransform::No);
@@ -1687,8 +1678,6 @@ nsRect AnchorPositioningUtils::ReassembleAnchorRect(
     const auto inkOverflowSize = InkOverflowSize(nextCb);
     relevantCbSize.BSize(cbwm) += BSizeFromPhysicalSize(inkOverflowSize, cbwm);
     LogicalRect rect{cbwm, r.mRect, inkOverflowSize};
-    MOZ_ASSERT(rect.BStart(cbwm) == 0,
-               "Next continuation doesn't start at block-start?");
 
     // Use the current combined anchor rect as a base, keeping its origin,
     // extending its inline/block size.
