@@ -14,6 +14,7 @@
 #include "mozilla/dom/PWebTransportParent.h"
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/ipc/PBackgroundSharedTypes.h"
+#include "mozilla/net/NeckoChannelParams.h"
 #include "nsIPrincipal.h"
 #include "nsISupports.h"
 #include "nsIWebTransport.h"
@@ -36,8 +37,9 @@ class WebTransportParent : public PWebTransportParent,
 
   void Create(const nsAString& aURL, nsIPrincipal* aPrincipal,
               const uint64_t& aBrowsingContextID,
-              const IPCClientInfo& aClientInfo, const bool& aDedicated,
-              const bool& aRequireUnreliable,
+              const IPCClientInfo& aClientInfo,
+              const Maybe<net::CookieJarSettingsArgs>& aCookieJarSettings,
+              const bool& aDedicated, const bool& aRequireUnreliable,
               const uint32_t& aCongestionControl,
               nsTArray<nsString>&& aProtocols,
               nsTArray<WebTransportHeader>&& aHeaders,

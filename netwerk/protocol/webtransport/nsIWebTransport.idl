@@ -12,6 +12,7 @@ interface nsIWebTransportBidirectionalStream;
 interface nsIWebTransportSendStream;
 interface nsIWebTransportReceiveStream;
 interface nsIWebTransportHash;
+interface nsICookieJarSettings;
 
 %{C++
 namespace mozilla {
@@ -68,6 +69,7 @@ interface nsIWebTransport : nsISupports {
                     in unsigned long aSecurityFlags,
                     in WebTransportSessionEventListener aListener,
                     in const_MaybeClientInfoRef aClientInfo,
+                    in nsICookieJarSettings aCookieJarSettings,
                     in Array<AString> aProtocols,
                     in Array<ACString> aHeaderNames,
                     in Array<ACString> aHeaderValues,

@@ -509,6 +509,7 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvCreateFileSystemManagerParent(
 mozilla::ipc::IPCResult BackgroundParentImpl::RecvCreateWebTransportParent(
     const nsAString& aURL, Tainted<RefPtr<nsIPrincipal>>&& aPrincipal,
     const uint64_t& aBrowsingContextID, Tainted<IPCClientInfo>&& aClientInfo,
+    const Maybe<net::CookieJarSettingsArgs>& aCookieJarSettings,
     const bool& aDedicated, const bool& aRequireUnreliable,
     const uint32_t& aCongestionControl, nsTArray<nsString>&& aProtocols,
     nsTArray<WebTransportHeader>&& aHeaders,
@@ -537,9 +538,10 @@ mozilla::ipc::IPCResult BackgroundParentImpl::RecvCreateWebTransportParent(
 
   RefPtr<mozilla::dom::WebTransportParent> webt =
       new mozilla::dom::WebTransportParent();
-  webt->Create(aURL, *principal, aBrowsingContextID, *clientInfo, aDedicated,
-               aRequireUnreliable, aCongestionControl, std::move(aProtocols),
-               std::move(aHeaders), std::move(aServerCertHashes),
+  webt->Create(aURL, *principal, aBrowsingContextID, *clientInfo,
+               aCookieJarSettings, aDedicated, aRequireUnreliable,
+               aCongestionControl, std::move(aProtocols), std::move(aHeaders),
+               std::move(aServerCertHashes),
                aAnticipatedConcurrentIncomingUnidirectionalStreams,
                aAnticipatedConcurrentIncomingBidirectionalStreams,
                std::move(aParentEndpoint), std::move(aResolver));

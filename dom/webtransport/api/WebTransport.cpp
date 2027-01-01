@@ -31,6 +31,7 @@
 #include "mozilla/ipc/BackgroundChild.h"
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/ipc/PBackgroundChild.h"
+#include "mozilla/net/CookieJarSettings.h"
 #include "nsIURL.h"
 #include "nsIWebTransport.h"
 #include "nsIWebTransportStream.h"
@@ -418,8 +419,16 @@ void WebTransport::Init(const GlobalObject& aGlobal, const nsAString& aURL,
   nsCOMPtr<nsIPrincipal> principal = mGlobal->PrincipalOrNull();
 
   nsPIDOMWindowInner* window = mGlobal->GetAsInnerWindow();
+  Maybe<net::CookieJarSettingsArgs> cookieJarSettings;
   if (window) {
     mBrowsingContextID = window->GetBrowsingContext()->Id();
+    if (Document* doc = window->GetExtantDoc()) {
+      cookieJarSettings.emplace();
+      net::CookieJarSettings::Cast(doc->CookieJarSettings())
+          ->Serialize(*cookieJarSettings);
+    }
+  } else if (workerPrivate && workerPrivate->CookieJarSettings()) {
+    cookieJarSettings = Some(workerPrivate->CookieJarSettingsArgs());
   }
   // Create a new IPC connection
   Endpoint<PWebTransportParent> parentEndpoint;
@@ -517,8 +526,8 @@ void WebTransport::Init(const GlobalObject& aGlobal, const nsAString& aURL,
 
   backgroundChild
       ->SendCreateWebTransportParent(
-          aURL, principal, mBrowsingContextID, ipcClientInfo, dedicated,
-          requireUnreliable, (uint32_t)congestionControl, protocols,
+          aURL, principal, mBrowsingContextID, ipcClientInfo, cookieJarSettings,
+          dedicated, requireUnreliable, (uint32_t)congestionControl, protocols,
           requestHeaderList, std::move(aServerCertHashes), anticipatedUni,
           anticipatedBidi, std::move(parentEndpoint))
       ->Then(GetCurrentSerialEventTarget(), __func__,

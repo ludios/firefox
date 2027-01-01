@@ -17,6 +17,7 @@
 #include "mozilla/dom/WebTransportBinding.h"
 #include "mozilla/dom/WebTransportLog.h"
 #include "mozilla/ipc/BackgroundParent.h"
+#include "mozilla/net/CookieJarSettings.h"
 #include "mozilla/net/WebTransportHash.h"
 #include "mozilla/net/WebTransportSessionProxy.h"
 #include "nsIEventTarget.h"
@@ -41,6 +42,7 @@ WebTransportParent::~WebTransportParent() {
 void WebTransportParent::Create(
     const nsAString& aURL, nsIPrincipal* aPrincipal,
     const uint64_t& aBrowsingContextID, const IPCClientInfo& aClientInfo,
+    const Maybe<net::CookieJarSettingsArgs>& aCookieJarSettings,
     const bool& aDedicated, const bool& aRequireUnreliable,
     const uint32_t& aCongestionControl, nsTArray<nsString>&& aProtocols,
     nsTArray<WebTransportHeader>&& aHeaders,
@@ -130,8 +132,9 @@ void WebTransportParent::Create(
        nsServerCertHashes = std::move(nsServerCertHashes),
        principal = RefPtr{aPrincipal}, browsingContextID = aBrowsingContextID,
        flags = nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
-       clientInfo = ClientInfo{aClientInfo}, protocols = std::move(aProtocols),
-       headerNames = std::move(headerNames),
+       clientInfo = ClientInfo{aClientInfo},
+       cookieJarSettingsArgs = aCookieJarSettings,
+       protocols = std::move(aProtocols), headerNames = std::move(headerNames),
        headerValues = std::move(headerValues),
        anticipatedUni = aAnticipatedConcurrentIncomingUnidirectionalStreams,
        anticipatedBidi = aAnticipatedConcurrentIncomingBidirectionalStreams] {
@@ -139,13 +142,18 @@ void WebTransportParent::Create(
         // 0 and "unset" are equivalent downstream: the limit is raise-only.
         uint16_t uniStreams = anticipatedUni.valueOr(0);
         uint16_t bidiStreams = anticipatedBidi.valueOr(0);
+        nsCOMPtr<nsICookieJarSettings> cookieJarSettings;
+        if (cookieJarSettingsArgs) {
+          net::CookieJarSettings::Deserialize(
+              *cookieJarSettingsArgs, getter_AddRefs(cookieJarSettings));
+        }
         MOZ_ALWAYS_SUCCEEDS(
             self->mWebTransport->RetargetTo(self->mSocketThread));
         nsresult rv = self->mWebTransport->AsyncConnectWithClient(
             uri, dedicated, std::move(nsServerCertHashes), principal,
-            browsingContextID, flags, self, Some(clientInfo), protocols,
-            headerNames, headerValues, nsIWebTransport::HTTPVersion::h3,
-            uniStreams, bidiStreams);
+            browsingContextID, flags, self, Some(clientInfo), cookieJarSettings,
+            protocols, headerNames, headerValues,
+            nsIWebTransport::HTTPVersion::h3, uniStreams, bidiStreams);
         if (NS_FAILED(rv)) {
           LOG(("AsyncConnect failure; we should get OnSessionClosed"));
         }

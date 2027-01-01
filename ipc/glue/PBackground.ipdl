@@ -54,6 +54,7 @@ include DOMTypes;
 include IPCBlob;
 include IPCServiceWorkerDescriptor;
 include IPCServiceWorkerRegistrationDescriptor;
+include NeckoChannelParams;
 include PBackgroundLSSharedTypes;
 include PBackgroundSharedTypes;
 include PBackgroundIDBSharedTypes;
@@ -178,6 +179,7 @@ parent:
       nullable nsIPrincipal aPrincipal,
       uint64_t aBrowsingContextID,
       IPCClientInfo aClientInfo,
+      CookieJarSettingsArgs? aCookieJarSettings,
       bool aDedicated,
       bool aRequireUnreliable,
       uint32_t aCongestionControl,

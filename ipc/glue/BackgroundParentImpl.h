@@ -127,6 +127,7 @@ class BackgroundParentImpl : public PBackgroundParent {
   mozilla::ipc::IPCResult RecvCreateWebTransportParent(
       const nsAString& aURL, Tainted<RefPtr<nsIPrincipal>>&& aPrincipal,
       const uint64_t& aBrowsingContextID, Tainted<IPCClientInfo>&& aClientInfo,
+      const Maybe<net::CookieJarSettingsArgs>& aCookieJarSettings,
       const bool& aDedicated, const bool& aRequireUnreliable,
       const uint32_t& aCongestionControl, nsTArray<nsString>&& aProtocols,
       nsTArray<WebTransportHeader>&& aHeaders,

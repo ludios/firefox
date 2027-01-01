@@ -76,10 +76,10 @@ nsresult WebTransportSessionProxy::AsyncConnect(
     nsIWebTransport::HTTPVersion aVersion) {
   nsTArray<nsString> emptyProtocols;
   nsTArray<nsCString> emptyHeaders;
-  return AsyncConnectWithClient(aURI, aDedicated, std::move(aServerCertHashes),
-                                aPrincipal, 0, aSecurityFlags, aListener,
-                                Maybe<dom::ClientInfo>(), emptyProtocols,
-                                emptyHeaders, emptyHeaders, aVersion, 0, 0);
+  return AsyncConnectWithClient(
+      aURI, aDedicated, std::move(aServerCertHashes), aPrincipal, 0,
+      aSecurityFlags, aListener, Maybe<dom::ClientInfo>(), nullptr,
+      emptyProtocols, emptyHeaders, emptyHeaders, aVersion, 0, 0);
 }
 
 nsresult WebTransportSessionProxy::AsyncConnectWithClient(
@@ -88,6 +88,7 @@ nsresult WebTransportSessionProxy::AsyncConnectWithClient(
     nsIPrincipal* aPrincipal, uint64_t aBrowsingContextID,
     uint32_t aSecurityFlags, WebTransportSessionEventListener* aListener,
     const Maybe<dom::ClientInfo>& aClientInfo,
+    nsICookieJarSettings* aCookieJarSettings,
     const nsTArray<nsString>& aProtocols,
     const nsTArray<nsCString>& aHeaderNames,
     const nsTArray<nsCString>& aHeaderValues,
@@ -132,14 +133,14 @@ nsresult WebTransportSessionProxy::AsyncConnectWithClient(
     rv = NS_NewChannel(getter_AddRefs(mChannel), aURI, aPrincipal,
                        aClientInfo.ref(), Maybe<dom::ServiceWorkerDescriptor>(),
                        flags, nsContentPolicyType::TYPE_WEB_TRANSPORT,
-                       /* aCookieJarSettings */ nullptr,
+                       aCookieJarSettings,
                        /* aPerformanceStorage */ nullptr,
                        /* aLoadGroup */ nullptr,
                        /* aCallbacks */ this, loadFlags);
   } else {
     rv = NS_NewChannel(getter_AddRefs(mChannel), aURI, aPrincipal, flags,
                        nsContentPolicyType::TYPE_WEB_TRANSPORT,
-                       /* aCookieJarSettings */ nullptr,
+                       aCookieJarSettings,
                        /* aPerformanceStorage */ nullptr,
                        /* aLoadGroup */ nullptr,
                        /* aCallbacks */ this, loadFlags);
