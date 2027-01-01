@@ -1,0 +1,4 @@
+# Before UI startup, because restored tabs start loading soon after.
+category browser-before-ui-startup moz-src:///browser/components/trafficlog/TrafficLog.sys.mjs TrafficLog.init
+category browser-before-ui-startup moz-src:///browser/components/trafficlog/TrafficLogButton.sys.mjs TrafficLogButton.init
+category browser-window-location-change moz-src:///browser/components/trafficlog/TrafficLogButton.sys.mjs TrafficLogButton.update

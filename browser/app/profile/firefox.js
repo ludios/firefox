@@ -2853,6 +2853,11 @@ pref("media.videocontrols.picture-in-picture.auto-close.timeoutMs", 1000);
 
 pref("media.contextmenu.video-overlay-detection", true);
 
+// Websites whose traffic is recorded, e.g. "example.com example.org".
+pref("browser.trafficlog.sites", "");
+// Where the recordings go. If empty: traffic-log in the profile.
+pref("browser.trafficlog.directory", "");
+
 // Enable Firefox translations powered by the Bergamot translations
 // engine https://browser.mt/.
 pref("browser.translations.enable", true);

@@ -388,6 +388,18 @@ toolbar .toolbarbutton-1 {
   list-style-image: url("chrome://browser/skin/mail.svg");
 }
 
+#trafficlog-button {
+  list-style-image: url("chrome://browser/content/trafficlog/record.svg");
+
+  &[recording] {
+    list-style-image: url("chrome://browser/content/trafficlog/recording.svg");
+
+    @media not (forced-colors) {
+      --toolbarbutton-icon-fill: var(--icon-color-critical);
+    }
+  }
+}
+
 #logins-button {
   list-style-image: url("chrome://browser/skin/login.svg");
 }

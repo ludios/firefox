@@ -1,0 +1,11 @@
+[DEFAULT]
+support-files = [
+  "file_echo_wsh.py",
+  "head.js",
+  "server.sjs",
+  "worker.js",
+]
+
+["browser_trafficLog.js"]
+
+["browser_trafficLog_button.js"]
