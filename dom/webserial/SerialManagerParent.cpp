@@ -286,17 +286,20 @@ SerialManagerParent::CreateAndBindPortActor(const nsAString& aPortId) {
     return {};
   }
 
+  // Add the actor before it is bound, so that a RevokeAllPorts() from now on
+  // closes it, after the runnable below.
+  auto actor =
+      MakeRefPtr<SerialPortParent>(nsString(aPortId), mBrowserId, proxy);
+  proxy->AddPortActor(actor);
+
   mPlatformService->IOThread()->Dispatch(NS_NewRunnableFunction(
       "SerialPortParent::Bind",
-      [portId = nsString(aPortId), browserId = mBrowserId, proxy = proxy,
-       endpoint = std::move(parentEndpoint)]() mutable {
-        auto actor = MakeRefPtr<SerialPortParent>(portId, browserId, proxy);
+      [actor, proxy, endpoint = std::move(parentEndpoint)]() mutable {
         if (!endpoint.Bind(actor)) {
           MOZ_LOG(gWebSerialLog, LogLevel::Error,
                   ("SerialPortParent::Bind failed"));
-          return;
+          proxy->RemovePortActor(actor);
         }
-        proxy->AddPortActor(actor);
       }));
 
   return childEndpoint;
