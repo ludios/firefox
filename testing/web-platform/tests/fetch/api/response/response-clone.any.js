@@ -53,6 +53,24 @@ promise_test(function(test) {
   });
 }, "Cannot clone a disturbed response");
 
+promise_test(async function(t) {
+  for (const response of [
+    new Response(body),
+    await fetch("../resources/trickle.py?count=2&ms=10"),
+  ]) {
+    const stream = response.body;
+    const other = new Response(stream);
+    const clone = response.clone();
+    assert_true(stream.locked, "The stream is locked");
+    assert_not_equals(response.body, stream, "The response has a new stream");
+    assert_false(response.bodyUsed, "The response isn't used");
+    await promise_rejects_js(t, TypeError, other.text());
+    const text = await clone.text();
+    assert_not_equals(text, "");
+    assert_equals(await response.text(), text);
+  }
+}, "Cloning a response locks a stream that it shares with another one");
+
 promise_test(function(t) {
     var clone;
     var result;

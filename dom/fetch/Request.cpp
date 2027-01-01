@@ -640,9 +640,6 @@ SafeRefPtr<Request> Request::Clone(JSContext* aCx, ErrorResult& aRv) {
     clone->SetBody(inputStream, -1);
     clone->mFetchStreamReader = streamReader.forget();
     clone->SetReadableStreamBody(aCx, body);
-  } else {
-    // Rebind a native stream if cloning replaced its underlying input stream.
-    MaybeRebindReadableStreamBody();
   }
   return clone;
 }

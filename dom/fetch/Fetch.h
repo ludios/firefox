@@ -174,7 +174,8 @@ class FetchBody : public FetchBodyBase, public AbortFollower {
   const nsAString& BodyLocalPath() const;
 
   // If the body contains a ReadableStream body object, this method produces a
-  // tee() of it.
+  // tee() of it. If that's a native stream, this only locks and drops it: the
+  // caller clones the nsIInputStream.
   //
   // This is marked as a script boundary minimize changes required for
   // annotation while we work out how to correctly annotate this code.
@@ -184,14 +185,6 @@ class FetchBody : public FetchBodyBase, public AbortFollower {
                                   FetchStreamReader** aStreamReader,
                                   nsIInputStream** aInputStream,
                                   ErrorResult& aRv);
-
-  // After clone() clones the underlying nsIInputStream, an unread native
-  // ReadableStream reflector may still point at the original stream, which
-  // clone() can have replaced (for non-cloneable bodies it is now consumed by
-  // the cloning copy). Repoint such a reflector at the current body stream so
-  // the original stream is not read from two places. No-op when there is no
-  // reflector or it is not a native unread stream.
-  void MaybeRebindReadableStreamBody();
 
   // Utility public methods accessed by various runnables.
 
