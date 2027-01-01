@@ -1,0 +1,56 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test that the first audio stream of an Ogg file with two codecs is used</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<pre id="test">
+<script class="testbody" type="text/javascript">
+
+const PAGE_HEADER_SIZE = 27;
+
+function splitPages(bytes) {
+  const pages = [];
+  for (let start = 0; start < bytes.length; ) {
+    const segmentTable = start + PAGE_HEADER_SIZE;
+    const body = segmentTable + bytes[segmentTable - 1];
+    const end = bytes
+      .subarray(segmentTable, body)
+      .reduce((offset, segmentSize) => offset + segmentSize, body);
+    pages.push(bytes.subarray(start, end));
+    start = end;
+  }
+  return pages;
+}
+
+async function fetchBytes(url) {
+  return new Uint8Array(await (await fetch(url)).arrayBuffer());
+}
+
+function decode(buffer) {
+  return new OfflineAudioContext(1, 1, 48000).decodeAudioData(buffer);
+}
+
+async function testFirstStreamIsUsed(firstName, secondName) {
+  const firstBytes = await fetchBytes(firstName);
+  const [firstStart, ...first] = splitPages(firstBytes);
+  const [secondStart, ...second] = splitPages(await fetchBytes(secondName));
+  const both = new Blob([firstStart, secondStart, ...first, ...second]);
+
+  const expected = await decode(firstBytes.buffer);
+  const actual = await decode(await both.arrayBuffer());
+  is(actual.length, expected.length,
+     `${firstName} is decoded from a file that also has ${secondName}`);
+}
+
+add_task(async function() {
+  await testFirstStreamIsUsed("small-shot.ogg", "detodos-short.opus");
+  await testFirstStreamIsUsed("detodos-short.opus", "small-shot.ogg");
+});
+
+</script>
+</pre>
+</body>
+</html>

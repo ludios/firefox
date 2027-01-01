@@ -909,6 +909,8 @@ skip-if = [
 
 ["test_not_reset_playbackRate_when_removing_nonloaded_media_from_document.html"]
 
+["test_ogg_multiple_audio_codecs.html"]
+
 ["test_paused.html"]
 
 ["test_paused_after_ended.html"]

@@ -490,7 +490,7 @@ nsresult OggDemuxer::ReadMetadata() {
   }
 
   // We've read all BOS pages, so we know the streams contained in the media.
-  // 1. Find the first encountered Vorbis/Opus bitstream, and configure
+  // 1. Find the first encountered Vorbis/Opus/FLAC bitstream, and configure
   //    it as the target A/V bitstream.
   // 2. Deactivate the rest of bitstreams for now, until we have MediaInfo
   //    support multiple track infos.
@@ -499,7 +499,7 @@ nsresult OggDemuxer::ReadMetadata() {
     if (s) {
       if (s->GetType() == OggCodecState::TYPE_VORBIS &&
           ReadHeaders(TrackInfo::kAudioTrack, s)) {
-        if (!mVorbisState) {
+        if (!HasAudio()) {
           SetupTarget(&mVorbisState, s);
         } else {
           s->Deactivate();
@@ -507,7 +507,7 @@ nsresult OggDemuxer::ReadMetadata() {
       } else if (s->GetType() == OggCodecState::TYPE_OPUS &&
                  ReadHeaders(TrackInfo::kAudioTrack, s)) {
         if (mOpusEnabled) {
-          if (!mOpusState) {
+          if (!HasAudio()) {
             SetupTarget(&mOpusState, s);
           } else {
             s->Deactivate();
@@ -519,7 +519,7 @@ nsresult OggDemuxer::ReadMetadata() {
         }
       } else if (s->GetType() == OggCodecState::TYPE_FLAC &&
                  ReadHeaders(TrackInfo::kAudioTrack, s)) {
-        if (!mFlacState) {
+        if (!HasAudio()) {
           SetupTarget(&mFlacState, s);
         } else {
           s->Deactivate();
