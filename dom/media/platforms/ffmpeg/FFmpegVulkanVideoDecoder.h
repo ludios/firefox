@@ -42,6 +42,7 @@ struct FFmpegVulkanVideoDecoder {
   // Image layout
   uint32_t mWidth = 0;
   uint32_t mHeight = 0;
+  AVPixelFormat mSwFormat = AV_PIX_FMT_NONE;
   size_t mTotalSize = 0;
   size_t mUvOffset = 0;
   uint32_t mYPitch = 0;

@@ -133,6 +133,7 @@ void FFmpegVideoDecoder<LIBAV_VER>::FFmpegVulkanVideoDecoder::Cleanup() {
 
   mWidth = 0;
   mHeight = 0;
+  mSwFormat = AV_PIX_FMT_NONE;
   mTotalSize = 0;
   mUvOffset = 0;
   mYPitch = 0;
@@ -1360,10 +1361,21 @@ FFmpegVideoDecoder<LIBAV_VER>::FFmpegVulkanVideoDecoder::InitCopyRingBuffer(
       ((AVVulkanDeviceContext*)((AVHWDeviceContext*)aVulkanDevCtx->data)->hwctx)
           ->phys_dev;
 
-  if (mWidth == aWidth && mHeight == aHeight) {
-    return MediaResult(NS_OK);
+  // Earlier copies into the old images may still be running on the GPU.
+  constexpr uint64_t kCopiesWaitNs = 1000 * 1000 * 1000;  // 1 s
+  VkResult waitRes =
+      mWaitForFences(mDevice, mCopyFence.Length(), mCopyFence.Elements(),
+                     VK_TRUE, kCopiesWaitNs);
+  if (waitRes != VK_SUCCESS) {
+    // Cleanup() frees the images once the copies are done.
+    return MediaResult(
+        NS_ERROR_DOM_MEDIA_DECODE_ERR,
+        RESULT_DETAIL("Waiting for Vulkan copies failed: %d", waitRes));
   }
 
+  mWidth = 0;
+  mHeight = 0;
+  mSwFormat = AV_PIX_FMT_NONE;
   for (int buf = 0; buf < kNumBuffers; buf++) {
     if (mNv12BaseFd[buf] >= 0) {
       close(mNv12BaseFd[buf]);
@@ -1589,6 +1601,7 @@ FFmpegVideoDecoder<LIBAV_VER>::FFmpegVulkanVideoDecoder::InitCopyRingBuffer(
 
   mWidth = aWidth;
   mHeight = aHeight;
+  mSwFormat = aSwFormat;
   mCurrentBuffer = 0;
   cleanup.release();
   return MediaResult(NS_OK);
@@ -1690,7 +1703,8 @@ FFmpegVideoDecoder<LIBAV_VER>::FFmpegVulkanVideoDecoder::PrepareImageToDRM(
   auto unlockGuard =
       MakeScopeExit([&] { vkFramesCtx->unlock_frame(framesCtx, srcVkFrame); });
 
-  if (mWidth != width || mHeight != height) {
+  if (mWidth != width || mHeight != height ||
+      mSwFormat != framesCtx->sw_format) {
     if (aIsCopy) {
       MediaResult initRes = InitCopyRingBuffer(
           width, height, framesCtx->sw_format, aVulkanDevCtx);
