@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html class="reftest-wait reftest-paged">
+<canvas></canvas>
+<canvas></canvas>
+<script>
+  const canvases = document.querySelectorAll("canvas");
+  function callback(state) {
+    for (const canvas of canvases) {
+      canvas.mozPrintCallback = null;
+    }
+    state.done();
+    setTimeout(() => document.documentElement.classList.remove("reftest-wait"));
+  }
+  for (const canvas of canvases) {
+    canvas.mozPrintCallback = callback;
+  }
+</script>
+</html>

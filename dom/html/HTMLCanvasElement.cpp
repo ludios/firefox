@@ -704,6 +704,11 @@ void HTMLCanvasElement::CallPrintCallback(
     return;
   }
   RefPtr<PrintCallback> callback = GetMozPrintCallback();
+  if (!callback) {
+    // Removed by the page since this call was dispatched.
+    aPrintState->Done();
+    return;
+  }
   // Note: aPrintState is a strong reference on the stack, so it'll stay alive
   // no matter what JS runs in the callback here.
   callback->Call(*aPrintState);
