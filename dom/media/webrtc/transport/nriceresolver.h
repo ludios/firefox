@@ -41,6 +41,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #ifndef nriceresolver_h_
 #define nriceresolver_h_
 
+#include "mozilla/OriginAttributes.h"
 #include "nricectx.h"
 #include "nsICancelable.h"
 #include "nsIDNSListener.h"
@@ -63,6 +64,7 @@ class NrIceResolver {
   nsresult Init();
   nr_resolver* AllocateResolver();
   void DestroyResolver();
+  void SetOriginAttributes(const OriginAttributes& aAttrs);
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(NrIceResolver)
 
   int resolve(nr_resolver_resource* resource,
@@ -108,6 +110,7 @@ class NrIceResolver {
   nr_resolver_vtbl* vtbl_;
   nsCOMPtr<nsIEventTarget> sts_thread_;
   nsCOMPtr<nsIDNSService> dns_;
+  OriginAttributes attrs_;
 #ifdef DEBUG
   int allocated_resolvers_;
 #endif

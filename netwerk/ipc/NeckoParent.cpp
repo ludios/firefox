@@ -204,6 +204,16 @@ bool NeckoParent::MayLoadWithSystemPrincipal(PContentParent* aContent,
 }
 
 /* static */
+bool NeckoParent::IsValidOriginAttributesFrom(PContentParent* aContent,
+                                              const OriginAttributes& aAttrs) {
+  const dom::RemoteType& remoteType =
+      ContentParent::Cast(aContent)->GetRemoteType();
+  return !remoteType.IsWeb() ||
+         (aAttrs.mUserContextId == remoteType.UserContextId() &&
+          aAttrs.mPrivateBrowsingId == remoteType.PrivateBrowsingId());
+}
+
+/* static */
 bool NeckoParent::IsValidLoadInfoFrom(PContentParent* aContent, nsIURI* aURI,
                                       nsILoadInfo* aLoadInfo) {
   if (IsWatchedByDevTools(aContent)) {
@@ -244,11 +254,8 @@ bool NeckoParent::IsValidLoadInfoFrom(PContentParent* aContent, nsIURI* aURI,
   }
 
   // Some tests don't set the attributes of loads with the system principal.
-  const dom::RemoteType& remoteType = contentParent->GetRemoteType();
-  const OriginAttributes& attrs = aLoadInfo->GetOriginAttributes();
-  if (remoteType.IsWeb() &&
-      (attrs.mUserContextId != remoteType.UserContextId() ||
-       attrs.mPrivateBrowsingId != remoteType.PrivateBrowsingId()) &&
+  if (!IsValidOriginAttributesFrom(aContent,
+                                   aLoadInfo->GetOriginAttributes()) &&
       !(isSystem && xpc::IsInAutomation())) {
     return false;
   }

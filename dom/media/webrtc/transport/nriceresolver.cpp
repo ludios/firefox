@@ -121,6 +121,11 @@ void NrIceResolver::DestroyResolver() {
   Release();
 }
 
+void NrIceResolver::SetOriginAttributes(const OriginAttributes& aAttrs) {
+  ASSERT_ON_THREAD(sts_thread_);
+  attrs_ = aAttrs;
+}
+
 int NrIceResolver::destroy(void** objp) {
   if (!objp || !*objp) return 0;
   NrIceResolver* resolver = static_cast<NrIceResolver*>(*objp);
@@ -145,7 +150,6 @@ int NrIceResolver::resolve(nr_resolver_resource* resource,
   ASSERT_ON_THREAD(sts_thread_);
   RefPtr<PendingResolution> pr;
   nsIDNSService::DNSFlags resolve_flags = nsIDNSService::RESOLVE_DEFAULT_FLAGS;
-  OriginAttributes attrs;
 
   if (resource->transport_protocol != IPPROTO_UDP &&
       resource->transport_protocol != IPPROTO_TCP) {
@@ -171,7 +175,7 @@ int NrIceResolver::resolve(nr_resolver_resource* resource,
   if (NS_FAILED(dns_->AsyncResolveNative(
           nsAutoCString(resource->domain_name),
           nsIDNSService::RESOLVE_TYPE_DEFAULT, resolve_flags, nullptr, pr,
-          sts_thread_, attrs, getter_AddRefs(pr->request_)))) {
+          sts_thread_, attrs_, getter_AddRefs(pr->request_)))) {
     MOZ_MTLOG(ML_ERROR, "AsyncResolve failed.");
     ABORT(R_NOT_FOUND);
   }

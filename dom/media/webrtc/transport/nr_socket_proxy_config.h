@@ -8,6 +8,7 @@
 #include <memory>
 
 namespace mozilla {
+class OriginAttributes;
 namespace net {
 class WebrtcProxyConfig;
 }
@@ -24,6 +25,7 @@ class NrSocketProxyConfig {
   ~NrSocketProxyConfig();
 
   const net::WebrtcProxyConfig& GetConfig() const;
+  const OriginAttributes& GetOriginAttributes() const;
   bool GetForceProxy() const;
 
  private:

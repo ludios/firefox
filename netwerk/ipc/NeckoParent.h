@@ -67,6 +67,13 @@ class NeckoParent : public PNeckoParent {
                                          nsIURI* aURI);
 
   /*
+   * Whether a content process for web pages sends the container and the private
+   * browsing ID that it is for.
+   */
+  static bool IsValidOriginAttributesFrom(
+      PContentParent* aContent, const mozilla::OriginAttributes& aAttrs);
+
+  /*
    * Whether a content process may open a channel with the given load info. An
    * uncompromised one never opens a channel for which this returns false.
    */

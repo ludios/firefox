@@ -285,6 +285,11 @@ skip-if = [
 ]
 scheme = "http"
 
+["test_peerConnection_iceServerPartition.html"]
+skip-if = [
+  "os == 'android'", # no BrowserChild, so no proxy config with the origin attributes
+]
+
 ["test_peerConnection_initialResolution.html"]
 
 ["test_peerConnection_insertDTMF.html"]

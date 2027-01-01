@@ -26,6 +26,12 @@ mozilla::ipc::IPCResult WebrtcTCPSocketParent::RecvAsyncOpen(
     return IPC_FAIL(this, "Called with null channel.");
   }
 
+  if (aProxyConfig &&
+      !NeckoParent::IsValidOriginAttributesFrom(
+          Manager()->Manager(), aProxyConfig->originAttributes())) {
+    return IPC_FAIL(this, "Invalid origin attributes");
+  }
+
   // Silently drop connections to a port that is not allowed for webrtc.
   // webrtc-pc requires a prohibited address/port to be indistinguishable from
   // one that never responds, so the child gets no OnClose; the connectivity

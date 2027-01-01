@@ -193,7 +193,7 @@ nsresult WebrtcTCPSocket::Open(
   mLocalPort = aLocalPort;
   mProxyConfig = aProxyConfig;
 
-  if (!mProxyConfig.isSome()) {
+  if (!mProxyConfig.isSome() || !mProxyConfig->useProxy()) {
     OpenWithoutHttpProxy(nullptr);
     return NS_OK;
   }
@@ -351,6 +351,14 @@ void WebrtcTCPSocket::OpenWithoutHttpProxy(nsIProxyInfo* aSocksProxyInfo) {
     flags |= nsISocketTransport::DISABLE_IPV4;
   } else {
     MOZ_CRASH();
+  }
+
+  if (mProxyConfig) {
+    const OriginAttributes& attrs = mProxyConfig->originAttributes();
+    mTransport->SetOriginAttributes(attrs);
+    if (attrs.IsPrivateBrowsing()) {
+      flags |= nsISocketTransport::NO_PERMANENT_STORAGE;
+    }
   }
 
   mTransport->SetConnectionFlags(flags);

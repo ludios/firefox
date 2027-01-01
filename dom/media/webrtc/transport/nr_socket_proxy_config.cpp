@@ -26,6 +26,10 @@ const net::WebrtcProxyConfig& NrSocketProxyConfig::GetConfig() const {
   return mPrivate->mProxyConfig;
 }
 
+const OriginAttributes& NrSocketProxyConfig::GetOriginAttributes() const {
+  return mPrivate->mProxyConfig.originAttributes();
+}
+
 bool NrSocketProxyConfig::GetForceProxy() const {
   return mPrivate->mProxyConfig.forceProxy();
 }

@@ -80,6 +80,7 @@
 #include "mozilla/PeerIdentity.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/PublicSSL.h"
+#include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/TimeStamp.h"
 #include "mozilla/dom/BrowserChild.h"
 #include "mozilla/dom/ConnectionAllowlists.h"
@@ -5041,11 +5042,6 @@ std::unique_ptr<NrSocketProxyConfig> PeerConnectionImpl::GetProxyConfig()
     const {
   MOZ_ASSERT(NS_IsMainThread());
 
-  if (!mForceProxy &&
-      Preferences::GetBool("media.peerconnection.disable_http_proxy", false)) {
-    return nullptr;
-  }
-
   auto* browserChild = BrowserChild::GetFrom(mWindow);
   if (!browserChild) {
     // Android doesn't have browser child apparently...
@@ -5071,8 +5067,15 @@ std::unique_ptr<NrSocketProxyConfig> PeerConnectionImpl::GetProxyConfig()
   net::LoadInfoArgs loadInfoArgs;
   MOZ_ALWAYS_SUCCEEDS(
       mozilla::ipc::LoadInfoToLoadInfoArgs(loadInfo, &loadInfoArgs));
-  return std::make_unique<NrSocketProxyConfig>(
-      net::WebrtcProxyConfig(id, loadInfoArgs, mForceProxy));
+
+  OriginAttributes attrs;
+  StoragePrincipalHelper::GetOriginAttributesForNetworkState(doc, attrs);
+
+  bool useProxy =
+      mForceProxy ||
+      !Preferences::GetBool("media.peerconnection.disable_http_proxy", false);
+  return std::make_unique<NrSocketProxyConfig>(net::WebrtcProxyConfig(
+      id, loadInfoArgs, std::move(attrs), useProxy, mForceProxy));
 }
 
 MOZ_RUNINIT std::map<uint64_t, PeerConnectionAutoTimer>

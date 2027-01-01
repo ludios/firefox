@@ -963,6 +963,7 @@ void MediaTransportImplNicer::SetProxyConfig(
     return;  // Probably due to XPCOM shutdown
   }
 
+  mDNSResolver->SetOriginAttributes(aProxyConfig.GetOriginAttributes());
   mIceCtx->SetProxyConfig(std::move(aProxyConfig));
 }
 

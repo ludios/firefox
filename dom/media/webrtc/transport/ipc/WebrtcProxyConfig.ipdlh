@@ -11,6 +11,8 @@ namespace net {
 struct WebrtcProxyConfig {
   TabId tabId;
   LoadInfoArgs loadInfoArgs;
+  OriginAttributes originAttributes;
+  bool useProxy;
   bool forceProxy;
 };
 
