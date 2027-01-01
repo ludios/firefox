@@ -417,9 +417,11 @@ void DesktopCaptureImpl::OnCaptureResult(DesktopCapturer::Result aResult,
 
   if (aResult == DesktopCapturer::Result::ERROR_PERMANENT) {
     // This is non-recoverable error, therefore stop asking for frames
-    mCaptureTimer->Cancel();
-    mCaptureTimer = nullptr;
-    mCaptureEndedEvent.Notify();
+    if (mCaptureTimer) {
+      mCaptureTimer->Cancel();
+      mCaptureTimer = nullptr;
+      mCaptureEndedEvent.Notify();
+    }
     return;
   }
 
@@ -545,7 +547,10 @@ void DesktopCaptureImpl::InitOnThread(
 void DesktopCaptureImpl::UpdateOnThread(int aFramerate) {
   RTC_DCHECK_RUN_ON(&mCaptureThreadChecker);
   MOZ_DIAGNOSTIC_ASSERT(mCapturer);
-  MOZ_DIAGNOSTIC_ASSERT(mCaptureTimer);
+  if (!mCaptureTimer) {
+    // The capture has ended because of a permanent error.
+    return;
+  }
 
   mRequestedCaptureInterval = mozilla::Some(
       TimeDuration::FromSeconds(1. / static_cast<double>(aFramerate)));
