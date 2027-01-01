@@ -178,6 +178,8 @@ skip-if = [
 
 ["test_switch_window.py"]
 
+["test_system_access.py"]
+
 ["test_teardown_context_preserved.py"]
 
 ["test_text.py"]

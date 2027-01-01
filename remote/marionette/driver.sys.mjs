@@ -955,7 +955,7 @@ export class GeckoDriver {
    *     <var>newSandbox</var> is false.  If the parameter is undefined,
    *     the script is evaluated in a mutable sandbox.  If the parameter
    *     is "system", it will be evaluated in a sandbox with elevated system
-   *     privileges, equivalent to chrome space.
+   *     privileges, equivalent to chrome space. This requires system access.
    * @param {boolean=} cmd.parameters.newSandbox
    *     Forces the script to be evaluated in a fresh sandbox.  Note that if
    *     it is undefined, the script will normally be evaluated in a fresh
@@ -984,7 +984,8 @@ export class GeckoDriver {
    *     If an element that was passed as part of <var>args</var> or that is
    *     returned as result has gone stale.
    * @throws {UnsupportedOperationError}
-   *     Not supported for browsing contexts in privileged scope.
+   *     Not supported for browsing contexts in privileged scope, or if the
+   *     "system" sandbox is requested without system access.
    */
   executeAsyncScript(cmd) {
     let { script, args } = cmd.parameters;
@@ -1025,7 +1026,7 @@ export class GeckoDriver {
    *     <var>newSandbox</var> is false.  If the parameter is undefined,
    *     the script is evaluated in a mutable sandbox.  If the parameter
    *     is "system", it will be evaluated in a sandbox with elevated system
-   *     privileges, equivalent to chrome space.
+   *     privileges, equivalent to chrome space. This requires system access.
    * @param {boolean=} cmd.parameters.newSandbox
    *     Forces the script to be evaluated in a fresh sandbox.  Note that if
    *     it is undefined, the script will normally be evaluated in a fresh
@@ -1054,7 +1055,8 @@ export class GeckoDriver {
    *     If an element that was passed as part of <var>args</var> or that is
    *     returned as result has gone stale.
    * @throws {UnsupportedOperationError}
-   *     Not supported for browsing contexts in privileged scope.
+   *     Not supported for browsing contexts in privileged scope, or if the
+   *     "system" sandbox is requested without system access.
    */
   executeScript(cmd) {
     let { script, args } = cmd.parameters;
@@ -4451,6 +4453,9 @@ export class GeckoDriver {
         sandboxName,
         lazy.pprint`Expected "sandboxName" to be a string, got ${sandboxName}`
       );
+      if (sandboxName === "system") {
+        lazy.assert.hasSystemAccess();
+      }
     }
     lazy.assert.boolean(
       newSandbox,
