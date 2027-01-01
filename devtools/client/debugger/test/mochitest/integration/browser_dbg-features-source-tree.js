@@ -14,6 +14,10 @@
 
 "use strict";
 
+const { MockRegistrar } = ChromeUtils.importESModule(
+  "resource://testing-common/MockRegistrar.sys.mjs"
+);
+
 const testServer = createVersionizedHttpTestServer(
   "../examples/sourcemaps-reload-uncompressed"
 );
@@ -131,6 +135,18 @@ add_task(async function testSimpleSourcesWithManualClickExpand() {
   MockFilePicker.setFiles([nsiFile]);
   const path = nsiFile.path;
 
+  const origin = Promise.withResolvers();
+  const downloadPlatformCid = MockRegistrar.register(
+    "@mozilla.org/toolkit/download-platform;1",
+    {
+      QueryInterface: ChromeUtils.generateQI(["mozIDownloadPlatform"]),
+      async maybeWriteDownloadOriginInformation(file, uri) {
+        origin.resolve(uri.spec);
+        return true;
+      },
+    }
+  );
+
   await triggerSourceTreeContextMenu(
     dbg,
     mathMinTreeNode,
@@ -154,6 +170,13 @@ add_task(async function testSimpleSourcesWithManualClickExpand() {
     mathMinContent,
     "The downloaded file has the expected content"
   );
+
+  is(
+    await origin.promise,
+    "about:internet",
+    "The page's URL for the script doesn't decide about the security zone"
+  );
+  MockRegistrar.unregister(downloadPlatformCid);
 
   dbg.toolbox.closeToolbox();
 });

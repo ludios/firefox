@@ -164,7 +164,7 @@ async function saveLocalFile(dispatch, source) {
   if (!data) {
     return null;
   }
-  return saveAsLocalFile(data.value, source.displayURL.filename, source.url);
+  return saveAsLocalFile(data.value, source.displayURL.filename);
 }
 
 async function handleLocalOverride(dispatch, toolbox, source, isOverridden) {

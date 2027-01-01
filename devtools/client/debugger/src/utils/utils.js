@@ -50,11 +50,12 @@ export function waitForMs(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export async function saveAsLocalFile(content, fileName, sourceUrl) {
+export async function saveAsLocalFile(content, fileName) {
   if (content.type !== "text") {
     return null;
   }
 
   const data = new TextEncoder().encode(content.value);
-  return DevToolsUtils.saveAs(window, data, fileName, [], sourceUrl);
+  // Pages can give their scripts any URL, so don't use it for the security zone.
+  return DevToolsUtils.saveAs(window, data, fileName, [], "about:internet");
 }
