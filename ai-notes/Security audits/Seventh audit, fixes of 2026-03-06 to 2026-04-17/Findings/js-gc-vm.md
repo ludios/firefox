@@ -32,7 +32,7 @@ All runs were short, in `bin/js-dbg` and partly `bin/js-opt`. No browser was use
 
 ## Fork commits read
 
-No problem found in 658fb86b2afa (small dictionary delete), d94e71d2c725 (recent names in JSON.parse), 425cd120bda5 (gray weak map entries), df9e34074e03 (`clearKeptObjects`), 073aa1b9515f (async generator queue; also `agen.js`), e4eb3e46a925 (unused result promise; diff only), a0f05f821991 (`Atomics.wait` interrupts), 4affc3e8f839 (`Debugger.Script`, first part of the file only) and 7c471be22c25 (WeakRef clearing on nuke). The last two are no longer objects in the main repository, so I read their code in the frozen tree and not their diffs.
+No problem found in 658fb86b2afa (small dictionary delete), d94e71d2c725 (recent names in JSON.parse), 425cd120bda5 (gray weak map entries), df9e34074e03 (`clearKeptObjects`), 073aa1b9515f (async generator queue; also `agen.js`), e4eb3e46a925 (unused result promise; diff only), a0f05f821991 (`Atomics.wait` interrupts), f291cb7dcf14 (`Debugger.Script`, first part of the file only) and a1c9f86a22f3 (WeakRef clearing on nuke). I read their code in the frozen tree and not their diffs.
 
 ## Every bug
 
