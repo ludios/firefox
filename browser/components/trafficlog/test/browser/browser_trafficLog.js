@@ -397,3 +397,37 @@ add_task(async function test_interrupted() {
   is(tables.recording[0].ended, null, "When it ended isn't known");
   is(getCase(tables, "page").length, 1, "The data is there");
 });
+
+add_task(async function test_open_elsewhere() {
+  TrafficLog.setRecorded("example.com", true);
+  let reader;
+  await BrowserTestUtils.withNewTab(PAGE, async () => {
+    let recorder = TrafficLog._recorders.get("example.com");
+    await recorder.write();
+    reader = await Sqlite.openConnection({
+      path: recorder.file.path,
+      openNotExclusive: true,
+      readOnly: true,
+      sharedMemoryCache: false,
+    });
+    await reader.execute("SELECT * FROM exchange");
+  });
+  await stopRecording();
+  Assert.greater(
+    (await getFiles("example.com")).length,
+    1,
+    "The file can't be finished while another program has it open"
+  );
+  await reader.close();
+
+  TrafficLog._day = null;
+  TrafficLog.setRecorded("example.com", true);
+  await TestUtils.waitForCondition(
+    async () => (await getFiles("example.com")).length == 1,
+    "It is finished later"
+  );
+  await stopRecording();
+  let tables = await takeOnlyRecording();
+  is(tables.recording[0].end_reason, "switched off", "Why it ended");
+  is(getCase(tables, "page").length, 1, "The data is there");
+});

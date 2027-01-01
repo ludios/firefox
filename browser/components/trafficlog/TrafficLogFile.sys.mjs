@@ -6,6 +6,12 @@
 
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 import { Sqlite } from "resource://gre/modules/Sqlite.sys.mjs";
+import {
+  clearInterval,
+  setInterval,
+} from "resource://gre/modules/Timer.sys.mjs";
+
+const INTERRUPT_INTERVAL_MS = 1000;
 
 const SCHEMA_VERSION = 1;
 
@@ -117,13 +123,20 @@ function insertStatement(table, row) {
  * @throws If another program has the file open. Then nothing is removed.
  */
 async function seal(connection, path) {
+  let timer;
   try {
+    // Most of the work, which may take as long as it needs.
+    await connection.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+
+    // Storage would retry this until no other program has the file open. Some
+    // interrupts get lost between two tries.
+    timer = setInterval(() => connection.interrupt(), INTERRUPT_INTERVAL_MS);
     let [row] = await connection.execute("PRAGMA journal_mode = DELETE");
-    let mode = row.getResultByIndex(0);
-    if (mode != "delete") {
-      throw new Error(`The journal mode is still ${mode}`);
+    if (row?.getResultByIndex(0) != "delete") {
+      throw new Error("Another program has the file open");
     }
   } finally {
+    clearInterval(timer);
     await connection.close();
   }
   // Storage has emptied them, but keeps them.
