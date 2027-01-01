@@ -2,7 +2,7 @@
 
 All file:line references are for /home/at/tmp/secaudit7-src (b7849d4f0b61).
 
-Two findings, both from the same fix (bug 1940116), both low. No memory-safety variant was found in the rest of the group. The adoption bugs (2024433, 2024436, 2024453, 2024472, 2024655, and the adoption trigger of 2024437 and 2025346) can't happen any more in this tree: upstream removed the re-homing of reflectors (bugs 1470017, 2037112, 2037172, 2043804), so adoption fails before any state changes, and there is no rollback. The sixth audit noted the same.
+Two findings, both from the same fix (bug 1940116), low to moderate and low. No memory-safety variant was found in the rest of the group. The adoption bugs (2024433, 2024436, 2024453, 2024472, 2024655, and the adoption trigger of 2024437 and 2025346) can't happen any more in this tree: upstream removed the re-homing of reflectors (bugs 1470017, 2037112, 2037172, 2043804), so adoption fails before any state changes, and there is no rollback. The sixth audit noted the same.
 
 ## 1. An extension popup can cover the dialog that asks whether a site may open another application, and a click right after the popup closes accepts it
 
@@ -79,7 +79,7 @@ Two findings, both from the same fix (bug 1940116), both low. No memory-safety v
 | Bug | What it was | Result |
 | --- | --- | --- |
 | 1940116 | clicks land on a prompt that an extension popup had covered | variant: see 1 and 2 |
-| 2014136 | test only; `showPopover()` during show left a stale `PopoverData*` in `Document::HidePopover` (fix 2e1ebf902632) | complete, no variants found (by reading) |
+| 2014136 | test only; `showPopover()` during show left a stale `PopoverData*` in `Document::HidePopover` (fix 32913825c6bb) | complete, no variants found (by reading) |
 | 2014549 | test only; `requestClose()` on a dialog (fix d019676b9c39) | complete, no variants found (by reading) |
 | 2014551 | test only; the layout flush inside the text directive finder freed it (fix 08a5a0de9477) | complete, no variants found |
 | 2014596 | manual slot assignment moved between shadow roots | complete, no variants found |
@@ -110,4 +110,4 @@ Two findings, both from the same fix (bug 1940116), both low. No memory-safety v
 | 2029450 | `nsFrameLoaderOwner` unblocked onload on the wrong document | complete, no variants found |
 | 2029690 | pending fullscreen requests were handled while the list changed | complete, no variants found (by reading) |
 | 2030123 | `ClientNavigateOpChild` went on after it lost IPC | complete, no variants found |
-| 2030477 | (named in the prompt, not in the group's list) test for 2015179, `SourceBuffer` (fixes 7c12570b0e11, f04b41d20eb2) | complete, no variants found |
+| 2030477 | (named in the prompt, not in the group's list) test for 2015179, `SourceBuffer` (fix 7c12570b0e11; f04b41d20eb2 of bug 2017477 came after it) | complete, no variants found |

@@ -1,4 +1,4 @@
-# storage-files (audit 7; 32 commits, 28 bugs)
+# storage-files (audit 7; 36 commits, 32 bugs)
 
 Lines are those of /home/at/tmp/secaudit7-src (b7849d4f0b61). Later commits on origin/main were looked up for every bug: only re-landings after backouts and added tests, so no follow-up fix is missing.
 

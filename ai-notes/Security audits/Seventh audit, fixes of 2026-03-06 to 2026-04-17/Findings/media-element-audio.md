@@ -37,7 +37,7 @@ Tree: /home/at/tmp/secaudit7-src.
 
 ## 2. cubeb JACK: an error of the data callback on an S16 stream makes `s16ne_to_float` write 2^64 samples: heap overflow in the parent process
 
-- **Rating:** CONFIRMED, reproduced under ASan with the tree's `cubeb_jack.cpp` and a fake libjack (`/home/at/tmp/secaudit7/work/media-element-audio/jack/build.sh`, then `timeout 20 ./t`; `./t f` runs the same with a float stream and is fine).
+- **Rating:** CONFIRMED, reproduced under ASan with the tree's `cubeb_jack.cpp` and a fake libjack (`/home/at/tmp/secaudit7/work/media-element-audio/jack/build.sh`, then `timeout 20 ./t`; `./t f` runs the same with a float stream). The float stream writes out of bounds as well, which this test hides because its port buffer is a global; `jack2/` next to it has one on the heap, and there ASan reports the write in `cbjack_deinterleave_playback_refill_float`.
 - **Severity guess:** sec-moderate, as upstream rated 2029281: [CP]; only builds with `--enable-jack` (Arch, Debian, Fedora, NixOS; not Mozilla's) that use the JACK backend (pref `media.cubeb.backend`, or PulseAudio missing). It always ends in a crash, but other threads of the parent run while the heap is being overwritten.
 - **Original fix:** 2029281 (3c3b772134a3): the same file trusted the channel count.
 - **Where:** `media/libcubeb/src/cubeb_jack.cpp`, `cbjack_deinterleave_playback_refill_s16ne` (l.600-623).
@@ -49,9 +49,9 @@ Tree: /home/at/tmp/secaudit7-src.
 
   `s16ne_to_float` takes a `size_t n`; `done_frames` is `CUBEB_ERROR` (-1) when the callback fails, so `n` is 2^64 - channels. The check for `done_frames < 0` comes only at the end of the function. The buffers lie in the calloc'ed `cubeb` context, before its streams with their callback pointers.
 - **Path:** compromised content process → audioipc `StreamCreate` with format S16NE, 1-8 channels → `StreamInit`, `StreamStart` → JACK thread of the parent: `cbjack_process` → `cbjack_deinterleave_playback_refill_s16ne` → `cubeb_resampler_fill` → passthrough resampler → `data_cb_c` of audioipc2-server → content closes its end of the callback connection or answers with a negative or too large frame count → `data_callback` returns `CUBEB_ERROR`.
-- **Tried to refute:** Gecko's own streams are all float (AudioStream, GraphDriver, CubebInputStream), so an honest content process that merely crashes doesn't get there. The server's checks are what returns the -1. The float version of the function only loops while `f < done_frames`, and is fine.
+- **Tried to refute:** Gecko's own streams are all float (AudioStream, GraphDriver, CubebInputStream), so an honest content process that merely crashes doesn't get there. The server's checks are what returns the -1. That only holds for `s16ne_to_float`: both versions of the function then fill the rest of each port buffer with silence, `for (long f = done_frames; f < needed_frames; f++)`, which starts at -1. So they write one 0.0f in front of each port buffer (JACK's shared memory), and for float streams that happens whenever the content process goes away while it plays.
 - **Upstream:** same (file identical to origin/main).
-- **Fix:** convert only `if (done_frames > 0)`, in `cbjack_deinterleave_playback_refill_s16ne`.
+- **Fix:** in both functions, treat `done_frames < 0` right after `cubeb_resampler_fill`: silence for the whole buffer, then the error state. Converting only `if (done_frames > 0)` isn't enough.
 
 ## 3. cubeb-coreaudio: the listeners of streams and of the context don't have the protection against late callbacks that bug 2004652 gave the other three
 

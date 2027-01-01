@@ -7,7 +7,7 @@ Line numbers are those of /home/at/tmp/secaudit7-src.
 ### 1. Copying a float or integer framebuffer to a LUMINANCE, ALPHA or LUMINANCE_ALPHA texture ends the process that runs WebGL: on Linux the whole browser
 
 - **CONFIRMED** (reproduced with /home/at/tmp/secaudit7/ff on Mesa llvmpipe, both variants; the core dumps show `MOZ_CrashSequence` < `DoCopyTexOrSubImage` < `WebGLTexture::CopyTexImage` < `RecvDispatchCommands`).
-- Who: [WEB], any page, no click. Severity: low (a controlled crash, no memory error), like 6K3 and 6M2, but it ends all windows where WebGL runs in the parent process. Linux with a core profile context (Mesa, NVIDIA), and macOS where native GL is used instead of ANGLE (`AllowMetalAngleWebGL` off or software only). With a GPU process, that process ends instead. Windows, Android and macOS with ANGLE aren't affected, because GLES contexts need no swizzle.
+- Who: [WEB], any page, no click. Severity: low to moderate (a controlled crash, no memory error), but it ends all windows where WebGL runs in the parent process. Linux with a core profile context (Mesa, NVIDIA), and macOS where native GL is used instead of ANGLE (`AllowMetalAngleWebGL` off or software only). With a GPU process, that process ends instead. Windows, Android and macOS with ANGLE aren't affected, because GLES contexts need no swizzle.
 - Related fix: none of the group directly. Found while checking the upload code of 2027959 / 2022351; the first audit looked at the same class (`ScopedCopyTexImageSource`), for uninitialised memory.
 - Where: dom/canvas/WebGLTextureUpload.cpp, constructor of `ScopedCopyTexImageSource`, lines 1475-1500:
 
@@ -29,7 +29,7 @@ Line numbers are those of /home/at/tmp/secaudit7-src.
 ### 2. WebGPU: unmap() and mapAsync() right after a mapAsync() end the process that runs WebGPU
 
 - **CONFIRMED** (reproduced with /home/at/tmp/secaudit7/ff on lavapipe; the core dump shows `panic_fmt` < `wgpu_server_buffer_get_mapped_range` < `MappedRangeGuard::Create` < the `process_buffer_map` task).
-- Who: [WEB], any page, no click. Where WebGPU is on: Windows and macOS on ARM by default, elsewhere with `dom.webgpu.enabled`. It ends the GPU process, or the whole browser on Linux (`dom.webgpu.allow-in-parent`). Severity: low (Rust panic, no memory error).
+- Who: [WEB], any page, no click. Where WebGPU is on: by default on Windows, on macOS on ARM, and everywhere in Nightly builds, this fork included; Mesa before 26.0.1 is blocklisted. It ends the GPU process, or the whole browser on Linux (`dom.webgpu.allow-in-parent`). Severity: low to moderate (Rust panic, no memory error, but any page can do it).
 - Related fix: 30e739ff4faf (bug 1976766, "Stop assuming a buffer is still mapped in the GPU process") handled "the map is gone", not "the buffer is mapped again with another range". The group's 2025957 led to this file.
 - Where: gfx/wgpu_bindings/src/server.rs, `wgpu_server_buffer_get_mapped_range`:
 
@@ -60,7 +60,7 @@ Line numbers are those of /home/at/tmp/secaudit7-src.
 ### 4. WebGPU on Linux: a failed submit leaves a semaphore that nobody signals on a canvas texture that is then shown
 
 - **LIKELY** (read only; not verified: what the GL driver does when it waits for it, and that needs a real GPU with DMABUF).
-- Who: [WEB], any page; Linux with `dom.webgpu.enabled` and DMABUF swap chains. Severity: low: the compositor of the whole browser waits for a semaphore that never comes, or its GL context is lost.
+- Who: [WEB], any page; Linux with WebGPU (on by default in Nightly builds) and DMABUF swap chains. Severity: low: the compositor of the whole browser waits for a semaphore that never comes, or its GL context is lost.
 - Original fix: 2025957 (51af3f25799f) and its follow-ups 2069735 (74d2c26c85d6), 2079682 (6f306bab8445, 875508e7103b). They take the semaphore off the HAL queue and destroy it when the submit failed, but leave its fd in the texture.
 - Where: dom/webgpu/SharedTextureDMABuf.cpp, `SharedTextureDMABuf::onBeforeQueueSubmit`: `mSemaphoreFd = new gfx::FileHandleWrapper(UniqueFileHandle(rawFd));`, called from `WebGPUParent::QueueSubmit` before `wgpu_server_queue_submit`.
 - Path: the page draws into the canvas texture and submits: semaphore 1, `SetSubmissionIndex`. In the same frame it submits a second command buffer that uses the canvas texture and fails validation (for example it also uses a destroyed buffer). `CanvasContext::MaybeQueueSwapChainPresent` has put the texture's id in the list again, so `onBeforeQueueSubmit` makes semaphore 2 and overwrites `mSemaphoreFd`. `Queue::submit_inner` -> `Err((None, ...))` -> index 0; `enqueue_signal_semaphores_destruction` removes semaphore 2 from the queue, so it's never signalled. `SwapChainPresent`: `IsSubmitted()` is true from the first submit -> `PostSharedTexture` -> `ToSurfaceDescriptor` with the fd of semaphore 2 -> `RenderLinuxTextureHost::Lock` -> `DMABufSurface::MaybeSemaphoreWait` -> `glWaitSemaphoreEXT`. (When the first submit of a frame fails, `IsSubmitted()` is false and a dummy texture is shown, so that case is fine.)
@@ -107,7 +107,7 @@ Line numbers are those of /home/at/tmp/secaudit7-src.
 | Bug | Fix | What it was | Result |
 |---|---|---|---|
 | 2022243 | 32fc2ed34ce5 | EGLImage and GL texture descriptors accepted from another process | complete, no variants found. Read `TextureHost::Create` and the OGL part; the WebGL uploads are covered by the fork's ca09e66f5b29 |
-| 2022351 | 598e545f02c9, 593c9f3ec94f | depth and total rows of a surface upload not checked | complete, no variants found. Read all of TexUnpackBlob.cpp |
+| 2022351 | 593c9f3ec94f (598e545f02c9 was reverted) | depth and total rows of a surface upload not checked | complete, no variants found. Read all of TexUnpackBlob.cpp |
 | 2022554 | 7a057178644f | `gfxUtils::GetImageBuffer` copied without regard to the stride | complete, no variants found. Read the diff and the users in the canvas code |
 | 2022610 | 16f94d98b0e1 | stride in ImageEncoder | complete, no variants found (also the sixth audit) |
 | 2022615 | 417928974ce6, 5dca5dba2f2f, 3c8a895f84b0 (tests: 404e16c91534, 6abe16fb49aa) | no canvas randomization after transferControlToOffscreen | complete, no variants found. Followed every read path of 2D, WebGL, WebGPU, bitmaprenderer and placeholder canvases; captureStream is a weak lead |

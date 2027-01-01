@@ -98,7 +98,7 @@ Backouts: 2023443's first landing 0517b85e48a4 was backed out (7f7b80f213e1), re
 | 2018430 | buffer size in `RecvGetSnapshot` | complete, no variants found | read, with the size helpers |
 | 2021178 | `Maybe<>` from the size and stride helpers | complete, no variants found | all callers listed, the main ones read |
 | 2021909 | `FreeShmemSection` | complete, no variants found | ISurfaceAllocator, TextureReadLock read |
-| 2022381 | surface of `BufferTextureHost::GetAsSurface` outlived the buffer | complete, no variants found | CanvasTranslator and the other callers read; see the first weak lead |
+| 2022381 | surface of `BufferTextureHost::GetAsSurface` outlived the buffer | complete, no variants found | CanvasTranslator and the other callers read; see the second weak lead |
 | 2022731 | namespace 0 in external image ids | complete, no variants found | replaced by 2023443; the fork picks the ids in the compositor (a468c8874905) |
 | 2022874 | shmem too small for a decoded RGB frame | complete, no variants found | RemoteMediaManagerChild checks stride and size |
 | 2023130 | shadowed `owner` while waiting for a remote texture | complete, no variants found | the code was rewritten since; RemoteTextureMap 60-330 and 560-1420 read |
@@ -123,7 +123,7 @@ Backouts: 2023443's first landing 0517b85e48a4 was backed out (7f7b80f213e1), re
 | 2029424 | ANGLE, comma on interface blocks | complete, no variants found | the newer ANGLE (76fb6f485785) has every fix; comma, ternary and statements on blocks are parser errors; CollectVariables, OutputHLSL and the large-array pass read where they index blocks; other passes not read |
 | 2029457 | raw `AsyncImagePipelineManager` in queued operations | complete, no variants found | read whole |
 | 2029896 | RecordedTextureData on two threads | complete, no variants found | CanvasChild read, other client code skimmed |
-| 2030230 | shmem of ShmemTextureHost | complete, no variants found | see the first weak lead for shutdown |
+| 2030230 | shmem of ShmemTextureHost | complete, no variants found | see the second weak lead for shutdown |
 | 2030324 | enums that Rust trusts | complete, no variants found | 303 uses of the enum serializers listed, none with a sentinel as its bound |
 | 2030377 | enums that Rust trusts | complete, no variants found | same |
 
@@ -131,6 +131,6 @@ Backouts: 2023443's first landing 0517b85e48a4 was backed out (7f7b80f213e1), re
 
 - `RenderD3D11TextureHost.cpp` and the Android render hosts (not again in this audit).
 - `DCLayerTree.cpp` 3067-3438 (shader setup) and its async screenshot.
-- `NativeLayerCA.mm` from 1300 on. The rest, `SurfacePoolCA.mm`, `SurfacePoolWayland.cpp` and `NativeLayerWayland.cpp` were read without a finding.
+- `NativeLayerCA.mm` from 1300 on. The rest, `SurfacePoolCA.mm`, and `SurfacePoolWayland.cpp` were read without a finding; finding 2 is in `NativeLayerWayland`.
 - `gfx/ycbcr` beyond the diff; ANGLE's MSL and GLSL outputs and most of its `tree_ops`.
 - `WebRenderAPI.cpp`'s lists of pending remote textures (only a recent diff).

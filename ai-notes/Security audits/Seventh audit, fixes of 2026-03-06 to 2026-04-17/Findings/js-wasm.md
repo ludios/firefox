@@ -83,7 +83,7 @@ This also avoids copying gigabytes that will be rejected. I haven't built it. A 
 | 2028881 | unchecked result in the shell function wasmGlobalExtractLane | not security | read the diff. Shell only |
 | 2028884 | race on the time resolution set by the shell function `setTimeResolution`: division by zero | not security | read the diff (the function was removed). Browsers not affected: they use the callback instead |
 | 2029293 | synchronous tier-up | complete, no variants found | read WasmCode.cpp and the tier-up code. Only with a pref that is off by default |
-| 2029297 | assertions in the slice of an immutable buffer after the source shrank | not security | read all slice, transfer and resize functions; tested with user code that resizes and detaches. Nightly-only methods, absent from this build; release builds not affected |
+| 2029297 | assertions in the slice of an immutable buffer after the source shrank | not security | read all slice, transfer and resize functions; tested with user code that resizes and detaches. Nightly-only methods, compiled in here but hidden by `javascript.options.experimental.arraybuffer_immutable`, which was off in the test, so they were only read; release builds not affected |
 | 2029299 | shell function `deserialize` used buffer data after user code ran | not security | read. Shell only |
 | 2029414 | size_t -> uint32_t truncation in `BytecodeSource` | variant: see 1 (the fix was undone) | read and reproduced |
 | 2029735 | UTF-8 compared with a Latin-1 atom | complete, no variants found | read, with the callers and the new name section decoder |

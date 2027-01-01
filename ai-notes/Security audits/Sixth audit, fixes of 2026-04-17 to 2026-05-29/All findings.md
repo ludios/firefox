@@ -13,7 +13,7 @@ Scans so far, by the date on which upstream landed the fixes:
 | 5 | 2026-05-29 14:22 UTC to 2026-07-10 14:22 UTC | ~/tmp/secaudit5 |
 | 6 | 2026-04-17 14:22 UTC to 2026-05-29 14:22 UTC | ~/tmp/secaudit6 (this one) |
 
-Not scanned: fixes that landed after the first scan had begun on 2026-12-24, and those before 2026-04-17 14:22 UTC.
+Later scans, and what isn't scanned yet: [Overview](<../Overview.md>).
 
 288 bugs (334 commits), nearly all of them security bugs, in 13 groups, compared with `prime` e3174bbb2a0b. 35 findings: 23 reproduced, 5 in part. All are also in upstream main 249bbe33a9a0. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 6A1 is the first finding there, 6A2 the second, and so on. Reproducers, which aren't in the repository: `~/tmp/secaudit6/work/GROUP/`. After the agents had reported, the main session read the code behind each finding and ran the reproducers again; all gave the same result. What was run for 6K2 repeats only the arithmetic.
 

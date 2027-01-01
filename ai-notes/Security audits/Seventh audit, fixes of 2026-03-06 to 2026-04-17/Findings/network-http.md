@@ -14,7 +14,7 @@ Tree: /home/at/tmp/secaudit7-src (b7849d4f0b61). Upstream: origin/main 249bbe33a
       mSession->SetWebTransportAnticipatedConcurrentIncomingUnidirectionalStreams(
           mStreamId, aValue);
 
-  `RegisterSendGroup` directly above begins with `if (mRecvState != ACTIVE) { return NS_ERROR_NOT_AVAILABLE; }`, as do the other methods that the proxy calls. These two have no check, and `Http3WebTransportSession::Close` does `mSession = nullptr;`.
+  `RegisterSendGroup` directly above begins with `if (mRecvState != ACTIVE) { return NS_ERROR_NOT_AVAILABLE; }`, as do the other methods that the proxy calls, except `RequestOutgoingDatagramProgress`; its only caller returns earlier when the session is closed, but it should get the same check. These two have none, and `Http3WebTransportSession::Close` does `mSession = nullptr;`.
 - **Path:**
   1. Page: `new WebTransport("https://its-server/")`, then sets `anticipatedConcurrentIncomingUnidirectionalStreams` in a loop. `WebTransport::SetAnticipated...` sends an IPC message as soon as `mChild` exists, also before `ready`.
   2. Server: answers 200 and closes the session at once. Socket thread: `WebTransportSessionProxy::OnSessionClosed` sees `!mStopRequestCalled`, so it only queues itself in `mPendingEvents`; `mWebTransportSession` stays set. `CloseWebTransportConn` then closes the connection, `Http3Session::Shutdown` calls `Http3WebTransportSession::Close`, and `mSession` is null.

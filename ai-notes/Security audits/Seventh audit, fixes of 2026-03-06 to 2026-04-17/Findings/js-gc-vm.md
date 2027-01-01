@@ -42,7 +42,7 @@ No problem found in 658fb86b2afa (small dictionary delete), d94e71d2c725 (recent
 | 2013561 | symbol keys of weak maps and atom marking | complete, no variants found (replaced by 2075296; present code read, tested) |
 | 2013562 | waitAsync promise resolved in the wrong realm | complete, no variants found (AtomicsObject.cpp read, tested; other callers of `PromiseObject::resolve` only listed) |
 | 2022367 | override strings shared between threads | complete, no variants found (all users of the worker's realm options read) |
-| 2023026 | uninitialized digit of a BigInt in Temporal | complete, no variants found (the fix is 0d6a2b04461c; the commit of this group, fee30dc13503, only makes calls clearer; `CreateBigInt`, all other callers of `BigInt::createUninitialized` and the JIT's inline initialization read) |
+| 2023026 | uninitialized digit of a BigInt in Temporal | complete, no variants found (the fix is fee30dc13503, whose subject only speaks of clearer calls; 0d6a2b04461c is the test; `CreateBigInt`, all other callers of `BigInt::createUninitialized` and the JIT's inline initialization read) |
 | 2023294 | expando object after a failed transplant | shell only now: the DOM code that it also fixed no longer exists |
 | 2023343 | interpreter when the pending exception can't be wrapped | complete, no variants found (interpreter, Baseline and Ion paths compared) |
 | 2024906 | line number equal to a reserved value | complete, no variants found (`FlowGraphSummary` is gone; tested) |
