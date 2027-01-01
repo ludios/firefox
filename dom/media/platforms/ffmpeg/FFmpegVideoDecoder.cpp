@@ -2325,15 +2325,13 @@ static void FillDRMDescriptorYUVSingleObject(
   aOutDesc->layers[0].planes[1].pitch = static_cast<ptrdiff_t>(aUVPitch);
 }
 
-static uint32_t DRMFormatForColorDepth(const gfx::ColorDepth aDepth) {
-  switch (aDepth) {
-    case gfx::ColorDepth::COLOR_8:
-      return DRM_FORMAT_NV12;
-    case gfx::ColorDepth::COLOR_10:
+static uint32_t DRMFormatForSwFormat(AVPixelFormat aSwFormat) {
+  switch (aSwFormat) {
+    case AV_PIX_FMT_P010:
       return DRM_FORMAT_P010;
-    case gfx::ColorDepth::COLOR_12:
+    case AV_PIX_FMT_P012:
       return DRM_FORMAT_P012;
-    case gfx::ColorDepth::COLOR_16:
+    case AV_PIX_FMT_P016:
       return DRM_FORMAT_P016;
     default:
       return DRM_FORMAT_NV12;
@@ -2376,10 +2374,11 @@ MediaResult FFmpegVideoDecoder<LIBAV_VER>::CreateImageVulkan(
 
   uint32_t width = mFrame->width;
   uint32_t height = mFrame->height;
+  auto* fc = (AVHWFramesContext*)mFrame->hw_frames_ctx->data;
+  const uint32_t drmFormat = DRMFormatForSwFormat(fc->sw_format);
 
   if (!mVulkanTilingSettled) {
     mVulkanTilingSettled = true;
-    auto* fc = (AVHWFramesContext*)mFrame->hw_frames_ctx->data;
     auto* hf = (AVVulkanFramesContext*)fc->hwctx;
     auto* vkf = (AVVkFrame*)mFrame->data[0];
     // Direct decode export maps the Vulkan decoder output image directly as a
@@ -2438,7 +2437,7 @@ MediaResult FFmpegVideoDecoder<LIBAV_VER>::CreateImageVulkan(
       frameForPool = drmFrame;
       mappedDrmFrame = drmFrame;
       if (desc->nb_layers == 1) {
-        desc->layers[0].format = DRMFormatForColorDepth(mInfo.mColorDepth);
+        desc->layers[0].format = drmFormat;
       }
     }
   } else {
@@ -2455,8 +2454,7 @@ MediaResult FFmpegVideoDecoder<LIBAV_VER>::CreateImageVulkan(
       return vkCopyResult;
     }
     constexpr size_t kYOffset = 0;
-    uint32_t format = DRMFormatForColorDepth(mInfo.mColorDepth);
-    FillDRMDescriptorYUVSingleObject(format, baseFd, totalSize,
+    FillDRMDescriptorYUVSingleObject(drmFormat, baseFd, totalSize,
                                      mVulkanDecoder.mDrmModifier, yPitch,
                                      uvPitch, kYOffset, uvOffset, &drmDesc);
     desc = &drmDesc;
