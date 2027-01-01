@@ -107,7 +107,7 @@ class GamepadPlatformService final {
                           const GamepadTouchState& aState) MOZ_EXCLUDES(mMutex);
 
   // When shutting down the platform communications for gamepad, also reset the
-  // indexes.
+  // indexes and the list of known gamepads.
   void ResetGamepadIndexes() MOZ_EXCLUDES(mMutex);
 
   // Add IPDL parent instance

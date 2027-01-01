@@ -18,6 +18,7 @@
 #include "mozilla/Sprintf.h"
 #include "mozilla/Tainting.h"
 #include "mozilla/dom/GamepadHandle.h"
+#include "mozilla/dom/GamepadMonitoring.h"
 #include "mozilla/dom/GamepadPlatformService.h"
 #include "mozilla/dom/GamepadRemapping.h"
 #include "mozilla/ipc/BackgroundParent.h"
@@ -289,6 +290,12 @@ class DarwinGamepadServiceShutdownRunnable final : public Runnable {
     gService->mMonitorThread->Shutdown();
     delete gService;
     gService = nullptr;
+
+    // A channel that was added since StopGamepadMonitoring couldn't start the
+    // monitoring.
+    if (GamepadMonitoringState::GetSingleton().IsMonitoring()) {
+      StartGamepadMonitoring();
+    }
     return NS_OK;
   }
 };

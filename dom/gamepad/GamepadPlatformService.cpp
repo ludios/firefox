@@ -242,6 +242,7 @@ void GamepadPlatformService::ResetGamepadIndexes() {
   MOZ_ASSERT(!NS_IsMainThread());
   MutexAutoLock autoLock(mMutex);
   mNextGamepadHandleValue = 1;
+  mGamepadAdded.clear();
 }
 
 void GamepadPlatformService::AddChannelParent(
@@ -295,6 +296,12 @@ void GamepadPlatformService::RemoveChannelParent(
   StopGamepadMonitoring();
   ResetGamepadIndexes();
   MaybeShutdown();
+
+  // On Windows StopGamepadMonitoring spins the event loop. A channel that was
+  // added meanwhile couldn't start the monitoring.
+  if (GamepadMonitoringState::GetSingleton().IsMonitoring()) {
+    StartGamepadMonitoring();
+  }
 }
 
 void GamepadPlatformService::MaybeShutdown() {
@@ -313,14 +320,13 @@ void GamepadPlatformService::MaybeShutdown() {
   {
     MutexAutoLock autoLock(mMutex);
     isChannelParentEmpty = mChannelParents.IsEmpty();
-    if (isChannelParentEmpty) {
-      mGamepadAdded.clear();
-    }
   }
   if (isChannelParentEmpty) {
     StaticMutexAutoLock lock(gGamepadPlatformServiceMutex);
-    kungFuDeathGrip = gGamepadPlatformServiceSingleton;
-    gGamepadPlatformServiceSingleton = nullptr;
+    if (gGamepadPlatformServiceSingleton == this) {
+      kungFuDeathGrip = gGamepadPlatformServiceSingleton;
+      gGamepadPlatformServiceSingleton = nullptr;
+    }
   }
 }
 
