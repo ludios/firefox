@@ -10,6 +10,7 @@
 #include "mozilla/dom/NotificationBinding.h"
 #include "mozilla/dom/notification/NotificationChild.h"
 #include "nsCycleCollectionParticipant.h"
+#include "nsICookieJarSettings.h"
 #include "nsISupports.h"
 #include "nsString.h"
 
@@ -205,6 +206,7 @@ class Notification : public DOMEventTargetHelper, public SupportsWeakPtr {
     nsCOMPtr<nsISerialEventTarget> mTarget = nullptr;
     nsCOMPtr<nsIPrincipal> mPrincipal = nullptr;
     nsCOMPtr<nsIPrincipal> mEffectiveStoragePrincipal = nullptr;
+    nsCOMPtr<nsICookieJarSettings> mCookieJarSettings = nullptr;
     bool mIsSecureContext = false;
   };
   Maybe<ContextInfo> GetContextInfo();

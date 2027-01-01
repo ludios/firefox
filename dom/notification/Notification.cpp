@@ -767,6 +767,7 @@ Maybe<Notification::ContextInfo> Notification::GetContextInfo() {
                     .mPrincipal = workerPrivate->GetPrincipal(),
                     .mEffectiveStoragePrincipal =
                         workerPrivate->GetEffectiveStoragePrincipal(),
+                    .mCookieJarSettings = workerPrivate->CookieJarSettings(),
                     .mIsSecureContext = workerPrivate->IsSecureContext()});
   }
 
@@ -774,6 +775,9 @@ Maybe<Notification::ContextInfo> Notification::GetContextInfo() {
     return Some(ContextInfo{
         .mPrincipal = win->GetPrincipal(),
         .mEffectiveStoragePrincipal = win->GetEffectiveStoragePrincipal(),
+        .mCookieJarSettings = win->GetExtantDoc()
+                                  ? win->GetExtantDoc()->CookieJarSettings()
+                                  : nullptr,
         .mIsSecureContext = win->IsSecureContext(),
     });
   }
@@ -860,7 +864,8 @@ void Notification::LoadImageAndShow(NotNull<Promise*> aPromise,
             getter_AddRefs(channel), uri, contextInfo.mPrincipal,
             clientInfo.ref(), Maybe<dom::ServiceWorkerDescriptor>(),
             nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
-            nsIContentPolicy::TYPE_INTERNAL_IMAGE_NOTIFICATION);
+            nsIContentPolicy::TYPE_INTERNAL_IMAGE_NOTIFICATION,
+            contextInfo.mCookieJarSettings);
         if (NS_FAILED(rv)) {
           return image::FetchDecodedImagePromise::CreateAndReject(rv, __func__);
         }

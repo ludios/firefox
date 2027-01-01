@@ -64,3 +64,52 @@ add_task(async function test_update_of_a_service_worker() {
     is(await partitionKey, PARTITION_KEY, "Its update");
   });
 });
+
+add_task(async function test_notification_icons() {
+  const { MockRegistrar } = ChromeUtils.importESModule(
+    "resource://testing-common/MockRegistrar.sys.mjs"
+  );
+  const cid = MockRegistrar.register("@mozilla.org/alerts-service;1", {
+    QueryInterface: ChromeUtils.generateQI(["nsIAlertsService"]),
+    showAlertWithCallbacks(_alert, callbacks) {
+      callbacks.onAlertShow();
+      callbacks.onAlertClosed();
+    },
+    getHistory: () => [],
+    closeAlert() {},
+  });
+  registerCleanupFunction(() => MockRegistrar.unregister(cid));
+  await SpecialPowers.pushPermissions([
+    { type: "desktop-notification", allow: true, context: SITE },
+  ]);
+  const icon = name =>
+    responseURL(OTHER_SITE, "image/png", "", { "X-Name": name });
+
+  await withServiceWorker("", async browser => {
+    for (const [name, show] of Object.entries({
+      page: url => {
+        new content.Notification("title", { icon: url });
+      },
+      registration: async url => {
+        const registration = await content.navigator.serviceWorker.ready;
+        await registration.showNotification("title", { icon: url });
+      },
+    })) {
+      const partitionKey = requestedPartitionKey(icon(name));
+      await SpecialPowers.spawn(browser, [icon(name)], show);
+      is(await partitionKey, PARTITION_KEY, `Icon, shown by the ${name}`);
+    }
+  });
+
+  const url = icon("worker");
+  const partitionKey = requestedPartitionKey(url);
+  const worker = responseURL(
+    SITE,
+    "text/javascript",
+    `new Notification("title", { icon: "${url}" })`
+  );
+  await withPage(`<script>new Worker("${worker}")</script>`, async () => {
+    is(await partitionKey, PARTITION_KEY, "Icon, shown by a worker");
+  });
+  await SpecialPowers.popPermissions();
+});
