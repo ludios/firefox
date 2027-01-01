@@ -69,6 +69,12 @@ run-if = [
 ]
 support-files = ["worklet_paintWorklet.js"]
 
+["test_paintWorklet_audioWorkletProcessor.html"]
+run-if = [
+  "!release_or_beta",
+]
+support-files = ["worklet_paintWorklet_audioWorkletProcessor.js"]
+
 ["test_promise.html"]
 support-files = ["worklet_promise.js"]
 

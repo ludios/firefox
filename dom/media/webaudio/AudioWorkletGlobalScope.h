@@ -13,6 +13,9 @@
 #include "mozilla/dom/WorkletPerformance.h"
 #include "nsRefPtrHashtable.h"
 
+#define MOZILLA_AUDIOWORKLETGLOBALSCOPE_IID \
+  {0x2d837269, 0x4a63, 0x42bc, {0xa4, 0xb6, 0xef, 0x8c, 0xd5, 0x1f, 0x89, 0x87}}
+
 namespace mozilla {
 
 class AudioWorkletImpl;
@@ -25,6 +28,8 @@ class UniqueMessagePortId;
 
 class AudioWorkletGlobalScope final : public WorkletGlobalScope {
  public:
+  NS_INLINE_DECL_STATIC_IID(MOZILLA_AUDIOWORKLETGLOBALSCOPE_IID)
+
   NS_DECL_ISUPPORTS_INHERITED
   NS_DECL_CYCLE_COLLECTION_CLASS_INHERITED(AudioWorkletGlobalScope,
                                            WorkletGlobalScope);

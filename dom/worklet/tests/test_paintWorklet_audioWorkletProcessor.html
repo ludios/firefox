@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test that a paint worklet can't construct an AudioWorkletProcessor</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+
+<script type="application/javascript">
+
+// If the constructor takes the paint worklet's global for an audio worklet's,
+// it reads memory after it, and only succeeds if that isn't null.
+const WORKLETS = 30;
+
+add_task(async function() {
+  await SpecialPowers.pushPrefEnv({ "set": [["dom.paintWorklet.enabled", true]] });
+
+  const ConsoleAPIStorage = SpecialPowers.Cc[
+    "@mozilla.org/consoleAPI-storage;1"
+  ].getService(SpecialPowers.Ci.nsIConsoleAPIStorage);
+
+  const results = [];
+  const gotResults = new Promise(resolve => {
+    function observe(aSubject) {
+      const [label, result] = aSubject.wrappedJSObject.arguments;
+      if (label != "AudioWorkletProcessor in a paint worklet") {
+        return;
+      }
+      results.push(result);
+      if (results.length == WORKLETS) {
+        ConsoleAPIStorage.removeLogEventListener(observe);
+        resolve();
+      }
+    }
+    ConsoleAPIStorage.addLogEventListener(observe, SpecialPowers.wrap(document).nodePrincipal);
+  });
+
+  for (let i = 0; i < WORKLETS; i++) {
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    await iframe.contentWindow.paintWorklet.addModule("worklet_paintWorklet_audioWorkletProcessor.js");
+  }
+  await gotResults;
+
+  for (const result of results) {
+    ok(/^TypeError: .*Illegal constructor/.test(result), result);
+  }
+});
+</script>
+</body>
+</html>
