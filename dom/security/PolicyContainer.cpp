@@ -324,7 +324,7 @@ bool PolicyContainer::Equals(const PolicyContainer* aContainer,
 // == CSP ==
 void PolicyContainer::SetCSP(nsIContentSecurityPolicy* aPolicy) {
   mCSP = aPolicy;
-  if (mCSP && mIPAddressSpace != nsILoadInfo::Unknown) {
+  if (mCSP) {
     nsCSPContext::Cast(mCSP)->SetIPAddressSpace(mIPAddressSpace);
   }
 }

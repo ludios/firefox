@@ -63,9 +63,12 @@ class nsCSPContext : public nsIContentSecurityPolicy {
   void SuppressParserLogMessages() { mSuppressParserLogMessages = true; }
 
   // For reports that are sent without a document, e.g. those of workers. The
-  // PolicyContainer that has this CSP sets the address space.
+  // PolicyContainer that has this CSP sets the address space. Without a
+  // known one, reports count as coming from a public page.
   void SetIPAddressSpace(nsILoadInfo::IPAddressSpace aIPAddressSpace) {
-    mIPAddressSpace = aIPAddressSpace;
+    if (aIPAddressSpace != nsILoadInfo::Unknown) {
+      mIPAddressSpace = aIPAddressSpace;
+    }
   }
   void SetCookieJarSettings(nsICookieJarSettings* aCookieJarSettings) {
     mCookieJarSettings = aCookieJarSettings;

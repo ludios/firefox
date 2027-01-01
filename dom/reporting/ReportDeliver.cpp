@@ -270,7 +270,8 @@ void ReportDeliver::AttemptDelivery(nsIGlobalObject* aGlobal,
 
   nsILoadInfo::IPAddressSpace ipAddressSpace = nsILoadInfo::Public;
   if (Maybe<ClientInfo> clientInfo = aGlobal->GetClientInfo()) {
-    if (const auto& args = clientInfo->GetPolicyContainerArgs()) {
+    if (const auto& args = clientInfo->GetPolicyContainerArgs();
+        args && args->ipAddressSpace() != nsILoadInfo::Unknown) {
       ipAddressSpace = args->ipAddressSpace();
     }
   }
