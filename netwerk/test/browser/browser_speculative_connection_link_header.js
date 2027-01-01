@@ -55,3 +55,27 @@ add_task(async function test_link_preconnect() {
   Assert.equal(hostPort, "localhost:443");
   Assert.equal(partitionKey, "%28https%2Cexample.com%29");
 });
+
+add_task(async function test_link_preconnect_in_sandboxed_frame() {
+  const observed = TestUtils.topicObserved("speculative-connect-request");
+  await BrowserTestUtils.withNewTab("https://example.com/", async browser => {
+    await SpecialPowers.spawn(
+      browser,
+      [
+        "https://example.org/browser/netwerk/test/browser/file_link_header.sjs",
+      ],
+      url => {
+        const frame = content.document.createElement("iframe");
+        frame.setAttribute("sandbox", "");
+        frame.src = url;
+        content.document.body.append(frame);
+      }
+    );
+    const [, hashKey] = await observed;
+    Assert.stringMatches(
+      hashKey,
+      /\]localhost:443\^partitionKey=%28https%2Cexample.com%29$/,
+      "The connection should be partitioned by the top-level site"
+    );
+  });
+});

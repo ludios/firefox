@@ -535,6 +535,12 @@ bool StoragePrincipalHelper::GetOriginAttributesForNetworkState(
 void StoragePrincipalHelper::GetOriginAttributesForNetworkState(
     dom::Document* aDocument, OriginAttributes& aAttributes) {
   aAttributes = aDocument->PartitionedPrincipal()->OriginAttributesRef();
+  if (aDocument->PartitionedPrincipal()->GetIsNullPrincipal()) {
+    // A null principal has no partitioned variant.
+    nsAutoString partitionKey;
+    (void)aDocument->CookieJarSettings()->GetPartitionKey(partitionKey);
+    aAttributes.SetPartitionKey(partitionKey);
+  }
 }
 
 // static
