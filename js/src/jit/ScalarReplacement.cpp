@@ -3215,8 +3215,10 @@ void SubarrayReplacer::visitGuardHasAttachedArrayBuffer(
   newGuard->setBailoutKind(ins->bailoutKind());
   ins->block()->insertBefore(ins, newGuard);
 
-  // Replace the guard.
-  ins->replaceAllUsesWith(newGuard);
+  // Replace the guard. Resume points must capture the subarray instead of the
+  // new guard, because the new guard's value is the subarray's input argument.
+  ins->replaceAllLiveUsesWith(newGuard);
+  ins->replaceAllUsesWith(subarray_);
 
   // Remove original instruction.
   ins->block()->discard(ins);
