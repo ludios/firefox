@@ -18,6 +18,8 @@
 #include "frontend/SelfHostedIter.h"  // SelfHostedIter
 #include "frontend/SharedContext.h"  // StatementKind, StatementKindIsLoop, StatementKindIsUnlabeledBreakTarget
 #include "frontend/TDZCheckCache.h"  // TDZCheckCache
+#include "js/AllocPolicy.h"          // TempAllocPolicy
+#include "js/Vector.h"               // js::Vector
 #include "vm/StencilEnums.h"         // TryNoteKind
 
 namespace js {
@@ -179,6 +181,35 @@ inline bool NestableControl::is<DestructuringControl>() const {
 }
 
 enum class NonLocalExitKind { Continue, Break, Return };
+
+class ForInLoopControl : public LoopControl {
+  // As in ForOfLoopControl, non-local exits with the same target and kind share
+  // a Continuation, whose JSOp::EndIter is emitted after the loop. If it was
+  // emitted in the loop, then the loop's try note would also cover what follows
+  // it, and a jump to a `finally` block pushes values to where that try note
+  // expects the iterator.
+  struct Continuation {
+    NestableControl* target;
+    NonLocalExitKind kind;
+    JumpList jumps;
+
+    Continuation(NestableControl* target, NonLocalExitKind kind)
+        : target(target), kind(kind) {}
+  };
+  Vector<Continuation, 2, TempAllocPolicy> continuations_;
+
+ public:
+  explicit ForInLoopControl(BytecodeEmitter* bce);
+
+  [[nodiscard]] bool emitJumpToEndIter(BytecodeEmitter* bce,
+                                       NestableControl* target,
+                                       NonLocalExitKind kind);
+  [[nodiscard]] bool emitEndIterForNonLocalExits(BytecodeEmitter* bce);
+};
+template <>
+inline bool NestableControl::is<ForInLoopControl>() const {
+  return kind_ == StatementKind::ForInLoop;
+}
 
 class TryFinallyContinuation {
  public:

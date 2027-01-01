@@ -37,7 +37,7 @@ bool ForInEmitter::emitInitialize() {
     return false;
   }
 
-  loopInfo_.emplace(bce_, StatementKind::ForInLoop);
+  loopInfo_.emplace(bce_);
 
   if (!loopInfo_->emitLoopHead(bce_, Nothing())) {
     //              [stack] ITER
@@ -145,6 +145,11 @@ bool ForInEmitter::emitEnd(uint32_t forPos) {
 
   // Pop the value and iterator and close the iterator.
   if (!bce_->emit1(JSOp::EndIter)) {
+    //              [stack]
+    return false;
+  }
+
+  if (!loopInfo_->emitEndIterForNonLocalExits(bce_)) {
     //              [stack]
     return false;
   }

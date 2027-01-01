@@ -42,7 +42,7 @@ class MOZ_STACK_CLASS ForInEmitter {
   int32_t loopDepth_ = 0;
 #endif
 
-  mozilla::Maybe<LoopControl> loopInfo_;
+  mozilla::Maybe<ForInLoopControl> loopInfo_;
 
   // The lexical scope to be freshened for each iteration.  See the comment
   // in `emitBody` for more details.  Can be nullptr if there's no lexical

@@ -1381,15 +1381,12 @@
      * `JSOp::LoopHead`). Code must not jump into or out of this region: control
      * can enter only by executing `JSOp::Iter` and can exit only by executing a
      * `JSOp::EndIter` or by exception unwinding. (A `JSOp::EndIter` is always
-     * emitted at the end of the loop, and extra copies are emitted on "exit
-     * slides", where a `break`, `continue`, or `return` statement exits the
-     * loop.)
+     * emitted at the end of the loop, and extra copies are emitted after it for
+     * each `break`, `continue`, or `return` target outside the loop.)
      *
-     * Typically a single try note entry marks the contiguous chunk of bytecode
-     * from the instruction after `JSOp::Iter` to `JSOp::EndIter` (inclusive);
-     * but if that range contains any instructions on exit slides, after a
-     * `JSOp::EndIter`, then those must be correctly noted as *outside* the
-     * loop.
+     * A single try note entry marks the contiguous chunk of bytecode from the
+     * instruction after `JSOp::Iter` to the first `JSOp::EndIter` (exclusive);
+     * the copies are outside of it.
      *
      * [1]: https://tc39.es/ecma262/#sec-runtime-semantics-forin-div-ofheadevaluation-tdznames-expr-iterationkind
      * [2]: https://tc39.es/ecma262/#sec-enumerate-object-properties

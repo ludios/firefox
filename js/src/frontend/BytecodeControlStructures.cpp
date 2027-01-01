@@ -161,6 +161,67 @@ bool DestructuringControl::emitEnd(BytecodeEmitter* bce) {
   return bce->emitJumpTargetAndPatch(done);
 }
 
+ForInLoopControl::ForInLoopControl(BytecodeEmitter* bce)
+    : LoopControl(bce, StatementKind::ForInLoop), continuations_(bce->fc) {}
+
+bool ForInLoopControl::emitJumpToEndIter(BytecodeEmitter* bce,
+                                         NestableControl* target,
+                                         NonLocalExitKind kind) {
+  //                [stack] ITER ITERVAL
+  MOZ_ASSERT(bce->bytecodeSection().stackDepth() == *nonLocalExitStackDepth());
+  MOZ_ASSERT(target != this);
+
+  for (Continuation& c : continuations_) {
+    if (c.target == target && c.kind == kind) {
+      return bce->emitJump(JSOp::Goto, &c.jumps);
+    }
+  }
+  if (!continuations_.emplaceBack(target, kind)) {
+    return false;
+  }
+  return bce->emitJump(JSOp::Goto, &continuations_.back().jumps);
+}
+
+bool ForInLoopControl::emitEndIterForNonLocalExits(BytecodeEmitter* bce) {
+  if (continuations_.empty()) {
+    return true;
+  }
+
+  //                [stack]
+  const int32_t normalDepth = bce->bytecodeSection().stackDepth();
+  MOZ_ASSERT(normalDepth == *nonLocalExitStackDepth() - 2);
+
+  // This code is emitted after the loop, so this loop's scope is the innermost
+  // emitter scope.
+  MOZ_ASSERT(bce->innermostEmitterScope() == emitterScope());
+
+  JumpList done;
+  if (!bce->emitJumpNoFallthrough(JSOp::Goto, &done)) {
+    return false;
+  }
+
+  for (const Continuation& continuation : continuations_) {
+    bce->bytecodeSection().setStackDepth(*nonLocalExitStackDepth());
+    if (!bce->emitJumpTargetAndPatch(continuation.jumps)) {
+      //            [stack] ITER ITERVAL
+      return false;
+    }
+    if (!bce->emit1(JSOp::EndIter)) {
+      //            [stack]
+      return false;
+    }
+
+    // Continue the non-local exit.
+    NonLocalExitControl nle(bce, continuation.kind);
+    if (!nle.emitNonLocalJump(continuation.target, this)) {
+      return false;
+    }
+  }
+
+  bce->bytecodeSection().setStackDepth(normalDepth);
+  return bce->emitJumpTargetAndPatch(done);
+}
+
 TryFinallyControl::TryFinallyControl(BytecodeEmitter* bce, StatementKind kind)
     : NestableControl(bce, kind) {
   MOZ_ASSERT(is<TryFinallyControl>());
@@ -302,14 +363,14 @@ bool NonLocalExitControl::emitNonLocalJump(NestableControl* target,
   };
 
   // Walk the nestable control stack. If a control needs to execute a finally
-  // block or close a for-of/destructuring iterator, we defer the rest of the
-  // non-local exit until after that cleanup.
+  // block or close a for-of/for-in/destructuring iterator, we defer the rest of
+  // the non-local exit until after that cleanup.
   //
-  // For try-finally and for-of controls, we use a Continuation to record the
-  // information needed to process the remaining outer controls and continue the
-  // non-local exit. For destructuring, the only possible non-local exits are
-  // returns, so we just track the list of jumps. We then emit a jump to the
-  // control's cleanup code and return.
+  // For try-finally, for-of and for-in controls, we use a Continuation to
+  // record the information needed to process the remaining outer controls and
+  // continue the non-local exit. For destructuring, the only possible non-local
+  // exits are returns, so we just track the list of jumps. We then emit a jump
+  // to the control's cleanup code and return.
   //
   // After emitting the body of one of these controls, we emit bytecode for the
   // finally block or iterator closing and call emitNonLocalJump to resume the
@@ -369,19 +430,14 @@ bool NonLocalExitControl::emitNonLocalJump(NestableControl* target,
         return forOfControl.emitJumpToIteratorClose(bce_, target, kind_);
       }
 
-      case StatementKind::ForInLoop:
+      case StatementKind::ForInLoop: {
         if (!popToStackDepth(*control->nonLocalExitStackDepth())) {
           return false;
         }
-        // The iterator and the current value are on the stack. Unlike the
-        // for-of case above, we emit the JSOp::EndIter inline because it's a
-        // single non-throwing bytecode op, so emitting it in the current
-        // try-note region is safe.
-        if (!bce_->emit1(JSOp::EndIter)) {
-          //        [stack] ...
-          return false;
-        }
-        break;
+        // Jump to the JSOp::EndIter after the loop.
+        ForInLoopControl& forInControl = control->as<ForInLoopControl>();
+        return forInControl.emitJumpToEndIter(bce_, target, kind_);
+      }
 
       default:
         break;
