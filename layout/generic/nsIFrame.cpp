@@ -7176,16 +7176,17 @@ nsIFrame::SizeComputationResult nsIFrame::ComputeSize(
     // We do not need to clamp the transferred minimum and maximum as long as we
     // always apply the transferred min/max size before the explicit min/max
     // size; the result will be identical.
+    auto transferToISize = [&](const auto& aBSize) {
+      const nscoord bSize = nsLayoutUtils::ComputeBSizeValueHandlingStretch(
+          aCBSize.BSize(aWM), aMargin.BSize(aWM), aBorderPadding.BSize(aWM),
+          boxSizingAdjust.BSize(aWM), aBSize);
+      return aspectRatio.ComputeRatioDependentSize(LogicalAxis::Inline, aWM,
+                                                   bSize, boxSizingAdjust);
+    };
     const nscoord transferredMinISize =
-        isAutoMinBSize ? 0
-                       : ComputeISizeValueFromAspectRatio(
-                             aWM, aCBSize, boxSizingAdjust,
-                             minBSizeCoord->AsLengthPercentage(), aspectRatio);
+        isAutoMinBSize ? 0 : transferToISize(*minBSizeCoord);
     const nscoord transferredMaxISize =
-        isAutoMaxBSize ? nscoord_MAX
-                       : ComputeISizeValueFromAspectRatio(
-                             aWM, aCBSize, boxSizingAdjust,
-                             maxBSizeCoord->AsLengthPercentage(), aspectRatio);
+        isAutoMaxBSize ? nscoord_MAX : transferToISize(*maxBSizeCoord);
 
     result.ISize(aWM) =
         CSSMinMax(result.ISize(aWM), transferredMinISize, transferredMaxISize);

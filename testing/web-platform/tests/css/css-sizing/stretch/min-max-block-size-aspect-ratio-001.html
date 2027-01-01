@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<title>Transferring min-height/max-height: stretch through the aspect ratio</title>
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#stretch-fit-sizing">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-size-transfers">
+<meta name="assert" content="A stretch minimum or maximum height is resolved against the containing block before it is transferred to the width.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+.cb {
+  width: 600px;
+  height: 100px;
+  margin-bottom: 10px;
+}
+.test {
+  aspect-ratio: 2 / 1;
+}
+.min {
+  float: left;
+  min-height: stretch;
+}
+.max {
+  max-height: stretch;
+}
+.box {
+  margin: 5px;
+  border: 3px solid;
+  padding: 7px;
+}
+</style>
+<body onload="checkLayout('.test')">
+  <div class="cb">
+    <div class="test min" data-expected-width="200" data-expected-height="100"></div>
+  </div>
+  <div class="cb">
+    <div class="test max" data-expected-width="200" data-expected-height="100"></div>
+  </div>
+  <div class="cb">
+    <div class="test min box" data-expected-width="160" data-expected-height="90"></div>
+  </div>
+  <div class="cb">
+    <div class="test max box" data-expected-width="160" data-expected-height="90"></div>
+  </div>
+  <div class="cb">
+    <div class="test min box" style="box-sizing: border-box" data-expected-width="180" data-expected-height="90"></div>
+  </div>
+  <div class="cb">
+    <div class="test max box" style="box-sizing: border-box" data-expected-width="180" data-expected-height="90"></div>
+  </div>
+</body>
