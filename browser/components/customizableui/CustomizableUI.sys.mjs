@@ -382,6 +382,7 @@ var CustomizableUIInternal = {
       "fxa-toolbar-menu-button",
       lazy.resetPBMToolbarButtonEnabled ? "reset-pbm-toolbar-button" : null,
       lazy.fireButtonEnabled ? "fire-button" : null,
+      "trafficlog-button",
     ].filter(name => name);
 
     this.registerArea(
