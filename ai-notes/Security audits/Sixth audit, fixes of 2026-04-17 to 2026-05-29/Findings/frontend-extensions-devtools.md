@@ -39,7 +39,7 @@ Path: page with `<link rel=search>` → user adds the engine → `OpenSearchEngi
 
 Result: `decodeSize` ran in process type 0 on the site's SVG and `rescaleIcon` on a PNG of 60 KB; then `--icon-url` in browser.xhtml was `url(data:image/svg+xml;base64,…)` with the site's original SVG, marker included.
 
-Known so far only as a weak lead that was put aside because it "needs a way to decode bytes in a web process; not small" (~/tmp/secvar-2026-12-25/fixes/fe.md:28). 2004308 has since shown the way, in browser/components/taskbartabs/TaskbarTabsUtils.sys.mjs, `_remoteDecodeImageFromURI`.
+Known so far only as a weak lead that was put aside because it "needs a way to decode bytes in a web process; not small" (~/tmp/secvar-2026-12-25/fixes/fe.md:28). 2004308 had already shown the way, in browser/components/taskbartabs/TaskbarTabsUtils.sys.mjs, `_remoteDecodeImageFromURI`.
 
 Fix: after `fetchIcon`, load the data URL with `ChromeUtils.fetchDecodedImage` through `moz-remote-image:`, take the size from the result, and store only the PNG encoded from it (for SVG too). That replaces `decodeSize` and `rescaleIcon`. Icons already stored by OpenSearch engines need the same once, at load.
 
@@ -91,7 +91,7 @@ Fix: in `RecvShare`, `if (!BrowsingContext()->CanOpenModalPicker()) { aResolver(
 
 **CONFIRMED** by reading. Who: the image host behind Mozilla's Merino service (the pictures are user uploads to Wikimedia), and a user who has the widget (off by default, offered by region) and clicks "Set wallpaper"; desktop. Severity: low.
 
-Original fix: 2023817 (ee6d0c5d7185) moved the same calculation for uploaded wallpapers from the parent to about:newtab. A later feature brought it back (701b5a87c7eb, bug 2054203).
+Original fix: 2023817 (ee6d0c5d7185) moved the same calculation for uploaded wallpapers from the parent to about:newtab. A later feature brought it back (738276a7de86, bug 2050973); 701b5a87c7eb (bug 2054203) then made it work outside of macOS.
 
 Code: browser/extensions/newtab/lib/Widgets/PictureOfTheDayFeed.sys.mjs, `setWallpaper`, 304-318: `const response = await this.fetchImage(imageUrl); … theme = await lazy.calculateTheme(win, blob);`; browser/extensions/newtab/lib/Wallpapers/WallpaperThemeUtils.mjs, 33: `const bitmap = await win.createImageBitmap(blob);`. `win` is the browser window, a parent-process document.
 

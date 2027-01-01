@@ -46,9 +46,10 @@ Tree: /home/at/tmp/secaudit6-src (e3174bbb2a0b). Paths below are relative to it.
 - **Original fix**: bug 2033850, 02792816d5db: a `policies.json` without a `policies` object, in an installation directory that the user can write to, turned off the Group Policy. That fix is complete, and every other malformed file that I tried on paper (`null`, a string, an array, a syntax error) leaves the other sources active.
 - **Variant**: `toolkit/components/enterprisepolicies/EnterprisePoliciesParent.sys.mjs`, `mergeExtensionListPolicies` (100-180; upstream 180a67e49eb7, bug 1672923). `CombinedProvider.mergePolicies` ranks the sources per policy name only. `ExtensionInstallAllowlist` and `ExtensionInstallForcelist` are other names than `ExtensionSettings`, so they survive from the weaker source and are then merged into the administrator's `ExtensionSettings`: `update(id, { installation_mode: "allowed" })`.
 - **Path**: administrator: `ExtensionSettings: {"*": {"installation_mode": "blocked"}}` by Group Policy or a managed macOS profile. User: `ExtensionInstallAllowlist: ["x@y"]` in `distribution/policies.json` or in the user's macOS preferences. `mayInstallAddon` finds a per-extension entry, and such an entry replaces `"*"` completely, `blocked_permissions` too.
+- **The reverse** (found by a review, run by the main session: `p2.py` next to `p1.py`, `mayInstallAddon` goes from false to true): administrator `ExtensionInstallBlocklist: ["*"]`, user `ExtensionSettings: {"x@y": {"installation_mode": "allowed"}}`. `ExtensionSettings` is applied last, so the user's entry wins.
 - **Refuting**: on macOS `DisableMacOSUserPolicies` stops it, but it is off by default. On Windows, whoever can write to the installation directory can also replace the program, so there it only matters against casual users.
 - **Upstream**: has it too; the fork hasn't changed this file.
-- **Fix**: in `mergePolicies`, drop the three list policies of a source if a stronger source sets `ExtensionSettings` or any of the lists.
+- **Fix**: in `mergePolicies`, treat `ExtensionSettings` and the three lists as one group: if a stronger source sets any of the four, drop all four of the weaker one.
 
 ## Weak leads (one line each)
 
@@ -58,7 +59,7 @@ Tree: /home/at/tmp/secaudit6-src (e3174bbb2a0b). Paths below are relative to it.
 - `widget/gtk/DMABufSurface.cpp` (2036934): `DMABufSurfaceRGBA::Serialize` and `DMABufSurfaceYUV::Serialize` read `mSyncFd`/`mSemaphoreFd` without `mSurfaceLock`, and `GetAsSourceSurface` tests `mGL` before it takes `sSnapshotContextMutex`; no pair of threads that share a surface there was found (Linux).
 - `widget/windows/WinRegistry.cpp`: a REG_SZ without terminator loses its last character in both `GetValueAsString` variants, and an odd or 1-byte REG_SZ hits a release assert (known); `registrycertificates.cpp` and `nsWindowsShellService.cpp:202` read fixed buffers that stay unterminated if the value fills them exactly (values that only an administrator or the same user writes).
 - `toolkit/mozapps/handling/ContentDispatchChooser.sys.mjs`: the app chooser that follows the permission dialog and the mailto picker (`_promiseMailtoChoice`) have no button delay; opening an external app was already allowed at that point.
-- `SandboxBrokerPolicyFactory::InitContentPolicy` denies only `~/.config/mozilla`: a profile that was given with `--profile` and lies elsewhere below `~/.config` or `~/.local/share` is readable by every content process ([CP], Linux; read only). Denying the running profile's directory, as in the fix of finding 1, covers it.
+- `SandboxBrokerPolicyFactory::InitContentPolicy` denies only `~/.config/mozilla`: a profile that was given with `--profile` and lies elsewhere below `~/.config` or `~/.local/share` is readable by every content process ([CP], Linux). Known: the second half of 5B1. Denying the running profile's directory, as in the fix of finding 1, covers it.
 - `toolkit/components/reportbrokensite/ReportBrokenSiteChild.sys.mjs`: when the built-in report form is off, the details that the user chose to leave out of the report for webcompat.com (data about the tab, blocked addresses; not the screenshot) are removed only in the child process, which also checks the address of the page, so the process that hosts the new tab gets them anyway. Filter it in `ReportBrokenSite.sys.mjs` before sending.
 - `BrowserUtils.formatURIForDisplay`: for an IPv6 host with a port and `onlyBaseDomain`, the fallback shows `::1:8080` without brackets and logs an error.
 - Not security: `HandleCommandLine` in `nsUnixRemoteServer.cpp` leaks `argv` on error; `IMMHandler::HandleStartComposition` leaves `mIsComposing` true if StartComposition fails; `RemovePointer` in `nsWaylandDisplay.cpp` doesn't destroy the hold gesture.
@@ -81,7 +82,7 @@ Tree: /home/at/tmp/secaudit6-src (e3174bbb2a0b). Paths below are relative to it.
 | 2028663 | WinRegistry error checks | complete; weak leads | diff + other registry readers |
 | 2029694 | Wayland outputs removed while in use | complete, no variants found | diff + the other registry objects |
 | 2029732 | remote command line over D-Bus not validated | complete, no variants found | diff + D-Bus, X11, WM_COPYDATA and toast readers |
-| 2033848 | GTK file picker: held Enter key | variant is known (B3) | diff; of the other dialogs only external protocols |
+| 2033848 | GTK file picker: held Enter key | variant is known (B3 of the fourth audit) | diff; of the other dialogs only external protocols |
 | 2033850 | invalid policies.json turns off Group Policy | variant: see 4 | diff + all providers and the merge |
 | 2034686 | IMMHandler uses a dead window | complete, no variants found | diff + IMMHandler, WinIMEHandler, GTK IMContextWrapper; not macOS |
 | 2034713 | Linux broker: `//` skips a nested deny rule | variant: see 1 | reproduced |

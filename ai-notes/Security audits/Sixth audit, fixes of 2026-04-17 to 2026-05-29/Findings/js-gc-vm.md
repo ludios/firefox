@@ -6,7 +6,7 @@ References are to /home/at/tmp/secaudit6-src. All three findings are also in `or
 
 ### 1. Self-hosted frames still reach a debugger through `getPromiseReactions()`; only `.environment` was closed
 
-- Rating: CONFIRMED (reproduced in js-dbg and js-opt). [PA] developer tools only, all platforms.
+- Rating: CONFIRMED (reproduced in js-dbg and js-opt). Developer tools only, all platforms.
 - Severity guess: low to moderate. Upstream gave the original sec-moderate, but it needs a `Debugger` that evals in, or sets handlers on, the frame. A page can't do this by itself. In release builds the result is uninitialized heap memory read as array elements.
 - Original: bug 2028876, 9bec03fca704: `DebuggerFrame::getEnvironment` (js/src/debugger/Frame.cpp:584-610) returns null for a self-hosted frame. The suspended self-hosted async function `AsyncDisposableStackDisposeAsyncImpl` (js/src/builtin/AsyncDisposableStack.js) can be had from `Debugger.Object.prototype.getPromiseReactions()`, and its environment gave out the internal `disposeCapability` list. Changing the `length` of that list breaks `NewbornArrayPush` (js/src/builtin/Array.cpp:2594), whose only check is the debug assertion `length <= arr->getDenseCapacity()`.
 - Variant: `PromiseReactionRecordBuilder::maybePushGenerator` (js/src/debugger/Object.cpp, about line 1445) still makes a `Debugger.Frame` for a self-hosted generator. It skips closed generators and generators of other realms, but not self-hosted ones:
@@ -24,7 +24,7 @@ References are to /home/at/tmp/secaudit6-src. All three findings are also in `or
 
 ### 2. Capturing a stack in `frame.eval()` on a wasm frame of a JSPI call reads an empty `Maybe`
 
-- Rating: CONFIRMED (reproduced in js-dbg and js-opt). [PA] developer tools only, all platforms with JSPI.
+- Rating: CONFIRMED (reproduced in js-dbg and js-opt). Developer tools only, all platforms with JSPI.
 - Severity guess: low. In a release build `Maybe::operator*` has a release assertion, so this is a safe crash of the content process.
 - Original: bug 2029285, 0b688afa98bd: `LiveSavedFrameCache::FramePtr::create` (js/src/vm/Activation-inl.h) returns `Nothing` for a wasm debug frame on a continuation stack, because such frames don't come and go in stack order.
 - Variant: `SavedStacks::checkForEvalInFramePrev` (js/src/vm/SavedStacks.cpp:1806-1810) wasn't adapted. It looks for the frame that a debugger evaluation belongs to, and assumes that it can be cached:
@@ -41,7 +41,7 @@ References are to /home/at/tmp/secaudit6-src. All three findings are also in `or
 
 ### 3. `Debugger.Frame` of a JSPI wasm frame hits a release assertion while an older frame evaluates code
 
-- Rating: CONFIRMED (reproduced in js-dbg and js-opt). [PA] developer tools only, all platforms with JSPI.
+- Rating: CONFIRMED (reproduced in js-dbg and js-opt). Developer tools only, all platforms with JSPI.
 - Severity guess: low. A release assertion, so a safe crash.
 - Original: bug 2030112, 37de45bf8fdd, and the same code from bug 2023217: a `Debugger.Frame` on a continuation stores only the frame's address, and `DebuggerFrame::getFrameIter` (js/src/debugger/Frame.cpp:1400-1414) finds the frame again on the stack.
 - Variant: `FindFrameIterDataForFP` (js/src/debugger/Frame.cpp:1376) walks with `FrameIter frames(cx);`, which follows the link from a debugger evaluation to the frame that it belongs to, and so skips the younger frames between them. `isOnStack` is true for these, because their stack is active. Then `MOZ_RELEASE_ASSERT(data)` fails, although the comment says "Because the stack is active, this should be infallible".
@@ -53,7 +53,7 @@ References are to /home/at/tmp/secaudit6-src. All three findings are also in `or
 
 ## Weak leads
 
-- `Debugger.Source.prototype.sourceMapURL` setter (js/src/debugger/Source.cpp:522, `ScriptSource::setSourceMapURL`) replaces a string of a `ScriptSource` without a lock, while the off-thread script encoding (js/src/frontend/StencilXdr.cpp:1323-1366) may read it. [PA]; only tests use the setter in the tree. WEAK, read only, upstream too.
+- `Debugger.Source.prototype.sourceMapURL` setter (js/src/debugger/Source.cpp:522, `ScriptSource::setSourceMapURL`) replaces a string of a `ScriptSource` without a lock, while the off-thread script encoding (js/src/frontend/StencilXdr.cpp:1323-1366) may read it. Developer tools only; only tests use the setter in the tree. WEAK, read only, upstream too.
 - `ScriptSource::setRetrievedSource` (js/src/vm/JSScript.cpp, about line 815) only debug-asserts that the source is still retrievable and that it has write access after the source hook ran. System sources only; I found no way to re-enter. WEAK, read only.
 - `GenerateLcovInfo` (js/src/vm/BytecodeUtil.cpp:2929) has a `GCHashSet<JSScript*>` with the address hasher across calls that can GC, so it has the same mistake as bug 2034791. A compacting GC would only make lookups miss (a script is then written twice), and it only runs with code coverage. Not a security problem.
 

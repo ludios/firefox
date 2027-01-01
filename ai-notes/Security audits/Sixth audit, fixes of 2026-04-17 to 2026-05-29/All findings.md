@@ -15,13 +15,13 @@ Scans so far, by the date on which upstream landed the fixes:
 
 Not scanned: fixes that landed after the first scan had begun on 2026-12-24, and those before 2026-04-17 14:22 UTC.
 
-288 bugs (334 commits), nearly all of them security bugs, in 13 groups, compared with `prime` e3174bbb2a0b. 35 findings: 24 reproduced, 3 in part. All are also in upstream main 249bbe33a9a0. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 6A1 is the first finding there, 6A2 the second, and so on. Reproducers, which aren't in the repository: `~/tmp/secaudit6/work/GROUP/`. After the agents had reported, the main session read the code behind each finding and ran the reproducers again; all gave the same result. What was run for 6K2 repeats only the arithmetic.
+288 bugs (334 commits), nearly all of them security bugs, in 13 groups, compared with `prime` e3174bbb2a0b. 35 findings: 23 reproduced, 5 in part. All are also in upstream main 249bbe33a9a0. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 6A1 is the first finding there, 6A2 the second, and so on. Reproducers, which aren't in the repository: `~/tmp/secaudit6/work/GROUP/`. After the agents had reported, the main session read the code behind each finding and ran the reproducers again; all gave the same result. What was run for 6K2 repeats only the arithmetic.
 
-No findings: gfx-layers-webrender (F), media-codecs (J), js-jit-wasm (L). `Findings/main-session.md` has a bug that was in no group.
+No findings: gfx-layers-webrender (F), media-codecs (J), js-jit-wasm (L). `Findings/main-session.md` has a bug that was in no group's list.
 
 6B1 and 6K3 are already being fixed with the fifth audit's findings; the rest is open.
 
-Tested: yes = reproduced; part = only one half or a simulation was run; no = read only. Nothing was run on Windows, macOS or Android. [CP] needs a compromised content process.
+Tested: yes = reproduced, in at least one of the ways that the report names; part = only one half or a simulation was run; no = read only. Nothing was run on Windows, macOS or Android. [CP] needs a compromised content process.
 
 | ID | Severity | Problem | Where | Related | Tested |
 |---|---|---|---|---|---|
@@ -29,14 +29,14 @@ Tested: yes = reproduced; part = only one half or a simulation was run; no = rea
 | 6A1 | low-moderate, web, DevTools open | images of the inspected site are decoded in the parent process; manifest icons are loaded with the cookies of the default container | devtools/client/netmonitor (`RequestListContent.js`, `ImagePreview.js`), devtools/client/inspector/shared/tooltips-overlay.js, devtools/client/application `ManifestIconItem.js` | 2004308, 2033411 | yes |
 | 6A2 | low-moderate, web, when the user adds a search engine | OpenSearch icons are decoded in the parent; SVG ones are stored and shown unchanged | toolkit/components/search/SearchEngine.sys.mjs `_downloadAndRescaleIcon`, SearchUtils.sys.mjs | 2004308 | yes |
 | 6A3 | low, web, one drag | the menu for selected text opens over another site's tab | browser/components/genai/GenAI.sys.mjs `handleShortcutsMessage` | 2033234 | yes |
-| 6A4 | low, web, long press | the link preview card opens over another site's tab | browser/components/genai/LinkPreview.sys.mjs `renderLinkPreviewPanel` | 2033234 | yes |
+| 6A4 | low, web, long press | the link preview card opens over another site's tab | browser/components/genai/LinkPreview.sys.mjs `renderLinkPreviewPanel` | 2033234 | part |
 | 6A5 | low, Windows, web, one click | `navigator.share()` from a background tab opens over the tab or program in front | dom/ipc/WindowGlobalParent.cpp `RecvShare`, widget/windows/WindowsUIUtils.cpp | 2033234 | no |
 | 6A6 | low | the Picture of the Day wallpaper is decoded in the parent | browser/extensions/newtab/lib/Widgets/PictureOfTheDayFeed.sys.mjs `setWallpaper` | 2023817 | no |
 | **platform-os-mobile** | | | | | |
 | 6B1 | **high** for a sandbox bug, Linux [CP] | a symlink in a readable folder, such as Wine's `dosdevices/z:`, opens the rest of the disk: cookies, `~/.ssh` | security/sandbox/linux/broker/SandboxBroker.cpp `ThreadMain` | 2034713, 5B1 | yes |
-| 6B2 | moderate, Windows, web, one drag to a folder | a second dragged item removes the Zone.Identifier of a dropped link; also, dragging several links gives broken files | widget/windows/nsDataObjCollection.cpp `GetFileDescriptors`, `GetFileContents` | 2038868, undone | no |
-| 6B3 | functional | no login prompt for a proxy with an IPv6 address; notification settings fail for IPv6 hosts in the same way | toolkit/modules/PromptUtils.sys.mjs `getAuthTarget`, notification-permissions.mjs `displayHostFor` | 1908726, caused by the fix | yes |
-| 6B4 | low, macOS, and Windows with a writable installation folder | the user's `ExtensionInstallAllowlist` beats the administrator's block | toolkit/components/enterprisepolicies/EnterprisePoliciesParent.sys.mjs `mergeExtensionListPolicies` | 2033850 | part |
+| 6B2 | moderate, Windows, web, one drag to a folder | a second dragged item removes the Zone.Identifier of a dropped link; also, dragging several links gives broken files | widget/windows/nsDataObjCollection.cpp `GetFileDescriptors`, `GetFileContents` | 2038868, undone | part |
+| 6B3 | functional | no login prompt for a proxy with an IPv6 address; notification settings fail for IPv6 hosts in the same way | toolkit/components/prompts/src/PromptUtils.sys.mjs `getAuthTarget`, notification-permissions.mjs `displayHostFor` | 1908726, caused by the fix | yes |
+| 6B4 | low, macOS, and Windows with a writable installation folder | the user's `ExtensionInstallAllowlist` beats the administrator's `ExtensionSettings`, and the user's `ExtensionSettings` beat the administrator's blocklist | toolkit/components/enterprisepolicies/EnterprisePoliciesParent.sys.mjs `mergeExtensionListPolicies` | 2033850 | part |
 | **network-storage** | | | | | |
 | 6C1 | low | the user agent and accept headers are built and read on three threads without a lock | netwerk/protocol/http/nsHttpHandler.cpp | 2036896, backed out | no |
 | 6C2 | low, Windows | the PAC URL is compared on one thread while another assigns it | netwerk/base/nsPACMan.cpp `ProcessPending` | 2036666 | no |
@@ -58,20 +58,20 @@ Tested: yes = reproduced; part = only one half or a simulation was run; no = rea
 | 6H4 | low, extension | a style sheet that joins a load in progress gets the page's principal, so a content script can read cross-origin rules | layout/style/Loader.cpp `CreateSheet`, SharedStyleSheetCache.cpp `LoadCompletedInternal` | 2018400 | yes |
 | 6H5 | low, web | selectors can read the nonces of elements from a `<template>` or `DOMParser` | dom/html/nsGenericHTMLElement.cpp, dom/svg/SVGElement.cpp, dom/mathml/MathMLElement.cpp `AfterSetAttr` | 2007083 | yes |
 | **gfx-canvas-image** | | | | | |
-| 6I1 | **high** if a real GPU reset behaves like the simulation, web | after a lost GL context, drawing a WebGL canvas into a 2D canvas gives the page old memory of the parent or GPU process, and the page never hears of the loss | dom/canvas/WebGLContext.cpp `GetBackBufferSnapshot`, `SnapshotInto`; `WebGLContextLossHandler::ClearTimer` has had no caller since 2020 | 2022610, 2031524 | part |
+| 6I1 | **high** if a real GPU reset behaves like the simulation, web | after a lost GL context, drawing a WebGL canvas into a 2D canvas gives the page old memory of the parent or GPU process, and the page isn't told of the loss unless it calls `gl.getError()` | dom/canvas/WebGLContext.cpp `GetBackBufferSnapshot`, `SnapshotInto`; `WebGLContextLossHandler::ClearTimer` has had no caller since 2020 | 2022610, 2031524 | part |
 | 6I2 | low, Linux | a failed readback of a DMABUF surface counts as success | widget/gtk/DMABufSurface.cpp `ReadIntoBuffer` | 2022610, 2031524 | no |
 | **media-system** | | | | | |
 | 6K1 | low-moderate, macOS 14 and later, likely | the start handler of a screen capture can write to a freed capturer in the parent | third_party/libwebrtc/modules/desktop_capture/mac/screen_capturer_sck.mm `StartWithFilter` and the destructor | 2029785 | no |
 | 6K2 | low [CP] with a capture that the user allowed | a NaN as the frame rate ends the whole browser | dom/media/systemservices/CamerasParent.cpp `AggregateCapturer::OnFrame` | 2027687, incomplete | part |
-| 6K3 | low, web with a shared window | the whole browser crashes when the window closes | dom/media/systemservices/video_engine/desktop_capture_impl.cc `OnCaptureResult` | 2021925, 2027687 | yes |
+| 6K3 | low, web with a shared window | the whole browser crashes if the window closes and the frame rate of the capture changes after that, as when it was captured twice at different rates | dom/media/systemservices/video_engine/desktop_capture_impl.cc `OnCaptureResult` | 2021925, 2027687 | yes |
 | 6K4 | low, web | a simulcast layer of size 0 crashes the tab | dom/media/webrtc/libwebrtcglue/VideoStreamFactory.cpp `CreateEncoderStreams` | 2028182, 2029443 | yes |
 | 6K5 | low, web | `SpeechRecognition.start()` with an ended track crashes the tab | dom/media/webspeech/recognition/SpeechRecognition.cpp `StartImpl` | 2028526, 2027159 | yes |
 | 6K6 | very low, Windows, library for tests | reads a string that is gone | media/wmf-clearkey/WMFClearKeyCDM.cpp `GenerateRequest` | 2034874 | no |
 | **storage-files** | | | | | |
-| 6M1 | low-moderate [CP] | a huge padding size wraps the quota counters that all sites share: no limit for the process, and the data of closed sites is deleted | dom/cache/Manager.cpp, dom/quota/CanonicalQuotaObject.cpp `IncreaseSize` | 2015467, 2058001, incomplete | yes |
+| 6M1 | low-moderate [CP] | a huge padding size wraps the quota counters that all sites share: no limit for the process, and the data of closed sites is deleted | dom/cache/Manager.cpp, dom/cache/DBSchema.cpp, dom/quota/CanonicalQuotaObject.cpp `IncreaseSize` | 2015467, 2058001, incomplete | yes |
 | 6M2 | low, web | the whole browser crashes if the page uses OPFS just after opening it failed, which the page can cause by filling its quota | dom/fs/parent/datamodel/FileSystemDataManager.cpp `GetOrCreateFileSystemDataManager` | 2036936 | yes |
 
-6A3, 6A4 and 6A5 need the same check, `canOpenModalPicker`. 6A1, 6A2 and 6A6 need the same way of decoding, `moz-remote-image:`. 6E1 and 6E2 are the same mistake: the sender is judged by what the tab shows now. 6B2, 6C2, 6K1 and the Windows half of 6B4 can't be tested here.
+6A3, 6A4 and 6A5 have the same cause: nobody checks that the tab that asks is still the one in front. The reports say which checks each needs. 6A1, 6A2 and 6A6 need the same way of decoding, `moz-remote-image:`. 6E1 and 6E2 are the same mistake: the sender is judged by what the tab shows now. 6A5, 6B2, 6C2, 6K1, 6K6 and 6B4 beyond the merge can't be tested here, because they need Windows or macOS; 6I2 needs a GPU with DMABUF.
 
 6H1 is the most likely to hurt somebody without any attacker.
 

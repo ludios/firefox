@@ -2,12 +2,12 @@
 
 Read in `/home/at/tmp/secaudit6-src` (e3174bbb2a0b). Lines are for that tree. Scripts are in `/home/at/tmp/secaudit6/work/gfx-canvas-image/t/`.
 
-## 1. Drawing a WebGL canvas whose GL context was lost into a 2D canvas returns uninitialised heap of the parent or GPU process, and the host never notices the loss
+## 1. Drawing a WebGL canvas whose GL context was lost into a 2D canvas returns uninitialised heap of the parent or GPU process, and the host doesn't notice the loss by itself
 
 - Rating: CONFIRMED with a simulated loss and with a simulated `glReadPixels` error (optimized build, Linux, llvmpipe). Not reproduced with a real GPU reset; that link is LIKELY.
 - Severity guess: high if a real reset behaves like the simulation. Web content reads malloc'ed memory of the parent process (on Linux WebGL normally runs there; elsewhere in the GPU process) through `getImageData`, as often as it likes. What keeps it from being worse is that it needs a lost GL context or a failed readback, which depends on the driver.
 - Who: [WEB]. Any page with a WebGL canvas and an accelerated 2D canvas.
-- Original fixes: bug 2022610 (test 7fcac6ea3be9 of bug 2038907) and bug 2031524 (test 9225ae77810d): a readback leaves part of a malloc'ed surface unwritten, and script gets it.
+- Original fixes: bug 2022610 (test 7fcac6ea3be9 of bug 2038907) and bug 2031524 (fix 9225ae77810d, `VideoFrame.copyTo`): part of a malloc'ed buffer stays unwritten, and script gets it.
 - Upstream: yes, `origin/main` has the same code for all three parts below. The fork's two commits to WebGLContext.cpp (ca09e66f5b29, 7f6088e3902e) don't touch it.
 
 ### The variant
@@ -110,7 +110,7 @@ The process that ran the failing call was the parent process (command line print
 | 2038302 (a32cb067287d) | index cache ranges | complete, no variants found | as above |
 | 2038444 (05cd902dc0f3) | transform feedback capacity | complete, no variants found | WebGLTransformFeedback.cpp and the draw checks read whole |
 | 2037772 (b504342c4587) | imgLoader::sMemReporter lifetime | not security | reverted upstream by 12ac70c709c7 for leaks, never relanded; the pointer can only dangle at or after xpcom-shutdown |
-| 2022252 / 2038910 (2c27af2ed0d8) | Downscaler wrote past its buffer | complete, no variants found | ICO and BMP decoders, DecodedSurfaceProvider; SurfacePipe and Downscaler internals only where the fix is |
+| 2022252 / 2038910 (2c27af2ed0d8) | size arithmetic of BMPs in ICO files; see also main-session.md | complete, no variants found | ICO and BMP decoders, DecodedSurfaceProvider; SurfacePipe and Downscaler internals only where the fix is |
 | 2031524 (9225ae77810d) | VideoFrame.copyTo left bytes uninitialised | variant: see 1 and 2; itself complete | VideoFrame.cpp, Swizzle.cpp |
 | 2034978 (7c1b0c5970fc) | race on the frame count of AnonymousDecoder | complete, no variants found | ImageUtils.cpp, ImageDecoder.cpp, ImageTrack.cpp, AnimationSurfaceProvider, AnimationFrameBuffer, DecodePool, SourceBuffer, nsJXLDecoder |
 

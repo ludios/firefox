@@ -1,6 +1,6 @@
-# main-session: the one bug that no group had
+# main-session: the one bug that was in no group's list
 
-Paths and lines are for `/home/at/tmp/secaudit6-src`. The main session read this itself, because the split into groups had left it over.
+Paths and lines are for `/home/at/tmp/secaudit6-src`. The split into groups had left it over, so the main session read it. gfx-canvas-image had looked at it too, without being asked.
 
 | Bug | What | Result |
 |---|---|---|

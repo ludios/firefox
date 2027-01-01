@@ -50,7 +50,7 @@ Paths and lines are for `/home/at/tmp/secaudit6-src`. Reproducers are in `/home/
 - **Refutation tried:** the page itself is checked with `mOriginClean`, which is shared and right. The entry that goes into the cache is cloned from the first load's sheet, so it's right too. Contents that were parsed keep the right URL data until the sheet is modified.
 - **Upstream:** the same.
 - **Fix:** in `LoadCompletedInternal`, for each `data` after the first one that isn't `mSheetAlreadyComplete`, copy `mURLData` and `mOriginalSheetURI` from `aData.mSheet` before `SetComplete()`.
-- **Who:** [PA] an extension with a content script in the page. All platforms.
+- **Who:** an extension with a content script in the page. All platforms.
 
 ### 5. Nonces stay readable by CSS selectors for elements that come from a template or another document
 
@@ -83,7 +83,7 @@ Compromised content process, read only:
 
 Wrong behaviour that I noticed on the way:
 
-- `MIDIAccess::FireConnectionEvent`, dom/midi/MIDIAccess.cpp: `mOutputMap->Has(id)` lacks the `!` that the input branch has, so an output port that is plugged in again isn't put back into the map.
+- `MIDIAccess::FireConnectionEvent`, dom/midi/MIDIAccess.cpp: `mOutputMap->Has(id)` lacks the `!` that the input branch has, so an output port that is plugged in again isn't put back into the map. Known: `Upstream bugs to report.md`.
 - `HTMLSlotElement::Assign` returns early as "identical" when the only change is to drop a manually assigned node that isn't a child of the host.
 - A same-origin style sheet that was first loaded by an `@import` of a sheet that isn't origin-clean is cached as not origin-clean, and a direct `<link>` to it then can't read its rules.
 - `text-emphasis`, `word-spacing` and tab handling of masked password text look at the original characters, so spaces and punctuation can be told apart on the screen (not tested).

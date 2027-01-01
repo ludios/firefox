@@ -48,11 +48,11 @@ Reproducer output: `senderOrigin: http://localhost:30641`, `currentDocument: htt
 
 Tried to refute: `this.browsingContext` throws only once the actor's manager is cleared; `JSActorManager::ReceiveRawMessage` doesn't look at whether the window is current; `#sendLoginDataToChild` and the saved logins use `this.origin` and are fine. `generatePassword` passes `currentWindowGlobal.documentURI`, same mistake, harmless.
 
-Same pattern, less effect: `_onPasswordEditedOrGenerated` (line 1279: A's message marks or auto-saves with B's `generatedPW` entry: `edited`, `filled`, `storageGUID`), `showDoorhanger` (line 971: the origin of `BrowsingContext.get(browsingContextId)`, any id), `maybeRecordPasswordGenerationShownTelemetryEvent`.
+Same pattern, less effect: `_onPasswordEditedOrGenerated` (line 1279: A's message marks or auto-saves with B's `generatedPW` entry: `edited`, `filled`, `storageGUID`), `showDoorhanger` (line 1061: the origin of `BrowsingContext.get(browsingContextId)`, any id), `maybeRecordPasswordGenerationShownTelemetryEvent` (line 968).
 
 Only the case of a frame was run; the top-level case is read only.
 
-Upstream: `getGeneratedPassword` and the other three functions are the same in `origin/main` 249bbe33a9a0. Minimal fix: use `this.manager.documentPrincipal.origin` (and `this.manager.documentURI`) in these four functions; in `showDoorhanger` drop `browsingContextId` and use `this.manager` too.
+Upstream: `getGeneratedPassword` and the other three functions are the same in `origin/main` 249bbe33a9a0. Minimal fix: use `this.manager.documentPrincipal.origin` (and `this.manager.documentURI`) in these four functions; in `showDoorhanger` drop `browsingContextId` and use `this.manager` too. The xpcshell tests `test_LoginManagerParent_*.js` make a `LoginManagerParent` without a manager and set the context with `useBrowsingContext()`, so they need a stand-in for the manager.
 
 ## 3. [WEB with an MLS trial token, or CP] Data from a page or a remote MLS peer panics the parent process
 
