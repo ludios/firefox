@@ -212,7 +212,8 @@ nsDirectoryIndexStream::Read(char* aBuf, uint32_t aCount,
         // Deleted since Init().
         continue;
       }
-      if (!isFile && NS_FAILED(rv)) return rv;
+      // After any other error, e.g. for a path that the sandbox denies, list
+      // the file without a type.
 
       int64_t fileSize = 0;
       current->GetFileSize(&fileSize);

@@ -74,3 +74,26 @@ add_task(async function test_file_dir_listing_basic() {
     }
   );
 });
+
+// The sandbox doesn't let file: processes examine all entries of the root, such
+// as /proc on Linux.
+add_task(async function test_root_listing() {
+  const root = PathUtils.split(PathUtils.tempDir)[0];
+  const expected = (await IOUtils.getChildren(root)).map(path =>
+    PathUtils.filename(path)
+  );
+  const url = Services.io.newFileURI(new FileUtils.File(root)).spec;
+
+  await BrowserTestUtils.withNewTab({ gBrowser, url }, async browser => {
+    const names = await SpecialPowers.spawn(browser, [], () =>
+      Array.from(content.document.querySelector("tbody").rows, row =>
+        row.cells[0].querySelector("a").textContent.trim()
+      )
+    );
+    Assert.deepEqual(
+      names.toSorted(),
+      expected.toSorted(),
+      "All entries are listed"
+    );
+  });
+});
