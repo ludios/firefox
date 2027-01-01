@@ -13,6 +13,7 @@
 #include "nsIChannel.h"
 #include "nsIChannelEventSink.h"
 #include "nsIContentSecurityPolicy.h"
+#include "nsICookieJarSettings.h"
 #include "nsIInterfaceRequestor.h"
 #include "nsILoadInfo.h"
 #include "nsIStreamListener.h"
@@ -65,6 +66,9 @@ class nsCSPContext : public nsIContentSecurityPolicy {
   // PolicyContainer that has this CSP sets the address space.
   void SetIPAddressSpace(nsILoadInfo::IPAddressSpace aIPAddressSpace) {
     mIPAddressSpace = aIPAddressSpace;
+  }
+  void SetCookieJarSettings(nsICookieJarSettings* aCookieJarSettings) {
+    mCookieJarSettings = aCookieJarSettings;
   }
 
   /**
@@ -253,6 +257,7 @@ class nsCSPContext : public nsIContentSecurityPolicy {
   nsWeakPtr mLoadingContext;
   nsCOMPtr<nsIPrincipal> mLoadingPrincipal;
   nsILoadInfo::IPAddressSpace mIPAddressSpace = nsILoadInfo::Public;
+  nsCOMPtr<nsICookieJarSettings> mCookieJarSettings;
 
   bool mSuppressParserLogMessages = false;
 

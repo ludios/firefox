@@ -29,6 +29,7 @@
 #include "mozilla/dom/ToJSValue.h"
 #include "mozilla/dom/WindowContext.h"
 #include "mozilla/dom/WindowGlobalParent.h"
+#include "mozilla/dom/nsCSPContext.h"
 #include "mozilla/dom/nsHTTPSOnlyUtils.h"
 #include "mozilla/net/CookieJarSettings.h"
 #include "nsContentSecurityManager.h"
@@ -2020,7 +2021,11 @@ already_AddRefed<nsIPolicyContainer> LoadInfo::GetPolicyContainer() {
   if (NS_WARN_IF(policyContainerOrErr.isErr())) {
     return nullptr;
   }
-  return policyContainerOrErr.unwrap();
+  RefPtr<PolicyContainer> policyContainer = policyContainerOrErr.unwrap();
+  if (nsIContentSecurityPolicy* csp = policyContainer->GetCSP()) {
+    nsCSPContext::Cast(csp)->SetCookieJarSettings(mCookieJarSettings);
+  }
+  return policyContainer.forget();
 }
 
 void LoadInfo::SetPolicyContainerToInherit(

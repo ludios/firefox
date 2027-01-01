@@ -11,6 +11,7 @@
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/dom/BrowserChild.h"
 #include "mozilla/dom/ReferrerInfo.h"
+#include "mozilla/dom/nsCSPContext.h"
 #include "mozilla/dom/nsCSPUtils.h"
 #include "mozilla/ipc/BackgroundUtils.h"
 #include "mozilla/ipc/PBackgroundSharedTypes.h"
@@ -138,6 +139,10 @@ nsresult WorkerLoadInfo::SetPolicyContainerOnMainThread(
 
   if (!mPolicyContainer) {
     return NS_OK;
+  }
+
+  if (nsIContentSecurityPolicy* csp = mPolicyContainer->GetCSP()) {
+    nsCSPContext::Cast(csp)->SetCookieJarSettings(mCookieJarSettings);
   }
 
   mPolicyContainerArgs.emplace(MOZ_TRY(mPolicyContainer->ToArgs()));

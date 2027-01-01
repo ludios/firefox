@@ -1066,6 +1066,9 @@ nsresult CheckCSPFrameAncestorPolicy(nsIChannel* aChannel,
   if (!csp) {
     return NS_OK;
   }
+  nsCOMPtr<nsICookieJarSettings> cookieJarSettings;
+  loadInfo->GetCookieJarSettings(getter_AddRefs(cookieJarSettings));
+  nsCSPContext::Cast(csp)->SetCookieJarSettings(cookieJarSettings);
 
   // ----- Enforce frame-ancestor policy on any applied policies
   bool safeAncestry = false;

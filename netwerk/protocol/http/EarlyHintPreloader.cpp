@@ -334,6 +334,7 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
     return;
   }
   nsCOMPtr<nsILoadInfo> secCheckLoadInfo = maybeLoadInfo.unwrap();
+  secCheckLoadInfo->SetCookieJarSettings(aCookieJarSettings);
 
   if (!aCSPHeader.IsEmpty() || !aConnectionAllowlistHeader.IsEmpty()) {
     auto policyContainerOrErr = PolicyContainer::CreateForNonDocument(

@@ -113,3 +113,40 @@ add_task(async function test_notification_icons() {
   });
   await SpecialPowers.popPermissions();
 });
+
+add_task(async function test_violation_reports() {
+  const report = name =>
+    responseURL(OTHER_SITE, "text/plain", "", { "X-Name": name });
+  const withPolicy = (name, type, body, directive) =>
+    responseURL(SITE, type, body, {
+      "Content-Security-Policy": `${directive}; report-uri ${report(name)}`,
+    });
+
+  const evalWorker = withPolicy(
+    "eval",
+    "text/javascript",
+    `try { eval("1") } catch {}`,
+    "script-src 'self'"
+  );
+  const fetchWorker = withPolicy(
+    "fetch",
+    "text/javascript",
+    `fetch("https://example.com/").catch(() => {})`,
+    "connect-src 'none'"
+  );
+  const frame = withPolicy("frame", "text/html", "", "frame-ancestors 'none'");
+  const names = ["eval", "fetch", "frame"];
+  const partitionKeys = names.map(name => requestedPartitionKey(report(name)));
+  await withPage(
+    `<script>
+      new Worker("${evalWorker}");
+      new Worker("${fetchWorker}");
+    </script>
+    <iframe src="${frame}"></iframe>`,
+    async () => {
+      for (const [i, name] of names.entries()) {
+        is(await partitionKeys[i], PARTITION_KEY, `Report: ${name}`);
+      }
+    }
+  );
+});
