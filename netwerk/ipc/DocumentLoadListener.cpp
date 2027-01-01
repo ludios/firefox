@@ -2882,25 +2882,30 @@ void DocumentLoadListener::TriggerRedirectToRealChannel(
         unsandboxedPrincipal, hasOriginAgentCluster);
   }
 
-  // We should always expect to be loaded within aDestinationBrowsingContext
-  // unless this is an object/embed load.
-  ParentProcessChannelHandle::ExpectedContext expectedContext =
-      AsVariant(ParentProcessChannelHandle::ExpectLoadedWithin{
-          .mBrowsingContextId = aDestinationBrowsingContext->Id()});
+  // With this handle, the content process can make the channel the one of a
+  // document or of an error page. Neither follows a silent error, for which the
+  // checks above were skipped.
+  if (!silentErrorLoad) {
+    // We should always expect to be loaded within aDestinationBrowsingContext
+    // unless this is an object/embed load.
+    ParentProcessChannelHandle::ExpectedContext expectedContext =
+        AsVariant(ParentProcessChannelHandle::ExpectLoadedWithin{
+            .mBrowsingContextId = aDestinationBrowsingContext->Id()});
 
-  // If this is an object/embed load, and we have not re-targeted
-  // aDestinationBrowsingContext to a different BC than the parent
-  // WindowContext, record the embedding Window ID instead.
-  if (!mIsDocumentLoad && GetParentWindowContext() &&
-      GetParentWindowContext()->BrowsingContext() ==
-          aDestinationBrowsingContext) {
-    expectedContext = AsVariant(ParentProcessChannelHandle::ExpectChildOf{
-        .mParentWindowId = GetParentWindowContext()->InnerWindowId()});
+    // If this is an object/embed load, and we have not re-targeted
+    // aDestinationBrowsingContext to a different BC than the parent
+    // WindowContext, record the embedding Window ID instead.
+    if (!mIsDocumentLoad && GetParentWindowContext() &&
+        GetParentWindowContext()->BrowsingContext() ==
+            aDestinationBrowsingContext) {
+      expectedContext = AsVariant(ParentProcessChannelHandle::ExpectChildOf{
+          .mParentWindowId = GetParentWindowContext()->InnerWindowId()});
+    }
+
+    mParentProcessChannelHandle = MakeRefPtr<ParentProcessChannelHandle>(
+        expectedContext, mChannel,
+        mLoadingSessionHistoryInfo ? mLoadingSessionHistoryInfo->mLoadId : 0);
   }
-
-  mParentProcessChannelHandle = MakeRefPtr<ParentProcessChannelHandle>(
-      expectedContext, mChannel,
-      mLoadingSessionHistoryInfo ? mLoadingSessionHistoryInfo->mLoadId : 0);
 
   // If we didn't have any redirects, then we pass the REDIRECT_INTERNAL flag
   // for this channel switch so that it isn't recorded in session history etc.

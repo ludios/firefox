@@ -54,6 +54,9 @@ run-if = [
 
 ["browser_domainPolicy.js"]
 
+["browser_failed_object_channel.js"]
+support-files = ["file_dummy.html"]
+
 ["browser_gc_schedule.js"]
 # This test is timing sensitive, timing changes due to asan/tsan/debugging
 # can upset it.
