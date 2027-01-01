@@ -14,9 +14,14 @@ ChromeUtils.defineESModuleGetters(lazy, {
   error: "chrome://remote/content/shared/webdriver/Errors.sys.mjs",
   generateUUID: "chrome://remote/content/shared/UUID.sys.mjs",
   pprint: "chrome://remote/content/shared/Format.sys.mjs",
+  RemoteAgent: "chrome://remote/content/components/RemoteAgent.sys.mjs",
 });
 
 const EXPLICIT_CONFIG_KEYS = ["entries", "interval", "features", "threads"];
+
+// Features that record pictures of whole browser windows, whatever page they
+// show. "default" is a set of features with "screenshots" in it.
+const SCREENSHOT_FEATURES = ["default", "screenshots"];
 
 class ProfilerModule extends RootBiDiModule {
   destroy() {}
@@ -41,7 +46,8 @@ class ProfilerModule extends RootBiDiModule {
    * @param {string=} options.preset
    *     Name of a profiler preset to use (e.g. "web-developer",
    *     "firefox-platform"). Cannot be combined with the explicit recording
-   *     options below.
+   *     options below. Without system access its "screenshots" feature is left
+   *     out.
    * @param {number=} options.entries
    *     Entry count to keep in the buffer. Required when no preset is given.
    * @param {number=} options.interval
@@ -49,6 +55,7 @@ class ProfilerModule extends RootBiDiModule {
    *     given.
    * @param {Array<string>=} options.features
    *     Profiler features to enable. Required when no preset is given.
+   *     "screenshots" and "default" require system access.
    * @param {Array<string>=} options.threads
    *     Threads to profile. Required when no preset is given.
    * @param {string=} options.activeContext
@@ -56,6 +63,10 @@ class ProfilerModule extends RootBiDiModule {
    *     profile. Used by the profiler to associate samples with a tab.
    *     Note that this does not restrict profiling to the given tab; the
    *     profiler always samples globally.
+   *
+   * @throws {UnsupportedOperationError}
+   *     If the profiler is already running, or screenshots are requested
+   *     explicitly without system access.
    */
   async start(options = {}) {
     if (Services.profiler.IsActive()) {
@@ -91,6 +102,11 @@ class ProfilerModule extends RootBiDiModule {
       }
 
       ({ entries, interval, features, threads } = presetConfig);
+      if (!lazy.RemoteAgent.allowSystemAccess) {
+        features = features.filter(
+          feature => !SCREENSHOT_FEATURES.includes(feature)
+        );
+      }
     } else {
       ({ entries, interval, features, threads } = options);
 
@@ -112,6 +128,14 @@ class ProfilerModule extends RootBiDiModule {
           lazy.pprint`Expected "features" values to be strings, got ${feature}`
         )
       );
+      // The profiler reads each name only up to a null character.
+      if (
+        features.some(feature =>
+          SCREENSHOT_FEATURES.includes(feature.split("\0")[0])
+        )
+      ) {
+        lazy.assert.hasSystemAccess();
+      }
       lazy.assert.array(
         threads,
         lazy.pprint`Expected "threads" to be an array, got ${threads}`

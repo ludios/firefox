@@ -8,6 +8,8 @@ support-files = ["head.js"]
 
 ["browser_PrivilegedContext.js"]
 
+["browser_ProfilerScreenshots.js"]
+
 ["browser_ProxyPerUserContextManager.js"]
 
 ["browser_RemoteValue.js"]

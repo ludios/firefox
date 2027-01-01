@@ -147,7 +147,8 @@ full set of explicit recording options (`entries`, `interval`, `features`,
 
 * `preset`: Name of a profiler preset to use (e.g. `web-developer`,
   `firefox-platform`). Cannot be combined with the explicit recording
-  options below.
+  options below. Without system access, the recording has no screenshots,
+  even if the preset includes them.
 
 * `entries`: Entry count to keep in the buffer. Required when no preset is
   given.
@@ -156,7 +157,8 @@ full set of explicit recording options (`entries`, `interval`, `features`,
   preset is given.
 
 * `features`: Profiler features to enable. Required when no preset is
-  given.
+  given. `screenshots`, and `default` which includes it, require system
+  access, because the pictures show the whole browser window.
 
 * `threads`: Threads to profile. Required when no preset is given.
 
@@ -167,7 +169,8 @@ full set of explicit recording options (`entries`, `interval`, `features`,
 
 An `InvalidArgumentError` is thrown if `preset` is combined with any of the
 explicit recording options, or if an unknown preset name is given. An
-`UnsupportedOperationError` is thrown if the profiler is already running.
+`UnsupportedOperationError` is thrown if the profiler is already running, or if
+`features` requires system access that the client doesn't have.
 
 ### moz:profiler.stop
 
