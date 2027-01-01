@@ -613,7 +613,7 @@ bool nsHttpConnectionInfo::HostIsLocalIPLiteral() const {
   if (NS_FAILED(netAddr.InitFromString(host))) {
     return false;
   }
-  return netAddr.IsIPAddrLocal();
+  return netAddr.IsIPAddrLocal() || netAddr.IsIPAddrShared();
 }
 
 // static

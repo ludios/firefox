@@ -409,7 +409,7 @@ bool ConnectionEstablisher::RefuseIfLocalAddress() {
     return false;
   }
   const NetAddr& addr = mTarget.as<NetAddr>();
-  if (mAllow1918 || !addr.IsIPAddrLocal()) {
+  if (mAllow1918 || (!addr.IsIPAddrLocal() && !addr.IsIPAddrShared())) {
     return false;
   }
   LOG(

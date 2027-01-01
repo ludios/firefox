@@ -37,6 +37,9 @@ var localIPv4Literals = [
   "169.254.0.1",
   "169.254.192.154",
   "169.254.255.255", // 169.254/16
+  // IPv4 shared address space
+  "100.64.0.1",
+  "100.127.255.255", // 100.64/10
 ];
 var localIPv6Literals = [
   // IPv6 Unique Local fc00::/7

@@ -1395,7 +1395,7 @@ nsresult nsSocketTransport::InitiateSocket() {
   // Hosts/Proxy Hosts that are Local IP Literals should not be speculatively
   // connected - Bug 853423.
   if (mConnectionFlags & nsISocketTransport::DISABLE_RFC1918 &&
-      mNetAddr.IsIPAddrLocal()) {
+      (mNetAddr.IsIPAddrLocal() || mNetAddr.IsIPAddrShared())) {
     SOCKET_LOG(
         ("nsSocketTransport::InitiateSocket skipping "
          "speculative connection for host [%s:%d] proxy "
