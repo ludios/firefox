@@ -8,6 +8,11 @@ import { TrafficLogFile } from "moz-src:///browser/components/trafficlog/Traffic
 const MAX_CHUNK_SIZE = 1024 * 1024;
 const MAX_UNWRITTEN_SIZE = 64 * 1024 * 1024;
 
+const PIPE_SEGMENT_SIZE = 64 * 1024;
+// For what is copied from a stream and not from the network, so that it waits
+// until the recorder has taken the last 32 MB.
+const MAX_COPY_SEGMENTS = 512;
+
 // The ID of an exchange, as a property of its channel. When a channel is
 // redirected, the next channel gets a copy of its properties. It is a double,
 // because Firefox would crash when it sends a Uint64 to a content process.
@@ -109,12 +114,14 @@ class Body {
   /**
    * @param {TrafficLogRecorder} recorder
    * @param {Exchange} exchange
+   * @param {number} maxSegments
+   *   Size of the pipe.
    */
-  constructor(recorder, exchange) {
+  constructor(recorder, exchange, maxSegments) {
     this.#recorder = recorder;
     this.#exchange = exchange;
     this.#row = { id: recorder.nextId(), encoding: null };
-    this.#pipe.init(true, false, 65536, 0xffffffff, null);
+    this.#pipe.init(true, true, PIPE_SEGMENT_SIZE, maxSegments, null);
   }
 
   get id() {
@@ -139,12 +146,13 @@ class Body {
   /** Queues what has arrived since the last time. */
   take() {
     let { inputStream } = this.#pipe;
-    let size;
     // It throws once the sink is closed and everything has been read.
-    while ((size = orNull(() => inputStream.available()))) {
+    let size = orNull(() => inputStream.available()) ?? 0;
+    while (size) {
       let data = new Uint8Array(
         NetUtil.readInputStream(inputStream, Math.min(size, MAX_CHUNK_SIZE))
       );
+      size -= data.length;
       if (this.#file != this.#recorder.file) {
         this.#putRow();
       }
@@ -231,8 +239,8 @@ export class TrafficLogRecorder {
     }
   }
 
-  #createBody(exchange) {
-    let body = new Body(this, exchange);
+  #createBody(exchange, maxSegments = 0xffffffff) {
+    let body = new Body(this, exchange, maxSegments);
     this.#bodies.add(body);
     return body;
   }
@@ -342,7 +350,7 @@ export class TrafficLogRecorder {
     ) {
       return;
     }
-    let body = this.#createBody(exchange);
+    let body = this.#createBody(exchange, MAX_COPY_SEGMENTS);
     row.request_body = body.id;
     NetUtil.asyncCopy(stream.clone(), body.sink, () =>
       this.#finishBody(body, "")
@@ -465,7 +473,7 @@ export class TrafficLogRecorder {
     // This was the bytecode of a script. Get the script.
     this.#bodies.delete(response);
     response.discard();
-    let source = this.#createBody(exchange);
+    let source = this.#createBody(exchange, MAX_COPY_SEGMENTS);
     row.response_body = source.id;
     channel.getOriginalInputStream({
       QueryInterface: ChromeUtils.generateQI(["nsIInputStreamReceiver"]),
@@ -522,18 +530,23 @@ export class TrafficLogRecorder {
     }
   }
 
+  get #isBehind() {
+    return this.#file?.unwrittenSize > MAX_UNWRITTEN_SIZE;
+  }
+
   /** Stops downloads that are faster than the disk from filling the memory. */
   #limitUnwritten() {
-    let isTooMuch = this.#file?.unwrittenSize > MAX_UNWRITTEN_SIZE;
     for (let exchange of this.#exchanges.values()) {
-      this.#setSuspended(exchange, isTooMuch && !!exchange.response);
+      this.#setSuspended(exchange, this.#isBehind && !!exchange.response);
     }
   }
 
   /** Writes what has arrived since the last time. */
   async write() {
-    for (let body of this.#bodies) {
-      body.take();
+    if (!this.#isBehind) {
+      for (let body of this.#bodies) {
+        body.take();
+      }
     }
     this.#limitUnwritten();
     let file = this.#file;
