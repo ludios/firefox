@@ -22,20 +22,4 @@ class nsStunUDPSocketFilterHandler : public nsISocketFilterHandler {
   virtual ~nsStunUDPSocketFilterHandler() = default;
 };
 
-#define NS_STUN_TCP_SOCKET_FILTER_HANDLER_CID \
-  {0x9fea635a,                                \
-   0x2fc2,                                    \
-   0x4d08,                                    \
-   {0x97, 0x21, 0xd2, 0x38, 0xd3, 0xf5, 0x2f, 0x92}};
-
-class nsStunTCPSocketFilterHandler : public nsISocketFilterHandler {
- public:
-  // Threadsafe because we create off-main-thread, but destroy on MainThread
-  // via FreeFactoryEntries()
-  NS_DECL_THREADSAFE_ISUPPORTS
-  NS_DECL_NSISOCKETFILTERHANDLER
- private:
-  virtual ~nsStunTCPSocketFilterHandler() = default;
-};
-
 #endif  // stun_socket_filter_h_

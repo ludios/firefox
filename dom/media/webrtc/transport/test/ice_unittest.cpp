@@ -2276,7 +2276,7 @@ class WebRtcIcePrioritizerTest : public StunTest {
 
 class WebRtcIcePacketFilterTest : public StunTest {
  public:
-  WebRtcIcePacketFilterTest() : udp_filter_(nullptr), tcp_filter_(nullptr) {}
+  WebRtcIcePacketFilterTest() : udp_filter_(nullptr) {}
 
   void SetUp() {
     StunTest::SetUp();
@@ -2288,11 +2288,6 @@ class WebRtcIcePacketFilterTest : public StunTest {
         do_GetService(NS_STUN_UDP_SOCKET_FILTER_HANDLER_CONTRACTID);
     ASSERT_TRUE(udp_handler);
     udp_handler->NewFilter(getter_AddRefs(udp_filter_));
-
-    nsCOMPtr<nsISocketFilterHandler> tcp_handler =
-        do_GetService(NS_STUN_TCP_SOCKET_FILTER_HANDLER_CONTRACTID);
-    ASSERT_TRUE(tcp_handler);
-    tcp_handler->NewFilter(getter_AddRefs(tcp_filter_));
   }
 
   void SetUp_s() {
@@ -2320,30 +2315,6 @@ class WebRtcIcePacketFilterTest : public StunTest {
     ASSERT_EQ(expected_result, result);
   }
 
-  void TestIncomingTcp(const uint8_t* data, uint32_t len,
-                       bool expected_result) {
-    mozilla::net::NetAddr addr;
-    bool result;
-    nsresult rv = tcp_filter_->FilterPacket(
-        &addr, data, len, nsISocketFilter::SF_INCOMING, &result);
-    ASSERT_EQ(NS_OK, rv);
-    ASSERT_EQ(expected_result, result);
-  }
-
-  void TestIncomingTcpFramed(const uint8_t* data, uint32_t len,
-                             bool expected_result) {
-    mozilla::net::NetAddr addr;
-    bool result;
-    uint8_t* framed_data = new uint8_t[len + 2];
-    framed_data[0] = htons(len);
-    memcpy(&framed_data[2], data, len);
-    nsresult rv = tcp_filter_->FilterPacket(
-        &addr, framed_data, len + 2, nsISocketFilter::SF_INCOMING, &result);
-    ASSERT_EQ(NS_OK, rv);
-    ASSERT_EQ(expected_result, result);
-    delete[] framed_data;
-  }
-
   void TestOutgoing(const uint8_t* data, uint32_t len, uint8_t to_addr,
                     int to_port, bool expected_result) {
     mozilla::net::NetAddr addr;
@@ -2355,30 +2326,6 @@ class WebRtcIcePacketFilterTest : public StunTest {
     ASSERT_EQ(expected_result, result);
   }
 
-  void TestOutgoingTcp(const uint8_t* data, uint32_t len,
-                       bool expected_result) {
-    mozilla::net::NetAddr addr;
-    bool result;
-    nsresult rv = tcp_filter_->FilterPacket(
-        &addr, data, len, nsISocketFilter::SF_OUTGOING, &result);
-    ASSERT_EQ(NS_OK, rv);
-    ASSERT_EQ(expected_result, result);
-  }
-
-  void TestOutgoingTcpFramed(const uint8_t* data, uint32_t len,
-                             bool expected_result) {
-    mozilla::net::NetAddr addr;
-    bool result;
-    uint8_t* framed_data = new uint8_t[len + 2];
-    framed_data[0] = htons(len);
-    memcpy(&framed_data[2], data, len);
-    nsresult rv = tcp_filter_->FilterPacket(
-        &addr, framed_data, len + 2, nsISocketFilter::SF_OUTGOING, &result);
-    ASSERT_EQ(NS_OK, rv);
-    ASSERT_EQ(expected_result, result);
-    delete[] framed_data;
-  }
-
  private:
   void MakeNetAddr(mozilla::net::NetAddr* net_addr, uint8_t last_digit,
                    uint16_t port) {
@@ -2388,7 +2335,6 @@ class WebRtcIcePacketFilterTest : public StunTest {
   }
 
   nsCOMPtr<nsISocketFilter> udp_filter_;
-  nsCOMPtr<nsISocketFilter> tcp_filter_;
   RefPtr<NrIceCtx> ice_ctx_;
 };
 }  // end namespace
@@ -5219,13 +5165,11 @@ TEST_F(WebRtcIcePrioritizerTest, TestPrioritizer) {
 TEST_F(WebRtcIcePacketFilterTest, TestSendNonStunPacket) {
   const unsigned char data[] = "12345abcde";
   TestOutgoing(data, sizeof(data), 123, 45, false);
-  TestOutgoingTcp(data, sizeof(data), false);
 }
 
 TEST_F(WebRtcIcePacketFilterTest, TestRecvNonStunPacket) {
   const unsigned char data[] = "12345abcde";
   TestIncoming(data, sizeof(data), 123, 45, false);
-  TestIncomingTcp(data, sizeof(data), true);
 }
 
 TEST_F(WebRtcIcePacketFilterTest, TestSendStunPacket) {
@@ -5234,8 +5178,6 @@ TEST_F(WebRtcIcePacketFilterTest, TestSendStunPacket) {
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
-  TestOutgoingTcpFramed(msg->buffer, msg->length, true);
   ASSERT_EQ(0, nr_stun_message_destroy(&msg));
 }
 
@@ -5247,13 +5189,11 @@ TEST_F(WebRtcIcePacketFilterTest, TestRecvStunPacketWithoutAPendingId) {
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
 
   msg->header.id.octet[0] = 0;
   msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestIncoming(msg->buffer, msg->length, 123, 45, true);
-  TestIncomingTcp(msg->buffer, msg->length, true);
 
   ASSERT_EQ(0, nr_stun_message_destroy(&msg));
 }
@@ -5266,31 +5206,11 @@ TEST_F(WebRtcIcePacketFilterTest, TestRecvStunBindingRequestWithoutAPendingId) {
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestIncoming(msg->buffer, msg->length, 123, 45, true);
-  TestIncomingTcp(msg->buffer, msg->length, true);
 
   msg->header.id.octet[0] = 1;
   msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
-
-  ASSERT_EQ(0, nr_stun_message_destroy(&msg));
-}
-
-TEST_F(WebRtcIcePacketFilterTest,
-       TestRecvStunPacketWithoutAPendingIdTcpFramed) {
-  nr_stun_message* msg;
-  ASSERT_EQ(0, nr_stun_build_req_no_auth(nullptr, &msg));
-
-  msg->header.id.octet[0] = 1;
-  msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
-  ASSERT_EQ(0, nr_stun_encode_message(msg));
-  TestOutgoingTcpFramed(msg->buffer, msg->length, true);
-
-  msg->header.id.octet[0] = 0;
-  msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
-  ASSERT_EQ(0, nr_stun_encode_message(msg));
-  TestIncomingTcpFramed(msg->buffer, msg->length, true);
 
   ASSERT_EQ(0, nr_stun_message_destroy(&msg));
 }
@@ -5302,7 +5222,6 @@ TEST_F(WebRtcIcePacketFilterTest, TestRecvStunPacketWithoutAPendingAddress) {
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  // nothing to test here for the TCP filter
 
   msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
@@ -5319,57 +5238,29 @@ TEST_F(WebRtcIcePacketFilterTest, TestRecvStunPacketWithPendingIdAndAddress) {
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
 
   msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestIncoming(msg->buffer, msg->length, 123, 45, true);
-  TestIncomingTcp(msg->buffer, msg->length, true);
 
   // Test whitelist by filtering non-stun packets.
   const unsigned char data[] = "12345abcde";
 
   // 123:45 is white-listed.
   TestOutgoing(data, sizeof(data), 123, 45, true);
-  TestOutgoingTcp(data, sizeof(data), true);
   TestIncoming(data, sizeof(data), 123, 45, true);
-  TestIncomingTcp(data, sizeof(data), true);
 
   // Indications pass as well.
   msg->header.type = NR_STUN_MSG_BINDING_INDICATION;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
   TestIncoming(msg->buffer, msg->length, 123, 45, true);
-  TestIncomingTcp(msg->buffer, msg->length, true);
 
   // Packets from and to other address are still disallowed.
-  // Note: this doesn't apply for TCP connections
   TestOutgoing(data, sizeof(data), 123, 46, false);
   TestIncoming(data, sizeof(data), 123, 46, false);
   TestOutgoing(data, sizeof(data), 124, 45, false);
   TestIncoming(data, sizeof(data), 124, 45, false);
-
-  ASSERT_EQ(0, nr_stun_message_destroy(&msg));
-}
-
-TEST_F(WebRtcIcePacketFilterTest, TestRecvStunPacketWithPendingIdTcpFramed) {
-  nr_stun_message* msg;
-  ASSERT_EQ(0, nr_stun_build_req_no_auth(nullptr, &msg));
-
-  msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
-  ASSERT_EQ(0, nr_stun_encode_message(msg));
-  TestOutgoingTcpFramed(msg->buffer, msg->length, true);
-
-  msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
-  ASSERT_EQ(0, nr_stun_encode_message(msg));
-  TestIncomingTcpFramed(msg->buffer, msg->length, true);
-
-  // Test whitelist by filtering non-stun packets.
-  const unsigned char data[] = "12345abcde";
-
-  TestOutgoingTcpFramed(data, sizeof(data), true);
-  TestIncomingTcpFramed(data, sizeof(data), true);
 
   ASSERT_EQ(0, nr_stun_message_destroy(&msg));
 }
@@ -5381,24 +5272,20 @@ TEST_F(WebRtcIcePacketFilterTest, TestSendNonRequestStunPacket) {
   msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, false);
-  TestOutgoingTcp(msg->buffer, msg->length, false);
 
   // Send a packet so we allow the incoming request.
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
 
   // This packet makes us able to send a response.
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestIncoming(msg->buffer, msg->length, 123, 45, true);
-  TestIncomingTcp(msg->buffer, msg->length, true);
 
   msg->header.type = NR_STUN_MSG_BINDING_RESPONSE;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
 
   ASSERT_EQ(0, nr_stun_message_destroy(&msg));
 }
@@ -5410,11 +5297,9 @@ TEST_F(WebRtcIcePacketFilterTest, TestRecvDataPacketWithAPendingAddress) {
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
 
   const unsigned char data[] = "12345abcde";
   TestIncoming(data, sizeof(data), 123, 45, true);
-  TestIncomingTcp(data, sizeof(data), true);
 
   ASSERT_EQ(0, nr_stun_message_destroy(&msg));
 }
@@ -5426,13 +5311,11 @@ TEST_F(WebRtcIcePacketFilterTest, ZeroLengthIncoming) {
   msg->header.type = NR_STUN_MSG_BINDING_REQUEST;
   ASSERT_EQ(0, nr_stun_encode_message(msg));
   TestOutgoing(msg->buffer, msg->length, 123, 45, true);
-  TestOutgoingTcp(msg->buffer, msg->length, true);
 
   ASSERT_EQ(0, nr_stun_message_destroy(&msg));
 
   const unsigned char data[] = "";
   TestIncoming(data, sizeof(data), 123, 45, true);
-  TestIncomingTcp(data, sizeof(data), true);
 }
 
 TEST(WebRtcIceInternalsTest, TestAddBogusAttribute)
