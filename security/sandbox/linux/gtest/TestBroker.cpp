@@ -854,6 +854,26 @@ TEST_F(SandboxBrokerSymlinkTest, HomeDir) {
   }
 }
 
+TEST_F(SandboxBrokerSymlinkTest, ReadableHomeDir) {
+  MakeFile("/home/file");
+  MakeDir("/disk");
+  MakeFile("/disk/file");
+  MakeLink(mBase + "/disk", "/home/config/disk");
+  MakeLink(mBase, "/home/config/above");
+
+  auto policy = std::make_unique<SandboxBroker::Policy>();
+  policy->AddPath(SandboxBroker::MAY_READ, mBase.c_str());
+  policy->AddTree(SandboxBroker::MAY_READ, (mBase + "/home").c_str());
+  ASSERT_NO_FATAL_FAILURE(StartBroker(std::move(policy)));
+
+  EXPECT_EQ(Open("/home/file"), 0);
+  ASSERT_GT(ReadLink("/home/config/disk"), 0);
+  EXPECT_EQ(Open("/home/config/disk/file"), 0);
+  ASSERT_GT(ReadLink("/home/config/above"), 0);
+  EXPECT_EQ(Open("/home/config/above/home/file"), 0);
+  EXPECT_EQ(Open("/home/config/above/disk/file"), -EACCES);
+}
+
 // Bug 1958444: In theory this test could fail intermittently: it
 // creates a large number of threads which will do a small amount of
 // work and then exit, but intentionally doesn't join them, so there

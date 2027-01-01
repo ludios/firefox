@@ -728,7 +728,9 @@ bool SandboxBroker::HasLinkToHome(const nsACString& aPath) const {
     prefix.Append('/');
     prefix.Append(name);
     const bool readable = mPolicy->Lookup(prefix) & MAY_READ;
-    if (inReadableDir && readable) {
+    statstruct st;
+    if (inReadableDir && readable && lstatsyscall(prefix.get(), &st) == 0 &&
+        S_ISLNK(st.st_mode)) {
       if (UniqueFreePtr<char[]> resolved{realpath(prefix.get(), nullptr)}) {
         nsAutoCString dir(resolved.get());
         if (dir.Last() != '/') {
