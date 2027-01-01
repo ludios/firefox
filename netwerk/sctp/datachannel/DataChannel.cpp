@@ -1594,7 +1594,9 @@ void DataChannel::SetStream(uint16_t aId) {
         ("%p: DataChannel has been allocated a stream ID. Synchronously "
          "informing mainthread RTCDataChannel.",
          this));
-    mMainthreadDomDataChannel->SetId(aId);
+    if (mMainthreadDomDataChannel) {
+      mMainthreadDomDataChannel->SetId(aId);
+    }
   }
 }
 
