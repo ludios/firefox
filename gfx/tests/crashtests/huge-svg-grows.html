@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<!-- The image for the SVG grows to more than 2^31 bytes. -->
+<style>
+  body { margin: 0; overflow: hidden }
+  #parent {
+    position: absolute; left: 327px; top: 92px; width: 241px; height: 20px;
+    transform: perspective(10px) rotateX(25.4deg) rotateY(30.5deg) translateZ(100px);
+  }
+  #child { position: absolute; left: 362px; top: 539px; height: 259px }
+</style>
+<div id="parent">
+  <svg id="child" width="1000">
+    <path d="M0 0L17000000 10L500000 250z" fill="red" stroke="blue" stroke-dasharray="3 1"/>
+  </svg>
+</div>
+<script>
+  window.addEventListener("MozReftestInvalidate", () => {
+    document.getElementById("child").setAttribute("width", "17000000");
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.documentElement.className = "";
+    }));
+  });
+</script>
+</html>

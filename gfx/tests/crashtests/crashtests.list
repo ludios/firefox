@@ -243,3 +243,6 @@ pref(dom.meta-viewport.enabled,true) pref(formhelper.autozoom,true) load 2086198
 load 2087171.html
 load 2089033.html
 load 2105604.html
+load huge-gradient-border.html
+load huge-svg.html
+load huge-svg-grows.html

@@ -12,6 +12,7 @@
 #include "mozilla/Maybe.h"
 #include "mozilla/layers/PTextureChild.h"
 #include "mozilla/layers/WebRenderBridgeChild.h"
+#include "mozilla/layers/WebRenderMessageUtils.h"
 
 namespace mozilla {
 namespace wr {
@@ -341,6 +342,9 @@ bool IpcResourceUpdateQueue::AddBlobImage(BlobImageKey key,
                                           ImageIntRect aVisibleRect,
                                           uint16_t aTileSize) {
   MOZ_RELEASE_ASSERT(aDescriptor.width > 0 && aDescriptor.height > 0);
+  if (!IsValidImageDescriptor(aDescriptor)) {
+    return false;
+  }
   auto bytes = mWriter.Write(aBytes);
   if (!bytes.length()) {
     return false;
@@ -373,6 +377,9 @@ bool IpcResourceUpdateQueue::UpdateBlobImage(BlobImageKey aKey,
                                              ImageIntRect aDirtyRect) {
   MOZ_ASSERT(aVisibleRect.width > 0 && aVisibleRect.height > 0);
 
+  if (!IsValidImageDescriptor(aDescriptor)) {
+    return false;
+  }
   auto bytes = mWriter.Write(aBytes);
   if (!bytes.length()) {
     return false;

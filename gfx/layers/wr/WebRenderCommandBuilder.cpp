@@ -40,6 +40,7 @@
 #include "mozilla/layers/WebRenderBridgeChild.h"
 #include "mozilla/layers/WebRenderDrawEventRecorder.h"
 #include "mozilla/layers/WebRenderLayerManager.h"
+#include "mozilla/layers/WebRenderMessageUtils.h"
 #include "nsDisplayListInvalidation.h"
 #include "nsImageRenderer.h"
 #include "nsLayoutUtils.h"
@@ -2764,6 +2765,14 @@ WebRenderCommandBuilder::GenerateFallbackData(
     return nullptr;
   }
 
+  // WebRender rasterizes the whole visible area. Check its size here, because a
+  // blob that is reused can get a larger one without AddBlobImage.
+  wr::ImageDescriptor descriptor(visibleSize.ToUnknownSize(), 0,
+                                 wr::ImageFormat::BGRA8, opacity);
+  if (!wr::IsValidImageDescriptor(descriptor)) {
+    return nullptr;
+  }
+
   // Display item bounds should be unscaled
   aImageRect = visibleRect / layerScale;
 
@@ -2831,12 +2840,8 @@ WebRenderCommandBuilder::GenerateFallbackData(
                          recorder->mOutputStream.mLength);
     wr::BlobImageKey key =
         wr::BlobImageKey{mManager->WrBridge()->GetNextImageKey()};
-    auto imageFormat = wr::SurfaceFormatToImageFormat(dt->GetFormat());
-    if (NS_WARN_IF(!imageFormat)) {
-      return nullptr;
-    }
-    wr::ImageDescriptor descriptor(visibleSize.ToUnknownSize(), 0, *imageFormat,
-                                   opacity);
+    MOZ_ASSERT(wr::SurfaceFormatToImageFormat(dt->GetFormat()) ==
+               Some(descriptor.format));
     if (!aResources.AddBlobImage(
             key, descriptor, bytes,
             ViewAs<ImagePixel>(visibleRect,

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<!-- The image for the border needs more than 2^31 bytes. -->
+<style>
+  body { margin: 0; overflow: hidden }
+  #parent {
+    position: absolute; left: 327px; top: 92px; width: 241px; height: 20px;
+    transform: perspective(10px) rotateX(25.4deg) rotateY(30.5deg) translateZ(100px);
+  }
+  #child {
+    position: absolute; left: 362px; top: 539px; width: 1e9px; height: 259px;
+    border-image: repeating-linear-gradient(335deg, red 0%, blue 100%) 30;
+  }
+</style>
+<div id="parent"><div id="child"></div></div>
+<script>
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.documentElement.className = "";
+  }));
+</script>
+</html>

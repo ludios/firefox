@@ -13,6 +13,39 @@
 #include "mozilla/webrender/WebRenderTypes.h"
 #include "mozilla/webrender/webrender_ffi.h"
 
+namespace mozilla::wr {
+
+// Whether a descriptor can be sent: the sizes in bytes of a row and of the
+// whole image have to fit in int32_t. The process that receives any other
+// descriptor crashes, so senders have to check images whose size depends on
+// content.
+inline bool IsValidImageDescriptor(const ImageDescriptor& aDescriptor) {
+  if (aDescriptor.width < 0 || aDescriptor.height < 0 ||
+      aDescriptor.stride < 0) {
+    return false;
+  }
+  Maybe<gfx::SurfaceFormat> surfaceFormat =
+      ImageFormatToSurfaceFormat(aDescriptor.format);
+  if (!surfaceFormat) {
+    return false;
+  }
+  int32_t bpp = gfx::BytesPerPixel(*surfaceFormat);
+  CheckedInt<int32_t> rowBytes = CheckedInt<int32_t>(aDescriptor.width) * bpp;
+  if (bpp <= 0 || !rowBytes.isValid()) {
+    return false;
+  }
+  if (aDescriptor.stride != 0) {
+    // If stride specified, width must be > 0.
+    if (aDescriptor.width <= 0 || aDescriptor.stride < rowBytes.value()) {
+      return false;
+    }
+    rowBytes = aDescriptor.stride;
+  }
+  return (rowBytes * aDescriptor.height).isValid();
+}
+
+}  // namespace mozilla::wr
+
 namespace IPC {
 
 template <>
@@ -54,34 +87,12 @@ struct ParamTraits<mozilla::wr::ImageDescriptor> {
         !ReadParam(aReader, &opacity)) {
       return {};
     }
-    if (width < 0 || height < 0 || stride < 0) {
+    paramType descriptor(mozilla::gfx::IntSize(width, height), stride, format,
+                         opacity);
+    if (!mozilla::wr::IsValidImageDescriptor(descriptor)) {
       return {};
     }
-    mozilla::Maybe<mozilla::gfx::SurfaceFormat> surfaceFormat =
-        mozilla::wr::ImageFormatToSurfaceFormat(format);
-    if (!surfaceFormat) {
-      return {};
-    }
-    int32_t bpp = mozilla::gfx::BytesPerPixel(*surfaceFormat);
-    mozilla::CheckedInt<int32_t> rowBytes =
-        mozilla::CheckedInt<int32_t>(width) * bpp;
-    if (bpp <= 0 || !rowBytes.isValid()) {
-      return {};
-    }
-    if (stride != 0) {
-      // If stride specified, width must be > 0.
-      if (width <= 0 || stride < rowBytes.value()) {
-        return {};
-      }
-    }
-    mozilla::CheckedInt<int32_t> totalBytes =
-        mozilla::CheckedInt<int32_t>(stride ? stride : rowBytes.value()) *
-        height;
-    if (!totalBytes.isValid()) {
-      return {};
-    }
-    return paramType(mozilla::gfx::IntSize(width, height), stride, format,
-                     opacity);
+    return descriptor;
   }
 };
 
