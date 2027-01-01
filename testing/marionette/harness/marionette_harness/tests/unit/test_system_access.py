@@ -32,3 +32,7 @@ class TestWithoutSystemAccess(MarionetteTestCase):
             self.assertEqual(
                 self.marionette.execute_script("return 1", sandbox=sandbox), 1
             )
+
+    def test_reftest(self):
+        with self.assertRaises(UnsupportedOperationException):
+            self.marionette._send_message("reftest:setup", {"screenshot": "always"})

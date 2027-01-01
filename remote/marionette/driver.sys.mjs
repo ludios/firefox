@@ -3518,8 +3518,14 @@ export class GeckoDriver {
 
   /**
    * Initialize the reftest mode
+   *
+   * @throws {UnsupportedOperationError}
+   *     If a reftest session is already active, or system access is not
+   *     allowed: `reftest:run` loads any URL, privileged pages included.
    */
   async setupReftest(cmd) {
+    lazy.assert.hasSystemAccess();
+
     if (this.#reftest) {
       throw new lazy.error.UnsupportedOperationError(
         "Called reftest:setup with a reftest session already active"
