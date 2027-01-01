@@ -255,10 +255,15 @@ NS_IMETHODIMP RemoteImageProtocolHandler::NewChannel(nsIURI* aURI,
 
   if (net::SchemeIsHttpOrHttps(remoteURI)) {
     // The process that decodes the image may load from a site neither as the
-    // system nor as the site. Keep only the container and the private state.
+    // system nor as the site. Keep only the container, the private state and
+    // the partition.
     OriginAttributes attrs;
     if (principal) {
       attrs = principal->OriginAttributesRef();
+      if (nsCOMPtr<nsIURI> uri = principal->GetURI();
+          uri && attrs.mPartitionKey.IsEmpty()) {
+        attrs.SetPartitionKey(uri, false);
+      }
     } else if (nsINode* node = aLoadInfo->LoadingNode()) {
       attrs.SyncAttributesWithPrivateBrowsing(
           node->OwnerDoc()->IsInPrivateBrowsing());

@@ -82,7 +82,18 @@ add_task(async function test_public_icon() {
   await SpecialPowers.pushPrefEnv({
     set: [["network.lna.address_space.public.override", host]],
   });
+  const requested = TestUtils.topicObserved(
+    "http-on-modify-request",
+    channel =>
+      channel.QueryInterface(Ci.nsIChannel).URI.spec == `http://${host}/public`
+  );
   ok(await push(`http://${host}/public`), "The icon is loaded");
+  const [channel] = await requested;
+  is(
+    channel.loadInfo.originAttributes.partitionKey,
+    "(https,example.com)",
+    "The request is in the partition of the site"
+  );
   await SpecialPowers.popPrefEnv();
 });
 
