@@ -1378,11 +1378,11 @@
      * The script's `JSScript::trynotes()` must mark the body of the `for-in`
      * loop, i.e. exactly those instructions that begin executing with `iter`
      * on the stack, starting with the next instruction (always
-     * `JSOp::LoopHead`). Code must not jump into or out of this region: control
-     * can enter only by executing `JSOp::Iter` and can exit only by executing a
-     * `JSOp::EndIter` or by exception unwinding. (A `JSOp::EndIter` is always
-     * emitted at the end of the loop, and extra copies are emitted after it for
-     * each `break`, `continue`, or `return` target outside the loop.)
+     * `JSOp::LoopHead`). Control can enter this region only by executing
+     * `JSOp::Iter`, and can exit it only to a `JSOp::EndIter` or by exception
+     * unwinding. (A `JSOp::EndIter` is always emitted at the end of the loop,
+     * and extra copies are emitted after it for the `break`, `continue`, and
+     * `return` statements that exit the loop, which jump there.)
      *
      * A single try note entry marks the contiguous chunk of bytecode from the
      * instruction after `JSOp::Iter` to the first `JSOp::EndIter` (exclusive);
