@@ -207,7 +207,9 @@ class MediaKeys final : public nsIObserver,
   KeySessionHashMap mKeySessions;
   PromiseHashMap mPromises;
   PendingKeySessionsHashMap mPendingSessions;
-  PromiseId mCreatePromiseId;
+  // Keeps this object alive until the promise returned by Init() settles.
+  // Until then nothing else owns this object, and no other promise is stored.
+  RefPtr<MediaKeys> mSelfUntilCreated;
 
   // The principal of the relevant settings object.
   RefPtr<nsIPrincipal> mPrincipal;

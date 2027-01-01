@@ -75,7 +75,6 @@ MediaKeys::MediaKeys(nsPIDOMWindowInner* aParent, const nsAString& aKeySystem,
                      const MediaKeySystemConfiguration& aConfig)
     : mParent(aParent),
       mKeySystem(aKeySystem),
-      mCreatePromiseId(0),
       mConfig(aConfig) {
   EME_LOG("MediaKeys[{}] constructed keySystem={}", fmt::ptr(this),
           NS_ConvertUTF16toUTF8(mKeySystem).get());
@@ -211,6 +210,7 @@ void MediaKeys::Shutdown() {
     Release();
   }
   mPromises.Clear();
+  mSelfUntilCreated = nullptr;
 }
 
 nsPIDOMWindowInner* MediaKeys::GetParentObject() const { return mParent; }
@@ -344,15 +344,8 @@ void MediaKeys::RejectPromise(PromiseId aId, ErrorResult&& aException,
   MOZ_ASSERT(aException.Failed());
   promise->MaybeReject(std::move(aException), aReason);
 
-  if (mCreatePromiseId == aId) {
-    // Clear the create-promise id once it has settled; 0 is not a valid
-    // promise id.
-    mCreatePromiseId = 0;
-    // Note: This will probably destroy the MediaKeys object!
-    EME_LOG("MediaKeys[{}]::RejectPromise({}, 0x{:x}) calling Release()",
-            fmt::ptr(this), aId, errorCodeAsInt);
-    Release();
-  }
+  // Note: If creation failed, this object will probably be destroyed on return!
+  mSelfUntilCreated = nullptr;
 }
 
 void MediaKeys::OnSessionIdReady(MediaKeySession* aSession) {
@@ -611,14 +604,10 @@ already_AddRefed<DetailedPromise> MediaKeys::Init(ErrorResult& aRv) {
   // it's been initialized. No external refs exist to the MediaKeys while
   // we're waiting for the promise to be resolved, so we must hold a
   // reference to the new MediaKeys object until it's been created,
-  // or its creation has failed. Store the id of the promise returned
-  // here, and hold a self-reference until that promise is resolved or
-  // rejected.
-  MOZ_ASSERT(!mCreatePromiseId, "Should only be created once!");
-  mCreatePromiseId = StorePromise(promise);
-  EME_LOG("MediaKeys[{}]::Init() calling AddRef()", fmt::ptr(this));
-  AddRef();
-  mProxy->Init(mCreatePromiseId, NS_ConvertUTF8toUTF16(origin),
+  // or its creation has failed.
+  MOZ_ASSERT(!mSelfUntilCreated, "Should only be created once!");
+  mSelfUntilCreated = this;
+  mProxy->Init(StorePromise(promise), NS_ConvertUTF8toUTF16(origin),
                NS_ConvertUTF8toUTF16(topLevelOrigin),
                KeySystemToProxyName(mKeySystem));
 
@@ -637,15 +626,7 @@ void MediaKeys::OnCDMCreated(PromiseId aId, const uint32_t aPluginId) {
   RefPtr<MediaKeys> keys(this);
 
   promise->MaybeResolve(keys);
-  if (mCreatePromiseId == aId) {
-    // Clear the create-promise id once it has settled; 0 is not a valid
-    // promise id.
-    mCreatePromiseId = 0;
-    EME_LOG(
-        "MediaKeys[{}]::OnCDMCreated(aId={}, aPluginId={}) calling Release()",
-        fmt::ptr(this), aId, aPluginId);
-    Release();
-  }
+  mSelfUntilCreated = nullptr;
 
   MediaKeySystemAccess::NotifyObservers(mParent, mKeySystem,
                                         MediaKeySystemStatus::Cdm_created);
