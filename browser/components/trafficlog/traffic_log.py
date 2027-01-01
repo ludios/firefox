@@ -27,6 +27,7 @@ import sqlite3
 import sys
 import uuid
 import zlib
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -106,25 +107,46 @@ class Run:
         return decode(self.stored_body(body_id), encoding)
 
 
+@contextmanager
+def _open_files(paths):
+    files = []
+    try:
+        for path in paths:
+            uri = f"{path.absolute().as_uri()}?mode=ro"
+            files.append(sqlite3.connect(uri, uri=True))
+            files[-1].row_factory = sqlite3.Row
+        yield files
+    finally:
+        for file in files:
+            file.close()
+
+
+def _open_each(runs):
+    for paths in runs:
+        with _open_files(paths) as files:
+            yield Run(files)
+
+
 def open_runs(paths):
-    """Opens files, or directories with files."""
+    """Opens files, or directories with files. Returns an iterator of Runs.
+
+    It closes each Run before it opens the next, because there can be more files
+    than a process may open."""
     runs = {}
     for path in map(lambda p: Path(p).expanduser(), paths):
         for file_path in sorted(path.rglob("*.sqlite")) if path.is_dir() else [path]:
-            file = sqlite3.connect(f"{file_path.absolute().as_uri()}?mode=ro", uri=True)
-            file.row_factory = sqlite3.Row
-            (version,) = file.execute("PRAGMA user_version").fetchone()
-            if not version:
-                continue  # Firefox couldn't even create the tables.
-            if version != SCHEMA_VERSION:
-                raise ValueError(f"{file_path} has the unknown version {version}")
-            recording = file.execute("SELECT * FROM recording").fetchone()
+            with _open_files([file_path]) as [file]:
+                (version,) = file.execute("PRAGMA user_version").fetchone()
+                if not version:
+                    continue  # Firefox couldn't even create the tables.
+                if version != SCHEMA_VERSION:
+                    raise ValueError(f"{file_path} has the unknown version {version}")
+                recording = file.execute("SELECT * FROM recording").fetchone()
             key = recording["site"], recording["run"]
-            runs.setdefault(key, []).append((recording["started"], file))
-    return [
-        Run([file for _, file in sorted(files, key=lambda item: item[0])])
-        for files in runs.values()
-    ]
+            runs.setdefault(key, []).append((recording["started"], file_path))
+    if not runs:
+        raise FileNotFoundError("There are no recordings")
+    return _open_each([path for _, path in sorted(run)] for run in runs.values())
 
 
 def get_header(headers, name):
@@ -132,13 +154,14 @@ def get_header(headers, name):
 
 
 def decode(chunks, encoding):
-    """Undoes the encodings in the value of a Content-Encoding header."""
+    """Undoes the encodings in the value of a Content-Encoding header.
+
+    Like Firefox, it ignores names that don't mean anything, such as "utf-8"."""
     for name in reversed([part.strip().lower() for part in encoding.split(",")]):
-        if name in ("", "identity"):
-            continue
-        if name not in DECODERS:
-            raise ValueError(f"Unknown encoding {name}")
-        chunks = DECODERS[name](chunks)
+        if name in ("dcb", "dcz"):
+            raise ValueError(f"{name} needs a dictionary from an earlier response")
+        if name in DECODERS:
+            chunks = DECODERS[name](chunks)
     return chunks
 
 
@@ -159,26 +182,32 @@ def _decode_deflate(chunks):
         yield decoder.decompress(chunk)
 
 
-def _decode_members(chunks, create_decoder):
-    """For formats where several compressed files can follow each other."""
+def _decode_members(chunks, create_decoder, magic):
+    """For formats where several compressed files can follow each other.
+
+    Each starts with magic. Other data after the first is ignored."""
     decoder = create_decoder()
     for chunk in chunks:
         rest = chunk
         while rest:
             if decoder.eof:
+                if not magic.startswith(rest[: len(magic)]):
+                    return
                 decoder = create_decoder()
             yield decoder.decompress(rest)
             rest = decoder.unused_data
 
 
 def _decode_gzip(chunks):
-    return _decode_members(chunks, lambda: zlib.decompressobj(zlib.MAX_WBITS | 16))
+    return _decode_members(
+        chunks, lambda: zlib.decompressobj(zlib.MAX_WBITS | 16), b"\x1f\x8b"
+    )
 
 
 def _decode_zstd(chunks):
     from compression import zstd
 
-    return _decode_members(chunks, zstd.ZstdDecompressor)
+    return _decode_members(chunks, zstd.ZstdDecompressor, b"\x28\xb5\x2f\xfd")
 
 
 def _decode_brotli(chunks):
@@ -215,7 +244,11 @@ def write_json_lines(runs, out):
                         text = None
         except Exception as e:  # Each decoder has its own errors.
             return {"error": f"Can't decode it: {e}"}
-        return {"size": size} if text is None else "".join(text)
+        if text is None:
+            return {"size": size}
+        if decoder.getstate()[0]:  # It was cut off in the middle of a character.
+            text.append("\ufffd")
+        return "".join(text)
 
     for run in runs:
         for exchange in run.exchanges():
@@ -269,26 +302,29 @@ def write_warc(runs, out, with_credentials=False):
 
     Returns how many WebSockets were left out, since WARC has no form for them."""
     writer = WarcWriter(out)
-    software = f"Firefox {runs[0].recordings[0]['firefox_version']}, traffic_log.py"
-    info = f"software: {software}\r\nformat: WARC File Format 1.1\r\n".encode()
-    writer.write(
-        "warcinfo",
-        datetime.now(UTC).timestamp() * 1_000_000,
-        lambda: [info],
-        [("Content-Type", "application/warc-fields")],
-    )
-
     websockets = 0
     for run in runs:
+        version = run.recordings[0]["firefox_version"]
+        info = (
+            f"software: Firefox {version}, traffic_log.py\r\n"
+            "format: WARC File Format 1.1\r\n"
+        ).encode()
+        writer.write(
+            "warcinfo",
+            datetime.now(UTC).timestamp() * 1_000_000,
+            lambda info=info: [info],
+            [("Content-Type", "application/warc-fields")],
+        )
         seen_bodies = set()
         for exchange in run.exchanges():
             if exchange["destination"] == "websocket":
                 websockets += 1
                 continue
             body = exchange["response_body"]
-            if exchange["source"] == "cache" and body in seen_bodies:
-                continue
-            seen_bodies.add(body)
+            if body is not None:
+                if exchange["source"] == "cache" and body in seen_bodies:
+                    continue
+                seen_bodies.add(body)
             _write_exchange(writer, run, exchange, with_credentials)
     return websockets
 
@@ -352,7 +388,7 @@ def _write_exchange(writer, run, exchange, with_credentials):
             not has_body
             or length == "0"
             or (
-                exchange["response_body"] is not None
+                run.encoding(exchange["response_body"]) is not None
                 and exchange["result"] == "NS_OK"
                 and (
                     length is None
@@ -366,12 +402,15 @@ def _write_exchange(writer, run, exchange, with_credentials):
     parts = urlsplit(url)
     target = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
     length = get_header(exchange["request_headers"], "content-length")
+    has_body = exchange["request_body"] is not None
     write(
         "request",
         exchange["responded"] or exchange["started"],
         f"{exchange['method']} {target} HTTP/1.1",
-        exchange["request_body"] is not None,
-        exchange["request_body"] is not None or length in (None, "0"),
+        has_body,
+        run.encoding(exchange["request_body"]) is not None
+        if has_body
+        else length in (None, "0"),
         concurrent_to,
     )
 
@@ -394,8 +433,6 @@ def main():
     args = parser.parse_args()
 
     runs = open_runs(args.input)
-    if not runs:
-        sys.exit("No recordings found.")
     if args.command == "jsonl":
         write_json_lines(runs, sys.stdout)
         return
