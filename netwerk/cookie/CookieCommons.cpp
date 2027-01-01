@@ -511,11 +511,14 @@ bool CookieCommons::IsFirstPartyPartitionedCookieWithoutCHIPS(
   MOZ_ASSERT(aCookie);
 
   // The cookie is set with partitioned attribute. This is a CHIPS cookies.
-  if (aCookie->RawIsPartitioned()) {
-    return false;
-  }
+  return !aCookie->RawIsPartitioned() &&
+         IsFirstPartyPartition(aBaseDomain, aOriginAttributes);
+}
 
-  // The originAttributes is not partitioned. This is not a partitioned cookie.
+// static
+bool CookieCommons::IsFirstPartyPartition(
+    const nsACString& aBaseDomain, const OriginAttributes& aOriginAttributes) {
+  // The originAttributes is not partitioned.
   if (aOriginAttributes.mPartitionKey.IsEmpty()) {
     return false;
   }

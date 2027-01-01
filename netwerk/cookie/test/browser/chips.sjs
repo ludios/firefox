@@ -26,6 +26,14 @@ function handleRequest(aRequest, aResponse) {
     );
   }
 
+  if (params.has("sethttponly")) {
+    aResponse.setHeader(
+      "Set-Cookie",
+      "cookie=httponly; Path=/; HttpOnly; SameSite=None; Secure",
+      true
+    );
+  }
+
   if (params.has("setnonchips")) {
     aResponse.setHeader(
       "Set-Cookie",

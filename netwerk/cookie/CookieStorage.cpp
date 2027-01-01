@@ -13,6 +13,8 @@
 #include "CookieParser.h"
 #include "CookieService.h"
 #include "mozilla/StaticPrefs_network.h"
+#include "mozilla/dom/BrowsingContext.h"
+#include "mozilla/dom/WindowContext.h"
 #include "mozilla/dom/nsMixedContentBlocker.h"
 #include "mozilla/glean/NetwerkMetrics.h"
 #include "mozilla/net/MozURL_ffi.h"
@@ -760,6 +762,32 @@ void CookieStorage::AddCookie(CookieParser* aCookieParser,
     return;
   }
 
+  // A script can't put a Partitioned cookie beside an httponly cookie that
+  // would be sent along with it.
+  if (!aFromHttp && !aOriginAttributes.mPartitionKey.IsEmpty()) {
+    dom::WindowContext* windowContext =
+        aBrowsingContext ? aBrowsingContext->GetCurrentWindowContext()
+                         : nullptr;
+    if (CookieCommons::IsFirstPartyPartition(aBaseDomain, aOriginAttributes) ||
+        (windowContext && windowContext->GetUsingStorageAccess())) {
+      OriginAttributes unpartitioned = aOriginAttributes;
+      unpartitioned.mPartitionKey.Truncate();
+      RefPtr<Cookie> cookie =
+          FindCookie(aBaseDomain, unpartitioned, aCookie->Host(),
+                     aCookie->Name(), aCookie->Path());
+      if (cookie && cookie->IsHttpOnly()) {
+        COOKIE_LOGFAILURE(
+            SET_COOKIE, aHostURI, aCookieHeader,
+            "unpartitioned cookie is httponly; coming from script");
+        if (aCookieParser) {
+          aCookieParser->RejectCookie(
+              CookieParser::RejectedHttpOnlyButFromScript);
+        }
+        return;
+      }
+    }
+  }
+
   RefPtr<Cookie> oldCookie;
   nsCOMPtr<nsIArray> purgedList;
   if (foundCookie) {
@@ -959,6 +987,21 @@ void CookieStorage::AddCookie(CookieParser* aCookieParser,
         mozilla::glean::networking::cookie_purge_max.AccumulateSingleSample(
             purgedLength);
       }
+    }
+  }
+
+  // An httponly cookie replaces a Partitioned one that a script has set before.
+  if (aFromHttp && aCookie->IsHttpOnly() && aHostURI &&
+      aOriginAttributes.mPartitionKey.IsEmpty()) {
+    OriginAttributes firstParty = aOriginAttributes;
+    firstParty.SetPartitionKey(aHostURI, false);
+    CookieListIter iter{};
+    if (FindCookieIncludingExpired(aBaseDomain, firstParty, aCookie->Host(),
+                                   aCookie->Name(), aCookie->Path(), iter) &&
+        !iter.Cookie()->IsHttpOnly()) {
+      RefPtr<Cookie> scriptCookie = iter.Cookie();
+      RemoveCookieFromList(iter);
+      CreateOrUpdatePurgeList(purgedList, scriptCookie);
     }
   }
 

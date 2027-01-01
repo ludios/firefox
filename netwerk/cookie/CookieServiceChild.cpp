@@ -679,6 +679,20 @@ void CookieServiceChild::AddCookieFromDocument(
     }
   }
 
+  // Nor can it put a Partitioned cookie beside an unpartitioned httponly one.
+  if (CookieCommons::IsFirstPartyPartition(aBaseDomain, aOriginAttributes) ||
+      aDocument->UsingStorageAccess()) {
+    OriginAttributes unpartitioned = aOriginAttributes;
+    unpartitioned.mPartitionKey.Truncate();
+    if (CookiesList* cookies =
+            mCookiesMap.Get(CookieKey(aBaseDomain, unpartitioned))) {
+      auto result = cookies->Lookup(aCookie);
+      if (result && result.get()->IsHttpOnly()) {
+        return;
+      }
+    }
+  }
+
   CookieNotificationAction action =
       RecordDocumentCookie(&aCookie, aOriginAttributes);
   NotifyObservers(&aCookie, aOriginAttributes, action);

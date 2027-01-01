@@ -802,3 +802,85 @@ add_task(
     }
   }
 );
+
+const HTTP_COOKIE_SET_HTTPONLY = PATH + "chips.sjs?sethttponly";
+
+add_task(async function test_chips_script_beside_httponly_first_party() {
+  await BrowserTestUtils.withNewTab(URL_DOCUMENT_FIRSTPARTY, browser =>
+    SpecialPowers.spawn(
+      browser,
+      [HTTP_COOKIE_SET_HTTPONLY, HTTP_COOKIE_GET],
+      async (set, get) => {
+        const fromScript = "cookie=script; Path=/; Partitioned; Secure";
+        const sent = async () => (await content.fetch(get)).text();
+
+        content.document.cookie = fromScript;
+        is(await sent(), "cookie=script", "A script can set the cookie first");
+
+        await content.fetch(set);
+        is(await sent(), "cookie=httponly", "The HttpOnly cookie replaces it");
+        await ContentTaskUtils.waitForCondition(
+          () => content.document.cookie == "",
+          "The script's cookie should be gone in the child too"
+        );
+
+        content.document.cookie = fromScript;
+        is(await sent(), "cookie=httponly", "document.cookie can't add to it");
+        is(content.document.cookie, "", "The child refuses the cookie too");
+
+        await content.cookieStore
+          .set({ name: "cookie", value: "script", partitioned: true })
+          .catch(() => {});
+        is(await sent(), "cookie=httponly", "cookieStore can't add to it");
+      }
+    )
+  );
+  Services.cookies.removeAll();
+});
+
+add_task(async function test_chips_script_beside_httponly_third_party() {
+  await BrowserTestUtils.withNewTab(URL_DOCUMENT_THIRDPARTY, browser =>
+    SpecialPowers.spawn(browser, [HTTP_COOKIE_SET_HTTPONLY], async set => {
+      await content.fetch(set);
+    })
+  );
+
+  await BrowserTestUtils.withNewTab(URL_DOCUMENT_FIRSTPARTY, async browser => {
+    const bc = await SpecialPowers.spawn(
+      browser,
+      [URL_DOCUMENT_THIRDPARTY],
+      async url => {
+        const frame = content.document.createElement("iframe");
+        frame.src = url;
+        content.document.body.appendChild(frame);
+        await ContentTaskUtils.waitForEvent(frame, "load");
+        return frame.browsingContext;
+      }
+    );
+    await SpecialPowers.spawn(bc, [HTTP_COOKIE_GET], async get => {
+      const attributes = "; Path=/; Partitioned; Secure; SameSite=None";
+      const sent = async () => (await content.fetch(get)).text();
+
+      content.document.cookie = "cookie=before" + attributes;
+      is(
+        await sent(),
+        "cookie=before",
+        "Without storage access the HttpOnly cookie makes no difference"
+      );
+
+      SpecialPowers.wrap(content.document).notifyUserGestureActivation();
+      await SpecialPowers.addPermission(
+        "storageAccessAPI",
+        true,
+        content.location.href
+      );
+      await SpecialPowers.wrap(content.document).requestStorageAccess();
+
+      content.document.cookie = "cookie=after" + attributes;
+      const cookies = await sent();
+      ok(cookies.includes("cookie=httponly"), "Has storage access");
+      ok(!cookies.includes("cookie=after"), "The cookie was refused");
+    });
+  });
+  Services.cookies.removeAll();
+});

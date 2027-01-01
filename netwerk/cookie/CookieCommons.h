@@ -119,6 +119,9 @@ class CookieCommons final {
       Cookie* aCookie, const nsACString& aBaseDomain,
       const OriginAttributes& aOriginAttributes);
 
+  static bool IsFirstPartyPartition(const nsACString& aBaseDomain,
+                                    const OriginAttributes& aOriginAttributes);
+
   static bool ShouldEnforceSessionForOriginAttributes(
       const OriginAttributes& aOriginAttributes);
 
