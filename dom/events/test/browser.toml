@@ -86,6 +86,9 @@ support-files = ["file_mouse_x_buttons.html"]
 ["browser_mouseout_notification_panel.js"]
 
 
+["browser_pointercapture_other_tab.js"]
+support-files = ["file_empty.html"]
+
 ["browser_shortcutkey_ctrlf5_prevent_default.js"]
 skip-if = [
   "os == 'mac'" # On macOS, Ctrl+F5 is not the reload shortcut (Cmd+R is)

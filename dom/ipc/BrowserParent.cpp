@@ -4457,7 +4457,7 @@ mozilla::ipc::IPCResult BrowserParent::RecvRequestPointerCapture(
 
 mozilla::ipc::IPCResult BrowserParent::RecvReleasePointerCapture(
     const uint32_t& aPointerId) {
-  PointerEventHandler::ReleasePointerCaptureRemoteTarget(aPointerId);
+  PointerEventHandler::ReleasePointerCaptureRemoteTarget(aPointerId, this);
   return IPC_OK();
 }
 

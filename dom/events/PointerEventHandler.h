@@ -346,7 +346,8 @@ class PointerEventHandler final {
                                             dom::BrowserParent* aBrowserParent);
   static void ReleasePointerCaptureRemoteTarget(
       dom::BrowserParent* aBrowserParent);
-  static void ReleasePointerCaptureRemoteTarget(uint32_t aPointerId);
+  static void ReleasePointerCaptureRemoteTarget(
+      uint32_t aPointerId, dom::BrowserParent* aBrowserParent);
   static void ReleaseAllPointerCaptureRemoteTarget();
 
   // Get the pointer capturing remote target of the specified pointer.

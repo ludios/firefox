@@ -13,6 +13,7 @@
 #include "mozilla/StaticPrefs_ui.h"
 #include "mozilla/dom/BrowserChild.h"
 #include "mozilla/dom/BrowserParent.h"
+#include "mozilla/dom/CanonicalBrowsingContext.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/DocumentInlines.h"
 #include "mozilla/dom/MouseEventBinding.h"
@@ -109,6 +110,10 @@ void PointerEventHandler::RemoveActivePointer(uint32_t aPointerId,
 // id.
 static nsTHashMap<nsUint32HashKey, BrowserParent*>*
     sPointerCaptureRemoteTargetTable = nullptr;
+
+static bool IsInActiveTab(BrowserParent* aBrowserParent) {
+  return aBrowserParent->GetBrowsingContext()->Top()->IsActive();
+}
 
 // Keep the capturing element at dispatching the last pointer up event to
 // consider the following click, auxclick or contextmenu event target.
@@ -554,7 +559,8 @@ bool PointerEventHandler::SetPointerCaptureRemoteTarget(
   MOZ_ASSERT(sPointerCaptureRemoteTargetTable);
   MOZ_ASSERT(aBrowserParent);
 
-  if (PointerLockManager::GetLockedRemoteTarget()) {
+  if (PointerLockManager::GetLockedRemoteTarget() ||
+      !IsInActiveTab(aBrowserParent)) {
     return false;
   }
 
@@ -586,11 +592,15 @@ void PointerEventHandler::ReleasePointerCaptureRemoteTarget(
 
 /* static */
 void PointerEventHandler::ReleasePointerCaptureRemoteTarget(
-    uint32_t aPointerId) {
+    uint32_t aPointerId, BrowserParent* aBrowserParent) {
   MOZ_ASSERT(XRE_IsParentProcess());
   MOZ_ASSERT(sPointerCaptureRemoteTargetTable);
+  MOZ_ASSERT(aBrowserParent);
 
-  sPointerCaptureRemoteTargetTable->Remove(aPointerId);
+  if (auto entry = sPointerCaptureRemoteTargetTable->Lookup(aPointerId);
+      entry && entry.Data() == aBrowserParent) {
+    entry.Remove();
+  }
 }
 
 /* static */
@@ -599,7 +609,8 @@ BrowserParent* PointerEventHandler::GetPointerCapturingRemoteTarget(
   MOZ_ASSERT(XRE_IsParentProcess());
   MOZ_ASSERT(sPointerCaptureRemoteTargetTable);
 
-  return sPointerCaptureRemoteTargetTable->Get(aPointerId);
+  BrowserParent* target = sPointerCaptureRemoteTargetTable->Get(aPointerId);
+  return target && IsInActiveTab(target) ? target : nullptr;
 }
 
 /* static */
