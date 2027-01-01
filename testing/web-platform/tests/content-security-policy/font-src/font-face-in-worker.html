@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSP: a worker's font-src applies to cached fonts and to fallback sources</title>
+<link rel="help" href="https://w3c.github.io/webappsec-csp/#directive-font-src">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+'use strict';
+
+const FONT = new URL('/fonts/Ahem.ttf', location).href;
+
+async function load_in_worker(t, policy, family, source) {
+  const worker = new Worker('support/font-face-worker.js' + (policy ?
+      `?pipe=header(Content-Security-Policy,${encodeURIComponent(policy)})` : ''));
+  t.add_cleanup(() => worker.terminate());
+  worker.postMessage({family, source});
+  const {data} = await new EventWatcher(t, worker, ['message'])
+      .wait_for('message');
+  return data;
+}
+
+promise_test(async t => {
+  const source = `url(${FONT})`;
+  const font = new FontFace('cached-font', source);
+  document.fonts.add(font);
+  await font.load();
+
+  assert_equals(await load_in_worker(t, '', 'cached-font', source), 'loaded',
+                'without a policy');
+  assert_equals(await load_in_worker(t, "font-src 'none'", 'cached-font', source),
+                'NetworkError', "with font-src 'none'");
+}, 'A font that the page has loaded before');
+
+promise_test(async t => {
+  const blob = await (await fetch(FONT)).blob();
+  const data = await new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
+  });
+  const source = `url(${FONT}-missing), url(${data})`;
+
+  assert_equals(await load_in_worker(t, '', 'data-font', source), 'loaded',
+                'without a policy');
+  assert_equals(await load_in_worker(t, "font-src 'self'", 'data-font', source),
+                'NetworkError', "with font-src 'self'");
+}, 'A data: URL after a source that fails');
+</script>

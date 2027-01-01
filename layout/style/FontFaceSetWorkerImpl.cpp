@@ -305,7 +305,7 @@ bool FontFaceSetWorkerImpl::IsFontLoadAllowed(const gfxFontFaceSrc& aSrc) {
     return true;
   }
 
-  if (NS_WARN_IF(!mWorkerRef)) {
+  if (NS_WARN_IF(!mWorkerRef) || NS_WARN_IF(!mClientInfo)) {
     return false;
   }
 
@@ -320,7 +320,7 @@ bool FontFaceSetWorkerImpl::IsFontLoadAllowed(const gfxFontFaceSrc& aSrc) {
       mWorkerRef->Private()->GetLoadingPrincipal(),  // loading principal
       principal,                                     // triggering principal
       nullptr, nsILoadInfo::SEC_ONLY_FOR_EXPLICIT_CONTENTSEC_CHECK,
-      nsIContentPolicy::TYPE_FONT);
+      nsIContentPolicy::TYPE_FONT, mClientInfo);
   if (NS_WARN_IF(maybeLoadInfo.isErr())) {
     return false;
   }
@@ -342,6 +342,10 @@ nsresult FontFaceSetWorkerImpl::CreateChannelForSyncLoadFontData(
     return NS_ERROR_FAILURE;
   }
 
+  if (NS_WARN_IF(!mClientInfo)) {
+    return NS_ERROR_CONTENT_BLOCKED;
+  }
+
   gfxFontSrcPrincipal* principal = aFontToLoad->GetPrincipal();
 
   // We only get here for data: loads, so it doesn't really matter whether we
@@ -350,7 +354,8 @@ nsresult FontFaceSetWorkerImpl::CreateChannelForSyncLoadFontData(
   return NS_NewChannelWithTriggeringPrincipal(
       aOutChannel, aFontFaceSrc->mURI->get(),
       mWorkerRef->Private()->GetLoadingPrincipal(),
-      principal ? principal->NodePrincipal() : nullptr,
+      principal ? principal->NodePrincipal() : nullptr, *mClientInfo,
+      Maybe<ServiceWorkerDescriptor>(),
       nsILoadInfo::SEC_REQUIRE_SAME_ORIGIN_INHERITS_SEC_CONTEXT,
       aFontFaceSrc->mUseOriginPrincipal ? nsIContentPolicy::TYPE_UA_FONT
                                         : nsIContentPolicy::TYPE_FONT);
