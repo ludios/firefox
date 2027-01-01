@@ -91,14 +91,17 @@ add_task(async function test_private_window() {
 add_task(async function test_write_failure() {
   let file = PathUtils.join(gDirectory, "not-a-directory");
   await IOUtils.writeUTF8(file, "");
-  Services.prefs.setStringPref(PREF_DIRECTORY, file);
 
-  TrafficLog.setRecorded("example.com", true);
-  await BrowserTestUtils.withNewTab(PAGE, async () => {
-    let notification = await waitForNotification("trafficlog-failed");
-    is(Services.prefs.getStringPref(PREF_SITES), "", "Recording has stopped");
-    checkButton(window, {});
-    gNotificationBox.removeNotification(notification, true);
-  });
+  for (let directory of [file, "not/a/full/path"]) {
+    Services.prefs.setStringPref(PREF_DIRECTORY, directory);
+    TrafficLog.setRecorded("example.com", true);
+    await BrowserTestUtils.withNewTab(PAGE, async () => {
+      let notification = await waitForNotification("trafficlog-failed");
+      is(Services.prefs.getStringPref(PREF_SITES), "", "Recording has stopped");
+      checkButton(window, {});
+      gNotificationBox.removeNotification(notification, true);
+    });
+  }
+  await IOUtils.remove(file);
   Services.prefs.setStringPref(PREF_DIRECTORY, gDirectory);
 });

@@ -52,11 +52,6 @@ export const TrafficLog = {
 
   _lastId: 0,
 
-  /**
-   * Paths of the files of this run of Firefox, except for those that it
-   * couldn't finish.
-   */
-  _paths: new Set(),
   _day: null,
 
   /** @type {Set<Promise<void>>} */
@@ -270,9 +265,7 @@ export const TrafficLog = {
    * @returns {TrafficLogFile}
    */
   createFile(site) {
-    let file = new lazy.TrafficLogFile(this.directory, site);
-    this._paths.add(file.path);
-    return file;
+    return new lazy.TrafficLogFile(this.directory, site);
   },
 
   /**
@@ -281,10 +274,11 @@ export const TrafficLog = {
    */
   finishFile(file, reason) {
     this._waitFor(
-      file.finish(reason).catch(e => {
-        console.error(`Can't finish the recording ${file.path} yet:`, e);
-        this._paths.delete(file.path);
-      })
+      file
+        .finish(reason)
+        .catch(e =>
+          console.error(`Can't finish a recording of ${file.site} yet:`, e)
+        )
     );
   },
 
@@ -298,9 +292,7 @@ export const TrafficLog = {
     if (this._day != day) {
       this._day = day;
       this._waitFor(
-        lazy.TrafficLogFile.finishLeftovers(this.directory, this._paths).catch(
-          console.error
-        )
+        lazy.TrafficLogFile.finishLeftovers(this.directory).catch(console.error)
       );
     }
     for (let [site, recorder] of this._recorders) {

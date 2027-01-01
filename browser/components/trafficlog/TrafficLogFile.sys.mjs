@@ -161,7 +161,9 @@ async function finishLeftover(path) {
  * A database with what one site sent and received on one day.
  */
 export class TrafficLogFile {
-  #site;
+  /** Paths of the files that are open. */
+  static #openPaths = new Set();
+
   #started = new Date();
   /** @type {Promise<OpenedConnection>|undefined} */
   #connection;
@@ -169,6 +171,9 @@ export class TrafficLogFile {
   #queue = [];
   /** @type {Promise<void>|null} */
   #writing = null;
+
+  /** @type {string|null} Is null until it is opened. */
+  path = null;
 
   /** Number of bytes of bodies and messages that wait to be written. */
   unwrittenSize = 0;
@@ -182,13 +187,8 @@ export class TrafficLogFile {
    */
   constructor(directory, site) {
     this.directory = directory;
-    this.#site = site;
+    this.site = site;
     this.day = TrafficLogFile.dayOf(this.#started);
-    this.path = PathUtils.join(
-      directory,
-      safeFileName(site),
-      this.#started.toISOString().replaceAll(":", "-") + FILE_NAME_END
-    );
   }
 
   static dayOf(date) {
@@ -196,6 +196,13 @@ export class TrafficLogFile {
   }
 
   async #open() {
+    // This throws if the user has chosen something that isn't a full path.
+    this.path = PathUtils.join(
+      this.directory,
+      safeFileName(this.site),
+      this.#started.toISOString().replaceAll(":", "-") + FILE_NAME_END
+    );
+    TrafficLogFile.#openPaths.add(this.path);
     await IOUtils.makeDirectory(this.directory, { permissions: 0o700 });
     await IOUtils.makeDirectory(PathUtils.parent(this.path), {
       permissions: 0o700,
@@ -213,7 +220,7 @@ export class TrafficLogFile {
         await connection.execute(
           ...insertStatement("recording", {
             ...RUN,
-            site: this.#site,
+            site: this.site,
             started: this.#started.getTime() * 1000,
           })
         );
@@ -302,12 +309,14 @@ export class TrafficLogFile {
       while (this.#queue.length) {
         await this.write();
       }
+      await seal(await this.#connection, this.path);
     } catch (e) {
-      let connection = await this.#connection?.catch(() => null);
+      let connection = await this.#connection.catch(() => null);
       await connection?.close();
       throw e;
+    } finally {
+      TrafficLogFile.#openPaths.delete(this.path);
     }
-    await seal(await this.#connection, this.path);
   }
 
   /**
@@ -315,9 +324,8 @@ export class TrafficLogFile {
    * crashed or because another program was reading them.
    *
    * @param {string} directory
-   * @param {Set<string>} pathsInUse
    */
-  static async finishLeftovers(directory, pathsInUse) {
+  static async finishLeftovers(directory) {
     for (let siteDirectory of await IOUtils.getChildren(directory, {
       ignoreAbsent: true,
     })) {
@@ -326,7 +334,7 @@ export class TrafficLogFile {
         if (
           path == walPath ||
           !path.endsWith(FILE_NAME_END) ||
-          pathsInUse.has(path)
+          this.#openPaths.has(path)
         ) {
           continue;
         }
