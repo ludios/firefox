@@ -2001,6 +2001,15 @@ nsresult nsHttpConnectionMgr::TryDispatchExtendedCONNECTransaction(
   } else if (extendedConnect == ExtendedCONNECTSupport::SUPPORTED) {
     LOG(("TryingDispatchTransaction: extended CONNECT supported"));
 
+    NetAddr peerAddr;
+    if (!aTrans->ConnectionInfo()->UsingProxy() &&
+        NS_SUCCEEDED(aConn->GetPeerAddr(&peerAddr)) &&
+        !aTrans->AllowedToConnectToIpAddressSpace(
+            peerAddr.GetIpAddressSpace())) {
+      aTrans->Close(NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED);
+      return NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED;
+    }
+
     // No limit for number of websockets, dispatch transaction to the
     // tunnel
     RefPtr<HttpConnectionBase> connToTunnel;

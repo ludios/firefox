@@ -1443,6 +1443,8 @@ skip-if = [
 
 ["test_lna_h2_parallel.js"]
 
+["test_lna_h2_websocket.js"]
+
 ["test_lna_h3_denied_fresh_session.js"]
 skip-if = [
   "os == 'android'", # The http3server runs on the host, at a different address
