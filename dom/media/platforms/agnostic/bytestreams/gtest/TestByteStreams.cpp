@@ -2028,6 +2028,106 @@ TEST(H265, ConfWindowTest)
   EXPECT_EQ(disSize, imgSize);
 }
 
+struct TestConfWindow {
+  uint32_t mLeft = 0;
+  uint32_t mRight = 0;
+  uint32_t mTop = 0;
+  uint32_t mBottom = 0;
+};
+
+// Returns the cropped size of a 4:2:0 SPS, or Nothing() if it doesn't parse.
+static Maybe<gfx::IntSize> ParseH265ImageSize(
+    uint32_t aWidth, uint32_t aHeight, const Maybe<TestConfWindow>& aWindow) {
+  // The NAL unit header, sps_video_parameter_set_id to
+  // sps_temporal_id_nesting_flag, and profile_tier_level() (Main, level 3.1).
+  static constexpr uint8_t kStart[] = {0x42, 0x01, 0x01, 0x01, 0x60,
+                                       0x00, 0x00, 0x00, 0x90, 0x00,
+                                       0x00, 0x00, 0x00, 0x00, 0x5d};
+  RefPtr<MediaByteBuffer> sps = new MediaByteBuffer();
+  BitWriter bw(sps);
+  for (uint8_t byte : kStart) {
+    bw.WriteU8(byte);
+  }
+  bw.WriteUE(0);  // sps_seq_parameter_set_id
+  bw.WriteUE(1);  // chroma_format_idc
+  bw.WriteUE(aWidth);
+  bw.WriteUE(aHeight);
+  bw.WriteBit(aWindow.isSome());  // conformance_window_flag
+  if (aWindow) {
+    bw.WriteUE(aWindow->mLeft);
+    bw.WriteUE(aWindow->mRight);
+    bw.WriteUE(aWindow->mTop);
+    bw.WriteUE(aWindow->mBottom);
+  }
+  bw.WriteUE(0);       // bit_depth_luma_minus8
+  bw.WriteUE(0);       // bit_depth_chroma_minus8
+  bw.WriteUE(0);       // log2_max_pic_order_cnt_lsb_minus4
+  bw.WriteBit(true);   // sps_sub_layer_ordering_info_present_flag
+  bw.WriteUE(0);       // sps_max_dec_pic_buffering_minus1
+  bw.WriteUE(0);       // sps_max_num_reorder_pics
+  bw.WriteUE(0);       // sps_max_latency_increase_plus1
+  bw.WriteUE(0);       // log2_min_luma_coding_block_size_minus3
+  bw.WriteUE(0);       // log2_diff_max_min_luma_coding_block_size
+  bw.WriteUE(0);       // log2_min_luma_transform_block_size_minus2
+  bw.WriteUE(0);       // log2_diff_max_min_luma_transform_block_size
+  bw.WriteUE(0);       // max_transform_hierarchy_depth_inter
+  bw.WriteUE(0);       // max_transform_hierarchy_depth_intra
+  bw.WriteBits(0, 4);  // scaling lists, AMP, SAO and PCM are off
+  bw.WriteUE(0);       // num_short_term_ref_pic_sets
+  bw.WriteBits(0, 5);  // long_term_ref_pics_present_flag to
+                       // sps_extension_present_flag
+  bw.CloseWithRbspTrailing();
+
+  nsTArray<uint8_t> nalu;
+  for (uint8_t byte : *sps) {
+    const size_t length = nalu.Length();
+    if (byte <= 3 && length >= 2 && !nalu[length - 1] && !nalu[length - 2]) {
+      nalu.AppendElement(3);  // emulation_prevention_three_byte
+    }
+    nalu.AppendElement(byte);
+  }
+
+  auto rv = H265::DecodeSPSFromSPSNALU(
+      H265NALU{nalu.Elements(), static_cast<uint32_t>(nalu.Length())});
+  return rv.isOk() ? Some(rv.unwrap().GetImageSize()) : Nothing();
+}
+
+TEST(H265, PictureSizeFitsIntSize)
+{
+  constexpr uint32_t kMax = std::numeric_limits<int32_t>::max();
+  EXPECT_EQ(ParseH265ImageSize(kMax, 1, Nothing()),
+            Some(gfx::IntSize(kMax, 1)));
+  EXPECT_EQ(ParseH265ImageSize(1, kMax, Nothing()),
+            Some(gfx::IntSize(1, kMax)));
+  EXPECT_EQ(ParseH265ImageSize(kMax + 1, 1, Nothing()), Nothing());
+  EXPECT_EQ(ParseH265ImageSize(1, kMax + 1, Nothing()), Nothing());
+}
+
+TEST(H265, ConfWindowCropsAllSides)
+{
+  // The offsets are in chroma samples, so each crops two luma samples.
+  EXPECT_EQ(ParseH265ImageSize(64, 48, Some(TestConfWindow{1, 2, 3, 4})),
+            Some(gfx::IntSize(58, 34)));
+  EXPECT_EQ(ParseH265ImageSize(64, 48, Some(TestConfWindow{2, 1, 4, 3})),
+            Some(gfx::IntSize(58, 34)));
+}
+
+TEST(H265, ConfWindowHasToLeaveSamples)
+{
+  EXPECT_EQ(ParseH265ImageSize(64, 48, Some(TestConfWindow{16, 15, 12, 11})),
+            Some(gfx::IntSize(2, 2)));
+  EXPECT_EQ(ParseH265ImageSize(64, 48, Some(TestConfWindow{16, 16, 0, 0})),
+            Nothing());
+  EXPECT_EQ(ParseH265ImageSize(64, 48, Some(TestConfWindow{0, 0, 12, 12})),
+            Nothing());
+
+  constexpr uint32_t kMaxUE = std::numeric_limits<uint32_t>::max() - 1;
+  EXPECT_EQ(ParseH265ImageSize(64, 48, Some(TestConfWindow{2, kMaxUE, 0, 0})),
+            Nothing());
+  EXPECT_EQ(ParseH265ImageSize(64, 48, Some(TestConfWindow{0, 0, 2, kMaxUE})),
+            Nothing());
+}
+
 TEST(H265, ColorPrimariesTest)
 {
   // This sps contains a BT2020 color primaries information.

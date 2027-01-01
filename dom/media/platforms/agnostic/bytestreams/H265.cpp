@@ -269,6 +269,9 @@ Result<H265SPS, nsresult> H265::DecodeSPSFromSPSNALU(const H265NALU& aSPSNALU) {
 
   NON_ZERO_OR_RETURN(sps.pic_width_in_luma_samples, reader.ReadUE());
   NON_ZERO_OR_RETURN(sps.pic_height_in_luma_samples, reader.ReadUE());
+  // GetImageSize() and GetDisplaySize() return them as signed integers.
+  IN_RANGE_OR_RETURN(sps.pic_width_in_luma_samples, 1, INT32_MAX);
+  IN_RANGE_OR_RETURN(sps.pic_height_in_luma_samples, 1, INT32_MAX);
   {
     // (A-2) Calculate maxDpbSize
     const auto maxLumaPs = sps.profile_tier_level.GetMaxLumaPs();
@@ -299,25 +302,19 @@ Result<H265SPS, nsresult> H265::DecodeSPSFromSPSNALU(const H265NALU& aSPSNALU) {
     sps.conf_win_bottom_offset = reader.ReadUE();
     // The following formulas are specified under the definition of
     // `conf_win_xxx_offset` in the spec.
-    CheckedUint32 width = sps.pic_width_in_luma_samples;
-    width -=
-        sps.subWidthC * (sps.conf_win_right_offset - sps.conf_win_left_offset);
-    if (!width.isValid()) {
-      LOG("width overflow when applying the conformance window!");
-      return Err(NS_ERROR_FAILURE);
-    }
-    IN_RANGE_OR_RETURN(width.value(), 0, sps.pic_width_in_luma_samples);
-    CheckedUint32 height = sps.pic_height_in_luma_samples;
-    height -=
-        sps.subHeightC * (sps.conf_win_bottom_offset - sps.conf_win_top_offset);
-    if (!height.isValid()) {
-      LOG("height overflow when applying the conformance window!");
-      return Err(NS_ERROR_FAILURE);
-    }
-    IN_RANGE_OR_RETURN(height.value(), 0, sps.pic_height_in_luma_samples);
+    CheckedUint32 cropX = sps.conf_win_left_offset;
+    cropX += sps.conf_win_right_offset;
+    cropX *= sps.subWidthC;
+    CheckedUint32 cropY = sps.conf_win_top_offset;
+    cropY += sps.conf_win_bottom_offset;
+    cropY *= sps.subHeightC;
+    TRUE_OR_RETURN(cropX.isValid() &&
+                   cropX.value() < sps.pic_width_in_luma_samples);
+    TRUE_OR_RETURN(cropY.isValid() &&
+                   cropY.value() < sps.pic_height_in_luma_samples);
     // These values specify the width and height of the cropped image.
-    sps.mCroppedWidth = Some(width.value());
-    sps.mCroppedHeight = Some(height.value());
+    sps.mCroppedWidth = Some(sps.pic_width_in_luma_samples - cropX.value());
+    sps.mCroppedHeight = Some(sps.pic_height_in_luma_samples - cropY.value());
   }
   sps.bit_depth_luma_minus8 = reader.ReadUE();
   IN_RANGE_OR_RETURN(sps.bit_depth_luma_minus8, 0, 8);
