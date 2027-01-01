@@ -1498,6 +1498,8 @@ nsresult WorkerPrivate::SetPolicyContainerFromHeaders(
   RefPtr<PolicyContainer> policyContainer =
       MOZ_TRY(PolicyContainer::CreateForNonDocument(mLoadInfo.mPrincipal,
                                                     selfURI, aHeaders));
+  policyContainer->SetIPAddressSpace(
+      static_cast<nsILoadInfo::IPAddressSpace>(mLoadInfo.mIPAddressSpace));
 
   return SetPolicyContainerOnMainThread(policyContainer);
 }

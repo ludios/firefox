@@ -69,7 +69,7 @@ PolicyContainer::Read(nsIObjectInputStream* aStream) {
   if (version >= 2) {
     uint16_t ipAS = 0;
     MOZ_TRY(aStream->Read16(&ipAS));
-    mIPAddressSpace = static_cast<nsILoadInfo::IPAddressSpace>(ipAS);
+    SetIPAddressSpace(static_cast<nsILoadInfo::IPAddressSpace>(ipAS));
   }
 
   return NS_OK;
@@ -324,6 +324,9 @@ bool PolicyContainer::Equals(const PolicyContainer* aContainer,
 // == CSP ==
 void PolicyContainer::SetCSP(nsIContentSecurityPolicy* aPolicy) {
   mCSP = aPolicy;
+  if (mCSP && mIPAddressSpace != nsILoadInfo::Unknown) {
+    nsCSPContext::Cast(mCSP)->SetIPAddressSpace(mIPAddressSpace);
+  }
 }
 
 nsIContentSecurityPolicy* PolicyContainer::GetCSP() const { return mCSP; }
@@ -396,6 +399,9 @@ nsILoadInfo::IPAddressSpace PolicyContainer::GetIPAddressSpace() const {
 void PolicyContainer::SetIPAddressSpace(
     nsILoadInfo::IPAddressSpace aIPAddressSpace) {
   mIPAddressSpace = aIPAddressSpace;
+  if (mCSP) {
+    nsCSPContext::Cast(mCSP)->SetIPAddressSpace(aIPAddressSpace);
+  }
 }
 
 nsILoadInfo::IPAddressSpace PolicyContainer::GetIPAddressSpace(

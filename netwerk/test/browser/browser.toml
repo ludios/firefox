@@ -256,6 +256,13 @@ support-files = [
 
 ["browser_test_lna_insecure_context.js"]
 
+["browser_test_lna_without_document.js"]
+support-files = [
+  "head_local_network_access.js",
+  "lna_early_hint.sjs",
+  "response_from_query.sjs",
+]
+
 ["browser_test_lna_worker.js"]
 support-files = [
   "head_local_network_access.js",

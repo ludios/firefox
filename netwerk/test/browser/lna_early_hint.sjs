@@ -1,6 +1,8 @@
 "use strict";
 
-// Sends a 103 response, and the final one once "?finish" is requested.
+// Sends a 103 response, and the final one once "?finish" is requested. "?csp="
+// gives the 103 response a Content-Security-Policy and makes it name an image,
+// because a fetch preload that violates a policy isn't reported.
 function handleRequest(request, response) {
   if (request.queryString == "finish") {
     getObjectState("lna-early-hint", page => {
@@ -17,10 +19,13 @@ function handleRequest(request, response) {
     return;
   }
 
+  const csp = new URLSearchParams(request.queryString).get("csp");
   response.seizePower();
   response.write(
     "HTTP/1.1 103 Early Hints\r\n" +
-      "Link: <http://localhost:21555/early-hint>; rel=preload; as=fetch; crossorigin\r\n\r\n"
+      (csp ? `Content-Security-Policy: ${csp}\r\n` : "") +
+      "Link: <http://localhost:21555/early-hint>; rel=preload; " +
+      `as=${csp ? "image" : "fetch"}; crossorigin\r\n\r\n`
   );
   setObjectState("lna-early-hint", response);
 }

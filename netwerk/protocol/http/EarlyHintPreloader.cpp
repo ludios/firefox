@@ -344,6 +344,7 @@ void EarlyHintPreloader::MaybeCreateAndInsertPreload(
       return;
     }
     RefPtr<PolicyContainer> policyContainer = policyContainerOrErr.unwrap();
+    policyContainer->SetIPAddressSpace(aDocumentAddressSpace);
 
     // We create a temporary ClientInfo. This is required on the loadInfo as
     // that is how the CSP is queried. More specificially, as a hack to be able

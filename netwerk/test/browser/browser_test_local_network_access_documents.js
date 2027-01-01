@@ -52,18 +52,6 @@ function canFetchFromLocalServer(target) {
   );
 }
 
-function requestStatus(url) {
-  return new Promise(resolve => {
-    Services.obs.addObserver(function observer(subject, topic) {
-      const channel = subject.QueryInterface(Ci.nsIHttpChannel);
-      if (channel.URI.spec === url) {
-        Services.obs.removeObserver(observer, topic);
-        resolve(channel.status);
-      }
-    }, "http-on-stop-request");
-  });
-}
-
 function withPublicPage(task) {
   return BrowserTestUtils.withNewTab(PUBLIC_PAGE, async browser => {
     ok(!(await canFetchFromLocalServer(browser)), "The page itself is blocked");

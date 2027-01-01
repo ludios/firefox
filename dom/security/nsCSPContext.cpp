@@ -321,6 +321,7 @@ nsresult nsCSPContext::InitFromOther(nsCSPContext* aOtherContext) {
   NS_ENSURE_SUCCESS(rv, rv);
 
   mSkipAllowInlineStyleCheck = aOtherContext->mSkipAllowInlineStyleCheck;
+  mIPAddressSpace = aOtherContext->mIPAddressSpace;
 
   // This policy was already parsed somewhere else, don't emit parsing errors.
   mSuppressParserLogMessages = true;
@@ -1387,6 +1388,10 @@ nsresult nsCSPContext::SendReportsToURIs(
           getter_AddRefs(reportChannel), reportURI, mLoadingPrincipal,
           nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
           nsIContentPolicy::TYPE_CSP_REPORT);
+      if (NS_SUCCEEDED(rv)) {
+        nsCOMPtr<nsILoadInfo> loadInfo = reportChannel->LoadInfo();
+        loadInfo->SetParentIpAddressSpace(mIPAddressSpace);
+      }
     }
 
     if (NS_FAILED(rv)) {

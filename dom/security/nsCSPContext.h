@@ -14,6 +14,7 @@
 #include "nsIChannelEventSink.h"
 #include "nsIContentSecurityPolicy.h"
 #include "nsIInterfaceRequestor.h"
+#include "nsILoadInfo.h"
 #include "nsIStreamListener.h"
 #include "nsIWeakReferenceUtils.h"
 #include "nsXPCOM.h"
@@ -59,6 +60,12 @@ class nsCSPContext : public nsIContentSecurityPolicy {
   // Used to suppress errors and warnings produced by the parser.
   // Use this when doing an one-off parsing of the CSP.
   void SuppressParserLogMessages() { mSuppressParserLogMessages = true; }
+
+  // For reports that are sent without a document, e.g. those of workers. The
+  // PolicyContainer that has this CSP sets the address space.
+  void SetIPAddressSpace(nsILoadInfo::IPAddressSpace aIPAddressSpace) {
+    mIPAddressSpace = aIPAddressSpace;
+  }
 
   /**
    * SetRequestContextWithDocument() needs to be called before the
@@ -245,6 +252,7 @@ class nsCSPContext : public nsIContentSecurityPolicy {
   nsCOMPtr<nsILoadGroup> mCallingChannelLoadGroup;
   nsWeakPtr mLoadingContext;
   nsCOMPtr<nsIPrincipal> mLoadingPrincipal;
+  nsILoadInfo::IPAddressSpace mIPAddressSpace = nsILoadInfo::Public;
 
   bool mSuppressParserLogMessages = false;
 

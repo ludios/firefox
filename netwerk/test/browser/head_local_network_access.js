@@ -55,6 +55,18 @@ function observeAndCheck(testType, rand, expectedStatus, message) {
   });
 }
 
+function requestStatus(url) {
+  return new Promise(resolve => {
+    Services.obs.addObserver(function observer(subject, topic) {
+      const channel = subject.QueryInterface(Ci.nsIHttpChannel);
+      if (channel.URI.spec === url) {
+        Services.obs.removeObserver(observer, topic);
+        resolve(channel.status);
+      }
+    }, "http-on-stop-request");
+  });
+}
+
 const testCases = [
   {
     type: "fetch",

@@ -1061,6 +1061,7 @@ nsresult CheckCSPFrameAncestorPolicy(nsIChannel* aChannel,
       MOZ_TRY(PolicyContainer::CreateForFrameAncestorsCheck(
           resultPrincipal, selfURI, referrerSpec, loadInfo->GetInnerWindowID(),
           headers));
+  policyContainer->SetIPAddressSpace(loadInfo->GetIpAddressSpace());
   nsCOMPtr<nsIContentSecurityPolicy> csp = policyContainer->GetCSP();
   if (!csp) {
     return NS_OK;
