@@ -4,7 +4,7 @@ On 2026-12-25, agents read upstream's security fixes of the previous six weeks (
 
 OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to d830cd230909 and b3cfc5080d78, and then those of the 212 repairs and of 28 commits of the audits (576aafc0cae0^..1d9479ee9e1c), which led to 0383ebb8928d^..58db059e55ed.
 
-A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31. A fifth found 54 more holes, which are still open: [its list](<Security audits/Fifth audit, fixes of 2026-05-29 to 2026-07-10/All findings.md>). A sixth found another 35, also open: [its list](<Security audits/Sixth audit, fixes of 2026-04-17 to 2026-05-29/All findings.md>).
+A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31. A fifth found 54 more holes, which are still open: [its list](<Security audits/Fifth audit, fixes of 2026-05-29 to 2026-07-10/All findings.md>). A sixth found another 35, also open: [its list](<Security audits/Sixth audit, fixes of 2026-04-17 to 2026-05-29/All findings.md>). A seventh found 31 more, open as well: [its list](<Security audits/Seventh audit, fixes of 2026-03-06 to 2026-04-17/All findings.md>).
 
 The reports of the audits, with ways to use the holes: [Security audits](<Security audits/Overview.md>).
 
