@@ -75,7 +75,7 @@ Browser and desktop:
 - "Allow for session" for a site and "clear on shutdown" also clear its subdomains, except those with an "allow" of their own.
 - Text typed after a pasted link isn't part of the link.
 - An empty entry in `security.sandbox.content.read_path_whitelist` or `write_path_whitelist` does nothing; for all files, write `/`.
-- A file picker that a page opened can be confirmed 500 ms after the last Enter that came too early, so holding the key doesn't confirm it.
+- A file picker that a page opened can be confirmed 500 ms after the last Enter that came too early, so holding the key usually doesn't confirm it (see the known holes).
 - A WebDriver BiDi client without system access gets no console messages, debugger data, preload scripts or geolocation override in privileged pages, e.g. `about:home`.
 - The DevTools WebSocket server refuses connections from web pages. Tools may send no `Origin` or the server's own address.
 - If an extension adds an `Authorization` header to the load of a PDF, the viewer's range requests lack it, so a jump to the end of a big file waits for the rest. The JSON viewer doesn't show that header.
@@ -122,6 +122,7 @@ Others:
 - A page can estimate the size of the headers of another site's response: it puts the response in the Cache API and looks at the storage usage. Padding doesn't help, because the database keeps its size when the entries are gone; the usage would have to be reported in coarser steps.
 - With `browser.sessionstore.privacy_level` = 1, form data of `about:blank`, `srcdoc` and `data:` frames in encrypted pages is still saved.
 - Low impact, left on purpose: a page can crash its own tab with a second percentage in `linear()`, or by removing nodes from a selection across a slot; a color string that is too short from a compromised content process crashes the browser on macOS (`nsColorPicker::GetNSColorFromHexString`).
+- A key that is held down can still confirm a page's file picker if it repeats for the first time only after 500 ms, as it does with the default of X11 and with slow keyboard settings of Windows. The picker of the desktop portal, the default on Linux, has no delay at all: it's another program, and nothing tells us when it appeared.
 - Linux before 5.6, and containers without `openat2`: a symlink that the user has can still lead a compromised `file:` process to what the browser has open, except files in `/proc` itself.
 - Android and macOS: a compromised content process can guess the number of another process's video surface (`SurfaceTextureDescriptor`, `SurfaceDescriptorMacIOSurface`). Clients there really send these, so they need an owner check.
 - `FT_Load_Sfnt_Table` runs without the lock of the shared font face; a lock there would deadlock with `gfxFT2FontBase::GetFTGlyphExtents`.
