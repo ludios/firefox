@@ -1979,6 +1979,10 @@ HRESULT nsDataObj::DropTempFile(FORMATETC& aFE, STGMEDIUM& aSTG) {
     rv = NS_NewLocalFileOutputStream(getter_AddRefs(outStream), dropFile);
     if (NS_FAILED(rv)) return E_FAIL;
 
+    // The zone stays with the file when the drop target moves or copies it.
+    (void)WinUtils::MaybeWriteFileZoneIdSync(dropFile, sourceURI, nullptr,
+                                             /* aShouldStoreUrls */ false);
+
     IStream* pStream = nullptr;
     nsDataObj::CreateStream(&pStream);
     NS_ENSURE_TRUE(pStream, E_FAIL);
