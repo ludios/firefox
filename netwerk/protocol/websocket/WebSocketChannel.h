@@ -8,6 +8,7 @@
 #include "BaseWebSocketChannel.h"
 #include "mozilla/Atomics.h"
 #include "mozilla/Mutex.h"
+#include "mozilla/OriginAttributes.h"
 #include "nsCOMPtr.h"
 #include "nsDeque.h"
 #include "nsIAsyncInputStream.h"
@@ -237,6 +238,8 @@ class WebSocketChannel : public BaseWebSocketChannel,
   nsCString mAddress;
   nsCString mPath;
   int32_t mPort;  // WS server port
+  // The attributes of the HTTP channel for network state.
+  OriginAttributes mOriginAttributes;  // MainThread only
   // Secondary key for the connection queue. Used by nsWSAdmissionManager.
   nsCString mOriginSuffix;  // MainThread only
 

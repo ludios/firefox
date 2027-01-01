@@ -2076,6 +2076,8 @@ skip-if = [
   "verify",
 ]
 
+["test_websocket_dns_partition.js"]
+
 ["test_websocket_ech.js"]
 
 ["test_websocket_fails.js"]

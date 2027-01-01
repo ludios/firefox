@@ -17,6 +17,7 @@
 #include "mozilla/ScopeExit.h"
 #include "mozilla/StaticMutex.h"
 #include "mozilla/StaticPrefs_privacy.h"
+#include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/TimeStamp.h"
 #include "mozilla/Utf8.h"
 #include "mozilla/glean/NetwerkProtocolWebsocketMetrics.h"
@@ -2923,7 +2924,7 @@ nsresult WebSocketChannel::DoAdmissionDNS() {
   nsCOMPtr<nsICancelable> cancelable;
   rv = dns->AsyncResolveNative(hostName, nsIDNSService::RESOLVE_TYPE_DEFAULT,
                                nsIDNSService::RESOLVE_DEFAULT_FLAGS, nullptr,
-                               this, main, mLoadInfo->GetOriginAttributes(),
+                               this, main, mOriginAttributes,
                                getter_AddRefs(cancelable));
   if (NS_FAILED(rv)) {
     return rv;
@@ -3450,8 +3451,6 @@ WebSocketChannel::AsyncOpenNative(nsIURI* aURI, const nsACString& aOrigin,
                                   nsISupports* aContext) {
   LOG(("WebSocketChannel::AsyncOpen() %p\n", this));
 
-  aOriginAttributes.CreateSuffix(mOriginSuffix);
-
   if (!NS_IsMainThread()) {
     MOZ_ASSERT(false, "not main thread");
     LOG(("WebSocketChannel::AsyncOpen() called off the main thread"));
@@ -3616,6 +3615,10 @@ WebSocketChannel::AsyncOpenNative(nsIURI* aURI, const nsACString& aOrigin,
 
   rv = SetupRequest();
   if (NS_FAILED(rv)) return rv;
+
+  StoragePrincipalHelper::GetOriginAttributesForNetworkState(mHttpChannel,
+                                                             mOriginAttributes);
+  mOriginAttributes.CreateSuffix(mOriginSuffix);
 
   mPrivateBrowsing = NS_UsePrivateBrowsing(localChannel);
 
