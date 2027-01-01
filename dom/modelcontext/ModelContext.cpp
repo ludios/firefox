@@ -163,13 +163,17 @@ class InvokeToolHandler final : public PromiseNativeHandler,
   void ResolvedCallback(JSContext* aCx, JS::Handle<JS::Value> aValue,
                         ErrorResult& aRv) override {
     Unfollow();
-    mPromise->MaybeResolve(aValue);
+    if (mPromise) {
+      mPromise->MaybeResolve(aValue);
+    }
   }
 
   void RejectedCallback(JSContext* aCx, JS::Handle<JS::Value> aValue,
                         ErrorResult& aRv) override {
     Unfollow();
-    mPromise->MaybeReject(aValue);
+    if (mPromise) {
+      mPromise->MaybeReject(aValue);
+    }
   }
 
   void RunAbortAlgorithm() override {

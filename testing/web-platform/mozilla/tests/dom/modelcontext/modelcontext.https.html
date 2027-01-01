@@ -270,6 +270,29 @@ promise_test(async t => {
   );
 }, "abort mid-execution");
 
+for (const settle of ["resolve", "reject"]) {
+  promise_test(async t => {
+    t.add_cleanup(() => navigator.modelContext.unregisterTool("slow"));
+
+    const tool = Promise.withResolvers();
+    navigator.modelContext.registerTool({
+      name: "slow",
+      description: "A slow tool",
+      execute: () => tool.promise,
+    });
+
+    const controller = new AbortController();
+    const promise = navigator.modelContext.invokeTool("slow", undefined, {
+      signal: controller.signal,
+    });
+    controller.abort();
+    await promise_rejects_dom(t, "AbortError", promise);
+
+    tool[settle](1);
+    await new Promise(resolve => t.step_timeout(resolve, 0));
+  }, `${settle} after an abort`);
+}
+
 promise_test(async t => {
   t.add_cleanup(() => navigator.modelContext.unregisterTool("greet"));
 
