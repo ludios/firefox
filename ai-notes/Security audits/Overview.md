@@ -10,7 +10,7 @@ The reports say how to use holes that upstream still has. On 2026-12-31 the user
 | [Second](<Second audit, fixes of 2026-10-02 to 2026-11-13/>) | 2026-10-02 to 11-13 | 38 | yes, except low-impact ones | `~/tmp/secvar2-2026-12-26` |
 | [Third](<Third audit, fixes of 2026-08-21 to 2026-10-02/>) | 2026-08-21 to 10-02 | 37 | yes, except low-impact ones | `~/tmp/secaudit3` |
 | [Fourth](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/>) | 2026-07-10 to 08-21 | [50](<Fourth audit, fixes of 2026-07-10 to 2026-08-21/All findings.md>) | yes, except low-impact ones and E4 | `~/tmp/secaudit4` |
-| [Fifth](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/>) | 2026-05-29 to 07-10 | [54](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/All findings.md>) | yes, except 5A4, 5A7, 5G2, parts of 5A2 and 5E3, and those that are only for Android | `~/tmp/secaudit5` |
+| [Fifth](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/>) | 2026-05-29 to 07-10 | [54](<Fifth audit, fixes of 2026-05-29 to 2026-07-10/All findings.md>) | yes, except 5A4, 5A7, 5G2, parts of 5A2, 5C8 and 5E3, and those that are only for Android | `~/tmp/secaudit5` |
 | [Sixth](<Sixth audit, fixes of 2026-04-17 to 2026-05-29/>) | 2026-04-17 to 05-29 | [35](<Sixth audit, fixes of 2026-04-17 to 2026-05-29/All findings.md>) | only 6B1 and 6K3 | `~/tmp/secaudit6` |
 | [Seventh](<Seventh audit, fixes of 2026-03-06 to 2026-04-17/>) | 2026-03-06 to 04-17 | [31](<Seventh audit, fixes of 2026-03-06 to 2026-04-17/All findings.md>) | not yet | `~/tmp/secaudit7` |
 

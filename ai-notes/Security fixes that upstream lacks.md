@@ -24,7 +24,7 @@ For when something seems broken. The commit messages have the details.
 
 Privacy and network:
 
-- A cross-origin frame reaches local addresses only with `allow="local-network"` or `allow="loopback-network"`, even if its own site has the permission. The Local Network Access prompt also covers popups, frames, pages of service workers and updates of their scripts, Early Hints, Reader View, violation reports, WebSockets over an HTTP/2 connection that is already open, and private IPv4 addresses inside NAT64 and 6to4 ones; DNS over HTTPS answers with those are refused. A preconnect hint does nothing for 100.64.0.0/10 (Tailscale, carrier-grade NAT), as for other local addresses.
+- A cross-origin frame reaches local addresses only with `allow="local-network"` or `allow="loopback-network"`, even if its own site has the permission. The Local Network Access prompt also covers popups, frames, pages of service workers, Early Hints, Reader View, WebSockets over an HTTP/2 connection that is already open, and private IPv4 addresses inside NAT64 and 6to4 ones; DNS over HTTPS answers with those are refused. Violation reports from workers and the Reporting API, and imported scripts in the update check of a service worker, are refused without a prompt. A preconnect hint does nothing for 100.64.0.0/10 (Tailscale, carrier-grade NAT), as for other local addresses.
 - Cookies: requests of documents without a window carry no SameSite cookies to other sites; workers in third-party frames don't use first-party cookies; cookie extensions don't see or delete cookies of restricted and quarantined domains; `cookieStore` tells a page only of changes to cookies that it can read, now also to partitioned ones of a third-party frame; a script can't set a `Partitioned` cookie beside an HttpOnly one of the same name; Reader View sends no cookies after a redirect to another site if first-party isolation is on.
 - "Exclude from DNS over HTTPS" and "Continue" for HTTPS-Only work only on real error pages of the tab itself, the former only after a failed name lookup.
 - HTTPS-First and HTTPS-Only look up the HTTPS record of a host only once its proxy is known, so never around a proxy.
@@ -82,7 +82,7 @@ Browser and desktop:
 - A file picker that a page opened can be confirmed 500 ms after the last Enter that came too early, so holding the key usually doesn't confirm it (see the known holes).
 - A WebDriver BiDi client without system access gets no console messages, debugger data, preload scripts or geolocation override in privileged pages, e.g. `about:home`, and no screenshots in its profiles. Marionette's `system` sandbox and its reftest commands need system access too.
 - After a save, the Style Editor watches only `.css` files for changes.
-- Linux: processes of web pages can't read the profile (except `chrome` and `extensions` in it), wherever it is, even if `security.sandbox.content.read_path_whitelist` has a directory above it. They can't follow a symlink in `~/.config`, `~/.local/share` and other readable directories that leads to the home directory or above it, as Wine's `z:` does. Other symlinks work.
+- Linux: processes of web pages can't read the profile (except `chrome` and `extensions` in it), wherever it is, even if `security.sandbox.content.read_path_whitelist` has a directory above it; a directory in the profile has to be named itself. They can't follow a symlink in `~/.config`, `~/.local/share` and other readable directories that leads to the home directory or above it, as Wine's `z:` does. Other symlinks work.
 - The DevTools WebSocket server refuses connections from web pages. Tools may send no `Origin` or the server's own address.
 - If an extension adds an `Authorization` header to the load of a PDF, the viewer's range requests lack it, so a jump to the end of a big file waits for the rest. The JSON viewer doesn't show that header.
 - Policies such as `BlockAboutConfig` cover every spelling of the `chrome:` URL.
@@ -115,7 +115,7 @@ A compromised content process can still:
 - name the same frame in WebRender's display lists many times, which takes the compositor long;
 - set the title of an app prompt on Android;
 - send any `cookieJarSettings`, third-party state and browsing context with a `fetch()` of a worker;
-- choose the IP address space of its documents and requests, which decides about the Local Network Access prompt;
+- choose the IP address space of its documents and requests, which decides about the Local Network Access prompt, and the partition of its DNS lookups and connections;
 - name the same site in another container (upstream bug 2064204);
 - read the rest of `~/.config` and `~/.local/share` on Linux, for example the profiles of other browsers;
 - capture the pointer for a frame of another site in the visible tab without a pressed button;
@@ -132,9 +132,10 @@ Others:
 - With `browser.sessionstore.privacy_level` = 1, form data of `about:blank`, `srcdoc` and `data:` frames in encrypted pages is still saved.
 - A service worker sees the requests for the images and fonts of a style sheet that another site sent for a no-cors request, so it learns their URLs (5G2 of the fifth audit). Chromium does the same. If it didn't, sites couldn't serve such files offline.
 - An extension with only the "menus" permission learns from `menus.onShown` which of its URL patterns match the page (5A7). `menuIds` is documented like that.
-- Classic WebDriver commands aren't restricted to the container of a restricted session (5A4; the pref is off by default). `moz:profiler.stop` still saves recordings that others started.
+- Classic WebDriver commands aren't restricted to the container of a restricted session (5A4; the pref is off by default). `moz:profiler.stop` still saves recordings that others started, with their screenshots.
+- In an embedded site, a script can still set a `Partitioned` cookie beside an HttpOnly one, before the site gets storage access or with `cookieStore.set()` (rest of 5C8). That needs an XSS in the site.
 - After a save in the Style Editor, the page can name a second local `.css` file near the saved one and read it (rest of 5A2).
-- Local Network Access doesn't check the script updates of a service worker that was registered by an older version of the fork, until its page registers it again. Probably the same happens if a page registers one before Firefox knows where the page came from.
+- Local Network Access doesn't check the imported scripts in updates of a service worker that was registered by an older version of the fork, until its page registers it again. Probably the same happens if a page registers one before Firefox knows where the page came from.
 - Android: 5B2, 5B3, 5B5 to 5B8, 5K3 and 5K4 of the fifth audit, because nobody builds this fork for Android.
 - Low impact, left on purpose: a page can crash its own tab with a second percentage in `linear()`, or by removing nodes from a selection across a slot; a color string that is too short from a compromised content process crashes the browser on macOS (`nsColorPicker::GetNSColorFromHexString`).
 - A key that is held down can still confirm a page's file picker if it repeats for the first time only after 500 ms, as it does with the default of X11 and with slow keyboard settings of Windows. The picker of the desktop portal, the default on Linux, has no delay at all: it's another program, and nothing tells us when it appeared.
