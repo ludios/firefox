@@ -16,6 +16,7 @@
 // clang-format on
 
 #include "Gamepad.h"
+#include "mozilla/Atomics.h"
 #include "mozilla/dom/GamepadPlatformService.h"
 #include "mozilla/dom/GamepadRemapping.h"
 #include "mozilla/ipc/BackgroundParent.h"
@@ -97,12 +98,11 @@ const size_t kNumMappings = std::size(kXIButtonMap);
 enum GamepadType { kNoGamepad = 0, kRawInputGamepad, kXInputGamepad };
 
 class WindowsGamepadService;
-// This pointer holds a windows gamepad backend service,
-// it will be created and destroyed by background thread and
-// used by gMonitorThread
+// This pointer holds a windows gamepad backend service, which is created,
+// used and destroyed only on gMonitorThread.
 WindowsGamepadService* MOZ_NON_OWNING_REF gService = nullptr;
 constinit nsCOMPtr<nsIThread> gMonitorThread;
-static bool sIsShutdown = false;
+static Atomic<bool> sIsShutdown{false};
 
 class Gamepad {
  public:
@@ -1026,7 +1026,6 @@ void WindowsGamepadService::SetLightIndicatorColor(
   const Gamepad* gamepad = (MOZ_FIND_AND_VALIDATE(
       aGamepadHandle, list_item.gamepadHandle == aGamepadHandle, mGamepads));
   if (!gamepad) {
-    MOZ_ASSERT(false);
     return;
   }
 
@@ -1226,7 +1225,7 @@ using namespace mozilla::ipc;
 void StartGamepadMonitoring() {
   AssertIsOnBackgroundThread();
 
-  if (gMonitorThread || gService) {
+  if (gMonitorThread) {
     return;
   }
   sIsShutdown = false;
@@ -1252,12 +1251,20 @@ void SetGamepadLightIndicatorColor(const Tainted<GamepadHandle>& aGamepadHandle,
                                    const Tainted<uint32_t>& aLightColorIndex,
                                    const uint8_t& aRed, const uint8_t& aGreen,
                                    const uint8_t& aBlue) {
-  MOZ_ASSERT(gService);
-  if (!gService) {
+  AssertIsOnBackgroundThread();
+
+  if (!gMonitorThread || sIsShutdown) {
     return;
   }
-  gService->SetLightIndicatorColor(aGamepadHandle, aLightColorIndex, aRed,
-                                   aGreen, aBlue);
+  gMonitorThread->Dispatch(NS_NewRunnableFunction(
+      "SetGamepadLightIndicatorColor",
+      [handle = aGamepadHandle, lightColorIndex = aLightColorIndex, aRed,
+       aGreen, aBlue] {
+        if (gService) {
+          gService->SetLightIndicatorColor(handle, lightColorIndex, aRed,
+                                           aGreen, aBlue);
+        }
+      }));
 }
 
 }  // namespace mozilla::dom

@@ -287,6 +287,11 @@ class DarwinGamepadServiceShutdownRunnable final : public Runnable {
       CFRelease(manager);
       gService->mManager = nullptr;
     }
+    {
+      // The manager owned the devices, and Shutdown() spins the event loop.
+      MutexAutoLock lock(gService->mGamepadsMutex);
+      gService->mGamepads.Clear();
+    }
     gService->mMonitorThread->Shutdown();
     delete gService;
     gService = nullptr;
@@ -647,7 +652,7 @@ void DarwinGamepadService::SetLightIndicatorColor(
     const uint8_t& aGreen, const uint8_t& aBlue) {
   // We get aControllerIdx from GamepadPlatformService::AddGamepad(),
   // It begins from 1 and is stored at Gamepad.id.
-  IOHIDDeviceRef device = nullptr;
+  CFTypeRefPtr<IOHIDDeviceRef> device;
   std::vector<uint8_t> report;
   {
     MutexAutoLock lock(mGamepadsMutex);
@@ -657,7 +662,6 @@ void DarwinGamepadService::SetLightIndicatorColor(
         aGamepadHandle, list_item.mHandle == aGamepadHandle, mGamepads);
     MOZ_POP_THREAD_SAFETY
     if (!gamepad) {
-      MOZ_ASSERT(false);
       return;
     }
 
@@ -670,11 +674,11 @@ void DarwinGamepadService::SetLightIndicatorColor(
     }
 
     remapper->GetLightColorReport(aRed, aGreen, aBlue, report);
-    device = gamepad->Device();
+    device = CFTypeRefPtr<IOHIDDeviceRef>::WrapUnderGetRule(gamepad->Device());
   }
   if (device) {
     IOReturn success =
-        IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, report[0],
+        IOHIDDeviceSetReport(device.get(), kIOHIDReportTypeOutput, report[0],
                              report.data(), report.size());
     MOZ_ASSERT(success == kIOReturnSuccess);
     (void)success;
@@ -710,7 +714,6 @@ void SetGamepadLightIndicatorColor(const Tainted<GamepadHandle>& aGamepadHandle,
                                    const Tainted<uint32_t>& aLightColorIndex,
                                    const uint8_t& aRed, const uint8_t& aGreen,
                                    const uint8_t& aBlue) {
-  MOZ_ASSERT(gService);
   if (!gService) {
     return;
   }
