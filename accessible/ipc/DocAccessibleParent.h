@@ -230,14 +230,14 @@ class DocAccessibleParent : public RemoteAccessible,
   /**
    * Return the accessible for given id.
    */
-  RemoteAccessible* GetAccessible(uintptr_t aID) {
+  RemoteAccessible* GetAccessible(uint64_t aID) {
     if (!aID) return this;
 
     ProxyEntry* e = mAccessibles.GetEntry(aID);
     return e ? e->mProxy.get() : nullptr;
   }
 
-  const RemoteAccessible* GetAccessible(uintptr_t aID) const {
+  const RemoteAccessible* GetAccessible(uint64_t aID) const {
     return const_cast<DocAccessibleParent*>(this)->GetAccessible(aID);
   }
 
@@ -377,19 +377,17 @@ class DocAccessibleParent : public RemoteAccessible,
 
   class ProxyEntry : public PLDHashEntryHdr {
    public:
-    explicit ProxyEntry(const void*) : mProxy(nullptr) {}
+    typedef const uint64_t& KeyType;
+    typedef const uint64_t* KeyTypePointer;
+
+    explicit ProxyEntry(KeyTypePointer) : mProxy(nullptr) {}
     ProxyEntry(ProxyEntry&& aOther) : mProxy(std::move(aOther.mProxy)) {}
 
-    typedef uint64_t KeyType;
-    typedef const void* KeyTypePointer;
+    bool KeyEquals(KeyTypePointer aKey) const { return mProxy->ID() == *aKey; }
 
-    bool KeyEquals(const void* aKey) const {
-      return mProxy->ID() == (uint64_t)aKey;
-    }
+    static KeyTypePointer KeyToPointer(KeyType aKey) { return &aKey; }
 
-    static const void* KeyToPointer(uint64_t aKey) { return (void*)aKey; }
-
-    static PLDHashNumber HashKey(const void* aKey) { return (uint64_t)aKey; }
+    static PLDHashNumber HashKey(KeyTypePointer aKey) { return *aKey; }
 
     enum { ALLOW_MEMMOVE = true };
 
