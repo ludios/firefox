@@ -2202,7 +2202,9 @@ WhiteSpaceVisibilityKeeper::InsertTextOrInsertOrUpdateCompositionString(
     // Don't delete extant unnecessary line break because it may be inserted by
     // the web app as a private marker.
     if (nextThing.MaybeIgnoredLineBreak().isSome() &&
-        nextThing.MaybeIgnoredLineBreak() != aExtantUnnecessaryLineBreak) {
+        (aExtantUnnecessaryLineBreak.isNothing() ||
+         !nextThing.MaybeIgnoredLineBreak()->IsInSameNodeAs(
+             *aExtantUnnecessaryLineBreak))) {
       const EditorLineBreak& lineBreak =
           nextThing.MaybeIgnoredLineBreak().ref();
       const RefPtr<const Element> ancestorLimiterToDeleteEmptyInlines =

@@ -325,19 +325,15 @@ class EditorLineBreakBase {
   [[nodiscard]] dom::Element* GetBlockElementIfFollowedByOtherBlockBoundary(
       const dom::Element* aAncestorLimiter = nullptr) const;
 
+  /**
+   * Return true if aOther is in the same node. The offsets in the `Text` are
+   * not compared, so one of the line breaks may have been found before the
+   * `Text` was modified.
+   */
   template <typename CT>
-  bool operator==(const EditorLineBreakBase<CT>& aOther) const {
-    if (mContent != aOther.mContent) {
-      return false;
-    }
-    if (IsHTMLBRElement()) {
-      return true;
-    }
-    return mOffsetInText == mOffsetInText;
-  }
-  template <typename CT>
-  bool operator!=(const EditorLineBreakBase<CT>& aOther) const {
-    return !operator==(aOther);
+  [[nodiscard]] bool IsInSameNodeAs(
+      const EditorLineBreakBase<CT>& aOther) const {
+    return mContent == aOther.mContent;
   }
 
   friend inline std::ostream& operator<<(

@@ -1440,8 +1440,9 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
         if (nextThing.MaybeIgnoredLineBreak().isSome() &&
             // Don't delete extant unnecessary line break because it may be
             // inserted by the web app as a private marker.
-            nextThing.MaybeIgnoredLineBreak() !=
-                preservingUnnecessaryLineBreak &&
+            (preservingUnnecessaryLineBreak.isNothing() ||
+             !nextThing.MaybeIgnoredLineBreak()->IsInSameNodeAs(
+                 *preservingUnnecessaryLineBreak)) &&
             !(IsPlaintextMailComposer() &&
               nextThing.IgnoredLineBreakIsRequiredInPlaintextMailComposer())) {
           const EditorLineBreak& lineBreak =
