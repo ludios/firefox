@@ -681,8 +681,6 @@ static bool IsStartOfFocusedEditor(TextLeafPoint& aPoint) {
 /*** TextLeafPoint ***/
 
 TextLeafPoint::TextLeafPoint(Accessible* aAcc, int32_t aOffset) {
-  MOZ_ASSERT(aOffset >= 0 ||
-             aOffset == nsIAccessibleText::TEXT_OFFSET_END_OF_TEXT);
   if (!aAcc) {
     // Construct an invalid point.
     mAcc = nullptr;
@@ -1493,12 +1491,12 @@ TextLeafPoint TextLeafPoint::FindParagraphSameAcc(
     }
     int32_t lfOffset = -1;
     if (aDirection == eDirNext) {
-      lfOffset = text.FindChar('\n', mOffset);
-    } else if (mOffset >= 2) {
-      // A line feed at mOffset - 1 means the origin begins a new paragraph,
+      lfOffset = text.FindChar('\n', offset);
+    } else if (offset >= 2) {
+      // A line feed at offset - 1 means the origin begins a new paragraph,
       // but we already handled aIncludeOrigin above. Therefore, we search from
-      // mOffset - 2.
-      lfOffset = text.RFindChar('\n', mOffset - 2);
+      // offset - 2.
+      lfOffset = text.RFindChar('\n', offset - 2);
     }
     if (lfOffset != -1 && lfOffset + 1 < static_cast<int32_t>(text.Length())) {
       return TextLeafPoint(mAcc, lfOffset + 1);

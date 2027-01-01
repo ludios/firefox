@@ -1740,7 +1740,8 @@ Maybe<const nsTArray<int32_t>&> RemoteAccessible::GetCachedTextLines() {
 nsRect RemoteAccessible::GetCachedCharRect(int32_t aOffset) {
   ASSERT_DOMAINS_ACTIVE(CacheDomain::TextBounds, this);
   MOZ_ASSERT(IsText());
-  if (!mCachedFields) {
+  // The starts of lines, which come from the content process, can be negative.
+  if (!mCachedFields || aOffset < 0) {
     return nsRect();
   }
 
