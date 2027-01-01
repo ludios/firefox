@@ -227,6 +227,9 @@ skip-if = [
 
 ["browser_nsIFormPOSTActionChannel.js"]
 
+["browser_partition_key_without_document.js"]
+support-files = ["response_from_query.sjs"]
+
 ["browser_post_auth.js"]
 
 ["browser_post_file.js"]

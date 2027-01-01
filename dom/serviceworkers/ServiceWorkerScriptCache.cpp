@@ -671,13 +671,15 @@ nsresult CompareNetwork::Initialize(nsIPrincipal* aPrincipal,
   // Populate the partitionKey by using the given prinicpal. The ServiceWorkers
   // are using the foreign partitioned principal, so we can get the partitionKey
   // from it and the partitionKey will only exist if it's in the third-party
-  // context. In first-party context, we can still use the uri to set the
-  // partitionKey.
+  // context. In first-party context, the partitionKey comes from the uri of the
+  // principal, because an imported script can have another site.
   if (!aPrincipal->OriginAttributesRef().mPartitionKey.IsEmpty()) {
     net::CookieJarSettings::Cast(cookieJarSettings)
         ->SetPartitionKey(aPrincipal->OriginAttributesRef().mPartitionKey);
   } else {
-    net::CookieJarSettings::Cast(cookieJarSettings)->SetPartitionKey(uri);
+    nsCOMPtr<nsIURI> principalURI = aPrincipal->GetURI();
+    net::CookieJarSettings::Cast(cookieJarSettings)
+        ->SetPartitionKey(principalURI);
   }
 
   // Note that because there is no "serviceworker" RequestContext type, we can
