@@ -15,6 +15,7 @@
 #include "nsIChannelEventSink.h"
 #include "nsICookieJarSettings.h"
 #include "nsIInputStream.h"
+#include "nsILoadInfo.h"
 #include "nsISupportsImpl.h"
 #include "nsISupportsPriority.h"
 #include "nsIURIMutator.h"
@@ -208,6 +209,14 @@ class InternalRequest final : public AtomicSafeRefCounted<InternalRequest> {
 
   uint64_t AssociatedBrowsingContextID() const {
     return mAssociatedBrowsingContextID;
+  }
+
+  void SetParentIPAddressSpace(nsILoadInfo::IPAddressSpace aIPAddressSpace) {
+    mParentIPAddressSpace = aIPAddressSpace;
+  }
+
+  nsILoadInfo::IPAddressSpace ParentIPAddressSpace() const {
+    return mParentIPAddressSpace;
   }
 
   ReferrerPolicy GetEnvironmentReferrerPolicy() const {
@@ -501,6 +510,10 @@ class InternalRequest final : public AtomicSafeRefCounted<InternalRequest> {
   // context is tricky like for Reporting API. There we provide this explicitly
   // so devtools can track us accordingly.
   uint64_t mAssociatedBrowsingContextID{0};
+
+  // The address space for the Local Network Access check if the request has no
+  // document or client to take it from, like those of the Reporting API.
+  nsILoadInfo::IPAddressSpace mParentIPAddressSpace = nsILoadInfo::Unknown;
 
   // This will be used for request created from Window or Worker contexts
   // In case there's no Referrer Policy in Request, this will be passed to

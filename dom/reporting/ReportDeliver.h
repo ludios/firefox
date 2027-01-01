@@ -6,6 +6,7 @@
 #define mozilla_dom_ReportDeliver_h
 
 #include "mozilla/dom/ReportingHeader.h"
+#include "nsILoadInfo.h"
 #include "nsIObserver.h"
 #include "nsITimer.h"
 #include "nsTArray.h"
@@ -47,6 +48,8 @@ class ReportDeliver final : public nsIObserver, public nsINamed {
     nsCString mReportBodyJSON;
     nsCOMPtr<nsIPrincipal> mPrincipal;
     nsCOMPtr<nsICookieJarSettings> mCookieJarSettings;
+    // The address space of the document or worker that made the report.
+    nsILoadInfo::IPAddressSpace mIPAddressSpace = nsILoadInfo::Public;
     uint32_t mFailures = 0;
     uintptr_t mGlobalKey = 0;
     // Used to track in devtools only

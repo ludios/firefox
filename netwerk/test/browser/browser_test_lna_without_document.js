@@ -26,6 +26,7 @@ add_setup(async function () {
     set: [
       ["network.loopback-network.prompt.testing", true],
       ["network.loopback-network.prompt.testing.allow", false],
+      ["dom.reporting.delivering.timeout", 1],
       ["network.early-hints.enabled", true],
       ["network.early-hints.over-http-v1-1.enabled", true],
     ],
@@ -143,5 +144,22 @@ add_task(async function test_report_uri_of_early_hint() {
     await fetch(`${url}?finish`);
     await loaded;
     BrowserTestUtils.removeTab(tab);
+  });
+});
+
+add_task(async function test_reporting_api() {
+  const headers = (directive, report) => ({
+    "Content-Security-Policy": `${directive}; report-to group`,
+    "Reporting-Endpoints": `group="${report}"`,
+  });
+  await testReportsOfPage("report-to of a page", report =>
+    pageURL(
+      `<img src="https://example.com/">`,
+      headers("img-src 'none'", report)
+    )
+  );
+  await testReportsOfPage("report-to of a worker", report => {
+    const url = scriptURL(FETCH, headers("connect-src 'none'", report));
+    return pageURL(`<script>new Worker("${url}")</script>`);
   });
 });

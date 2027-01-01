@@ -677,6 +677,11 @@ nsresult FetchDriver::HttpFetch(
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+  if (mRequest->ParentIPAddressSpace() != nsILoadInfo::Unknown) {
+    nsCOMPtr<nsILoadInfo> loadInfo = chan->LoadInfo();
+    loadInfo->SetParentIpAddressSpace(mRequest->ParentIPAddressSpace());
+  }
+
   if (mIsThirdPartyContext.isSome()) {
     nsCOMPtr<nsILoadInfo> loadInfo = chan->LoadInfo();
     rv = loadInfo->SetIsInThirdPartyContext(mIsThirdPartyContext.ref());

@@ -224,6 +224,7 @@ void SendReports(nsTArray<ReportDeliver::ReportData>& aReports,
     internalRequest->SetCookieJarSettings(aReports[0].mCookieJarSettings);
   }
   internalRequest->SetAssociatedBrowsingContextID(associatedBrowsingContextId);
+  internalRequest->SetParentIPAddressSpace(aReports[0].mIPAddressSpace);
 
   RefPtr<Request> request =
       new Request(globalObject, std::move(internalRequest), nullptr);
@@ -267,6 +268,13 @@ void ReportDeliver::AttemptDelivery(nsIGlobalObject* aGlobal,
     return;
   }
 
+  nsILoadInfo::IPAddressSpace ipAddressSpace = nsILoadInfo::Public;
+  if (Maybe<ClientInfo> clientInfo = aGlobal->GetClientInfo()) {
+    if (const auto& args = clientInfo->GetPolicyContainerArgs()) {
+      ipAddressSpace = args->ipAddressSpace();
+    }
+  }
+
   // We have to serialize aBody here because the thread we're sending
   // this to, sometimes isn't not the owner, which doesn't work for RefPtr.
   JSONStringWriteFunc<nsAutoCString> reportBodyJSON;
@@ -282,6 +290,7 @@ void ReportDeliver::AttemptDelivery(nsIGlobalObject* aGlobal,
        type = nsCString{aType}, group = nsCString{aGroupName},
        reportUrl = nsCString{aURL},
        reportBody = std::move(reportBodyJSON).StringRRef(), principal,
+       ipAddressSpace,
        browsingContextId = aAssociatedBrowsingContextId]() mutable {
         ReportData data;
 
@@ -303,6 +312,7 @@ void ReportDeliver::AttemptDelivery(nsIGlobalObject* aGlobal,
         data.mCreationTime = TimeStamp::Now();
         data.mReportBodyJSON = std::move(reportBody);
         data.mPrincipal = std::move(principal);
+        data.mIPAddressSpace = ipAddressSpace;
         data.mFailures = 0;
         data.mAssociatedBrowsingContext = browsingContextId;
         gReportDeliver->SetGlobalAndUserAgentData(data, aGlobalKey);

@@ -60,6 +60,7 @@ SafeRefPtr<InternalRequest> InternalRequest::GetRequestConstructorCopy(
   copy->mSkipWasmCaching = mSkipWasmCaching;
   copy->mEmbedderPolicy = mEmbedderPolicy;
   copy->mAssociatedBrowsingContextID = mAssociatedBrowsingContextID;
+  copy->mParentIPAddressSpace = mParentIPAddressSpace;
   return copy;
 }
 
@@ -116,6 +117,7 @@ InternalRequest::InternalRequest(const InternalRequest& aOther,
       mReferrer(aOther.mReferrer),
       mReferrerPolicy(aOther.mReferrerPolicy),
       mAssociatedBrowsingContextID(aOther.mAssociatedBrowsingContextID),
+      mParentIPAddressSpace(aOther.mParentIPAddressSpace),
       mEnvironmentReferrerPolicy(aOther.mEnvironmentReferrerPolicy),
       mMode(aOther.mMode),
       mCredentialsMode(aOther.mCredentialsMode),
