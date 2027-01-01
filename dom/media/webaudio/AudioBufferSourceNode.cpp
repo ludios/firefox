@@ -139,6 +139,8 @@ class AudioBufferSourceNodeEngine final : public AudioNodeEngine {
   }
   void SetBuffer(AudioChunk&& aBuffer) override {
     mBuffer = std::move(aBuffer);
+    // The resampler has to go if the number of channels has changed.
+    mRecomputeOutRate = true;
   }
 
   bool BegunResampling() { return mBeginProcessing == -TRACK_TIME_MAX; }

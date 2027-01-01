@@ -1,0 +1,52 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test setting the buffer of a resampling AudioBufferSourceNode to null</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <script type="text/javascript" src="webaudio.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<pre id="test">
+<script class="testbody" type="text/javascript">
+
+SimpleTest.waitForExplicitFinish();
+SimpleTest.requestFlakyTimeout("The audio thread has to process a few blocks");
+
+addLoadEvent(async function() {
+  const context = new AudioContext();
+  const buffer = context.createBuffer(1, 1, context.sampleRate);
+  buffer.getChannelData(0)[0] = 1;
+
+  function startSource(options) {
+    const source = new AudioBufferSourceNode(context, { buffer, ...options });
+    source.connect(context.destination);
+    source.start();
+    return source;
+  }
+
+  // Slow enough that the resampler still outputs its tail for more than a
+  // second after it has read the only frame.
+  const draining = startSource({ playbackRate: 0.0001 });
+  const looping = startSource({ playbackRate: 0.5, loop: true });
+
+  while (context.currentTime < 0.05) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+
+  const drainingEnded = new Promise(resolve => (draining.onended = resolve));
+  const loopingEnded = new Promise(resolve => (looping.onended = resolve));
+  draining.buffer = null;
+  looping.buffer = null;
+  looping.stop();
+  await Promise.all([drainingEnded, loopingEnded]);
+  ok(true, "Both sources should end without a crash");
+
+  await context.close();
+  SimpleTest.finish();
+});
+
+</script>
+</pre>
+</body>
+</html>

@@ -66,6 +66,8 @@ support-files = [
 
 ["test_audioBufferSourceNodeNullBuffer.html"]
 
+["test_audioBufferSourceNodeNullBufferWhileResampling.html"]
+
 ["test_audioBufferSourceNodeOffset.html"]
 
 ["test_audioBufferSourceNodePassThrough.html"]
