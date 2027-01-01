@@ -990,7 +990,8 @@ void CookieStorage::AddCookie(CookieParser* aCookieParser,
     }
   }
 
-  // An httponly cookie replaces a Partitioned one that a script has set before.
+  // Scripts can't set a Partitioned cookie beside an httponly one. So replace
+  // one that may have come from a script before this httponly cookie.
   if (aFromHttp && aCookie->IsHttpOnly() && aHostURI &&
       aOriginAttributes.mPartitionKey.IsEmpty()) {
     OriginAttributes firstParty = aOriginAttributes;
