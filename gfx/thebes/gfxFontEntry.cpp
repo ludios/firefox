@@ -27,6 +27,7 @@
 #include "mozilla/MemoryReporting.h"
 #include "mozilla/ProfilerLabels.h"
 #include "mozilla/StaticPrefs_layout.h"
+#include "nsProxyRelease.h"
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -69,7 +70,23 @@ gfxFontEntry::gfxFontEntry(const nsACString& aName, bool aIsStandardFace)
   memset(&mNonDefaultSubSpaceFeatures, 0, sizeof(mNonDefaultSubSpaceFeatures));
 }
 
+MozExternalRefCountType gfxFontEntry::ReleaseLastReference() {
+  if (!NS_IsMainThread() || gfxFontUtils::IsInServoTraversal()) {
+    NS_ReleaseOnMainThread("gfxFontEntry", dont_AddRef(this),
+                           /* aAlwaysProxy = */ true);
+    return 1;
+  }
+
+  nsrefcnt count = --mRefCnt;
+  NS_LOG_RELEASE(this, count, "gfxFontEntry");
+  if (count == 0) {
+    delete this;
+  }
+  return count;
+}
+
 gfxFontEntry::~gfxFontEntry() {
+  MOZ_ASSERT(NS_IsMainThread());
   // Should not be dropped by stylo
   MOZ_ASSERT(!gfxFontUtils::IsInServoTraversal());
 
@@ -97,10 +114,6 @@ gfxFontEntry::~gfxFontEntry() {
     }
   }
 
-  // Only the main thread uses SVG glyphs, but the last reference to a font
-  // entry may be dropped on any thread. Nothing else can access the entry
-  // anymore at this point, so this read is safe.
-  MOZ_ASSERT(NS_IsMainThread() || !mSVGGlyphs);
   mSVGGlyphs = nullptr;
   delete[] mUVSData.exchange(nullptr);
 

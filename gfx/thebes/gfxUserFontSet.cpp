@@ -99,10 +99,6 @@ gfxUserFontEntry::~gfxUserFontEntry() {
   // traversal, since PostTraversalTask objects can hold raw pointers to
   // gfxUserFontEntry objects.
   MOZ_ASSERT(!gfxFontUtils::IsInServoTraversal());
-  // Ensure the platform font entry is destroyed on the main thread, to avoid
-  // potential race updating the sUserFonts cache.
-  NS_ReleaseOnMainThread("gfxUserFontEntry::mPlatformFontEntry",
-                         mPlatformFontEntry.forget());
 }
 
 bool gfxUserFontEntry::Matches(const nsTArray<gfxFontFaceSrc>& aFontFaceSrcList,
@@ -1343,9 +1339,8 @@ void gfxUserFontSet::UserFontCache::CacheFont(gfxFontEntry* aFontEntry) {
 }
 
 void gfxUserFontSet::UserFontCache::ForgetFont(gfxFontEntry* aFontEntry) {
-  // The only caller is ~gfxFontEntry; if this fires, there is a path to
-  // off-main-thread destruction of a font entry with mIsDataUserFont set
-  // that needs to be proxied to main thread (see ~gfxUserFontEntry).
+  // gfxFontEntry::Release makes sure that entries are destroyed on the main
+  // thread.
   MOZ_ASSERT(NS_IsMainThread());
   if (!sUserFonts) {
     // if we've already deleted the cache (i.e. during shutdown),

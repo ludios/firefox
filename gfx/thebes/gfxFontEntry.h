@@ -215,7 +215,29 @@ class gfxFontEntry {
 #endif
 
   // Used by stylo
-  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(gfxFontEntry)
+  MozExternalRefCountType AddRef() {
+    MOZ_ASSERT_TYPE_OK_FOR_REFCOUNTING(gfxFontEntry);
+    MOZ_ASSERT(int32_t(mRefCnt) >= 0, "illegal refcnt");
+    nsrefcnt count = ++mRefCnt;
+    NS_LOG_ADDREF(this, count, "gfxFontEntry", sizeof(*this));
+    return count;
+  }
+
+  // Any thread can release a reference, but the last one is always released on
+  // the main thread, outside of a style traversal, so that the destructor runs
+  // there. The count doesn't drop to 0 before that, because until then
+  // UserFontCache::GetFont can still return the entry.
+  MozExternalRefCountType Release() {
+    MOZ_ASSERT(int32_t(mRefCnt) > 0, "dup release");
+    auto [released, count] = mRefCnt.DecrementWithLimit<1>();
+    if (!released) {
+      return ReleaseLastReference();
+    }
+    NS_LOG_RELEASE(this, count, "gfxFontEntry");
+    return count;
+  }
+
+  using HasThreadSafeRefCnt = std::true_type;
 
   explicit gfxFontEntry(const nsACString& aName, bool aIsStandardFace = false);
 
@@ -801,6 +823,10 @@ class gfxFontEntry {
 
   // Protected destructor, to discourage deletion outside of Release():
   virtual ~gfxFontEntry();
+
+  MozExternalRefCountType ReleaseLastReference();
+
+  mozilla::ThreadSafeAutoRefCnt mRefCnt;
 
   virtual gfxFont* CreateFontInstance(const gfxFontStyle* aFontStyle)
       MOZ_EXCLUDES(mLock) = 0;

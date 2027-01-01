@@ -18,6 +18,7 @@ UNIFIED_SOURCES += [
     "TestDisplayPrimaries.cpp",
     "TestDrawEventRecording.cpp",
     "TestFilterNodeSoftware.cpp",
+    "TestFontEntryRelease.cpp",
     "TestFontFallback.cpp",
     "TestFontOverlapPrevention.cpp",
     "TestGfxWidgets.cpp",

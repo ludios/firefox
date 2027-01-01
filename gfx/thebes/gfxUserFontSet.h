@@ -615,10 +615,11 @@ class gfxUserFontEntry : public gfxFontEntry {
 
   gfxFont* CreateFontInstance(const gfxFontStyle* aFontStyle) override;
 
+  // Leaves the old entry in aFontEntry, so that it isn't released under mLock.
   void SetPlatformFontEntry(RefPtr<gfxFontEntry>&& aFontEntry)
       MOZ_EXCLUDES(mLock) {
     mozilla::AutoWriteLock lock(mLock);
-    mPlatformFontEntry = std::move(aFontEntry);
+    mPlatformFontEntry.swap(aFontEntry);
   }
 
   already_AddRefed<gfxFontEntry> GetPlatformFontEntry() const
