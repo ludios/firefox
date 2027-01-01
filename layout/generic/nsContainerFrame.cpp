@@ -1708,10 +1708,13 @@ nsIFrame* nsContainerFrame::GetFirstNonAnonBoxInSubtree(nsIFrame* aFrame) {
 
 /**
  * Is aFrame1 a prev-continuation of aFrame2?
+ * @param aStopAt a frame other than aFrame1 that is known not to have aFrame1
+ *        as a prev-continuation, or null.
  */
-static bool IsPrevContinuationOf(nsIFrame* aFrame1, nsIFrame* aFrame2) {
+static bool IsPrevContinuationOf(nsIFrame* aFrame1, nsIFrame* aFrame2,
+                                 nsIFrame* aStopAt) {
   nsIFrame* prev = aFrame2;
-  while ((prev = prev->GetPrevContinuation())) {
+  while ((prev = prev->GetPrevContinuation()) && prev != aStopAt) {
     if (prev == aFrame1) {
       return true;
     }
@@ -1747,11 +1750,22 @@ void nsContainerFrame::MergeSortedFrameLists(nsFrameList& aDest,
   };
 
   nsIFrame* dest = aDest.FirstChild();
+  // The last frame in aDest that was found not to be a next-continuation of
+  // src. Without it, each comparison in a long continuation chain would walk
+  // the whole chain.
+  nsIFrame* notNextContinuation = nullptr;
   for (nsIFrame* src = aSrc.FirstChild(); src;) {
     if (!dest) {
       aDest.AppendFrames(nullptr, std::move(aSrc));
       break;
     }
+    auto srcIsPrevContinuationOfDest = [&] {
+      if (::IsPrevContinuationOf(src, dest, notNextContinuation)) {
+        return true;
+      }
+      notNextContinuation = dest;
+      return false;
+    };
     nsIContent* srcContent = FrameForDOMPositionComparison(src)->GetContent();
     nsIContent* destContent = FrameForDOMPositionComparison(dest)->GetContent();
     int32_t result = srcContent == destContent
@@ -1763,16 +1777,16 @@ void nsContainerFrame::MergeSortedFrameLists(nsFrameList& aDest,
       // ::before/::after for the same element.
       if (MOZ_UNLIKELY(srcContent->IsGeneratedContentContainerForBefore())) {
         if (MOZ_LIKELY(!destContent->IsGeneratedContentContainerForBefore()) ||
-            ::IsPrevContinuationOf(src, dest)) {
+            srcIsPrevContinuationOfDest()) {
           result = -1;
         }
       } else if (MOZ_UNLIKELY(
                      srcContent->IsGeneratedContentContainerForAfter())) {
         if (MOZ_UNLIKELY(destContent->IsGeneratedContentContainerForAfter()) &&
-            ::IsPrevContinuationOf(src, dest)) {
+            srcIsPrevContinuationOfDest()) {
           result = -1;
         }
-      } else if (::IsPrevContinuationOf(src, dest)) {
+      } else if (srcIsPrevContinuationOfDest()) {
         result = -1;
       }
     }
@@ -1782,6 +1796,7 @@ void nsContainerFrame::MergeSortedFrameLists(nsFrameList& aDest,
       aSrc.RemoveFrame(src);
       aDest.InsertFrame(nullptr, dest->GetPrevSibling(), src);
       src = next;
+      notNextContinuation = nullptr;
     } else {
       dest = dest->GetNextSibling();
     }

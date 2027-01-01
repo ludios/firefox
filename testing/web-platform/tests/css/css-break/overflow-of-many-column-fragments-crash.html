@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>CSS Fragmentation: Overflow in many columns doesn't hang</title>
+<link rel="help" href="https://drafts.csswg.org/css-break/#parallel-flows">
+<p>PASS if no crash or timeout</p>
+<div style="columns: 1; column-fill: auto; width: 100px; height: 10px">
+  <div id="parent">
+    <div style="height: 7000px"></div>
+  </div>
+</div>
+<script>
+  const parent = document.getElementById("parent");
+  parent.offsetHeight;
+  parent.style.height = "5px";
+  parent.offsetHeight;
+</script>
