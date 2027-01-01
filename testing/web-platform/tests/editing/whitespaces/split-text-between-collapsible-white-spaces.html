@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Inserting something between collapsible white-spaces should not delete the text after them</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../include/editor-test-utils.js"></script>
+<script>
+"use strict";
+
+addEventListener("load", () => {
+  const editingHost = document.querySelector("div[contenteditable]");
+  const utils = new EditorTestUtils(editingHost);
+  const before = "a".repeat(12);
+  const after = "b".repeat(20);
+  for (const [command, value] of [
+    ["insertLineBreak", null],
+    ["insertParagraph", null],
+    ["insertHorizontalRule", null],
+    ["insertImage", "data:,"],
+    ["insertHTML", "<b>c</b>"],
+  ]) {
+    for (const whiteSpaces of [
+      "&nbsp; []&nbsp; ",
+      " &nbsp;[] &nbsp;",
+      "&nbsp;&nbsp;[]&nbsp;&nbsp;",
+      " []&nbsp;&nbsp;",
+      " []&nbsp;",
+    ]) {
+      test(() => {
+        utils.setupEditingHost(`<p>${before}${whiteSpaces}${after}</p>`);
+        document.execCommand(command, false, value);
+        assert_equals(
+          editingHost.textContent.replace(/[ \u00A0c]/g, ""),
+          before + after
+        );
+      }, `${command} at ${before}${whiteSpaces}${after}`);
+    }
+  }
+}, {once: true});
+</script>
+</head>
+<body><div contenteditable></div></body>
+</html>

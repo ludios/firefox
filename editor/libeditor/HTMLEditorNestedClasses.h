@@ -2050,7 +2050,7 @@ struct MOZ_STACK_CLASS HTMLEditor::ReplaceWhiteSpacesData final {
         aOther.mNewOffsetAfterReplace >= DeletingInvisibleWhiteSpaces());
     return ReplaceWhiteSpacesData(
         nsAutoString(mNormalizedString + aOther.mNormalizedString),
-        mReplaceStartOffset, aOther.mReplaceEndOffset,
+        mReplaceStartOffset, aOther.mReplaceEndOffset - mReplaceStartOffset,
         aOther.mNewOffsetAfterReplace != UINT32_MAX
             ? aOther.mNewOffsetAfterReplace - DeletingInvisibleWhiteSpaces()
             : mNewOffsetAfterReplace);
