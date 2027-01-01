@@ -12,6 +12,7 @@
 #include "YUVBufferGenerator.h"
 #include "gmock/gmock-matchers.h"
 #include "gtest/gtest.h"
+#include "libwebrtcglue/WebrtcImageBuffer.h"
 #include "mozilla/gtest/WaitFor.h"
 #include "rtc_base/ref_counted_object.h"
 
@@ -717,5 +718,68 @@ TEST_F(VideoFrameConverterTest, SinkWantsResolutionAlignment) {
     EXPECT_EQ(frame.height() % alignments[i], 0)
         << " for height " << frame.height() << " and alignment "
         << alignments[i];
+  }
+}
+
+// The first sample of each plane of the picture that GenerateMarkedImage()
+// returns. The other samples have the generator's default color.
+static constexpr uint8_t kMarkY = 0x21;
+static constexpr uint8_t kMarkU = 0x42;
+static constexpr uint8_t kMarkV = 0x63;
+
+// Crops that start on a chroma sample and in the middle of one.
+static const gfx::IntRect kCroppedPictures[] = {{32, 16, 64, 48},
+                                                {33, 17, 64, 48}};
+
+static already_AddRefed<layers::Image> GenerateMarkedImage(
+    const gfx::IntRect& aPicture) {
+  YUVBufferGenerator generator;
+  EXPECT_TRUE(generator.Init(aPicture));
+  RefPtr<layers::Image> image = generator.GenerateI420Image();
+  const layers::PlanarYCbCrData* data = image->AsPlanarYCbCrImage()->GetData();
+  const int32_t chromaOffset =
+      aPicture.y / 2 * data->mCbCrStride + aPicture.x / 2;
+  data->mYChannel[aPicture.y * data->mYStride + aPicture.x] = kMarkY;
+  data->mCbChannel[chromaOffset] = kMarkU;
+  data->mCrChannel[chromaOffset] = kMarkV;
+  return image.forget();
+}
+
+static void ExpectStartsAtMarks(webrtc::VideoFrameBuffer* aBuffer,
+                                const gfx::IntRect& aPicture) {
+  webrtc::scoped_refptr<webrtc::I420BufferInterface> buffer = aBuffer->ToI420();
+  ASSERT_TRUE(buffer);
+  EXPECT_EQ(buffer->width(), aPicture.width);
+  EXPECT_EQ(buffer->height(), aPicture.height);
+  EXPECT_EQ(buffer->DataY()[0], kMarkY);
+  EXPECT_EQ(buffer->DataU()[0], kMarkU);
+  EXPECT_EQ(buffer->DataV()[0], kMarkV);
+}
+
+TEST_F(VideoFrameConverterTest, SendsPictureOfCroppedImage) {
+  mConverter->SetActive(true);
+  TimeStamp time = TimeStamp::Now();
+  for (const gfx::IntRect& picture : kCroppedPictures) {
+    time += TimeDuration::FromMilliseconds(1);
+    mozilla::VideoFrame f(GenerateMarkedImage(picture), picture.Size());
+    VideoChunk chunk;
+    chunk.mFrame.TakeFrom(&f);
+    chunk.mTimeStamp = time;
+    chunk.mDuration = 0;
+
+    auto framesPromise = TakeNConvertedFrames(1);
+    mConverter->QueueVideoChunk(chunk, false);
+    const auto [frame, conversionTime] = WaitFor(framesPromise).unwrap()[0];
+    ExpectStartsAtMarks(frame.video_frame_buffer().get(), picture);
+  }
+}
+
+TEST(WebrtcImageBuffer, ToI420ReturnsPictureOfCroppedImage)
+{
+  for (const gfx::IntRect& picture : kCroppedPictures) {
+    webrtc::scoped_refptr<ImageBuffer> buffer(
+        new webrtc::RefCountedObject<ImageBuffer>(
+            GenerateMarkedImage(picture)));
+    ExpectStartsAtMarks(buffer.get(), picture);
   }
 }

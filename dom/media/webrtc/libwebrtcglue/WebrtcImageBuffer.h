@@ -6,6 +6,7 @@
 #define WebrtcImageBuffer_h_
 
 #include "ImageContainer.h"
+#include "ImageConversion.h"
 #include "common_video/include/video_frame_buffer.h"
 #include "mozilla/RefPtr.h"
 
@@ -30,12 +31,15 @@ class ImageBuffer : public webrtc::VideoFrameBuffer {
     MOZ_ASSERT(!data->mYSkip && !data->mCbSkip && !data->mCrSkip,
                "An I420 buffer holds each plane as rows of consecutive "
                "samples");
+    const Maybe<PictureRegion> picture = PictureRegionOf(*data);
+    if (!picture) {
+      return nullptr;
+    }
     webrtc::scoped_refptr<webrtc::I420BufferInterface> buf =
         webrtc::WrapI420Buffer(
-            data->mPictureRect.width, data->mPictureRect.height,
-            data->mYChannel, data->mYStride, data->mCbChannel,
-            data->mCbCrStride, data->mCrChannel, data->mCbCrStride,
-            [image] { /* keep reference alive*/ });
+            data->mPictureRect.width, data->mPictureRect.height, picture->mY,
+            data->mYStride, picture->mCb, data->mCbCrStride, picture->mCr,
+            data->mCbCrStride, [image] { /* keep reference alive*/ });
     return buf;
   }
 

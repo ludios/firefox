@@ -6,6 +6,7 @@
 #define ImageToI420Converter_h
 
 #include "mozilla/AlreadyAddRefed.h"
+#include "mozilla/Maybe.h"
 #include "mozilla/gfx/Point.h"
 #include "mozilla/gfx/Rect.h"
 #include "mozilla/gfx/Types.h"
@@ -19,6 +20,7 @@ class SourceSurface;
 
 namespace layers {
 class Image;
+struct PlanarYCbCrData;
 }  // namespace layers
 
 // The conversion routines below scale with libyuv's box filter, which is
@@ -30,6 +32,24 @@ inline bool IsImageDimensionSupportedForConversion(const gfx::IntSize& aSize) {
   return aSize.width < kMaxConvertImageDimension &&
          aSize.height < kMaxConvertImageDimension;
 }
+
+/**
+ * The plane pointers of a PlanarYCbCrData advanced to the origin of its
+ * mPictureRect.
+ */
+struct PictureRegion {
+  uint8_t* mY;
+  uint8_t* mCb;
+  uint8_t* mCr;
+};
+
+/**
+ * The plane pointers address the coded buffer, so reaching the picture region
+ * means adding mPictureRect's origin. An origin off a chroma sample is rounded
+ * down to the chroma sample that covers it, so the chroma is then half a sample
+ * off. Returns Nothing() if an offset overflows.
+ */
+Maybe<PictureRegion> PictureRegionOf(const layers::PlanarYCbCrData& aData);
 
 /**
  * Gets a SourceSurface from given image.

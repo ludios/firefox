@@ -532,14 +532,18 @@ class VideoFrameConverterImpl : public webrtc::AdaptedVideoTrackSource {
         aFrame.mImage->AsPlanarYCbCrImage();
     if (image) {
       Maybe<ImagePixelFormat> format = ImageToPixelFormat(image);
+      const layers::PlanarYCbCrData* data = image->GetData();
+      Maybe<PictureRegion> picture;
       if ((format == Some(ImagePixelFormat::I420) ||
            format == Some(ImagePixelFormat::I420A)) &&
-          image->GetData()) {
-        const layers::PlanarYCbCrData* data = image->GetData();
+          data) {
+        picture = PictureRegionOf(*data);
+      }
+      if (picture) {
         srcFrame = webrtc::WrapI420Buffer(
             aFrame.mImage->GetSize().width, aFrame.mImage->GetSize().height,
-            data->mYChannel, data->mYStride, data->mCbChannel,
-            data->mCbCrStride, data->mCrChannel, data->mCbCrStride,
+            picture->mY, data->mYStride, picture->mCb, data->mCbCrStride,
+            picture->mCr, data->mCbCrStride,
             [image] { /* keep reference alive*/ });
 
         LOG(LogLevel::Verbose,

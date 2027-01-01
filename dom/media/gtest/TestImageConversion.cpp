@@ -30,6 +30,8 @@ using mozilla::MakeAndAddRef;
 using mozilla::MakeRefPtr;
 using mozilla::Maybe;
 using mozilla::Nothing;
+using mozilla::PictureRegion;
+using mozilla::PictureRegionOf;
 using mozilla::Some;
 using mozilla::gfx::ChromaSize;
 using mozilla::gfx::ChromaSubsampling;
@@ -1406,6 +1408,32 @@ TEST(MediaImageConversion, ConvertToNV12HonorsPictureRectOrigin)
   for (size_t i = 0; i < destUV.Length(); ++i) {
     EXPECT_EQ(destUV[i], (i % 2 == 0) ? content.mCb : content.mCr);
   }
+}
+
+TEST(MediaImageConversion, PictureRegionOfOddOrigin)
+{
+  constexpr int32_t kStride = 16;
+  constexpr int32_t kHeight = 8;
+  constexpr int32_t kChromaStride = kStride / 2;
+  std::array<uint8_t, kStride * kHeight> y{};
+  std::array<uint8_t, kChromaStride * kHeight / 2> cb{};
+  std::array<uint8_t, kChromaStride * kHeight / 2> cr{};
+
+  PlanarYCbCrData data;
+  data.mYChannel = y.data();
+  data.mYStride = kStride;
+  data.mCbChannel = cb.data();
+  data.mCrChannel = cr.data();
+  data.mCbCrStride = kChromaStride;
+  data.mChromaSubsampling = ChromaSubsampling::HALF_WIDTH_AND_HEIGHT;
+  data.mPictureRect = IntRect(5, 3, 10, 4);
+
+  const Maybe<PictureRegion> region = PictureRegionOf(data);
+  ASSERT_TRUE(region);
+  EXPECT_EQ(region->mY, &y[3 * kStride + 5]);
+  // The chroma sample at (2, 1) covers the luma samples from (4, 2) to (5, 3).
+  EXPECT_EQ(region->mCb, &cb[1 * kChromaStride + 2]);
+  EXPECT_EQ(region->mCr, &cr[1 * kChromaStride + 2]);
 }
 
 namespace {

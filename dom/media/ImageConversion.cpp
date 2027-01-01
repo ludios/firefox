@@ -80,24 +80,9 @@ static IntSize ChromaOriginDivisor(
   MOZ_CRASH("bad ChromaSubsampling");
 }
 
-// The plane pointers advanced to mPictureRect's origin.
-struct PictureRegion {
-  uint8_t* mY;
-  uint8_t* mCb;
-  uint8_t* mCr;
-};
-
-// The plane pointers address the coded buffer, so reaching the picture region
-// means adding mPictureRect's origin. Nothing() if that cannot be done: an
-// origin off a chroma sample is not expressible as a plane offset -- the
-// sibling YUV->RGB path sidesteps this by passing pic_x/pic_y to the conversion
-// routine instead -- and neither is an offset that overflows.
-static Maybe<PictureRegion> PictureRegionOf(const PlanarYCbCrData& aData) {
+Maybe<mozilla::PictureRegion> mozilla::PictureRegionOf(
+    const PlanarYCbCrData& aData) {
   const IntSize divisor = ChromaOriginDivisor(aData.mChromaSubsampling);
-  if (aData.mPictureRect.x % divisor.width != 0 ||
-      aData.mPictureRect.y % divisor.height != 0) {
-    return Nothing();
-  }
 
   // Floor division, unlike ChromaSize's ceiling: a luma column belongs to the
   // chroma sample covering it.
