@@ -14,6 +14,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 const BUTTON_ID = "trafficlog-button";
+const RELOAD_NOTIFICATION = "trafficlog-reload";
 
 function insertStrings(win) {
   win.MozXULElement.insertFTLIfNeeded("browser/trafficLog.ftl");
@@ -57,8 +58,16 @@ export const TrafficLogButton = {
       this._showFailure(data);
       return;
     }
+    let { sites } = TrafficLog;
     for (let win of lazy.BrowserWindowTracker.orderedWindows) {
       this.update(win);
+      let box = win.gNotificationBox;
+      for (let notification of box.allNotifications) {
+        let [type, site] = notification.getAttribute("value").split(" ");
+        if (type == RELOAD_NOTIFICATION && !sites.has(site)) {
+          box.removeNotification(notification);
+        }
+      }
     }
   },
 
@@ -96,19 +105,13 @@ export const TrafficLogButton = {
     let site = this._getSite(win);
     let isRecorded = TrafficLog.sites.has(site);
     TrafficLog.setRecorded(site, !isRecorded);
-
-    let box = win.gNotificationBox;
-    let type = `trafficlog-reload ${site}`;
     if (isRecorded) {
-      let notification = box.getNotificationWithValue(type);
-      if (notification) {
-        box.removeNotification(notification);
-      }
       return;
     }
     insertStrings(win);
+    let box = win.gNotificationBox;
     box.appendNotification(
-      type,
+      `${RELOAD_NOTIFICATION} ${site}`,
       {
         label: {
           "l10n-id": "trafficlog-reload-message",

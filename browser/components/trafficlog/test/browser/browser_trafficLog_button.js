@@ -69,7 +69,7 @@ add_task(async function test_reload_notification_goes_away() {
     let button = checkButton(window, {});
     button.click();
     await waitForNotification("trafficlog-reload example.com");
-    button.click();
+    TrafficLog.setRecorded("example.com", false);
     await TestUtils.waitForCondition(
       () =>
         !gNotificationBox.getNotificationWithValue(
