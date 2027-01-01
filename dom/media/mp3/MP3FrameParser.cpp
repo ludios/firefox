@@ -512,6 +512,11 @@ Result<bool, nsresult> FrameParser::VBRHeader::ParseVBRI(
       vbriSeekOffsetsBytesPerEntry = MOZ_TRY(aReader->ReadU16());
       vbriSeekOffsetsFramesPerEntry = MOZ_TRY(aReader->ReadU16());
 
+      if (vbriFrames < 1) {
+        return false;
+      }
+
+      mTOC.clear();
       mTOC.reserve(vbriSeekOffsetsTableSize + 1);
 
       int64_t (*readFunc)(BufferReader*) = nullptr;
@@ -552,9 +557,6 @@ Result<bool, nsresult> FrameParser::VBRHeader::ParseVBRI(
           vbriSeekOffsetsBytesPerEntry, vbriSeekOffsetsFramesPerEntry);
       // Adjust the number of frames so it's counted the same way as in the XING
       // header
-      if (vbriFrames < 1) {
-        return false;
-      }
       mNumAudioFrames = Some(vbriFrames - 1);
       mNumBytes = Some(vbriBytes);
       mEncoderDelay = vbriEncoderDelay;

@@ -4,7 +4,10 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <climits>
+#include <iterator>
 #include <vector>
 
 #include "MP3Demuxer.h"
@@ -651,3 +654,35 @@ TEST_F(MP3DemuxerTest, SeekOffsetSurvivesFrameLengthOverflow) {
 }
 
 }  // namespace mozilla
+
+// A Xing tag in the last four bytes of a frame sets the header type to XING
+// without a table of contents. The VBRI header in the same frame has one entry,
+// but is invalid because it has no frames.
+TEST(MP3VBRHeader, TruncatedXingAndInvalidVBRI)
+{
+  constexpr size_t kFrameLength = 417;  // 128 kbit/s at 44.1 kHz
+  constexpr size_t kSamplesPerFrame = 1152;
+  constexpr size_t kVBRIOffset = 4 + 32;  // frame header + side information
+  constexpr uint8_t kFrameHeader[] = {0xFF, 0xFB, 0x90, 0x00};
+  constexpr uint8_t kVBRI[] = {
+      'V', 'B', 'R', 'I',         //
+      0,   1,   0,   0,    0, 0,  // version, delay, quality
+      0,   0,   3,   0xE8,        // number of bytes
+      0,   0,   0,   0,           // number of frames
+      0,   1,                     // number of entries
+      0,   0,   0,   1,           // scale factor
+      0,   1,   0,   1,           // bytes and frames per entry
+      1,                          // the only entry
+  };
+  constexpr uint8_t kXing[] = {'X', 'i', 'n', 'g'};
+
+  std::array<uint8_t, kFrameLength> frame{};
+  std::copy(std::begin(kFrameHeader), std::end(kFrameHeader), frame.begin());
+  std::copy(std::begin(kVBRI), std::end(kVBRI), frame.begin() + kVBRIOffset);
+  std::copy(std::begin(kXing), std::end(kXing), frame.end() - std::size(kXing));
+
+  BufferReader reader(frame.data(), frame.size());
+  FrameParser::VBRHeader header;
+  EXPECT_FALSE(header.Parse(&reader, kSamplesPerFrame));
+  EXPECT_FALSE(header.IsTOCPresent());
+}
