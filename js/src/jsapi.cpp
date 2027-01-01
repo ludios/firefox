@@ -688,7 +688,7 @@ JS_PUBLIC_API JSObject* JS_TransplantObject(JSContext* cx, HandleObject origobj,
     // When we remove origv from the wrapper map, its wrapper, newIdentity,
     // must immediately cease to be a cross-compartment wrapper. Nuke it.
     destination->removeWrapper(p);
-    NukeCrossCompartmentWrapper(cx, newIdentity);
+    NukeRemovedCrossCompartmentWrapper(cx, newIdentity);
 
     AutoRealm ar(cx, newIdentity);
     ProxyObject::swap(cx, newIdentity.as<ProxyObject>(),
