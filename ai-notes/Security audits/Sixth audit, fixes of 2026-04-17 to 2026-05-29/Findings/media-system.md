@@ -57,7 +57,7 @@ Paths and lines are for `/home/at/tmp/secaudit6-src`. Everything below comes fro
 ### 3. A shared window that closes can crash the browser: `DesktopCaptureImpl::OnCaptureResult` calls Cancel() on a null timer — CONFIRMED (run later, see below); a known item that is wider than we knew
 
 - **Run (added after the agent's report):** `cd /home/at/tmp/secaudit6/work/main-session; timeout 100 python3 window_close.py 120,60` starts Xvfb and an xterm, captures its window at 120 and at 60 frames per second, and closes it: the parent process dies of signal 11. Control, `window_close.py 60,60`: both tracks end and the browser goes on.
-- **Fix in progress:** "Don't change the frame rate of a desktop capture that has ended", in the fifth audit's batch, covers both ways below.
+- **Fixed** on 2027-01-01 by 39b33149a159 "Don't change the frame rate of a desktop capture that has ended", which covers both ways below. With it, the browser survives `window_close.py 120,60`, and both tracks end.
 
 - **Severity guess: low.** Null dereference in the parent process, so no memory error, but the whole browser goes. The fifth audit listed it as a weak lead for [CP]. It's [WEB]: a page needs the user's permission to share one window, and nothing else. All desktop platforms: the capturers for X11 windows, for the portal (`capturer_failed_`, e.g. after "stop sharing" in the panel of the desktop), for ScreenCaptureKit (`permanent_error_`) and for Windows all report ERROR_PERMANENT again on each later call. Not for a shared tab, whose capturer only reports temporary errors.
 - **Original fix:** bug 2021925 and bug 2027687, as the nearest in the group (stream removal and reconfiguration in `AggregateCapturer`).
