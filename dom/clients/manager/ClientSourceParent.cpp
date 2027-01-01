@@ -129,8 +129,8 @@ IPCResult ClientSourceParent::RecvNoteDOMContentLoaded() {
 }
 
 void ClientSourceParent::ActorDestroy(ActorDestroyReason aReason) {
-  DebugOnly<bool> removed = mService->RemoveSource(this);
-  MOZ_ASSERT(removed);
+  // This fails for a source that AddSource() refused.
+  (void)mService->RemoveSource(this);
 
   for (ClientHandleParent* handle : mHandleList.Clone()) {
     // This should trigger DetachHandle() to be called removing
