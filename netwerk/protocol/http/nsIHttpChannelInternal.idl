@@ -260,7 +260,8 @@ interface nsIHttpChannelInternal : nsISupports
      * Based on the proxy configuration, indicates how the end server host
      * name will be resolved. ORIGIN (1) means the client resolves the host
      * locally; PROXY (2) means the proxy resolves the host (so no DNS query
-     * for the origin host should be issued by the client).
+     * for the origin host should be issued by the client). Until the channel
+     * knows its proxy, this is PROXY unless no proxy is configured.
      */
     cenum ProxyDNSStrategy : 8 {
       PROXY_DNS_STRATEGY_ORIGIN = 1,

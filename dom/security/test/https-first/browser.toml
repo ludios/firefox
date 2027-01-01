@@ -28,6 +28,8 @@ support-files = [
 ["browser_https_rr_no_downgrade.js"]
 support-files = ["file_https_rr_no_downgrade.sjs"]
 
+["browser_https_rr_unknown_proxy.js"]
+
 ["browser_https_telemetry.js"]
 support-files = [
   "file_https_telemetry_hsts.sjs",

@@ -89,6 +89,7 @@
 #include "nsIObserverService.h"
 #include "nsIPrincipal.h"
 #include "nsIProtocolProxyService.h"
+#include "nsIProtocolProxyService2.h"
 #include "nsIScriptError.h"
 #include "nsIScriptSecurityManager.h"
 #include "nsISecurityConsoleMessage.h"
@@ -4220,7 +4221,12 @@ NS_IMETHODIMP
 HttpBaseChannel::GetProxyDNSStrategy(
     nsIHttpChannelInternal::ProxyDNSStrategy* aStrategy) {
   NS_ENSURE_ARG_POINTER(aStrategy);
-  *aStrategy = nsIHttpChannelInternal::PROXY_DNS_STRATEGY_ORIGIN;
+  nsCOMPtr<nsIProtocolProxyService> pps =
+      mozilla::components::ProtocolProxy::Service();
+  nsCOMPtr<nsIProtocolProxyService2> pps2 = do_QueryInterface(pps);
+  *aStrategy = pps2 && pps2->IsEffectivelyDirect()
+                   ? nsIHttpChannelInternal::PROXY_DNS_STRATEGY_ORIGIN
+                   : nsIHttpChannelInternal::PROXY_DNS_STRATEGY_PROXY;
   return NS_OK;
 }
 

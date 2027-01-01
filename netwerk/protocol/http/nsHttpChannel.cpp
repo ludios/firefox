@@ -8177,6 +8177,10 @@ NS_IMETHODIMP
 nsHttpChannel::GetProxyDNSStrategy(
     nsIHttpChannelInternal::ProxyDNSStrategy* aStrategy) {
   NS_ENSURE_ARG_POINTER(aStrategy);
+  // The proxy isn't known before BeginConnect(), which sets mConnectionInfo.
+  if (!mConnectionInfo && !StaticPrefs::network_dns_force_use_https_rr()) {
+    return HttpBaseChannel::GetProxyDNSStrategy(aStrategy);
+  }
   *aStrategy = ComputeProxyDNSStrategy();
   return NS_OK;
 }

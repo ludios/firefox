@@ -4,6 +4,8 @@
 
 #include "nsHTTPSOnlyUtils.h"
 
+#include <utility>
+
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Components.h"
@@ -1140,43 +1142,50 @@ TestHTTPAnswerRunnable::GetInterface(const nsIID& aIID, void** aResult) {
   return QueryInterface(aIID, aResult);
 }
 
-NS_IMETHODIMP
-TestHTTPAnswerRunnable::Run() {
-  {
-    // Before we start our timer we kick of a DNS request for HTTPS RR. If we
-    // find a HTTPS RR we will not downgrade later.
-    nsCOMPtr<nsIChannel> origChannel = mDocumentLoadListener->GetChannel();
-    mozilla::OriginAttributes originAttributes;
-    mozilla::StoragePrincipalHelper::GetOriginAttributesForHTTPSRR(
-        origChannel, originAttributes);
-    RefPtr<nsDNSPrefetch> resolver =
-        new nsDNSPrefetch(mURI, originAttributes, origChannel->GetTRRMode());
-    nsCOMPtr<nsIHttpChannelInternal> internalChannel =
-        do_QueryInterface(origChannel);
-    // If the channel will be proxied and the proxy is responsible for DNS
-    // resolution, skip the HTTPS RR lookup to avoid leaking the host name
-    nsIHttpChannelInternal::ProxyDNSStrategy dnsStrategy =
-        nsIHttpChannelInternal::PROXY_DNS_STRATEGY_ORIGIN;
-    if (internalChannel) {
-      (void)internalChannel->GetProxyDNSStrategy(&dnsStrategy);
-    }
-    uint32_t caps;
-    if (dnsStrategy != nsIHttpChannelInternal::PROXY_DNS_STRATEGY_PROXY &&
-        internalChannel && NS_SUCCEEDED(internalChannel->GetCaps(&caps))) {
-      (void)resolver->FetchHTTPSSVC(
-          caps & NS_HTTP_REFRESH_DNS, false,
-          [self = RefPtr{this}](nsIDNSHTTPSSVCRecord* aRecord) {
-            self->mHasHTTPSRR = (aRecord != nullptr);
-          });
-    }
+bool TestHTTPAnswerRunnable::MaybeFetchHTTPSRR() {
+  nsCOMPtr<nsIChannel> origChannel = mDocumentLoadListener->GetChannel();
+  nsCOMPtr<nsIHttpChannelInternal> internalChannel =
+      do_QueryInterface(origChannel);
+  // If the channel will be proxied and the proxy is responsible for DNS
+  // resolution, skip the HTTPS RR lookup to avoid leaking the host name
+  nsIHttpChannelInternal::ProxyDNSStrategy dnsStrategy;
+  uint32_t caps;
+  if (!internalChannel ||
+      NS_FAILED(internalChannel->GetProxyDNSStrategy(&dnsStrategy)) ||
+      dnsStrategy != nsIHttpChannelInternal::PROXY_DNS_STRATEGY_ORIGIN ||
+      NS_FAILED(internalChannel->GetCaps(&caps))) {
+    return false;
   }
 
+  mozilla::OriginAttributes originAttributes;
+  mozilla::StoragePrincipalHelper::GetOriginAttributesForHTTPSRR(
+      origChannel, originAttributes);
+  RefPtr<nsDNSPrefetch> resolver =
+      new nsDNSPrefetch(mURI, originAttributes, origChannel->GetTRRMode());
+  (void)resolver->FetchHTTPSSVC(
+      caps & NS_HTTP_REFRESH_DNS, false,
+      [self = RefPtr{this}](nsIDNSHTTPSSVCRecord* aRecord) {
+        self->mHasHTTPSRR = (aRecord != nullptr);
+      });
+  return true;
+}
+
+NS_IMETHODIMP
+TestHTTPAnswerRunnable::Run() {
   // Wait N milliseconds to give the original https request a heads start
   // before firing up this http request in the background. If the https request
   // has not received any signal from the server during that time, than it's
   // almost certain the upgraded request will result in time out.
   uint32_t background_timer_ms = mozilla::StaticPrefs::
       dom_security_https_only_fire_http_request_background_timer_ms();
+
+  // Before we start our timer we kick of a DNS request for HTTPS RR. If we
+  // find a HTTPS RR we will not downgrade later. The channel may not know its
+  // proxy yet, in which case we try again halfway.
+  if (!MaybeFetchHTTPSRR()) {
+    mRemainingDelay = background_timer_ms / 2;
+    background_timer_ms -= mRemainingDelay;
+  }
 
   return NS_NewTimerWithCallback(getter_AddRefs(mTimer), this,
                                  background_timer_ms, nsITimer::TYPE_ONE_SHOT);
@@ -1199,6 +1208,16 @@ TestHTTPAnswerRunnable::Notify(nsITimer* aTimer) {
   uint32_t downloadInProgress =
       origHttpsOnlyStatus & nsILoadInfo::HTTPS_ONLY_DOWNLOAD_IN_PROGRESS;
 
+  if (topLevelLoadInProgress || downloadInProgress) {
+    return NS_OK;
+  }
+
+  if (uint32_t delay = std::exchange(mRemainingDelay, 0)) {
+    (void)MaybeFetchHTTPSRR();
+    return NS_NewTimerWithCallback(getter_AddRefs(mTimer), this, delay,
+                                   nsITimer::TYPE_ONE_SHOT);
+  }
+
   // If the upgrade is caused by HSTS or HTTPS RR we do not allow downgrades
   // so we do not need to start a racing request.
   bool isClientRequestedUpgrade =
@@ -1208,8 +1227,7 @@ TestHTTPAnswerRunnable::Notify(nsITimer* aTimer) {
            nsILoadInfo::HTTPS_ONLY_UPGRADED_HTTPS_FIRST) &&
       !mHasHTTPSRR;
 
-  if (topLevelLoadInProgress || downloadInProgress ||
-      !isClientRequestedUpgrade) {
+  if (!isClientRequestedUpgrade) {
     return NS_OK;
   }
 

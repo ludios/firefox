@@ -315,6 +315,13 @@ class TestHTTPAnswerRunnable final : public mozilla::Runnable,
    */
   static bool IsBackgroundRequestRedirected(nsIHttpChannel* aChannel);
 
+  /**
+   * Looks up the HTTPS RR of mURI to set mHasHTTPSRR, unless the top-level
+   * channel's proxy resolves names or may do so.
+   * @return  true if the lookup was attempted
+   */
+  bool MaybeFetchHTTPSRR();
+
   RefPtr<nsIURI> mURI;
   // We're keeping a reference to DocumentLoadListener instead of a specific
   // channel, because the current top-level channel can change (for example
@@ -322,6 +329,8 @@ class TestHTTPAnswerRunnable final : public mozilla::Runnable,
   RefPtr<mozilla::net::DocumentLoadListener> mDocumentLoadListener;
   RefPtr<nsITimer> mTimer;
   bool mHasHTTPSRR{false};
+  // How long to wait after the second attempt to look up the HTTPS RR.
+  uint32_t mRemainingDelay{0};
 };
 
 /**
