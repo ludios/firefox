@@ -19,7 +19,7 @@ Not scanned: fixes that landed after the first scan had begun on 2026-12-24, and
 
 No findings: gfx-layers-webrender (F), media-codecs (J), js-jit-wasm (L). `Findings/main-session.md` has a bug that was in no group's list.
 
-6B1 and 6K3 are already being fixed with the fifth audit's findings; the rest is open.
+6B1 and 6K3 were fixed on 2027-01-01 with the fifth audit's findings; the rest is open.
 
 Tested: yes = reproduced, in at least one of the ways that the report names; part = only one half or a simulation was run; no = read only. Nothing was run on Windows, macOS or Android. [CP] needs a compromised content process.
 

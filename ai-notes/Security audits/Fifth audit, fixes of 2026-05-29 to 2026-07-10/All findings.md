@@ -16,6 +16,8 @@ Not scanned: fixes that landed after the first scan had begun on 2026-12-24, and
 
 337 bugs (408 commits), nearly all of them security bugs, in 13 groups, compared with `prime` 15afc8cb2a25 (from before the rebase of 2026-12-31). 54 findings, 34 reproduced. All are also in upstream main 249bbe33a9a0, and all are still in `prime` 47c7c42b9c82; no commit on upstream autoland up to d31384ed388c (2026-12-31) fixes one. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 5A1 is the first finding there, 5A2 the second, and so on. Reproducers, which aren't in the repository: `~/tmp/secaudit5/work/GROUP/`.
 
+Fixed on 2027-01-01 in f291cb7dcf14^..7f31d7851258, except 5A4, 5A7, 5G2, parts of 5A2 and 5E3, and those that are only for Android (5B2, 5B3, 5B5 to 5B8, 5K3, 5K4). `Fixes/` has the details, also where a report was wrong about something.
+
 Tested: yes = reproduced; part = only one half or a similar case was run; no = read only. Nothing was run on Windows, macOS or Android. [CP] needs a compromised content process.
 
 | ID | Severity | Problem | Where | Related | Tested |
@@ -93,6 +95,8 @@ Tested: yes = reproduced; part = only one half or a similar case was run; no = r
 Bug 2036601, which checks the principals of the requests of content processes, is backed out upstream too. It is number 79 of what the first three audits found. The fork has its own check of the loading and the triggering principal (0cea85156d1d, `NeckoParent::IsValidLoadInfoFrom`), so upstream's isn't needed. Whether the other principals in `LoadInfoArgs` matter wasn't examined.
 
 ## Not security, but wrong
+
+All fixed too, except `TRRQuery`, which can't happen: the lookup of the IPv4 address falls back to the system's resolver.
 
 - A static page crashes its tab: `AnchorPositioningUtils::ReassembleAnchorRect` when a block splits an inline anchor in columns. Release 162.0.2 too. Reproduced; one condition fixes it.
 - Shift+Enter between certain spaces deletes text behind the caret: `HTMLEditor::ReplaceWhiteSpacesData::operator+` passes an end offset as a length. Reproduced.
