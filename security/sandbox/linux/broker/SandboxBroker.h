@@ -143,11 +143,16 @@ class SandboxBroker final : private SandboxBrokerCommon,
   // Allow for explicit termination in the gtests
   void Terminate();
 
+  // Resolves all symlinks in the part of an absolute path that exists.
+  static nsCString ResolveSymlinks(const nsACString& aPath);
+
  private:
   PlatformThreadHandle mThread;
   int mFileDesc;
   const int mChildPid;
   const UniquePtr<const Policy> mPolicy;
+  // Without symlinks, with a trailing slash.
+  nsCString mHomeDir;
 
   typedef nsTHashMap<nsCStringHashKey, nsCString> PathMap;
   PathMap mSymlinkMap;
@@ -166,6 +171,11 @@ class SandboxBroker final : private SandboxBrokerCommon,
   nsCString ReverseSymlinks(const nsACString& aPath);
   // Retrieves permissions for the path the original symlink sits in.
   int SymlinkPermissions(const nsACString& aPath);
+  // Whether a symlink in a readable directory leads to the home directory or to
+  // one above it, e.g. to the root directory.
+  bool HasLinkToHome(const nsACString& aPath) const;
+  // Whether what an allowed path leads to may be accessed.
+  bool MayFollowSymlinks(const nsACString& aPath) const;
   // In SandboxBrokerRealPath.cpp
   char* SymlinkPath(const Policy* aPolicy, const char* __restrict aPath,
                     char* __restrict aResolved, int* aPermission);

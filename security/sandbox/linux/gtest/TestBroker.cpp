@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <pthread.h>
 #include <sched.h>
 #include <semaphore.h>
@@ -14,7 +15,9 @@
 #include <time.h>
 #include <unistd.h>
 
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "SandboxBrokerClient.h"
 #include "broker/SandboxBroker.h"
@@ -689,6 +692,165 @@ TEST(SandboxBrokerMisc, FileDescLeak)
 
   if (changedLimit) {
     ASSERT_EQ(setrlimit(RLIMIT_NOFILE, &oldLimit), 0) << strerror(errno);
+  }
+}
+
+// A scratch directory with files and symlinks for the tests below, which is the
+// home directory for new brokers.
+class SandboxBrokerSymlinkTest : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    char tmpl[] = "/tmp/sandboxbroker.XXXXXX";
+    ASSERT_NE(mkdtemp(tmpl), nullptr) << strerror(errno);
+    char* root = realpath(tmpl, nullptr);
+    ASSERT_NE(root, nullptr) << strerror(errno);
+    mBase = root;
+    free(root);
+    MakeDir("/home");
+    MakeDir("/home/config");
+    if (const char* home = getenv("HOME")) {
+      mOldHome = home;
+    }
+    setenv("HOME", (mBase + "/home").c_str(), 1);
+  }
+
+  void TearDown() override {
+    if (mOldHome.empty()) {
+      unsetenv("HOME");
+    } else {
+      setenv("HOME", mOldHome.c_str(), 1);
+    }
+    for (auto path = mPaths.rbegin(); path != mPaths.rend(); ++path) {
+      EXPECT_EQ(remove(path->c_str()), 0) << *path;
+    }
+    EXPECT_EQ(rmdir(mBase.c_str()), 0);
+  }
+
+  void MakeDir(const char* aPath) {
+    mPaths.push_back(mBase + aPath);
+    ASSERT_EQ(mkdir(mPaths.back().c_str(), 0700), 0) << strerror(errno);
+  }
+
+  void MakeFile(const char* aPath) {
+    mPaths.push_back(mBase + aPath);
+    int fd = open(mPaths.back().c_str(),
+                  O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    ASSERT_GE(fd, 0) << strerror(errno);
+    close(fd);
+  }
+
+  void MakeLink(const std::string& aTarget, const char* aPath) {
+    mPaths.push_back(mBase + aPath);
+    ASSERT_EQ(symlink(aTarget.c_str(), mPaths.back().c_str()), 0)
+        << strerror(errno);
+  }
+
+  void StartBroker(std::unique_ptr<SandboxBroker::Policy> aPolicy) {
+    aPolicy->FixRecursivePermissions();
+    ipc::FileDescriptor fd;
+    mBroker = SandboxBroker::Create(std::move(aPolicy), getpid(), fd);
+    ASSERT_TRUE(mBroker);
+    mClient = std::make_unique<SandboxBrokerClient>(
+        fd.TakePlatformHandle().release());
+  }
+
+  // Lets the client use the target of the link, too.
+  int ReadLink(const std::string& aPath) {
+    char target[PATH_MAX];
+    return mClient->Readlink((mBase + aPath).c_str(), target, sizeof(target));
+  }
+
+  int Open(const std::string& aPath) {
+    int fd = mClient->Open((mBase + aPath).c_str(), O_RDONLY);
+    if (fd >= 0) {
+      close(fd);
+      return 0;
+    }
+    return fd;
+  }
+
+  std::string mBase;
+  RefPtr<SandboxBroker> mBroker;
+  std::unique_ptr<SandboxBrokerClient> mClient;
+
+ private:
+  std::vector<std::string> mPaths;
+  std::string mOldHome;
+};
+
+TEST_F(SandboxBrokerSymlinkTest, DeniedDir) {
+  MakeDir("/data");
+  MakeDir("/data/denied");
+  MakeDir("/data/other");
+  MakeFile("/data/denied/file");
+  MakeFile("/data/other/file");
+  MakeLink(mBase + "/data", "/hop");
+  MakeLink(mBase + "/hop", "/home/config/link");
+  MakeLink("../../data/denied", "/home/config/relative");
+
+  auto policy = std::make_unique<SandboxBroker::Policy>();
+  policy->AddTree(SandboxBroker::MAY_READ, (mBase + "/home/config").c_str());
+  policy->AddTree(SandboxBroker::FORCE_DENY, (mBase + "/data/denied").c_str());
+  ASSERT_NO_FATAL_FAILURE(StartBroker(std::move(policy)));
+
+  EXPECT_EQ(Open("/hop/other/file"), -EACCES);
+  ASSERT_GT(ReadLink("/home/config/link"), 0);
+  for (const std::string dir : {"/home/config/link", "/hop", "/data"}) {
+    EXPECT_EQ(Open(dir + "/other/file"), 0) << dir;
+    EXPECT_EQ(Open(dir + "/denied"), -EACCES) << dir;
+    EXPECT_EQ(Open(dir + "/denied/file"), -EACCES) << dir;
+    EXPECT_EQ(Open(dir + "//denied/file"), -EACCES) << dir;
+    EXPECT_EQ(Open(dir + "/denied/missing"), -EACCES) << dir;
+  }
+  EXPECT_EQ(Open("/home/config/link/other/missing"), -ENOENT);
+  EXPECT_EQ(Open("/home/config/relative/file"), -EACCES);
+
+  statstruct st;
+  const std::string file = mBase + "/home/config/relative/file";
+  EXPECT_EQ(mClient->Stat(file.c_str(), &st), -EACCES);
+  EXPECT_EQ(mClient->Access(file.c_str(), R_OK), -EACCES);
+}
+
+TEST_F(SandboxBrokerSymlinkTest, HomeDir) {
+  MakeFile("/home/secret");
+  MakeFile("/home/config/file");
+  MakeDir("/home/dotfiles");
+  MakeFile("/home/dotfiles/file");
+  MakeDir("/disk");
+  MakeFile("/disk/file");
+  MakeLink("/", "/disk/root");
+  MakeLink("/", "/home/config/z:");
+  MakeLink(mBase, "/home/config/above");
+  MakeLink("..", "/home/config/home");
+  MakeLink(mBase + "/home/dotfiles", "/home/config/dotfiles");
+  MakeLink(mBase + "/disk", "/home/config/disk");
+
+  auto policy = std::make_unique<SandboxBroker::Policy>();
+  policy->AddTree(SandboxBroker::MAY_READ, (mBase + "/home/config").c_str());
+  ASSERT_NO_FATAL_FAILURE(StartBroker(std::move(policy)));
+
+  ASSERT_GT(ReadLink("/home/config/disk"), 0);
+  ASSERT_GT(ReadLink("/home/config/dotfiles"), 0);
+  for (const std::string dir : {"/home/config/disk", "/disk",
+                                "/home/config/dotfiles", "/home/dotfiles"}) {
+    EXPECT_EQ(Open(dir + "/file"), 0) << dir;
+  }
+  EXPECT_EQ(Open("/home/config/disk/missing"), -ENOENT);
+
+  for (const char* link : {"z:", "above", "home"}) {
+    EXPECT_EQ(ReadLink(std::string("/home/config/") + link), -EACCES) << link;
+  }
+  for (const std::string& home :
+       {"/home/config/z:" + mBase + "/home",
+        "/home/config//z:" + mBase + "/home",
+        std::string("/home/config/above/home"),
+        std::string("/home/config/home"),
+        "/home/config/disk/root" + mBase + "/home",
+        "/disk/root" + mBase + "/home", std::string("/home")}) {
+    EXPECT_EQ(Open(home), -EACCES) << home;
+    EXPECT_EQ(Open(home + "/secret"), -EACCES) << home;
+    EXPECT_EQ(Open(home + "/missing"), -EACCES) << home;
+    EXPECT_EQ(Open(home + "/config/file"), 0) << home;
   }
 }
 

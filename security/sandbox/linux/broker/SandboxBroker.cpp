@@ -31,8 +31,10 @@
 #include "mozilla/Assertions.h"
 #include "mozilla/Atomics.h"
 #include "mozilla/Sprintf.h"
+#include "mozilla/UniquePtrExtensions.h"
 #include "mozilla/ipc/FileDescriptor.h"
 #include "nsAppDirectoryServiceDefs.h"
+#include "nsCharSeparatedTokenizer.h"
 #include "nsDirectoryServiceDefs.h"
 #include "nsThreadUtils.h"
 #include "sandbox/linux/system_headers/linux_syscalls.h"
@@ -56,6 +58,12 @@ SandboxBroker::SandboxBroker(UniquePtr<const Policy> aPolicy, int aChildPid,
                              int& aClientFd)
     : mChildPid(aChildPid), mPolicy(std::move(aPolicy)) {
   ++gNumBrokers;
+  if (const char* home = getenv("HOME"); home && home[0] == '/') {
+    mHomeDir = ResolveSymlinks(nsDependentCString(home));
+    if (mHomeDir.Last() != '/') {
+      mHomeDir.Append('/');
+    }
+  }
   int fds[2];
   if (0 != socketpair(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0, fds)) {
     SANDBOX_LOG_ERRNO("SandboxBroker: socketpair failed (%d brokers)",
@@ -678,6 +686,9 @@ int SandboxBroker::SymlinkPermissions(const nsACString& aPath) {
                   path.get());
     }
   }
+  if (HasLinkToHome(path)) {
+    return 0;
+  }
 
   int perms = 0;
   // Resolve relative paths, propagate permissions and
@@ -693,6 +704,52 @@ int SandboxBroker::SymlinkPermissions(const nsACString& aPath) {
     // to back out of a link target.
     return 0;
   }
+}
+
+/* static */
+nsCString SandboxBroker::ResolveSymlinks(const nsACString& aPath) {
+  for (int32_t end = aPath.Length(); end > 0;
+       end = Substring(aPath, 0, end).RFindChar('/')) {
+    const nsCString part(Substring(aPath, 0, end));
+    if (UniqueFreePtr<char[]> resolved{realpath(part.get(), nullptr)}) {
+      return nsDependentCString(resolved.get()) + Substring(aPath, end);
+    }
+  }
+  return nsCString(aPath);
+}
+
+bool SandboxBroker::HasLinkToHome(const nsACString& aPath) const {
+  nsAutoCString prefix;
+  bool inReadableDir = false;
+  for (const nsACString& name : aPath.Split('/')) {
+    if (name.IsEmpty() || name.EqualsLiteral(".")) {
+      continue;
+    }
+    prefix.Append('/');
+    prefix.Append(name);
+    const bool readable = mPolicy->Lookup(prefix) & MAY_READ;
+    if (inReadableDir && readable) {
+      if (UniqueFreePtr<char[]> resolved{realpath(prefix.get(), nullptr)}) {
+        nsAutoCString dir(resolved.get());
+        if (dir.Last() != '/') {
+          dir.Append('/');
+        }
+        if (StringBeginsWith(mHomeDir, dir)) {
+          return true;
+        }
+      }
+    }
+    inReadableDir = readable;
+  }
+  return false;
+}
+
+bool SandboxBroker::MayFollowSymlinks(const nsACString& aPath) const {
+  const int perms = mPolicy->Lookup(ResolveSymlinks(aPath));
+  if (perms & FORCE_DENY) {
+    return false;
+  }
+  return (perms & MAY_READ) || !HasLinkToHome(aPath);
 }
 
 void SandboxBroker::ThreadMain(void) {
@@ -849,6 +906,10 @@ void SandboxBroker::ThreadMain(void) {
         // moved around.
         pathLen = RealPath(pathBuf, sizeof(pathBuf), pathLen);
         perms = mPolicy->Lookup(nsDependentCString(pathBuf, pathLen));
+      }
+      if (perms && !(perms & FORCE_DENY) &&
+          !MayFollowSymlinks(nsDependentCString(pathBuf, pathLen))) {
+        perms = 0;
       }
 
       // Same for the second path.

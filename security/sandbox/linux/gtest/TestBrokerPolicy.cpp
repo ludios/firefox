@@ -2,13 +2,23 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+#include <string>
 
 #include "broker/SandboxBroker.h"
 #include "broker/SandboxBrokerPolicyFactory.h"
 #include "gtest/gtest.h"
 #include "mozilla/Preferences.h"
+#include "nsAppDirectoryServiceDefs.h"
+#include "nsDirectoryServiceUtils.h"
+#include "nsIFile.h"
 #include "nsPrintfCString.h"
+#include "prenv.h"
 
 namespace mozilla {
 
@@ -118,6 +128,53 @@ TEST(SandboxBrokerPolicyLookup, FileProcess)
   for (const char* path : {"/proc", "/proc/self/mem", "/proc/self/fd/5",
                            "/proc/1/environ", "/dev/fd/5"}) {
     EXPECT_NE(0, p->Lookup(path) & FORCE_DENY) << path;
+  }
+}
+
+TEST(SandboxBrokerPolicyLookup, ProfileInAllowedDir)
+{
+  nsCOMPtr<nsIFile> profileDir;
+  ASSERT_TRUE(NS_SUCCEEDED(NS_GetSpecialDirectory(NS_APP_USER_PROFILE_50_DIR,
+                                                  getter_AddRefs(profileDir))));
+  ASSERT_TRUE(NS_SUCCEEDED(profileDir->Normalize()));
+  nsAutoCString profilePath;
+  ASSERT_TRUE(NS_SUCCEEDED(profileDir->GetNativePath(profilePath)));
+  const std::string profile(profilePath.get());
+
+  // $XDG_CONFIG_HOME is a link to the directory that the profile is in.
+  char tmpl[] = "/tmp/sandboxpolicy.XXXXXX";
+  ASSERT_NE(mkdtemp(tmpl), nullptr) << strerror(errno);
+  const std::string link = std::string(tmpl) + "/config";
+  const std::string config(profile, 0, profile.rfind('/'));
+  ASSERT_EQ(symlink(config.c_str(), link.c_str()), 0) << strerror(errno);
+  const nsAutoCString oldConfigHome(PR_GetEnv("XDG_CONFIG_HOME"));
+  setenv("XDG_CONFIG_HOME", link.c_str(), 1);
+
+  Preferences::SetInt("security.sandbox.content.level", 6);
+  SandboxBrokerPolicyFactory factory;
+  auto web = factory.GetContentPolicy(getpid(), /* aFileProcess */ false);
+  auto file = factory.GetContentPolicy(getpid(), /* aFileProcess */ true);
+  Preferences::ClearUser("security.sandbox.content.level");
+  if (oldConfigHome.IsEmpty()) {
+    unsetenv("XDG_CONFIG_HOME");
+  } else {
+    setenv("XDG_CONFIG_HOME", oldConfigHome.get(), 1);
+  }
+  EXPECT_EQ(unlink(link.c_str()), 0);
+  EXPECT_EQ(rmdir(tmpl), 0);
+  ASSERT_TRUE(web);
+  ASSERT_TRUE(file);
+
+  for (const std::string& path :
+       {link + "/mozilla", link + "/mozilla/x", config + "/mozilla",
+        config + "/mozilla/x", profile, profile + "/key4.db"}) {
+    EXPECT_NE(0, web->Lookup(path.c_str()) & FORCE_DENY) << path;
+    EXPECT_EQ(MAY_ACCESS | MAY_READ, file->Lookup(path.c_str())) << path;
+  }
+  for (const std::string& path :
+       {link + "/gtk-3.0/settings.ini", profile + "/chrome/userContent.css",
+        profile + "/extensions/a.xpi"}) {
+    EXPECT_EQ(MAY_ACCESS | MAY_READ, web->Lookup(path.c_str())) << path;
   }
 }
 

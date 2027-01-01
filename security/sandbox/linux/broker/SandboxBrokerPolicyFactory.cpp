@@ -497,6 +497,18 @@ const char* PathFromEnvIfAbsolute(const char* aPath) {
   return nullptr;
 }
 
+// Add a rule for a directory (which may not exist yet), and also for the path
+// that it has once all symlinks are resolved: the broker checks both.
+static void AddDirAndRealPath(SandboxBroker::Policy* aPolicy, int aPerms,
+                              nsIFile* aDir) {
+  nsAutoCString path;
+  if (NS_FAILED(aDir->GetNativePath(path))) {
+    return;
+  }
+  aPolicy->AddFutureDir(aPerms, path.get());
+  aPolicy->AddFutureDir(aPerms, SandboxBroker::ResolveSymlinks(path).get());
+}
+
 void SandboxBrokerPolicyFactory::InitContentPolicy() {
   const int level = GetEffectiveContentSandboxLevel();
   const bool headless = level >= 5;
@@ -651,11 +663,7 @@ void SandboxBrokerPolicyFactory::InitContentPolicy() {
       if (NS_SUCCEEDED(rv)) {
         rv = confDirOrXDGConfigHomeDir->AppendNative("mozilla"_ns);
         if (NS_SUCCEEDED(rv)) {
-          nsAutoCString tmpPath;
-          rv = confDirOrXDGConfigHomeDir->GetNativePath(tmpPath);
-          if (NS_SUCCEEDED(rv)) {
-            policy->AddFutureDir(deny, tmpPath.get());
-          }
+          AddDirAndRealPath(policy, deny, confDirOrXDGConfigHomeDir);
         }
       }
     }
@@ -767,21 +775,38 @@ void SandboxBrokerPolicyFactory::InitContentPolicy() {
   AddDynamicPathList(policy, "security.sandbox.content.read_path_whitelist",
                      rdonly);
 
+  // The profile and its cache may be inside a directory that is allowed above,
+  // e.g. ~/.config or the application's.
+  nsCOMPtr<nsIFile> localProfileDir;
+  rv = NS_GetSpecialDirectory(NS_APP_USER_PROFILE_LOCAL_50_DIR,
+                              getter_AddRefs(localProfileDir));
+  if (NS_SUCCEEDED(rv)) {
+    AddDirAndRealPath(policy, deny, localProfileDir);
+  }
+
   // userContent.css and the extensions dir sit in the profile, which is
-  // normally blocked.
+  // blocked.
   nsCOMPtr<nsIFile> profileDir;
   rv = NS_GetSpecialDirectory(NS_APP_USER_PROFILE_50_DIR,
                               getter_AddRefs(profileDir));
   if (NS_SUCCEEDED(rv)) {
+    AddDirAndRealPath(policy, deny, profileDir);
+
     nsCOMPtr<nsIFile> workDir;
     rv = profileDir->Clone(getter_AddRefs(workDir));
     if (NS_SUCCEEDED(rv)) {
       rv = workDir->AppendNative("chrome"_ns);
       if (NS_SUCCEEDED(rv)) {
+        AddDirAndRealPath(policy, rdonly, workDir);
+
+        // userContent.css may be a link to the one of another profile.
+        rv = workDir->AppendNative("userContent.css"_ns);
         nsAutoCString tmpPath;
-        rv = workDir->GetNativePath(tmpPath);
-        if (NS_SUCCEEDED(rv)) {
-          policy->AddTree(rdonly, tmpPath.get());
+        if (NS_SUCCEEDED(rv) && NS_SUCCEEDED(workDir->GetNativePath(tmpPath))) {
+          if (UniqueFreePtr<char[]> resolved{
+                  realpath(tmpPath.get(), nullptr)}) {
+            policy->AddPath(rdonly, resolved.get());
+          }
         }
       }
     }
@@ -789,11 +814,7 @@ void SandboxBrokerPolicyFactory::InitContentPolicy() {
     if (NS_SUCCEEDED(rv)) {
       rv = workDir->AppendNative("extensions"_ns);
       if (NS_SUCCEEDED(rv)) {
-        nsAutoCString tmpPath;
-        rv = workDir->GetNativePath(tmpPath);
-        if (NS_SUCCEEDED(rv)) {
-          policy->AddFutureDir(rdonly, tmpPath.get());
-        }
+        AddDirAndRealPath(policy, rdonly, workDir);
       }
     }
   }
