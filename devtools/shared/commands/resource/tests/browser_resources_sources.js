@@ -407,6 +407,31 @@ add_task(async function testParentProcessPrivilegedSources() {
   await commands.destroy();
 });
 
+add_task(async function testArrowInSourceURL() {
+  const scriptURL = "data:text/javascript,/* -> file:///foo.js */";
+  const tab = await addTab(
+    `https://example.com/document-builder.sjs?html=${encodeURIComponent(
+      `<script src="${scriptURL}"></script>`
+    )}`
+  );
+
+  const commands = await CommandsFactory.forTab(tab);
+  await commands.targetCommand.startListening();
+  const { resourceCommand } = commands;
+
+  const resources = [];
+  await resourceCommand.watchResources([resourceCommand.TYPES.SOURCE], {
+    onAvailable: available => resources.push(...available),
+  });
+
+  const source = resources.find(({ url }) => url?.includes("file:///foo.js"));
+  ok(source, "Found the source of the data: URL");
+  ok(source.url.startsWith("data:"), "The source has the whole data: URL");
+  is(source.sourceMapBaseURL, null, "Nothing is relative to a data: URL");
+
+  await commands.destroy();
+});
+
 async function assertResources(resources, expected) {
   is(
     resources.length,

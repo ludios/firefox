@@ -120,10 +120,6 @@ function getRealSourceURL(source, targetActor) {
   // they are generally useless strings like "eval" or "debugger eval code".
   let url = getDebuggerSourceURL(source) || "";
 
-  // Strip out eventual stack trace stored in Source's url.
-  // (not clear if that still happens)
-  url = url.split(" -> ").pop();
-
   // Debugger.Source.url attribute may be of the form:
   //   "http://example.com/foo line 10 > inlineScript"
   // because of the following function `js::FormatIntroducedFilename`:
