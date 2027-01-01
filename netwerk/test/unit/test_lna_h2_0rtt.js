@@ -2,9 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Bug 2093779: a request denied by LNA while its connection resumes with
-// HTTP/2 0-RTT must tear the connection down rather than leave it half set up,
-// and a later allowed request must still succeed.
+// Bug 2093779: a request denied by LNA while its connection resumes with 0-RTT
+// must not be sent as early data. It must tear the connection down rather than
+// leave it half set up, and a later allowed request must still succeed.
 
 "use strict";
 
@@ -18,7 +18,8 @@ const { AppConstants } = ChromeUtils.importESModule(
   "resource://gre/modules/AppConstants.sys.mjs"
 );
 
-const HOST = "0rtt-accept-h2.example.com";
+const H1_HOST = "0rtt-accept-h1.example.com";
+const H2_HOST = "0rtt-accept-h2.example.com";
 const ALLOWED_ORIGIN = "https://public.example.com";
 const DENIED_ORIGIN = "https://denied.example.com";
 
@@ -64,7 +65,10 @@ add_setup(
     // The test server listens on IPv4 only; an IPv6 attempt would use up the
     // single-use session ticket.
     Services.prefs.setBoolPref("network.dns.disableIPv6", true);
-    Services.prefs.setCharPref("network.dns.localDomains", HOST);
+    Services.prefs.setCharPref(
+      "network.dns.localDomains",
+      `${H1_HOST},${H2_HOST}`
+    );
 
     Services.prefs.setBoolPref("network.lna.blocking", true);
     Services.prefs.setBoolPref("network.lna.defer_https_check", true);
@@ -106,9 +110,9 @@ add_setup(
   }
 );
 
-function fetch(triggeringOrigin) {
+function fetch(host, triggeringOrigin) {
   return new Promise(resolve => {
-    let url = `https://${HOST}:${gTLSServerPort}/`;
+    let url = `https://${host}:${gTLSServerPort}/`;
     let chan = NetUtil.newChannel({
       uri: url,
       loadingPrincipal: Services.scriptSecurityManager.createContentPrincipal(
@@ -150,7 +154,7 @@ async function closeConnections() {
   await new Promise(resolve => setTimeout(resolve, 200));
 }
 
-async function runTest(happyEyeballs) {
+async function runTest(host, protocol, happyEyeballs) {
   Services.prefs.setBoolPref(
     "network.http.happy_eyeballs_enabled",
     happyEyeballs
@@ -161,9 +165,9 @@ async function runTest(happyEyeballs) {
   await tokenCache.asyncClearSSLExternalAndInternalSessionCache();
   await closeConnections();
 
-  let first = await fetch(ALLOWED_ORIGIN);
+  let first = await fetch(host, ALLOWED_ORIGIN);
   Assert.equal(first.status, Cr.NS_OK, "Allowed request succeeds");
-  Assert.equal(first.protocol, "h2", "Allowed request uses HTTP/2");
+  Assert.equal(first.protocol, protocol, `Allowed request uses ${protocol}`);
 
   // Let the NewSessionTicket arrive and the anti-replay window pass.
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
@@ -172,7 +176,7 @@ async function runTest(happyEyeballs) {
   earlyCount = 0;
   stdCount = 0;
 
-  let denied = await fetch(DENIED_ORIGIN);
+  let denied = await fetch(host, DENIED_ORIGIN);
   Assert.equal(
     denied.status,
     Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
@@ -183,18 +187,26 @@ async function runTest(happyEyeballs) {
   Assert.equal(earlyCount, 0, "The denied request was not sent as early data");
   Assert.equal(stdCount, 0, "The denied request never reached the server");
 
-  let after = await fetch(ALLOWED_ORIGIN);
+  let after = await fetch(host, ALLOWED_ORIGIN);
   Assert.equal(after.status, Cr.NS_OK, "A later allowed request succeeds");
-  Assert.equal(after.protocol, "h2", "A later allowed request uses HTTP/2");
+  Assert.equal(after.protocol, protocol, `It uses ${protocol}`);
 
   await closeConnections();
 }
 
-add_task(
-  {
-    skip_if: () => AppConstants.MOZ_SYSTEM_NSS || !gServerStarted,
-  },
-  async function test_lna_denied_h2_0rtt() {
-    await runTest(false);
+for (const [host, protocol] of [
+  [H1_HOST, "http/1.1"],
+  [H2_HOST, "h2"],
+]) {
+  for (const happyEyeballs of [false, true]) {
+    add_task(
+      {
+        skip_if: () => AppConstants.MOZ_SYSTEM_NSS || !gServerStarted,
+      },
+      async function test_lna_denied_0rtt() {
+        info(`${protocol}, Happy Eyeballs: ${happyEyeballs}`);
+        await runTest(host, protocol, happyEyeballs);
+      }
+    );
   }
-);
+}

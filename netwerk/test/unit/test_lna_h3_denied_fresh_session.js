@@ -4,7 +4,8 @@
 
 // Bug 2093779: a request denied by LNA once the handshake of a fresh HTTP/3
 // session has completed fails on its own; the session is kept and reused by a
-// later allowed request.
+// later allowed request. The same goes for a session that resumes with 0-RTT,
+// which must not send the request as early data.
 
 "use strict";
 
@@ -82,9 +83,6 @@ async function closeConnections() {
 add_setup(async () => {
   let h3Port = await http3_setup_tests("h3");
 
-  // Each session must do a full handshake: a session resuming with 0-RTT
-  // checks LNA before connecting and is torn down when denied.
-  Services.prefs.setBoolPref("network.http.http3.enable_0rtt", false);
   Services.prefs.setBoolPref("network.lna.blocking", true);
   Services.prefs.setBoolPref("network.lna.defer_https_check", true);
   Services.prefs.setBoolPref("network.localnetwork.prompt.testing", false);
@@ -116,11 +114,19 @@ add_setup(async () => {
   });
 });
 
-async function runTest(happyEyeballs) {
+async function runTest(happyEyeballs, resume) {
   Services.prefs.setBoolPref(
     "network.http.happy_eyeballs_enabled",
     happyEyeballs
   );
+  Services.prefs.setBoolPref("network.http.http3.enable_0rtt", resume);
+  if (resume) {
+    let first = await openChannel(makeChannel("/30", ALLOWED_ORIGIN));
+    Assert.equal(first.status, Cr.NS_OK, "The request for a ticket succeeds");
+    // Let the NewSessionTicket arrive.
+    // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
+    await new Promise(resolve => setTimeout(resolve, 1000));
+  }
   await closeConnections();
   Assert.equal(await http3ConnectionCount(), 0, "No HTTP/3 connection is left");
 
@@ -128,7 +134,7 @@ async function runTest(happyEyeballs) {
   Assert.equal(
     denied.status,
     Cr.NS_ERROR_LOCAL_NETWORK_ACCESS_DENIED,
-    "Denied request on a fresh HTTP/3 session is blocked"
+    "Denied request on a new HTTP/3 session is blocked"
   );
   Assert.equal(
     await http3ConnectionCount(),
@@ -147,9 +153,17 @@ async function runTest(happyEyeballs) {
 }
 
 add_task(async function lna_denied_on_fresh_h3_session() {
-  await runTest(false);
+  await runTest(false, false);
 });
 
 add_task(async function lna_denied_on_fresh_h3_session_happy_eyeballs() {
-  await runTest(true);
+  await runTest(true, false);
+});
+
+add_task(async function lna_denied_on_resumed_h3_session() {
+  await runTest(false, true);
+});
+
+add_task(async function lna_denied_on_resumed_h3_session_happy_eyeballs() {
+  await runTest(true, true);
 });

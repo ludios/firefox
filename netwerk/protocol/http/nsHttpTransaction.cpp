@@ -3746,10 +3746,26 @@ bool nsHttpTransaction::Do0RTT(bool aCanSendEarlyData) {
   mResumptionAttempted = true;
   if (aCanSendEarlyData && mRequestHead->IsSafeMethod() &&
       !mDoNotTryEarlyData &&
-      (!mConnection || !mConnection->IsProxyConnectInProgress())) {
+      (!mConnection || !mConnection->IsProxyConnectInProgress()) &&
+      AllowedToSendEarlyDataTo(mConnection)) {
     m0RTTInProgress = true;
   }
   return m0RTTInProgress;
+}
+
+bool nsHttpTransaction::AllowedToSendEarlyDataTo(
+    nsAHttpConnection* aConnection) {
+  if (!mConnInfo || mConnInfo->UsingProxy()) {
+    return true;
+  }
+  NetAddr peerAddr;
+  if (!aConnection || NS_FAILED(aConnection->GetPeerAddr(&peerAddr))) {
+    return false;
+  }
+  auto addrSpace = peerAddr.GetIpAddressSpace();
+  return (addrSpace != nsILoadInfo::IPAddressSpace::Local &&
+          addrSpace != nsILoadInfo::IPAddressSpace::Private) ||
+         AllowedToConnectToIpAddressSpace(addrSpace);
 }
 
 nsresult nsHttpTransaction::Finish0RTT(bool aRestart,

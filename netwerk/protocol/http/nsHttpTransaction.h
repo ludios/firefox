@@ -623,6 +623,11 @@ class nsHttpTransaction final : public nsAHttpTransaction,
   bool AllowedToConnectToIpAddressSpace(
       nsILoadInfo::IPAddressSpace aTargetIpAddressSpace) override;
 
+  // Whether local network access allows sending the request on aConnection
+  // before its TLS handshake is done. For a private address, the check that can
+  // prompt the user comes after the handshake.
+  bool AllowedToSendEarlyDataTo(nsAHttpConnection* aConnection);
+
  private:
   bool mSubmittedRatePacing{false};
   bool mPassedRatePacing{false};

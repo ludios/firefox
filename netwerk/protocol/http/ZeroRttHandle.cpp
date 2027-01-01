@@ -80,6 +80,9 @@ bool ZeroRttHandle::Do0RTT(HappyEyeballsTransaction* aCaller,
   if (!head || !head->IsSafeMethod()) {
     return false;
   }
+  if (!realTxn->AllowedToSendEarlyDataTo(aCaller->Connection())) {
+    return false;
+  }
 
   // On the first Do0RTT acceptance, verify the real transaction is
   // still in the pending queue. If it has already been dispatched onto
