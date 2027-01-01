@@ -98,6 +98,7 @@ add_task(async function test_exchanges() {
   let tables = await recordTab(async browser => {
     await fetchIn(browser, `${SERVER}?case=post`, {
       method: "POST",
+      headers: { "Content-Encoding": "a page's own" },
       body: "Grüße",
     });
     await fetchIn(browser, `${SERVER}?case=redirect`);
@@ -108,6 +109,11 @@ add_task(async function test_exchanges() {
   let [post] = getCase(tables, "post");
   is(post.method, "POST", "Method");
   is(getText(tables, post.request_body), "Grüße", "Body of the request");
+  is(
+    tables.body.find(row => row.id == post.request_body).encoding,
+    "a page's own",
+    "Encoding of the request"
+  );
   is(getText(tables, post.response_body), "posted", "Body of the response");
 
   let [redirect] = getCase(tables, "redirect");

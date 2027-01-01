@@ -367,10 +367,12 @@ export class TrafficLogRecorder {
       stream instanceof Ci.nsICloneableInputStream &&
       stream.cloneable;
     let clone = canClone ? stream.clone() : null;
+    let encoding =
+      orNull(() => channel.getRequestHeader("Content-Encoding")) ?? "";
     let body = this.#createBody(exchange, MAX_COPY_SEGMENTS);
     row.request_body = body.id;
     copy(clone, body.sink, isComplete =>
-      this.#finishBody(body, isComplete ? "" : null)
+      this.#finishBody(body, isComplete ? encoding : null)
     );
   }
 
