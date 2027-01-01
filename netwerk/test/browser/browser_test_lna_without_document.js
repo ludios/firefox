@@ -1,7 +1,7 @@
 "use strict";
 
 // The Local Network Access checks also apply to requests that belong to neither
-// a document nor a client: violation reports.
+// a document nor a client: violation reports and updates of service workers.
 
 Services.scriptloader.loadSubScript(
   new URL("head_local_network_access.js", gTestPath).href,
@@ -38,6 +38,10 @@ add_setup(async function () {
     if (request.method == "POST") {
       gReports.push(request.queryString);
     }
+  });
+  server.registerPathHandler("/script", (request, response) => {
+    response.setHeader("Content-Type", "text/javascript", false);
+    response.setHeader("Cache-Control", "no-store", false);
   });
 });
 
@@ -162,4 +166,40 @@ add_task(async function test_reporting_api() {
     const url = scriptURL(FETCH, headers("connect-src 'none'", report));
     return pageURL(`<script>new Worker("${url}")</script>`);
   });
+});
+
+add_task(async function test_update_of_a_service_worker() {
+  for (const [space, { override, status }] of Object.entries(ADDRESS_SPACES)) {
+    await SpecialPowers.pushPrefEnv({
+      set: [
+        ["network.lna.address_space.public.override", override],
+        ["network.loopback-network.prompt.testing.allow", true],
+      ],
+    });
+    await BrowserTestUtils.withNewTab(pageURL(""), async browser => {
+      const script = `${LOCAL_SERVER}/script?${Math.random()}`;
+      await SpecialPowers.spawn(
+        browser,
+        [scriptURL(`importScripts("${script}")`)],
+        async url => {
+          const { serviceWorker } = content.navigator;
+          await serviceWorker.register(url);
+          await serviceWorker.ready;
+        }
+      );
+
+      await SpecialPowers.pushPrefEnv({
+        set: [["network.loopback-network.prompt.testing.allow", false]],
+      });
+      const updateStatus = requestStatus(script);
+      await SpecialPowers.spawn(browser, [], async () => {
+        const registration = await content.navigator.serviceWorker.ready;
+        await registration.update();
+      });
+      is(await updateStatus, status, `${space}: status of the imported script`);
+      await SpecialPowers.popPrefEnv();
+      await SpecialPowers.spawn(browser, [], unregisterServiceWorkers);
+    });
+    await SpecialPowers.popPrefEnv();
+  }
 });
