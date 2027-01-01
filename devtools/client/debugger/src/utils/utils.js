@@ -50,11 +50,11 @@ export function waitForMs(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export async function saveAsLocalFile(content, fileName) {
+export async function saveAsLocalFile(content, fileName, sourceUrl) {
   if (content.type !== "text") {
     return null;
   }
 
   const data = new TextEncoder().encode(content.value);
-  return DevToolsUtils.saveAs(window, data, fileName);
+  return DevToolsUtils.saveAs(window, data, fileName, [], sourceUrl);
 }

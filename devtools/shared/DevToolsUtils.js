@@ -849,6 +849,9 @@ exports.openFileStream = function (filePath) {
  *        An array of object of the following shape:
  *          - pattern: A pattern for accepted files (example: "*.js")
  *          - label: The label that will be displayed in the save file dialog.
+ * @param {string} sourceUrl
+ *        The URL that the data was loaded from, if it was. Windows marks the
+ *        file with the security zone of this URL.
  * @return {string | null}
  *        The path to the local saved file, if saved.
  */
@@ -856,7 +859,8 @@ exports.saveAs = async function (
   parentWindow,
   dataArray,
   fileName = "",
-  filters = []
+  filters = [],
+  sourceUrl = ""
 ) {
   let returnFile;
   try {
@@ -876,6 +880,23 @@ exports.saveAs = async function (
   await IOUtils.write(returnFile.path, dataArray, {
     tmpPath: returnFile.path + ".tmp",
   });
+
+  if (sourceUrl) {
+    try {
+      await Cc["@mozilla.org/toolkit/download-platform;1"]
+        .getService(Ci.mozIDownloadPlatform)
+        .maybeWriteDownloadOriginInformation(
+          returnFile,
+          Services.io.newURI(sourceUrl),
+          null,
+          // The data may come from a private window, so don't store the
+          // URL.
+          true
+        );
+    } catch (ex) {
+      console.error(ex);
+    }
+  }
 
   return returnFile.path;
 };

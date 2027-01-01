@@ -3,6 +3,10 @@
 
 "use strict";
 
+const { MockRegistrar } = ChromeUtils.importESModule(
+  "resource://testing-common/MockRegistrar.sys.mjs"
+);
+
 var MockFilePicker = SpecialPowers.MockFilePicker;
 MockFilePicker.init();
 
@@ -39,8 +43,21 @@ add_task(async function () {
     };
   });
 
+  const originWritten = Promise.withResolvers();
+  const downloadPlatformCid = MockRegistrar.register(
+    "@mozilla.org/toolkit/download-platform;1",
+    {
+      QueryInterface: ChromeUtils.generateQI(["mozIDownloadPlatform"]),
+      async maybeWriteDownloadOriginInformation(...args) {
+        originWritten.resolve(args);
+        return true;
+      },
+    }
+  );
+
   registerCleanupFunction(function () {
     MockFilePicker.cleanup();
+    MockRegistrar.unregister(downloadPlatformCid);
   });
 
   // Select gzip request.
@@ -70,6 +87,18 @@ add_task(async function () {
     new Array(1000).join("Hello gzip!"),
     "Saved response has the correct text"
   );
+
+  info("Wait for the origin of the file to be written");
+  const [file, sourceUri, referrerInfo, isPrivate] =
+    await originWritten.promise;
+  is(file.path, savedPath, "Origin was written for the saved file");
+  is(
+    sourceUri.spec,
+    CONTENT_TYPE_SJS + "?fmt=gzip",
+    "Origin is the URL of the response"
+  );
+  is(referrerInfo, null, "No referrer was given");
+  is(isPrivate, true, "The URL itself isn't stored");
 
   await teardown(monitor);
 });

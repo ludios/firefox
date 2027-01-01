@@ -14,7 +14,7 @@ function setNetworkOverride(commands, url, data, win) {
       data = new TextEncoder().encode(data);
     }
 
-    const path = await DevToolsUtils.saveAs(win, data, filename);
+    const path = await DevToolsUtils.saveAs(win, data, filename, [], url);
     if (path) {
       const hasWatcherSupport =
         commands.targetCommand.hasTargetWatcherSupport();

@@ -917,7 +917,7 @@ class RequestListContextMenu {
   async saveResponseAs(id, url, responseContent) {
     const fileName = getUrlBaseName(url);
     const content = await this.getResponseContent(id, responseContent);
-    saveAs(window, content, fileName);
+    saveAs(window, content, fileName, [], url);
   }
 
   /**
