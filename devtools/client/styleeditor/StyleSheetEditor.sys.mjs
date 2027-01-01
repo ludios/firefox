@@ -254,6 +254,11 @@ export class StyleSheetEditor extends EventEmitter {
       const origHref = removeQuery(this.styleSheet.href);
       const origUri = lazy.NetUtil.newURI(origHref);
       path = findLinkedFilePath(uri, origUri, this.savedFile);
+      // The page chose the end of this path, and can read the style sheet that
+      // updateLinkedStyleSheet makes from the file.
+      if (!path.toLowerCase().endsWith(".css")) {
+        return;
+      }
     } else {
       // we can't determine path to generated file on disk
       return;

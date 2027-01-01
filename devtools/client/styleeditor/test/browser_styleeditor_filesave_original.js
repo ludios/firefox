@@ -97,3 +97,51 @@ add_task(async function testSavingOriginalSources() {
     "savedFile is set to the picker result"
   );
 });
+
+// Saving the source of a generated style sheet starts to watch the file that
+// the sheet's URL leads to, which the page chooses.
+add_task(async function testLinkedFileOfOriginalSource() {
+  const SHEETS = ["built.css", "built.txt"];
+
+  for (const name of SHEETS) {
+    const map = JSON.stringify({
+      ...sourceMap,
+      sources: [`/scss/${name}.scss`],
+    });
+    httpServer.registerPathHandler(`/css/${name}`, (request, response) => {
+      response.setHeader("Content-Type", "text/css");
+      response.write(
+        `body { color: red; }
+        /*# sourceMappingURL=data:application/json,${encodeURIComponent(map)} */`
+      );
+    });
+  }
+  httpServer.registerPathHandler("/linked", (request, response) => {
+    response.setHeader("Content-Type", "text/html; charset=utf-8");
+    response.write(
+      SHEETS.map(name => `<link rel="stylesheet" href="/css/${name}">`).join("")
+    );
+  });
+
+  const { ui } = await openStyleEditorForURL(`${TEST_URL}linked`);
+  is(ui.editors.length, SHEETS.length, "There is an editor for each sheet");
+
+  const destDir = FileUtils.getDir("TmpD", []);
+  for (const name of SHEETS) {
+    const editor = ui.editors.find(
+      ({ styleSheet }) => styleSheet.href == `${TEST_URL}scss/${name}.scss`
+    );
+    const destFile = destDir.clone();
+    destFile.append(`${name}.scss`);
+    await new Promise(resolve => editor.saveToFile(destFile, resolve));
+    await IOUtils.remove(destFile.path);
+
+    is(
+      editor.linkedCSSFile,
+      name == "built.css"
+        ? PathUtils.join(destDir.path, "css", name)
+        : undefined,
+      "Only a .css file is watched"
+    );
+  }
+});
