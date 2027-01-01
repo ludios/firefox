@@ -4,4 +4,6 @@ support-files = ["results.js"]
 
 ["test_sanitizer.js"]
 
+["test_sanitizer_details.js"]
+
 ["test_sanitizer_style.js"]

@@ -1416,7 +1416,8 @@ void nsTreeSanitizer::SanitizeChildren(nsINode* aRoot) {
         SanitizeChildren(frag);
         mFullDocument = wasFullDocument;
       }
-      if (RefPtr<ShadowRoot> shadow = elt->GetShadowRoot()) {
+      if (RefPtr<ShadowRoot> shadow = elt->GetShadowRoot();
+          shadow && !shadow->IsUAWidget()) {
         bool wasFullDocument = mFullDocument;
         mFullDocument = false;
         SanitizeChildren(shadow);
