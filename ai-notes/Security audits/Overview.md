@@ -15,7 +15,7 @@ The reports say how to use holes that upstream still has. On 2026-12-31 the user
 
 Not audited: fixes since 2026-12-24, and those before 2026-04-17 14:22 UTC.
 
-- To check whether something is new: [Everything the first three audits found](<Everything the first three audits found.md>), and the `All findings.md` of the fourth, the fifth and the sixth. The reports call the first `known.md`; in the fifth's it also has the fourth's list, so A5 there means that one, not 5A5. In the sixth's it also has the fourth's and the fifth's.
+- To check whether something is new: [Everything the first three audits found](<Everything the first three audits found.md>), and the `All findings.md` of the fourth, the fifth and the sixth. The reports call the first `known.md`; in the fifth's it also has the fourth's list, so A5 there means that one, not 5A5. In the sixth's it also has the fourth's and the fifth's; there too, an ID without a number in front, such as B3, is one of the fourth's.
 - `Findings/`: one report for each area, with verdicts on upstream's fixes, weak leads and what wasn't covered. `Fixes/`: what was done about them, dropped or left.
 - `Brief for the auditors.md`, `Brief for the fixers.md`: the prompts that the agents got. Before you reuse one, replace the paths, base commits, build names and the `Session-file`.
 - Hashes of the fork's commits were updated by subject on 2026-12-31. Those of trees that were read or built are old, and so are about 20 whose commits were squashed or renamed.

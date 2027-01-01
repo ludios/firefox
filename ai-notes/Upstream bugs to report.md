@@ -12,6 +12,8 @@ Found while reviewing and testing the fork. As of 2026-12-29, nothing here has b
 
 ## Not fixed here
 
+More, not sorted by size: "Not security, but wrong" in the `All findings.md` of the [fourth, fifth and sixth audit](<Security audits/Overview.md>).
+
 Small enough for a good first bug (skill `file-good-first-bug`):
 
 - `MIDIAccess::FireConnectionEvent` (`dom/midi/MIDIAccess.cpp`): an output that is plugged in again never comes back into `outputs`. The check should be `!mOutputMap->Has(id)`, as it is for inputs.
