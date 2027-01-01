@@ -46,8 +46,8 @@ function handleRequest(request, response) {
     case "versions": {
       // The first response is version 1, the second is a 304, and the third is
       // version 2.
-      let count = Number(getState("versions") || 0) + 1;
-      setState("versions", String(count));
+      let count = Number(getState(request.queryString) || 0) + 1;
+      setState(request.queryString, String(count));
       let etag = `"${count < 3 ? 1 : 2}"`;
       response.setHeader("Cache-Control", "no-cache");
       response.setHeader("ETag", etag);

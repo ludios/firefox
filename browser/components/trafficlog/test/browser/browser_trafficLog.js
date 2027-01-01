@@ -166,10 +166,12 @@ add_task(async function test_uploads() {
 });
 
 add_task(async function test_cache() {
+  // So that the test can run again in the same session.
+  let token = Date.now();
   let tables = await recordTab(async browser => {
     for (let i = 0; i < 3; i++) {
-      await fetchIn(browser, `${SERVER}?case=cached&${Date.now() >> 20}`);
-      await fetchIn(browser, `${SERVER}?case=versions`);
+      await fetchIn(browser, `${SERVER}?case=cached&${token}`);
+      await fetchIn(browser, `${SERVER}?case=versions&${token}`);
     }
   });
 
@@ -322,18 +324,19 @@ add_task(async function test_body_across_files() {
       if (!path) {
         return false;
       }
-      let connection = await Sqlite.openConnection({
-        path,
-        openNotExclusive: true,
-        readOnly: true,
-      });
+      let connection;
       try {
+        connection = await Sqlite.openConnection({
+          path,
+          openNotExclusive: true,
+          readOnly: true,
+        });
         let rows = await connection.execute("SELECT 1 FROM body_chunk");
         return rows.length;
       } catch {
-        return false; // The tables don't exist yet.
+        return false; // Firefox is still creating it.
       } finally {
-        await connection.close();
+        await connection?.close();
       }
     }, "The beginning is written while the response is still open");
 
