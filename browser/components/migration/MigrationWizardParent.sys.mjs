@@ -51,8 +51,8 @@ let gHasOpenedBefore = false;
 export class MigrationWizardParent extends JSWindowActorParent {
   /**
    * The path that the user picked in the last file picker for a passwords file,
-   * until it is used for a migration. It isn't sent to the child, which must not
-   * be able to name another file.
+   * until the next picker opens or a migration starts. It isn't sent to the
+   * child, which must not be able to name another file.
    *
    * @type {string|null}
    */
@@ -274,7 +274,7 @@ export class MigrationWizardParent extends JSWindowActorParent {
       }
       fp.appendFilters(Ci.nsIFilePicker.filterAll);
       fp.open(async fileOpenResult => {
-        resolve({ result: fileOpenResult, path: fp.file.path });
+        resolve({ result: fileOpenResult, path: fp.file?.path });
       });
     });
 
@@ -361,7 +361,7 @@ export class MigrationWizardParent extends JSWindowActorParent {
       }
       fp.appendFilters(Ci.nsIFilePicker.filterAll);
       fp.open(async fileOpenResult => {
-        resolve({ result: fileOpenResult, path: fp.file.path });
+        resolve({ result: fileOpenResult, path: fp.file?.path });
       });
     });
 
@@ -438,7 +438,7 @@ export class MigrationWizardParent extends JSWindowActorParent {
     }
 
     if (manualPasswordFilePath) {
-      // The caller supplied a password export file for another browser. We're
+      // The user picked a password export file of another browser. We're
       // going to pretend that there was a PASSWORDS resource to represent the
       // state of importing from that file.
       progress[
@@ -503,8 +503,8 @@ export class MigrationWizardParent extends JSWindowActorParent {
       progress,
     });
 
-    // It's possible that only a Safari password file path was sent up, and
-    // there's nothing left to migrate, in which case we're done here.
+    // It's possible that there was only a password file, in which case we're
+    // done here.
     if (manualPasswordFilePath && !migrationDetails.resourceTypes.length) {
       return extraArgs;
     }
