@@ -553,7 +553,7 @@ static int DoOpen(const char* aPath, int aFlags) {
   }
 
   struct statfs fs;
-  if (fd >= 0 && fstatfs(fd, &fs) == 0 && fs.f_type == PROC_SUPER_MAGIC) {
+  if (fd >= 0 && (fstatfs(fd, &fs) != 0 || fs.f_type == PROC_SUPER_MAGIC)) {
     close(fd);
     errno = EACCES;
     return -1;
