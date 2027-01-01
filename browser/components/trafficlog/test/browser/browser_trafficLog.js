@@ -165,6 +165,31 @@ add_task(async function test_uploads() {
   );
 });
 
+add_task(async function test_streamed_upload() {
+  let tables = await recordTab(browser =>
+    SpecialPowers.spawn(browser, [`${SERVER}?case=post`], async url => {
+      // This fails, because it needs HTTP/2, which the test server doesn't have.
+      await content.eval(`
+        fetch("${url}", {
+          method: "POST",
+          body: new ReadableStream({
+            start(controller) {
+              controller.enqueue(new Uint8Array(8));
+              controller.close();
+            },
+          }),
+          duplex: "half",
+        }).catch(() => {});
+      `);
+    })
+  );
+
+  let [{ request_body }] = getCase(tables, "post");
+  let body = tables.body.find(row => row.id == request_body);
+  is(body.encoding, null, "The body is marked as incomplete");
+  is(getBody(tables, request_body).length, 0, "It has no data");
+});
+
 add_task(async function test_cache() {
   // So that the test can run again in the same session.
   let token = Date.now();
