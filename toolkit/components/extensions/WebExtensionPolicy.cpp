@@ -288,10 +288,28 @@ WebExtensionPolicyCore::WebExtensionPolicyCore(GlobalObject& aGlobal,
 
 bool WebExtensionPolicyCore::IsSandboxPage(nsIURI* aURI) const {
   extensions::URLInfo urlInfo(aURI);
-  return aURI && !mSandboxPages.IsNull() &&
-         urlInfo.Scheme() == nsGkAtoms::moz_extension &&
-         MozExtensionHostname().Equals(urlInfo.Host()) &&
-         mSandboxPages.Value().Matches(urlInfo.FilePath());
+  if (!aURI || mSandboxPages.IsNull() ||
+      urlInfo.Scheme() != nsGkAtoms::moz_extension ||
+      !MozExtensionHostname().Equals(urlInfo.Host())) {
+    return false;
+  }
+  if (mSandboxPages.Value().Matches(urlInfo.FilePath())) {
+    return true;
+  }
+
+  // Other spellings of the path load the same file: escapes are decoded, and
+  // the file system ignores empty and "." segments. Escaped ".." segments are
+  // resolved by the URL parser or refused by the protocol handler.
+  nsAutoCString unescaped(urlInfo.FilePath());
+  NS_UnescapeURL(unescaped);
+  nsAutoCString path;
+  for (const auto& segment : unescaped.Split('/')) {
+    if (!segment.IsEmpty() && !segment.EqualsLiteral(".")) {
+      path.Append('/');
+      path.Append(segment);
+    }
+  }
+  return mSandboxPages.Value().Matches(path);
 }
 
 bool WebExtensionPolicyCore::SourceMayAccessPath(

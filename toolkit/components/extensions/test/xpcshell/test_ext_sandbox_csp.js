@@ -1,5 +1,14 @@
 "use strict";
 
+const { AddonManager } = ChromeUtils.importESModule(
+  "resource://gre/modules/AddonManager.sys.mjs"
+);
+const { ExtensionTestCommon } = ChromeUtils.importESModule(
+  "resource://testing-common/ExtensionTestCommon.sys.mjs"
+);
+
+AddonTestUtils.init(this);
+
 // helper to create respective manifests for manifest_version 2 and 3
 function createSandboxManifest({ manifest_version, csp, pages }) {
   const manifest = {
@@ -469,4 +478,76 @@ add_task(async function test_sandbox_pages() {
       await extension.unload();
     }
   }
+});
+
+add_task(async function test_sandbox_pages_other_spellings() {
+  await ExtensionTestUtils.startAddonManager();
+
+  const SANDBOXED = [
+    "sandbox.html",
+    "%73andbox.html",
+    "sandbo%78%2ehtml?test=param#testHash",
+    "with%20space.html",
+    "x/..%2F%73andbox.html",
+    "x/%2e%2e%2f%73andbox.html",
+  ];
+  // The file system finds these, but they aren't in a zip file.
+  const SANDBOXED_UNPACKED = ["/sandbox.html", "sandbox.html/"];
+  const NOT_SANDBOXED = [
+    "other.html",
+    "%6fther.html",
+    "other.html?/sandbox.html",
+  ];
+
+  async function checkPages(extension, paths, expected) {
+    for (const path of paths) {
+      const contentPage = await ExtensionTestUtils.loadContentPage(
+        `moz-extension://${extension.uuid}/${path}`
+      );
+      const [title, origin] = await contentPage.spawn([], () => [
+        content.document.title,
+        content.window.wrappedJSObject.origin,
+      ]);
+      equal(title, "test page", `${path} was loaded`);
+      equal(origin === "null", expected, `${path} is sandboxed`);
+      await contentPage.close();
+    }
+  }
+
+  const id = "sandbox-pages@tests.mozilla.org";
+  const page = `<!DOCTYPE html><title>test page</title>`;
+  const data = {
+    manifest: {
+      ...createSandboxManifest({
+        manifest_version: 3,
+        pages: ["sandbox.html", "with space.html"],
+      }),
+      browser_specific_settings: { gecko: { id } },
+    },
+    files: {
+      "sandbox.html": page,
+      "with space.html": page,
+      "other.html": page,
+    },
+  };
+
+  info("Packed extension");
+  const packed = ExtensionTestUtils.loadExtension(data);
+  await packed.startup();
+  await checkPages(packed, SANDBOXED, true);
+  await checkPages(packed, NOT_SANDBOXED, false);
+  await packed.unload();
+
+  info("Unpacked extension");
+  const dir = await AddonTestUtils.promiseWriteFilesToDir(
+    PathUtils.join(AddonTestUtils.tempDir.path, "unpacked-extension"),
+    ExtensionTestCommon.generateFiles(data)
+  );
+  const unpacked = ExtensionTestUtils.expectExtension(id);
+  await AddonManager.installTemporaryAddon(dir);
+  await unpacked.awaitStartup();
+  await checkPages(unpacked, [...SANDBOXED, ...SANDBOXED_UNPACKED], true);
+  await checkPages(unpacked, NOT_SANDBOXED, false);
+  await unpacked.unload();
+  await IOUtils.remove(dir.path, { recursive: true });
 });
