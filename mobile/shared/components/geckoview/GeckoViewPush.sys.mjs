@@ -43,10 +43,6 @@ function createSubscription({
   });
 }
 
-function scopeWithAttrs(scope, attrs) {
-  return scope + ChromeUtils.originAttributesToSuffix(attrs);
-}
-
 export class PushService {
   constructor() {
     this.wrappedJSObject = this;
@@ -87,7 +83,8 @@ export class PushService {
       const actor = ChromeUtils.domProcessChild.getActor("GeckoViewPush");
 
       const response = await actor.sendQuery("GeckoView:PushSubscribe", {
-        scope: scopeWithAttrs(scope, principal.originAttributes),
+        scope,
+        principal,
         appServerKey: appServerKeyArg,
       });
 
@@ -112,7 +109,8 @@ export class PushService {
       const actor = ChromeUtils.domProcessChild.getActor("GeckoViewPush");
 
       await actor.sendQuery("GeckoView:PushUnsubscribe", {
-        scope: scopeWithAttrs(scope, principal.originAttributes),
+        scope,
+        principal,
       });
 
       callback.onUnsubscribe(Cr.NS_OK, true);
@@ -126,7 +124,8 @@ export class PushService {
       const actor = ChromeUtils.domProcessChild.getActor("GeckoViewPush");
 
       const response = await actor.sendQuery("GeckoView:PushGetSubscription", {
-        scope: scopeWithAttrs(scope, principal.originAttributes),
+        scope,
+        principal,
       });
 
       let subscription = null;

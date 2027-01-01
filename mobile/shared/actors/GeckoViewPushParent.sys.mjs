@@ -9,6 +9,21 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 export class GeckoViewPushParent extends JSProcessActorParent {
+  // Returns the scope with origin attributes which identifies a subscription in
+  // the embedder, or throws if this process can't load the scope's origin.
+  #scopeWithAttrs({ principal, scope }) {
+    if (!this.manager.validatePrincipal(principal)) {
+      throw new Error("Invalid principal");
+    }
+    ChromeUtils.validateServiceWorkerScope(
+      principal,
+      Services.io.newURI(scope)
+    );
+    return (
+      scope + ChromeUtils.originAttributesToSuffix(principal.originAttributes)
+    );
+  }
+
   receiveMessage(aMessage) {
     const { data, name } = aMessage;
 
@@ -16,21 +31,24 @@ export class GeckoViewPushParent extends JSProcessActorParent {
       case "GeckoView:PushSubscribe": {
         return lazy.EventDispatcher.instance.sendRequestForResult(
           "GeckoView:PushSubscribe",
-          data
+          {
+            scope: this.#scopeWithAttrs(data),
+            appServerKey: data.appServerKey,
+          }
         );
       }
 
       case "GeckoView:PushUnsubscribe": {
         return lazy.EventDispatcher.instance.sendRequestForResult(
           "GeckoView:PushUnsubscribe",
-          data
+          { scope: this.#scopeWithAttrs(data) }
         );
       }
 
       case "GeckoView:PushGetSubscription": {
         return lazy.EventDispatcher.instance.sendRequestForResult(
           "GeckoView:PushGetSubscription",
-          data
+          { scope: this.#scopeWithAttrs(data) }
         );
       }
 
