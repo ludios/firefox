@@ -143,8 +143,7 @@ AutoTArray<LogicalPixelSize, 1> ResizeObserver::CalculateBoxSize(
         // matter.
         const auto offset = aFrame->GetOffsetToCrossDoc(referenceFrame);
         const auto contentSize = GetContentRectSize(*aFrame);
-        // Casting to double here is deliberate to minimize rounding error in
-        // upcoming operations.
+        // A double minimizes rounding errors in upcoming operations.
         const double appUnitsPerDevPixel = GetAppUnitsPerDevPixel(*aFrame);
         // Calculation here is a greatly simplified version of
         // `NSRectToSnappedRect` as 1) we're not actually drawing (i.e. no draw

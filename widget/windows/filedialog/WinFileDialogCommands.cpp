@@ -277,8 +277,9 @@ namespace detail {
 //
 // The dialog window is created and its initial folder populated inside Show(),
 // so the range is measured from the first OnFolderChange, which the dialog
-// sends once that folder is in place. A confirmation that reaches us before
-// then is too early by definition and is ignored as well.
+// sends once that folder is in place, or from the last confirmation that was
+// ignored. A confirmation that reaches us before the folder is in place is too
+// early by definition and is ignored as well.
 class FileDialogInputProtector final : public IFileDialogEvents {
  public:
   // IUnknown

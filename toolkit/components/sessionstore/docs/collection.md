@@ -346,6 +346,7 @@ dictionary CollectedData
   record<DOMString, CollectedFormDataValue> xpath;
   DOMString innerHTML;
   ByteString url;
+  ByteString origin;
   // children contains CollectedData instances
   sequence<object?> children;
 };
@@ -390,18 +391,20 @@ The dictionary `CollectedData` includes scroll position as well as form data fie
 
 for a document scrolled to `0,132` containing an iframe scrolled to `0,87`.
 
-The collected form data builds up a similar tree of data for the document tree as the scroll data. The data collected is from the different form elements and data from an editable document. The different form elements are either identified by their `id` attribute, if they have one, or an xpath expression pointing to them. These are stored in records in the properties `id` and `xpath`. Editable documents are stored in the property `innerHTML`. This means that form data can have the following form:
+The collected form data builds up a similar tree of data for the document tree as the scroll data. The data collected is from the different form elements and data from an editable document. The different form elements are either identified by their `id` attribute, if they have one, or an xpath expression pointing to them. These are stored in records in the properties `id` and `xpath`. Editable documents are stored in the property `innerHTML`. The data is only restored into a document with the same `url` and `origin` (see `SessionStoreUtils::GetOriginForFormData`). This means that form data can have the following form:
 
 ```json
 {
   "formdata": {
     "url": "http://example.org/sessionstore.html",
+    "origin": "http://example.org",
     "id": {
       "input": "lorem ipsum"
     },
     "children": [
       {
         "url": "http://example.org/sessionstoreframe.html",
+        "origin": "http://example.org",
         "id": {
           "input": "dolor sit amet"
         },

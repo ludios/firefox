@@ -266,7 +266,7 @@ void AppleVTDecoder::ProcessDecode(MediaRawData* aSample) {
     MonitorAutoLock mon(mMonitor);
     mPromise.RejectIfExists(
         MediaResult(NS_ERROR_OUT_OF_MEMORY,
-                    RESULT_DETAIL("CMBlockBufferCreateWithMemoryBlock:%x", rv)),
+                    RESULT_DETAIL("CMBlockBuffer:%x", rv)),
         __func__);
     return;
   }

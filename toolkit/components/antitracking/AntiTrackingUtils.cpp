@@ -579,7 +579,7 @@ AntiTrackingUtils::GetStoragePermissionStateInParent(nsIChannel* aChannel) {
       RefPtr<WindowGlobalParent> triggeringWGP =
           WindowGlobalParent::GetByInnerWindowId(triggeringWindowId);
       // The id comes from the process that started the load, which may only
-      // name a window of its own.
+      // name a window of its own site.
       if (triggeringWGP && triggeringWGP->DocumentPrincipal() &&
           (triggeringRemoteType.IsNotRemote() ||
            triggeringRemoteType == triggeringWGP->GetRemoteType())) {

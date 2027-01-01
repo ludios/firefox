@@ -83,10 +83,10 @@ class nsBaseFilePicker : public nsIFilePicker {
   // subclasses call this just before showing the picker.
   void RecordLastShownTime() { mShowTime = mozilla::TimeStamp::Now(); }
 
-  // Returns true while the picker has been showing for less than
-  // security.notification_enable_delay. Platform subclasses use this to
-  // ignore a confirmation that arrives too soon after the picker appeared.
-  // The time then starts anew, so that a repeating key doesn't confirm either.
+  // Returns true if less than security.notification_enable_delay has passed
+  // since the picker appeared or since the last call that returned true, so
+  // that a repeating key doesn't confirm either. Platform subclasses use this to
+  // ignore a confirmation that arrives too soon.
   // Only content-initiated pickers (e.g. <input type=file>) are protected;
   // see IsContentInitiated().
   bool ShouldIgnoreConfirmation();
