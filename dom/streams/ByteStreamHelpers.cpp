@@ -37,6 +37,9 @@ JSObject* TransferArrayBuffer(JSContext* aCx, JS::Handle<JSObject*> aObject) {
 
     // Step 2 (Reordered)
     bufferData.reset(JS::StealArrayBufferContents(aCx, unwrappedObj));
+    if (!bufferData) {
+      return nullptr;
+    }
 
     // Step 4.
     if (!JS::DetachArrayBuffer(aCx, unwrappedObj)) {
