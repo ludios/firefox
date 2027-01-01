@@ -973,6 +973,17 @@ impl TextureCache {
             let texture_id = entry.texture_id;
             let size = entry.size;
             let use_upload_format = self.swizzle.is_none();
+
+            // The dirty rect can come from a content process. Outside of this item it
+            // would overwrite other items of the same texture.
+            dirty_rect = dirty_rect.map(|rect| {
+                rect.intersection(&size.into())
+                    .unwrap_or_else(DeviceIntRect::zero)
+            });
+            if dirty_rect.is_empty() {
+                return;
+            }
+
             let op = TextureCacheUpdate::new_update(
                 data,
                 &descriptor,
@@ -1628,17 +1639,15 @@ impl TextureCacheUpdate {
 
         match *dirty_rect {
             DirtyRect::Partial(dirty) => {
-                // the dirty rectangle doesn't have to be within the area but has to intersect it, at least
+                debug_assert!(!dirty.is_empty());
+                debug_assert!(DeviceIntRect::from_size(size).contains_box(&dirty));
                 let stride = descriptor.compute_stride();
                 let offset = descriptor.offset + dirty.min.y * stride + dirty.min.x * descriptor.format.bytes_per_pixel();
 
                 TextureCacheUpdate {
                     rect: DeviceIntRect::from_origin_and_size(
                         DeviceIntPoint::new(origin.x + dirty.min.x, origin.y + dirty.min.y),
-                        DeviceIntSize::new(
-                            dirty.width().min(size.width - dirty.min.x),
-                            dirty.height().min(size.height - dirty.min.y),
-                        ),
+                        dirty.size(),
                     ),
                     source,
                     stride: Some(stride),
@@ -1733,5 +1742,82 @@ mod test_texture_cache {
 
         let bytes_at_end = texture_cache.total_allocated_bytes_for_testing();
         assert_eq!(bytes_at_end, bytes_at_start);
+    }
+
+    #[test]
+    fn dirty_rect_stays_within_item() {
+        use crate::texture_cache::{TextureCache, TextureCacheHandle, Eviction, TargetShader};
+        use crate::device::TextureFilter;
+        use crate::gpu_types::UvRectKind;
+        use crate::frame_allocator::FrameMemory;
+        use crate::resource_cache::CachedImageData;
+        use api::{DirtyRect, ExternalImageData, ExternalImageId, ExternalImageType};
+        use api::{ImageDescriptor, ImageDescriptorFlags, ImageFormat};
+        use api::units::*;
+        use euclid::{point2, size2};
+        let mut texture_cache = TextureCache::new_for_testing(2048, ImageFormat::BGRA8);
+        let memory = FrameMemory::fallback();
+        let mut gpu_buffer = GpuBufferBuilderF::new(&memory, 0, FrameId::first());
+
+        let mut update = |handle: &mut TextureCacheHandle, dirty_rect| {
+            texture_cache.update(
+                handle,
+                ImageDescriptor {
+                    size: size2(20, 30),
+                    stride: None,
+                    format: ImageFormat::BGRA8,
+                    flags: ImageDescriptorFlags::empty(),
+                    offset: 0,
+                },
+                TextureFilter::Linear,
+                Some(CachedImageData::External(ExternalImageData {
+                    id: ExternalImageId(1),
+                    channel_index: 0,
+                    image_type: ExternalImageType::Buffer,
+                    normalized_uvs: false,
+                })),
+                [0.0; 4],
+                dirty_rect,
+                &mut gpu_buffer,
+                None,
+                UvRectKind::Rect,
+                Eviction::Manual,
+                TargetShader::Text,
+                false,
+            );
+            let updates = texture_cache.pending_updates().updates;
+            updates
+                .into_values()
+                .flatten()
+                .map(|update| (update.rect, update.offset))
+                .collect::<Vec<_>>()
+        };
+
+        // So that the tested item isn't at the origin of the texture.
+        update(&mut TextureCacheHandle::invalid(), DirtyRect::All);
+        let mut handle = TextureCacheHandle::invalid();
+        let item = update(&mut handle, DirtyRect::All)[0].0;
+        assert_eq!(item.size(), size2(20, 30));
+
+        let rect = |x0, y0, x1, y1| DeviceIntRect::new(point2(x0, y0), point2(x1, y1));
+        for (dirty, uploaded) in [
+            (rect(5, 6, 7, 9), Some(rect(5, 6, 7, 9))),
+            (rect(-50, -40, 7, 9), Some(rect(0, 0, 7, 9))),
+            (rect(5, 6, 1000, 1000), Some(rect(5, 6, 20, 30))),
+            (rect(-50, -40, 1000, 1000), Some(rect(0, 0, 20, 30))),
+            (rect(-50, -40, -5, -4), None),
+            (rect(5, 30, 7, 40), None),
+            (rect(7, 9, 5, 6), None),
+        ] {
+            let expected: Vec<_> = uploaded
+                .iter()
+                .map(|rect| {
+                    let offset = (rect.min.y * 20 + rect.min.x) * 4;
+                    (rect.translate(item.min.to_vector()), offset)
+                })
+                .collect();
+            let updates = update(&mut handle, DirtyRect::Partial(dirty));
+            assert_eq!(updates, expected, "{:?}", dirty);
+        }
     }
 }
