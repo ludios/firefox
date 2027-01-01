@@ -52,7 +52,8 @@ export const TrafficLog = {
 
   _lastId: 0,
 
-  _day: null,
+  /** Where and on which day it last looked for unfinished files. */
+  _lastCheck: null,
 
   /** @type {Set<Promise<void>>} */
   _pending: new Set(),
@@ -288,11 +289,12 @@ export const TrafficLog = {
   },
 
   _write() {
-    let day = lazy.TrafficLogFile.dayOf(new Date());
-    if (this._day != day) {
-      this._day = day;
+    let { directory } = this;
+    let check = `${lazy.TrafficLogFile.dayOf(new Date())} ${directory}`;
+    if (this._lastCheck != check) {
+      this._lastCheck = check;
       this._waitFor(
-        lazy.TrafficLogFile.finishLeftovers(this.directory).catch(console.error)
+        lazy.TrafficLogFile.finishLeftovers(directory).catch(console.error)
       );
     }
     for (let [site, recorder] of this._recorders) {

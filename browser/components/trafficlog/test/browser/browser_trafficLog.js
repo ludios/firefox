@@ -370,13 +370,9 @@ add_task(async function test_interrupted() {
   let directory = PathUtils.join(gDirectory, "example.com");
   TrafficLog.setRecorded("example.com", true);
   await BrowserTestUtils.withNewTab(PAGE, async () => {
-    await TestUtils.waitForCondition(
-      async () => (await getFiles("example.com")).length == 3,
-      "The file is being written"
-    );
-    let path = TrafficLog._recorders.get("example.com").file.path;
-    // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    let recorder = TrafficLog._recorders.get("example.com");
+    await recorder.write();
+    let { path } = recorder.file;
     let copy = PathUtils.join(directory, `2000-${PathUtils.filename(path)}`);
     for (let suffix of ["", "-wal"]) {
       await IOUtils.copy(path + suffix, copy + suffix);
@@ -390,14 +386,24 @@ add_task(async function test_interrupted() {
     "The copy looks like a file that a crash left behind"
   );
   await IOUtils.remove(files[2]);
+  let emptyDatabase = PathUtils.join(
+    directory,
+    `1999-${PathUtils.filename(files[2])}`
+  );
+  await IOUtils.writeUTF8(emptyDatabase, "");
+  await IOUtils.writeUTF8(`${emptyDatabase}-wal`, "");
+  let otherFile = PathUtils.join(gDirectory, "README");
+  await IOUtils.writeUTF8(otherFile, "");
 
-  TrafficLog._day = null;
+  TrafficLog._lastCheck = null;
   TrafficLog.setRecorded("example.com", true);
   await TestUtils.waitForCondition(
-    async () => (await getFiles("example.com")).length == 1,
-    "The copy is finished"
+    async () => (await getFiles("example.com")).length == 2,
+    "The copy and the empty database are finished"
   );
   await stopRecording();
+  await IOUtils.remove(emptyDatabase);
+  await IOUtils.remove(otherFile);
   let tables = await takeOnlyRecording();
   is(tables.recording[0].end_reason, "interrupted", "Why it ended");
   is(tables.recording[0].ended, null, "When it ended isn't known");
@@ -426,7 +432,7 @@ add_task(async function test_open_elsewhere() {
   );
   await reader.close();
 
-  TrafficLog._day = null;
+  TrafficLog._lastCheck = null;
   TrafficLog.setRecorded("example.com", true);
   await TestUtils.waitForCondition(
     async () => (await getFiles("example.com")).length == 1,

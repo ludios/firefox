@@ -147,9 +147,12 @@ async function seal(connection, path) {
 async function finishLeftover(path) {
   let connection = await Sqlite.openConnection({ path });
   try {
-    await connection.execute(
-      "UPDATE recording SET end_reason = 'interrupted' WHERE end_reason IS NULL"
-    );
+    // Firefox may have crashed before it could create the tables.
+    if (await connection.getSchemaVersion()) {
+      await connection.execute(
+        "UPDATE recording SET end_reason = 'interrupted' WHERE end_reason IS NULL"
+      );
+    }
   } catch (e) {
     await connection.close();
     throw e;
@@ -329,7 +332,9 @@ export class TrafficLogFile {
     for (let siteDirectory of await IOUtils.getChildren(directory, {
       ignoreAbsent: true,
     })) {
-      for (let walPath of await IOUtils.getChildren(siteDirectory)) {
+      // Other files may be there too, such as an export.
+      let paths = await IOUtils.getChildren(siteDirectory).catch(() => []);
+      for (let walPath of paths) {
         let path = walPath.replace(/-wal$/, "");
         if (
           path == walPath ||
