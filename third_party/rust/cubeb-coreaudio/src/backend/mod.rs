@@ -2247,7 +2247,8 @@ fn handle_default_device_change(
 
     let queue = context.serial_queue.clone();
 
-    let addresses = unsafe { *in_addresses };
+    let addresses =
+        unsafe { slice::from_raw_parts(in_addresses, in_number_addresses as usize) }.to_vec();
 
     // This can be called from inside an AudioUnit function, dispatch to another queue.
     queue.run_async(move || {
@@ -2260,8 +2261,7 @@ fn handle_default_device_change(
         }
 
         // Default device changes count as device collection changes
-        let addresses = unsafe { slice::from_raw_parts(&addresses, in_number_addresses as usize) };
-        for addr in addresses {
+        for addr in &addresses {
             let property = PropertySelector::from(addr.mSelector);
             match property {
                 PropertySelector::DefaultInputDevice => {
