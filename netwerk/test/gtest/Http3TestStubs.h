@@ -86,7 +86,9 @@ class Http3SessionStub final : public Http3SessionBase {
       uint64_t aSessionId, uint32_t aMaxBufferedDatagrams) override {}
 
   void SetDatagramMaxAge(uint64_t aSessionId, double aMaxAge) override {}
-  void RequestOutgoingDatagramProgress() override {}
+  void RequestOutgoingDatagramProgress() override {
+    mDatagramProgressRequests++;
+  }
   bool GetWebTransportSessionStats(
       uint64_t aSessionId,
       mozilla::dom::WebTransportStatsData& aStats) override {
@@ -94,10 +96,14 @@ class Http3SessionStub final : public Http3SessionBase {
   }
 
   void SetWebTransportAnticipatedConcurrentIncomingUnidirectionalStreams(
-      uint64_t aSessionId, uint16_t aValue) override {}
+      uint64_t aSessionId, uint16_t aValue) override {
+    mAnticipatedIncomingUniStreams = aValue;
+  }
 
   void SetWebTransportAnticipatedConcurrentIncomingBidirectionalStreams(
-      uint64_t aSessionId, uint16_t aValue) override {}
+      uint64_t aSessionId, uint16_t aValue) override {
+    mAnticipatedIncomingBiStreams = aValue;
+  }
 
   nsresult SendDatagram(Http3WebTransportSession* aSession,
                         nsTArray<uint8_t>& aData, uint64_t aSendGroupId,
@@ -180,6 +186,9 @@ class Http3SessionStub final : public Http3SessionBase {
   // What SendDatagram() returns, standing in for neqo's enqueue result.
   nsresult mSendDatagramResult = NS_OK;
   uint32_t mDatagramsEnqueued = 0;
+  uint32_t mDatagramProgressRequests = 0;
+  uint16_t mAnticipatedIncomingUniStreams = 0;
+  uint16_t mAnticipatedIncomingBiStreams = 0;
   // Reported by GetDatagramSessionStats(), standing in for neqo's own counts.
   uint64_t mDatagramsSent = 0;
   uint64_t mDatagramsExpired = 0;

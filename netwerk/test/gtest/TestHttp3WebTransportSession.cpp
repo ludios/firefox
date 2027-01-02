@@ -171,6 +171,31 @@ TEST(TestHttp3WebTransportSession, EnqueuedDatagramIsNotCountedAsDropped)
   });
 }
 
+TEST(TestHttp3WebTransportSession, SettersAfterCloseAreIgnored)
+{
+  InitHttpHandler();
+  RefPtr<DummyHttpTransaction> trans = new DummyHttpTransaction();
+
+  RunOnSocketThreadAndWait([trans]() {
+    RefPtr<Http3SessionStub> stub = new Http3SessionStub();
+    RefPtr<Http3WebTransportSession> session = CreateActiveSession(stub, trans);
+    auto releaseSession = MakeScopeExit([&] { stub->ProcessOutput(); });
+
+    session->SetAnticipatedConcurrentIncomingUnidirectionalStreams(3);
+    session->SetAnticipatedConcurrentIncomingBidirectionalStreams(4);
+    session->RequestOutgoingDatagramProgress();
+
+    session->Close(NS_ERROR_ABORT);
+    session->SetAnticipatedConcurrentIncomingUnidirectionalStreams(5);
+    session->SetAnticipatedConcurrentIncomingBidirectionalStreams(6);
+    session->RequestOutgoingDatagramProgress();
+
+    EXPECT_EQ(stub->mAnticipatedIncomingUniStreams, 3u);
+    EXPECT_EQ(stub->mAnticipatedIncomingBiStreams, 4u);
+    EXPECT_EQ(stub->mDatagramProgressRequests, 1u);
+  });
+}
+
 TEST(TestHttp3WebTransportSession, ErrorCodeMapping)
 {
   for (uint32_t code : {0u, 1u, 29u, 30u, 31u, 255u, 256u, 0xffffffffu}) {

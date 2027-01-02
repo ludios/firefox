@@ -696,6 +696,10 @@ bool Http3WebTransportSession::GetDatagramSessionStats(uint64_t* aSent,
 
 void Http3WebTransportSession::RequestOutgoingDatagramProgress() {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+  if (mRecvState != ACTIVE) {
+    return;
+  }
+
   mOutgoingDatagramProgressRequested = true;
   mSession->RequestOutgoingDatagramProgress();
 }
@@ -798,6 +802,10 @@ nsresult Http3WebTransportSession::RegisterSendGroup(uint64_t aGroupId) {
 void Http3WebTransportSession::
     SetAnticipatedConcurrentIncomingUnidirectionalStreams(uint16_t aValue) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+  if (mRecvState != ACTIVE) {
+    return;
+  }
+
   mSession->SetWebTransportAnticipatedConcurrentIncomingUnidirectionalStreams(
       mStreamId, aValue);
 }
@@ -805,6 +813,10 @@ void Http3WebTransportSession::
 void Http3WebTransportSession::
     SetAnticipatedConcurrentIncomingBidirectionalStreams(uint16_t aValue) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+  if (mRecvState != ACTIVE) {
+    return;
+  }
+
   mSession->SetWebTransportAnticipatedConcurrentIncomingBidirectionalStreams(
       mStreamId, aValue);
 }
