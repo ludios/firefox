@@ -1,0 +1,177 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>WebRTC in the kinds of documents that came through a proxy</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<script>
+// The pages come from http://mochi.test:8888, for which the harness configures
+// a proxy.
+
+SimpleTest.waitForExplicitFinish();
+
+const PAGE = "proxyOnlyIfBehindProxy_page.sjs";
+
+async function gather(win) {
+  const pc = new win.RTCPeerConnection();
+  const candidates = [];
+  const gathered = new Promise(resolve => {
+    pc.onicecandidate = ({ candidate }) => {
+      if (!candidate) {
+        resolve();
+      } else if (candidate.candidate) {
+        candidates.push(candidate.candidate);
+      }
+    };
+  });
+  pc.createDataChannel("test");
+  await pc.setLocalDescription();
+  await gathered;
+  pc.close();
+  return candidates;
+}
+
+const REPORTING_SCRIPT = `<script>
+${gather}
+gather(window).then(candidates => {
+  parent.postMessage(candidates, "*");
+  new BroadcastChannel("gathered").postMessage(candidates);
+});
+<\/script>`;
+
+async function inFrame(host, attributes, run) {
+  const frame = host.document.createElement("iframe");
+  Object.assign(frame, attributes);
+  const loaded = new Promise(resolve => (frame.onload = resolve));
+  host.document.body.append(frame);
+  await loaded;
+  const result = await run(frame.contentWindow);
+  frame.remove();
+  return result;
+}
+
+async function inPopup(host, url, run) {
+  const popup = host.open(url);
+  if (url) {
+    await new Promise(resolve => (popup.onload = resolve));
+  }
+  const result = await run(popup);
+  popup.close();
+  return result;
+}
+
+async function inSandbox(host) {
+  const message = new Promise(resolve =>
+    host.addEventListener("message", resolve, { once: true })
+  );
+  return inFrame(
+    host,
+    { sandbox: "allow-scripts", srcdoc: REPORTING_SCRIPT },
+    async () => (await message).data
+  );
+}
+
+async function inCachedPage(host) {
+  const src = `${PAGE}?cached`;
+  const title = win => win.document.title;
+  const first = await inFrame(host, { src }, title);
+  return inFrame(host, { src }, win => {
+    is(title(win), first, "The page came from the cache");
+    return gather(win);
+  });
+}
+
+async function inPageFromWorker(host) {
+  const scope = `${PAGE}?worker`;
+  const registration = await navigator.serviceWorker.register(
+    "proxyOnlyIfBehindProxy_worker.js",
+    { scope }
+  );
+  const worker = registration.installing;
+  await new Promise(resolve => {
+    worker.onstatechange = () => worker.state == "activated" && resolve();
+  });
+  const result = await inFrame(host, { src: scope }, win => {
+    is(win.document.title, "From the worker", "The worker made the page");
+    return gather(win);
+  });
+  await registration.unregister();
+  return result;
+}
+
+async function inBlobWithoutOpener(host) {
+  const channel = new BroadcastChannel("gathered");
+  const message = new Promise(resolve => (channel.onmessage = resolve));
+  const closer =
+    "<script>new BroadcastChannel('close').onmessage = () => close()<\/script>";
+  const url = host.URL.createObjectURL(
+    new Blob([closer, REPORTING_SCRIPT], { type: "text/html" })
+  );
+  host.open(url, "_blank", "noopener");
+  const { data } = await message;
+  channel.close();
+  new BroadcastChannel("close").postMessage(null);
+  return data;
+}
+
+const DOCUMENTS = {
+  "a page": host => gather(host),
+  "an about:blank frame": host => inFrame(host, {}, gather),
+  "a srcdoc frame": host => inFrame(host, { srcdoc: "srcdoc" }, gather),
+  "a frame in a srcdoc frame": host =>
+    inFrame(host, { srcdoc: "<iframe></iframe>" }, win => gather(win[0])),
+  "a blob: frame": host =>
+    inFrame(host, { src: URL.createObjectURL(new Blob(["blob"])) }, gather),
+  "a sandboxed srcdoc frame": inSandbox,
+  "an about:blank popup": host => inPopup(host, "", gather),
+  "a page from the cache": inCachedPage,
+  "a page from a service worker": inPageFromWorker,
+};
+
+async function check(documents, host, expectCandidates, when) {
+  for (const [name, run] of Object.entries(documents)) {
+    const candidates = await run(host);
+    is(
+      !!candidates.length,
+      expectCandidates,
+      `Candidates in ${name}, ${when}: ${JSON.stringify(candidates)}`
+    );
+  }
+}
+
+add_task(async function behindProxy() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["dom.serviceWorkers.testing.enabled", true],
+      ["media.peerconnection.ice.loopback", true],
+      ["media.peerconnection.ice.obfuscate_host_addresses", false],
+    ],
+  });
+  const documents = {
+    ...DOCUMENTS,
+    "a blob: popup without an opener": inBlobWithoutOpener,
+  };
+  await check(documents, window, true, "without the pref");
+
+  await SpecialPowers.pushPrefEnv({
+    set: [["media.peerconnection.ice.proxy_only_if_behind_proxy", true]],
+  });
+  await check(documents, window, false, "behind a proxy");
+});
+
+add_task(async function withoutProxy() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["network.dns.localDomains", "mochi.test"],
+      ["network.proxy.type", 0],
+    ],
+  });
+  await inPopup(window, `${PAGE}?direct`, popup =>
+    check(DOCUMENTS, popup, true, "without a proxy")
+  );
+});
+</script>
+</body>
+</html>

@@ -4411,6 +4411,54 @@ void PeerConnectionImpl::InitLocalAddrs() {
   }
 }
 
+static nsCOMPtr<nsIPrincipal> SelfOrPrecursor(nsIPrincipal* aPrincipal) {
+  if (aPrincipal->GetIsNullPrincipal()) {
+    return aPrincipal->GetPrecursorPrincipal();
+  }
+  return aPrincipal;
+}
+
+static Document* GetInProcessEmbedderOrOpener(Document* aDoc) {
+  BrowsingContext* bc = aDoc->GetBrowsingContext();
+  if (!bc) {
+    return nullptr;
+  }
+  if (WindowContext* parent = bc->GetParentWindowContext()) {
+    return parent->GetExtantDoc();
+  }
+  RefPtr<BrowsingContext> opener = bc->GetOpener();
+  return opener ? opener->GetExtantDocument() : nullptr;
+}
+
+// Whether the document came through a proxy. One without an HTTP channel, such
+// as about:blank, srcdoc, blob: or data:, is treated like the document that
+// embeds or opened it, if that has the same origin. Returns true if there is no
+// answer, because this decides whether WebRTC may show the real address.
+static bool LoadedThroughProxy(Document* aDoc) {
+  // Windows can be each other's openers.
+  constexpr int kMaxDocuments = 16;
+
+  Document* doc = aDoc;
+  for (int i = 0; doc && i < kMaxDocuments; i++) {
+    if (doc != aDoc) {
+      nsCOMPtr<nsIPrincipal> origin = SelfOrPrecursor(aDoc->NodePrincipal());
+      nsCOMPtr<nsIPrincipal> other = SelfOrPrecursor(doc->NodePrincipal());
+      if (!origin || !other || !origin->Equals(other)) {
+        return true;
+      }
+    }
+
+    if (nsCOMPtr<nsIHttpChannelInternal> channel =
+            do_QueryInterface(doc->GetChannel())) {
+      bool proxyUsed = true;
+      (void)channel->GetIsProxyUsed(&proxyUsed);
+      return proxyUsed;
+    }
+    doc = GetInProcessEmbedderOrOpener(doc);
+  }
+  return true;
+}
+
 bool PeerConnectionImpl::ShouldForceProxy() const {
   if (Preferences::GetBool("media.peerconnection.ice.proxy_only", false)) {
     return true;
@@ -4440,15 +4488,7 @@ bool PeerConnectionImpl::ShouldForceProxy() const {
 
   // Ok, we're supposed to be proxy_only, but only if a proxy is configured.
   // Let's just see if the document was loaded via a proxy.
-
-  nsCOMPtr<nsIHttpChannelInternal> httpChannelInternal = GetChannel();
-  if (!httpChannelInternal) {
-    return false;
-  }
-
-  bool proxyUsed = false;
-  (void)httpChannelInternal->GetIsProxyUsed(&proxyUsed);
-  return proxyUsed;
+  return LoadedThroughProxy(mWindow->GetExtantDoc());
 }
 
 void PeerConnectionImpl::EnsureTransports(const JsepSession& aSession) {

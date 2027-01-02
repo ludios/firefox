@@ -329,6 +329,13 @@ scheme = "http"
 
 ["test_peerConnection_promiseSendOnly.html"]
 
+["test_peerConnection_proxyOnlyIfBehindProxy.html"]
+scheme = "http"
+support-files = [
+  "proxyOnlyIfBehindProxy_page.sjs",
+  "proxyOnlyIfBehindProxy_worker.js",
+]
+
 ["test_peerConnection_recordReceiveTrack.html"]
 
 ["test_peerConnection_relayOnly.html"]
