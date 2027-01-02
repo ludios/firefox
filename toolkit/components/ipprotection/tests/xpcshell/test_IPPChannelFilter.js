@@ -1033,6 +1033,102 @@ add_task(async function test_shouldProxy_ipp_exception() {
   Services.perms.removeByType("ipp-vpn");
 });
 
+/**
+ * Whether the proxy can reach the address decides, not whether it could reach
+ * the page that loads it. Pages that can't have a rule don't change what
+ * applies to the address.
+ */
+add_task(async function test_shouldProxy_local_pages_and_addresses() {
+  IPPSiteRuleManager.init();
+
+  const makePrincipal = url =>
+    Services.scriptSecurityManager.createContentPrincipal(
+      Services.io.newURI(url),
+      {}
+    );
+  IPPPermissionRules.setRule(
+    makePrincipal("https://excluded.example.com"),
+    IPPPrincipalRules.EXCLUDED
+  );
+  IPPPermissionRules.setRule(
+    makePrincipal("https://included.example.com"),
+    IPPPrincipalRules.INCLUDED
+  );
+
+  const filters = {};
+  for (const mode of ["MODE_FULL", "MODE_INCLUSION"]) {
+    filters[mode] = IPPChannelFilter.create();
+    filters[mode].proxyInfo = {};
+    filters[mode].mode = IPPMode[mode];
+  }
+  const check = (loadingPrincipal, url, expected) => {
+    const channel = NetUtil.newChannel({
+      uri: url,
+      loadingPrincipal,
+      securityFlags: Ci.nsILoadInfo.SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
+      contentPolicyType: Ci.nsIContentPolicy.TYPE_IMAGE,
+    });
+    for (const [mode, filter] of Object.entries(filters)) {
+      Assert.equal(
+        filter.shouldProxy(channel),
+        expected[mode],
+        `${url} in ${loadingPrincipal.origin} with ${mode}`
+      );
+    }
+  };
+  const ALWAYS = { MODE_FULL: true, MODE_INCLUSION: true };
+  const NEVER = { MODE_FULL: false, MODE_INCLUSION: false };
+  const DEFAULT = { MODE_FULL: true, MODE_INCLUSION: false };
+
+  const otherPages = [
+    makePrincipal("about:reader"),
+    makePrincipal("file:///tmp/page.html"),
+    makePrincipal("http://localhost:8000/"),
+    makePrincipal("http://192.168.0.1/"),
+    makePrincipal(
+      `moz-extension://${Services.uuid.generateUUID().number.slice(1, -1)}/`
+    ),
+    Cu.getObjectPrincipal(Cu.Sandbox(["https://site.example.com"])),
+  ];
+  for (const page of otherPages) {
+    check(page, "https://example.com/", DEFAULT);
+    check(page, "https://excluded.example.com/", NEVER);
+    check(page, "https://included.example.com/", ALWAYS);
+  }
+
+  const sites = {
+    "https://site.example.com": DEFAULT,
+    "https://excluded.example.com": NEVER,
+    "https://included.example.com": ALWAYS,
+  };
+  for (const [site, expected] of Object.entries(sites)) {
+    check(makePrincipal(site), "https://example.com/", expected);
+    check(makePrincipal(site), "https://excluded.example.com/", expected);
+  }
+
+  const pages = [
+    ...otherPages,
+    ...Object.keys(sites).map(makePrincipal),
+    Services.scriptSecurityManager.createNullPrincipal({}),
+  ];
+  for (const page of pages) {
+    for (const host of [
+      "localhost",
+      "127.0.0.1",
+      "[::1]",
+      "10.11.12.13",
+      "192.168.0.1",
+      "[fd00::1]",
+      "100.100.100.100",
+    ]) {
+      check(page, `http://${host}/`, NEVER);
+    }
+  }
+
+  IPPSiteRuleManager.uninit();
+  Services.perms.removeByType("ipp-vpn");
+});
+
 add_task(async function test_shouldProxy() {
   const INCLUSION_PREF = "browser.ipProtection.inclusion.match_patterns";
   const GUARDIAN_PREF = "browser.ipProtection.guardian.endpoint";

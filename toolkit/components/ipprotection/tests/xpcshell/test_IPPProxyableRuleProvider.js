@@ -66,6 +66,8 @@ add_task(function test_local_connections_are_excluded() {
     ["http://10.1.2.3", true],
     ["http://192.168.0.1", true],
     ["http://169.254.0.1", true],
+    ["http://100.64.0.1", true],
+    ["http://100.127.255.255", true],
     ["http://localhost", true],
     ["http://something.localhost", true],
     // False, anything else
@@ -81,6 +83,8 @@ add_task(function test_local_connections_are_excluded() {
     ["http://something.invalid", false],
     ["http://invalid.com", false],
     ["http://test.com", false],
+    ["http://100.63.255.255", false],
+    ["http://100.128.0.1", false],
     ["http://128.1.2.3", false],
     ["http://169.253.0.1", false],
     ["http://193.168.0.1", false],

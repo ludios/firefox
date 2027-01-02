@@ -118,7 +118,10 @@ IPPChannelFilter
 
 : Main network component. It processes network requests and decides which ones
   should go through the proxy, applying the mode it was given by
-  `IPPProxyManager`.
+  `IPPProxyManager`. Requests to this machine and the local network never do,
+  whichever page makes them. Requests of pages that can't have a site rule, such
+  as those of the browser and of extensions, get the rule of the address that
+  they are for.
 
 IPPProxyManager
 

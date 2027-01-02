@@ -9,6 +9,8 @@ const lazy = XPCOMUtils.declareLazy({
     "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs",
   IPPSiteRuleManager:
     "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs",
+  isProxyable:
+    "moz-src:///toolkit/components/ipprotection/IPPSiteRuleProviders.sys.mjs",
   ProxyService: {
     service: "@mozilla.org/network/protocol-proxy-service;1",
     iid: Ci.nsIProtocolProxyService,
@@ -72,8 +74,8 @@ const TRACKING_FLAGS =
  *
  * The include/exclude classification of a request's principal is delegated to
  * IPPSiteRuleManager (see IPPSiteRuleManager.sys.mjs); shouldProxy only
- * handles channel-object concerns (system-channel early-out, DoH/TRR bypass)
- * and the channel -> principal selection.
+ * handles channel-object concerns (system-channel early-out, DoH/TRR bypass,
+ * addresses that the proxy can't reach) and the channel -> principal selection.
  *
  */
 export class IPPChannelFilter {
@@ -273,6 +275,15 @@ export class IPPChannelFilter {
       return false;
     }
 
+    // Whichever page asks for it.
+    const destination = Services.scriptSecurityManager.createContentPrincipal(
+      channel.URI,
+      {}
+    );
+    if (!lazy.isProxyable(destination)) {
+      return false;
+    }
+
     const principal = this.#principalForChannel(channel);
     const { targetBrowsingContext, browsingContext } = channel.loadInfo ?? {};
     const rule = lazy.IPPSiteRuleManager.getRule(
@@ -302,23 +313,24 @@ export class IPPChannelFilter {
   /**
    * Selects the principal a proxy decision should be attributed to.
    *
-   * Prefers a non-system loadingPrincipal, falling back to the channel URI
-   * principal. For downloads, uses the triggeringPrincipal instead so the
-   * exclusion is attributed to the originating page.
+   * Prefers the loadingPrincipal. For downloads, uses the triggeringPrincipal
+   * instead so the exclusion is attributed to the originating page.
+   *
+   * Only sites can have rules, so what the browser, extensions, Reader View,
+   * local files and local servers load is attributed to the channel URI.
    *
    * @param {nsIChannel} channel
    * @returns {nsIPrincipal}
    */
   #principalForChannel(channel) {
-    let { loadingPrincipal, triggeringPrincipal } = channel.loadInfo ?? {};
-    if (loadingPrincipal && !loadingPrincipal.isSystemPrincipal) {
+    const { loadingPrincipal, triggeringPrincipal, isUserTriggeredSave } =
+      channel.loadInfo ?? {};
+    const isSite = principal =>
+      principal?.isNullPrincipal || lazy.isProxyable(principal);
+    if (isSite(loadingPrincipal)) {
       return loadingPrincipal;
     }
-    if (
-      channel.loadInfo?.isUserTriggeredSave &&
-      triggeringPrincipal &&
-      !triggeringPrincipal.isSystemPrincipal
-    ) {
+    if (isUserTriggeredSave && isSite(triggeringPrincipal)) {
       return triggeringPrincipal;
     }
     return Services.scriptSecurityManager.getChannelURIPrincipal(channel);

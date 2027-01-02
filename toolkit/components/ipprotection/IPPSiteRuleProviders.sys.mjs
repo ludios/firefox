@@ -110,25 +110,34 @@ export class SiteRuleProvider extends EventTarget {
 }
 
 /**
- * Traffic that can never be proxied, whatever the user or the lists say.
+ * Whether the proxy can reach the host of a principal: http(s), but not this
+ * machine or an address of the local network or of a carrier-grade NAT, which
+ * VPNs such as Tailscale use too.
+ *
+ * @param {?nsIPrincipal} principal
+ * @returns {boolean}
+ */
+export function isProxyable(principal) {
+  return (
+    ["http", "https"].some(scheme => principal?.schemeIs(scheme)) &&
+    !principal.isLoopbackHost &&
+    !principal.isLocalIpAddress &&
+    !Services.io.hostnameIsSharedIPAddress(principal.URI)
+  );
+}
+
+/**
+ * Sites that can never be proxied, whatever the user or the lists say.
  */
 export class IPPProxyableRuleProvider extends SiteRuleProvider {
   getRule(principal) {
-    // Exclude non-http(s) schemes (about:, file:, etc.), but NOT null
-    // principals: a null principal's scheme is moz-nullprincipal even when it
-    // backs real http(s) content (e.g. a sandboxed iframe), so its scheme says
-    // nothing about whether the traffic should be proxied.
-    if (
-      !principal?.isNullPrincipal &&
-      !principal?.schemeIs("http") &&
-      !principal?.schemeIs("https")
-    ) {
-      return IPPPrincipalRules.EXCLUDED;
+    // A null principal's scheme is moz-nullprincipal even when it backs real
+    // http(s) content (e.g. a sandboxed iframe), so its scheme says nothing
+    // about whether the traffic should be proxied.
+    if (principal?.isNullPrincipal || isProxyable(principal)) {
+      return null;
     }
-    if (principal.isLoopbackHost || principal.isLocalIpAddress) {
-      return IPPPrincipalRules.EXCLUDED;
-    }
-    return null;
+    return IPPPrincipalRules.EXCLUDED;
   }
 }
 
