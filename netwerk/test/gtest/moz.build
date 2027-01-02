@@ -68,6 +68,7 @@ SOURCES += [
     "TestHappyEyeballsNetAddrArray.cpp",
     "TestHttp2StreamTunnel.cpp",
     "TestHttpAtom.cpp",
+    "TestHttpHandler.cpp",
     "TestLinkServiceCommon.cpp",
     "TestSOCKSProxyLookup.cpp",
 ]

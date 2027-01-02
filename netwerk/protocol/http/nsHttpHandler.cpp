@@ -476,6 +476,8 @@ nsresult nsHttpHandler::Init() {
   mProductSub.AssignLiteral(LEGACY_UA_GECKO_TRAIL);
 #endif
 
+  UpdateUserAgent();
+
 #if DEBUG
   // dump user agent prefs
   LOG(("> legacy-app-name = %s\n", mLegacyAppName.get()));
@@ -708,9 +710,14 @@ nsresult nsHttpHandler::AddAcceptAndDictionaryHeaders(
                   return rv;
                 }
               }
+              nsCString acceptEncodings;
+              {
+                auto strings = self->mRequestStrings.Lock();
+                acceptEncodings = strings->mDictionaryAcceptEncodings;
+              }
               return aRequest->SetHeader(
-                  nsHttp::Accept_Encoding, self->mDictionaryAcceptEncodings,
-                  false, nsHttpHeaderArray::eVarietyRequestOverride);
+                  nsHttp::Accept_Encoding, acceptEncodings, false,
+                  nsHttpHeaderArray::eVarietyRequestOverride);
             }  // else probably Prefetch failed
             return NS_OK;
           });
@@ -766,14 +773,9 @@ nsresult nsHttpHandler::AddStandardRequestHeaders(
   } else {
     // Add the "Accept-Language" header.  This header is also exposed to the
     // service worker.
-    if (mAcceptLanguagesIsDirty) {
-      rv = SetAcceptLanguages();
-      MOZ_ASSERT(NS_SUCCEEDED(rv));
-    }
-
-    // Add the "Accept-Language" header
-    if (!mAcceptLanguages.IsEmpty()) {
-      rv = request->SetHeader(nsHttp::Accept_Language, mAcceptLanguages, false,
+    nsCString acceptLanguages = AcceptLanguages();
+    if (!acceptLanguages.IsEmpty()) {
+      rv = request->SetHeader(nsHttp::Accept_Language, acceptLanguages, false,
                               nsHttpHeaderArray::eVarietyRequestOverride);
       if (NS_FAILED(rv)) return rv;
     }
@@ -786,13 +788,14 @@ nsresult nsHttpHandler::AddStandardRequestHeaders(
     if (NS_FAILED(rv)) return rv;
   }
 
-  if (aIsHTTPS) {
-    rv = request->SetHeader(nsHttp::Accept_Encoding, mHttpsAcceptEncodings,
-                            false, nsHttpHeaderArray::eVarietyRequestDefault);
-  } else {
-    rv = request->SetHeader(nsHttp::Accept_Encoding, mHttpAcceptEncodings,
-                            false, nsHttpHeaderArray::eVarietyRequestDefault);
+  nsCString acceptEncodings;
+  {
+    auto strings = mRequestStrings.Lock();
+    acceptEncodings = aIsHTTPS ? strings->mHttpsAcceptEncodings
+                               : strings->mHttpAcceptEncodings;
   }
+  (void)request->SetHeader(nsHttp::Accept_Encoding, acceptEncodings, false,
+                           nsHttpHeaderArray::eVarietyRequestDefault);
   return NS_OK;
 }
 
@@ -817,18 +820,18 @@ nsresult nsHttpHandler::AddConnectionHeader(nsHttpRequestHead* request,
 bool nsHttpHandler::IsAcceptableEncoding(const char* enc, bool isSecure) {
   if (!enc) return false;
 
+  nsCString acceptEncodings;
+  {
+    auto strings = mRequestStrings.Lock();
+    // mDictionaryAcceptEncodings should be a superset of mHttpsAcceptEncodings
+    // (unless someone messes with prefs)
+    acceptEncodings = isSecure ? strings->mDictionaryAcceptEncodings
+                               : strings->mHttpAcceptEncodings;
+  }
   // we used to accept x-foo anytime foo was acceptable, but that's just
   // continuing bad behavior.. so limit it to known x-* patterns
-  bool rv;
-  if (isSecure) {
-    // Should be a superset of mAcceptEncodings (unless someone messes with
-    // prefs)
-    rv = nsHttp::FindToken(mDictionaryAcceptEncodings.get(), enc,
-                           HTTP_LWS ",") != nullptr;
-  } else {
-    rv = nsHttp::FindToken(mHttpAcceptEncodings.get(), enc, HTTP_LWS ",") !=
-         nullptr;
-  }
+  bool rv =
+      nsHttp::FindToken(acceptEncodings.get(), enc, HTTP_LWS ",") != nullptr;
   // gzip and deflate are inherently acceptable in modern HTTP - always
   // process them if a stream converter can also be found.
   if (!rv &&
@@ -970,23 +973,32 @@ uint8_t nsHttpHandler::UrgencyFromCoSFlags(uint32_t cos,
 // nsHttpHandler <private>
 //-----------------------------------------------------------------------------
 
-const nsCString& nsHttpHandler::UserAgent(bool aShouldResistFingerprinting) {
+nsCString nsHttpHandler::UserAgent(bool aShouldResistFingerprinting) {
   if (aShouldResistFingerprinting && !mSpoofedUserAgent.IsEmpty()) {
     LOG(("using spoofed userAgent : %s\n", mSpoofedUserAgent.get()));
     return mSpoofedUserAgent;
   }
 
-  if (!mUserAgentOverride.IsVoid()) {
-    LOG(("using general.useragent.override : %s\n", mUserAgentOverride.get()));
-    return mUserAgentOverride;
-  }
+  auto strings = mRequestStrings.Lock();
+  return strings->mUserAgent;
+}
 
-  if (mUserAgentIsDirty) {
+nsCString nsHttpHandler::DefaultSocketType() {
+  auto strings = mRequestStrings.Lock();
+  return strings->mDefaultSocketType;
+}
+
+void nsHttpHandler::UpdateUserAgent() {
+  MOZ_ASSERT(NS_IsMainThread());
+
+  if (mUserAgentOverride.IsVoid()) {
     BuildUserAgent();
-    mUserAgentIsDirty = false;
+  } else {
+    LOG(("using general.useragent.override : %s\n", mUserAgentOverride.get()));
   }
-
-  return mUserAgent;
+  auto strings = mRequestStrings.Lock();
+  strings->mUserAgent =
+      mUserAgentOverride.IsVoid() ? mUserAgent : mUserAgentOverride;
 }
 
 void nsHttpHandler::BuildUserAgent() {
@@ -1187,8 +1199,6 @@ void nsHttpHandler::InitUserAgentComponents() {
 #else
   mOscpu.AssignLiteral("Linux x86_64");
 #endif
-
-  mUserAgentIsDirty = true;
 }
 
 #ifdef XP_MACOSX
@@ -1272,17 +1282,18 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
   //
 
   bool cVar = false;
+  bool userAgentChanged = false;
 
   if (PREF_CHANGED(UA_PREF("compatMode.firefox"))) {
     rv = Preferences::GetBool(UA_PREF("compatMode.firefox"), &cVar);
     mCompatFirefoxEnabled = (NS_SUCCEEDED(rv) && cVar);
-    mUserAgentIsDirty = true;
+    userAgentChanged = true;
   }
 
   // general.useragent.override
   if (PREF_CHANGED(UA_PREF("override"))) {
     Preferences::GetCString(UA_PREF("override"), mUserAgentOverride);
-    mUserAgentIsDirty = true;
+    userAgentChanged = true;
   }
 
 #ifdef ANDROID
@@ -1293,9 +1304,13 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     } else {
       mDeviceModelId.Truncate();
     }
-    mUserAgentIsDirty = true;
+    userAgentChanged = true;
   }
 #endif
+
+  if (userAgentChanged) {
+    UpdateUserAgent();
+  }
 
   //
   // HTTP options
@@ -1529,7 +1544,8 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     rv = Preferences::GetCString(HTTP_PREF("default-socket-type"), sval);
     if (NS_SUCCEEDED(rv)) {
       if (sval.IsEmpty()) {
-        mDefaultSocketType.SetIsVoid(true);
+        auto strings = mRequestStrings.Lock();
+        strings->mDefaultSocketType.SetIsVoid(true);
       } else {
         // verify that this socket type is actually valid
         nsCOMPtr<nsISocketProviderService> sps =
@@ -1539,7 +1555,8 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
           rv = sps->GetSocketProvider(sval.get(), getter_AddRefs(sp));
           if (NS_SUCCEEDED(rv)) {
             // OK, this looks like a valid socket provider.
-            mDefaultSocketType.Assign(sval);
+            auto strings = mRequestStrings.Lock();
+            strings->mDefaultSocketType = sval;
           }
         }
       }
@@ -1764,7 +1781,8 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     // We don't want to set the new accept languages here since
     // this pref is a complex type and it may be racy with flushing
     // string resources.
-    mAcceptLanguagesIsDirty = true;
+    auto strings = mRequestStrings.Lock();
+    strings->mAcceptLanguagesIsDirty = true;
   }
 
   //
@@ -2029,6 +2047,21 @@ void nsHttpHandler::PresetAcceptLanguages() {
   [[maybe_unused]] nsresult rv = gHttpHandler->SetAcceptLanguages();
 }
 
+nsCString nsHttpHandler::AcceptLanguages() {
+  {
+    auto strings = mRequestStrings.Lock();
+    if (!strings->mAcceptLanguagesIsDirty) {
+      return strings->mAcceptLanguages;
+    }
+  }
+
+  DebugOnly<nsresult> rv = SetAcceptLanguages();
+  MOZ_ASSERT(NS_SUCCEEDED(rv));
+
+  auto strings = mRequestStrings.Lock();
+  return strings->mAcceptLanguages;
+}
+
 nsresult nsHttpHandler::SetAcceptLanguages() {
   if (!NS_IsMainThread()) {
     nsCOMPtr<nsIThread> mainThread;
@@ -2048,30 +2081,32 @@ nsresult nsHttpHandler::SetAcceptLanguages() {
 
   MOZ_ASSERT(NS_IsMainThread());
 
-  mAcceptLanguagesIsDirty = false;
-
   nsTArray<nsCString> acceptLanguages;
   intl::LocaleService::GetInstance()->GetAcceptLanguages(acceptLanguages);
 
   nsAutoCString buf;
   nsresult rv = rust_prepare_accept_languages(&acceptLanguages, &buf);
+
+  auto strings = mRequestStrings.Lock();
+  strings->mAcceptLanguagesIsDirty = false;
   if (NS_SUCCEEDED(rv)) {
-    mAcceptLanguages.Assign(buf);
+    strings->mAcceptLanguages = buf;
   }
   return rv;
 }
 
 nsresult nsHttpHandler::SetAcceptEncodings(const char* aAcceptEncodings,
                                            bool isSecure, bool isDictionary) {
+  auto strings = mRequestStrings.Lock();
   if (isDictionary) {
-    mDictionaryAcceptEncodings = aAcceptEncodings;
+    strings->mDictionaryAcceptEncodings = aAcceptEncodings;
   } else if (isSecure) {
-    mHttpsAcceptEncodings = aAcceptEncodings;
+    strings->mHttpsAcceptEncodings = aAcceptEncodings;
   } else {
     // use legacy list if a secure override is not specified
-    mHttpAcceptEncodings = aAcceptEncodings;
-    if (mHttpsAcceptEncodings.IsEmpty()) {
-      mHttpsAcceptEncodings = aAcceptEncodings;
+    strings->mHttpAcceptEncodings = aAcceptEncodings;
+    if (strings->mHttpsAcceptEncodings.IsEmpty()) {
+      strings->mHttpsAcceptEncodings = aAcceptEncodings;
     }
   }
 
@@ -2374,7 +2409,8 @@ nsHttpHandler::Observe(nsISupports* subject, const char* topic,
     }
   } else if (!strcmp(topic, "intl:app-locales-changed")) {
     // If the locale changed, there's a chance the accept language did too
-    mAcceptLanguagesIsDirty = true;
+    auto strings = mRequestStrings.Lock();
+    strings->mAcceptLanguagesIsDirty = true;
   } else if (!strcmp(topic, "network:reset-http3-excluded-list")) {
     MutexAutoLock lock(mHttpExclusionLock);
     mExcludedHttp3Origins.Clear();

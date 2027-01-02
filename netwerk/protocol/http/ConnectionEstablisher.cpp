@@ -499,7 +499,7 @@ nsresult TCPConnectionEstablisher::CreateAndConfigureSocketTransport() {
   if (mConnInfo->FirstHopSSL()) {
     socketTypes.AppendElement("ssl"_ns);
   } else {
-    const nsCString& defaultType = gHttpHandler->DefaultSocketType();
+    nsCString defaultType = gHttpHandler->DefaultSocketType();
     if (!defaultType.IsVoid()) {
       socketTypes.AppendElement(defaultType);
     }

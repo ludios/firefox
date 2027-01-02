@@ -128,7 +128,7 @@ class nsHttpHandler final : public nsIHttpProtocolHandler,
   [[nodiscard]] nsresult AddConnectionHeader(nsHttpRequestHead*, uint32_t caps);
   bool IsAcceptableEncoding(const char* encoding, bool isSecure);
 
-  const nsCString& UserAgent(bool aShouldResistFingerprinting);
+  nsCString UserAgent(bool aShouldResistFingerprinting);
 
   enum HttpVersion HttpVersion() { return mHttpVersion; }
   enum HttpVersion ProxyHttpVersion() { return mProxyHttpVersion; }
@@ -141,7 +141,7 @@ class nsHttpHandler final : public nsIHttpProtocolHandler,
   PRIntervalTime ResponseTimeoutEnabled() { return mResponseTimeoutEnabled; }
   uint32_t NetworkChangedTimeout() { return mNetworkChangedTimeout; }
   uint16_t MaxRequestAttempts() { return mMaxRequestAttempts; }
-  const nsCString& DefaultSocketType() { return mDefaultSocketType; }
+  nsCString DefaultSocketType();
   uint8_t GetQoSBits() { return mQoSBits; }
   uint16_t GetIdleSynTimeout() { return mIdleSynTimeout; }
   uint16_t GetFallbackSynTimeout() { return mFallbackSynTimeout; }
@@ -522,6 +522,7 @@ class nsHttpHandler final : public nsIHttpProtocolHandler,
   //
   // Useragent/prefs helper methods
   //
+  void UpdateUserAgent();
   void BuildUserAgent();
   void InitUserAgentComponents();
 #ifdef XP_MACOSX
@@ -530,6 +531,7 @@ class nsHttpHandler final : public nsIHttpProtocolHandler,
   static void PrefsChanged(const char* pref, void* self);
   void PrefsChanged(const char* pref);
 
+  nsCString AcceptLanguages();
   [[nodiscard]] nsresult SetAcceptLanguages();
   [[nodiscard]] nsresult SetAcceptEncodings(const char*, bool aIsSecure,
                                             bool aDictionary);
@@ -620,12 +622,18 @@ class nsHttpHandler final : public nsIHttpProtocolHandler,
   nsCString mImageAcceptHeader;
   nsCString mDocumentAcceptHeader;
 
-  nsCString mAcceptLanguages;
-  nsCString mHttpAcceptEncodings;
-  nsCString mHttpsAcceptEncodings;
-  nsCString mDictionaryAcceptEncodings;
-
-  nsCString mDefaultSocketType;
+  // Set on the main thread, but requests can be made on other threads too.
+  struct RequestStrings {
+    // With the override, but not the spoofed one
+    nsCString mUserAgent;
+    nsCString mAcceptLanguages;
+    bool mAcceptLanguagesIsDirty{true};
+    nsCString mHttpAcceptEncodings;
+    nsCString mHttpsAcceptEncodings;
+    nsCString mDictionaryAcceptEncodings;
+    nsCString mDefaultSocketType;
+  };
+  DataMutex<RequestStrings> mRequestStrings{"nsHttpHandler::mRequestStrings"};
 
   // cache support
   uint32_t mLastUniqueID;
@@ -651,8 +659,6 @@ class nsHttpHandler final : public nsIHttpProtocolHandler,
   nsCString mUserAgent;
   nsCString mSpoofedUserAgent;
   nsCString mUserAgentOverride;
-  bool mUserAgentIsDirty{true};  // true if mUserAgent should be rebuilt
-  bool mAcceptLanguagesIsDirty{true};
 
   bool mPromptTempRedirect{true};
 

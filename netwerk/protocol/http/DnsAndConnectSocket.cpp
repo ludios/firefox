@@ -1210,7 +1210,7 @@ nsresult DnsAndConnectSocket::TransportSetup::SetupStreams(
     if (ci->FirstHopSSL()) {
       socketTypes.AppendElement("ssl"_ns);
     } else {
-      const nsCString& defaultType = gHttpHandler->DefaultSocketType();
+      nsCString defaultType = gHttpHandler->DefaultSocketType();
       if (!defaultType.IsVoid()) {
         socketTypes.AppendElement(defaultType);
       }
