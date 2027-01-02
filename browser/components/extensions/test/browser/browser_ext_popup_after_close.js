@@ -6,6 +6,9 @@ const { AddonTestUtils } = ChromeUtils.importESModule(
 const { PermissionTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/PermissionTestUtils.sys.mjs"
 );
+const { PromptTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/PromptTestUtils.sys.mjs"
+);
 
 AddonTestUtils.initMochitest(this);
 
@@ -220,6 +223,67 @@ add_task(async function test_toolbar_click_after_browserAction_close() {
     },
   });
   await SpecialPowers.popPrefEnv();
+});
+
+// In split view, a notification is in the panel of its tab instead of the
+// notification toolbar.
+add_task(async function test_split_view_click_after_browserAction_close() {
+  let tab = gBrowser.selectedTab;
+  let otherTab = BrowserTestUtils.addTab(gBrowser, "about:blank");
+  gBrowser.addTabSplitView([tab, otherTab]);
+  let notificationBox = gBrowser.getNotificationBox(tab.linkedBrowser);
+  let notification = await notificationBox.appendNotification("test", {
+    label: "Test notification",
+    priority: notificationBox.PRIORITY_INFO_MEDIUM,
+  });
+  await notification.updateComplete;
+  ok(
+    gBrowser.getBrowserContainer(tab.linkedBrowser).contains(notification),
+    "Sanity check: notification is in the panel of the tab"
+  );
+
+  let popupOpened = awaitExtensionPanel(gPopupExtension);
+  await clickBrowserAction(gPopupExtension);
+  await popupOpened;
+  info("Browser action panel opened");
+  await closeBrowserAction(gPopupExtension);
+  info("Browser action panel closed");
+
+  await verifyClickImmediatelyAfterPopupClose({
+    triggerRealClick: () =>
+      EventUtils.synthesizeMouseAtCenter(notification.closeButton, {}, window),
+    promiseFinalClickResult() {
+      return TestUtils.waitForCondition(() => !notification.isConnected);
+    },
+  });
+  BrowserTestUtils.removeTab(otherTab);
+});
+
+add_task(async function test_tab_dialog_click_after_browserAction_close() {
+  let browser = gBrowser.selectedBrowser;
+  let promptOpened = PromptTestUtils.waitForPrompt(browser, {
+    modalType: Services.prompt.MODAL_TYPE_TAB,
+  });
+  let promptClosed = Services.prompt.asyncAlert(
+    browser.browsingContext,
+    Services.prompt.MODAL_TYPE_TAB,
+    "Test title",
+    "Test text"
+  );
+  let button = (await promptOpened).ui.button0;
+
+  let popupOpened = awaitExtensionPanel(gPopupExtension);
+  await clickBrowserAction(gPopupExtension);
+  await popupOpened;
+  info("Browser action panel opened");
+  await closeBrowserAction(gPopupExtension);
+  info("Browser action panel closed");
+
+  await verifyClickImmediatelyAfterPopupClose({
+    triggerRealClick: () =>
+      EventUtils.synthesizeMouseAtCenter(button, {}, button.documentGlobal),
+    promiseFinalClickResult: () => promptClosed,
+  });
 });
 
 add_task(async function test_click_inside_extensions_panel_is_unaffected() {

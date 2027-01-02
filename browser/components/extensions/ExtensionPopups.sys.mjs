@@ -40,9 +40,15 @@ function promisePopupShown(popup) {
 
 function addPanelHidingHandler(panel) {
   function handleClick(event) {
+    const { target } = event;
     if (
-      event.target.closest(
-        "panel:not(#unified-extensions-panel),#notifications-toolbar"
+      // In split view, notifications are in the panel of their tab.
+      target.closest(
+        "panel:not(#unified-extensions-panel),#notifications-toolbar,.browserContainer > .notificationbox-stack"
+      ) ||
+      // The dialogs of tabs and windows are documents in a frame.
+      target.documentGlobal.browsingContext.embedderElement?.matches(
+        ".dialogFrame"
       )
     ) {
       event.preventDefault();
