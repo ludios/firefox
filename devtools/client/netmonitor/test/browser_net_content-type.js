@@ -303,6 +303,12 @@ add_task(async function () {
           "The image name info isn't correct."
         );
         is(mime.textContent, "image/png", "The image mime info isn't correct.");
+        ok(
+          tabpanel
+            .querySelector(".response-image")
+            .src.startsWith("moz-remote-image:"),
+          "A content process should decode the image."
+        );
         await waitFor(
           () => dimensions.textContent === "16" + " \u00D7 " + "16",
           "The image dimensions info isn't correct."

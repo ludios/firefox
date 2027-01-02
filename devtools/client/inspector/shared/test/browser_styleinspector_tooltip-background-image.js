@@ -31,6 +31,14 @@ add_task(async function () {
   await testCase({
     inspector,
     view,
+    nodeSelector: ".svg-data-uri",
+    propertyName: "background",
+    expectedUrl: "data:image/svg+xml,<svg xmlns=",
+  });
+
+  await testCase({
+    inspector,
+    view,
     nodeSelector: ".in-stylesheet.relative",
     propertyName: "background",
     expectedUrl:
@@ -269,14 +277,20 @@ async function testImagePreviewTooltip(view, uriEl, expectedUrl, desc) {
 
   const images = previewTooltip.panel.getElementsByTagName("img");
   is(images.length, 1, "Tooltip contains an image");
-  const imgSrc = images[0].getAttribute("src");
+  const url = new URL(images[0].src);
 
+  is(
+    url.protocol,
+    "moz-remote-image:",
+    `A content process decodes the image in the tooltip | ${desc}`
+  );
   // If we're checking a data URL, only check the beginning of the URL so we don't spam
   // the output
   ok(
-    imgSrc.startsWith("data:image"),
+    url.searchParams.get("url").startsWith("data:image"),
     `Tooltip contains a data-uri image as expected | ${desc}`
   );
+  await images[0].decode();
 
   await assertTooltipHiddenOnMouseOut(previewTooltip, uriEl);
 }

@@ -9,10 +9,18 @@ const L10N = new LocalizationHelper(
   "devtools/client/locales/inspector.properties"
 );
 
+const lazy = {};
+
+ChromeUtils.defineESModuleGetters(lazy, {
+  getMozRemoteImageURL: "moz-src:///toolkit/modules/FaviconUtils.sys.mjs",
+});
+
 const XHTML_NS = "http://www.w3.org/1999/xhtml";
 
 // Default image tooltip max dimension
 const MAX_DIMENSION = 200;
+// Max dimension for SVG images without a size of their own
+const DEFAULT_SVG_DIMENSION = 300;
 const CONTAINER_MIN_WIDTH = 100;
 // Should remain synchronized with tooltips.css --image-tooltip-image-padding
 const IMAGE_PADDING = 4;
@@ -23,29 +31,36 @@ const LABEL_HEIGHT = 20;
  * Image preview tooltips should be provided with the naturalHeight and
  * naturalWidth value for the image to display. This helper loads the provided
  * image URL in an image object in order to retrieve the image dimensions after
- * the load.
+ * the load. A content process decodes the image, as it comes from the inspected
+ * page.
  *
  * @param {Document} doc the document element to use to create the image object
  * @param {string} imageUrl the url of the image to measure
  * @return {Promise} returns a promise that will resolve after the iamge load:
  *         - {Number} naturalWidth natural width of the loaded image
  *         - {Number} naturalHeight natural height of the loaded image
+ *         The promise rejects if the image can't be decoded.
  */
-function getImageDimensions(doc, imageUrl) {
-  return new Promise(resolve => {
-    const imgObj = new doc.defaultView.Image();
-    imgObj.onload = () => {
-      imgObj.onload = null;
-      const { naturalWidth, naturalHeight } = imgObj;
-      resolve({ naturalWidth, naturalHeight });
-    };
-    imgObj.src = imageUrl;
-  });
+async function getImageDimensions(doc, imageUrl) {
+  const loadImage = async size => {
+    const image = new doc.defaultView.Image();
+    image.src = lazy.getMozRemoteImageURL(imageUrl, {
+      ...(size && { size }),
+      stretch: false,
+    });
+    await image.decode();
+    return image;
+  };
+  const { naturalWidth, naturalHeight } = await loadImage().catch(() =>
+    loadImage(DEFAULT_SVG_DIMENSION)
+  );
+  return { naturalWidth, naturalHeight };
 }
 
 /**
  * Set the tooltip content of a provided HTMLTooltip instance to display an
- * image preview matching the provided imageUrl.
+ * image preview matching the provided imageUrl. A content process decodes the
+ * image, as it comes from the inspected page.
  *
  * @param {HTMLTooltip} tooltip
  *        The tooltip instance on which the image preview content should be set
@@ -95,7 +110,12 @@ function setImageTooltip(tooltip, doc, imageUrl, options) {
     !hideCheckeredBackground
   );
   img.style.height = imgHeight;
-  img.src = encodeURI(imageUrl);
+  img.src = lazy.getMozRemoteImageURL(imageUrl, {
+    size: Math.ceil(
+      Math.max(imgWidth, imgHeight) * doc.defaultView.devicePixelRatio
+    ),
+    stretch: false,
+  });
   wrapper.appendChild(img);
 
   if (!hideDimensionLabel) {

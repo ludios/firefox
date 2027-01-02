@@ -48,7 +48,13 @@ async function performChecks(view, propertyValue) {
   function checkTooltip(panel, imageSrc) {
     const images = panel.getElementsByTagName("img");
     is(images.length, 1, "Tooltip contains an image");
-    is(images[0].getAttribute("src"), imageSrc, "The image URL is correct");
+    const url = new URL(images[0].src);
+    is(
+      url.protocol,
+      "moz-remote-image:",
+      "A content process decodes the image"
+    );
+    is(url.searchParams.get("url"), imageSrc, "The image URL is correct");
   }
 
   const links = propertyValue.querySelectorAll(".theme-link");

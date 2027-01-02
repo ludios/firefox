@@ -83,11 +83,20 @@ add_task(async function test() {
     await showTooltipOn(anchor);
 
     info("Tooltip was successfully opened for the image request.");
+    const img = toolboxDoc.querySelector(".tooltip-panel img");
+    const url = new URL(img.src);
     is(
-      toolboxDoc.querySelector(".tooltip-panel img").src,
+      url.protocol,
+      "moz-remote-image:",
+      "A content process decodes the tooltip's image."
+    );
+    is(
+      url.searchParams.get("url"),
       TEST_IMAGE_DATA_URI,
       "The tooltip's image content is displayed correctly."
     );
+    await img.decode();
+    Assert.greater(img.naturalWidth, 0, "The tooltip's image was decoded.");
   }
 
   /**

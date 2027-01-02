@@ -1311,6 +1311,7 @@ static nsLiteralCString sStyleSrcUnsafeInlineAllowList[] = {
 };
 // img-src moz-remote-image:
 static nsLiteralCString sImgSrcMozRemoteImageAllowList[] = {
+    "about:devtools-toolbox"_ns,
     "about:firefoxview"_ns,
     "about:preferences"_ns,
     "about:processes"_ns,
@@ -1320,6 +1321,10 @@ static nsLiteralCString sImgSrcMozRemoteImageAllowList[] = {
     "chrome://browser/content/preferences/dialogs/applicationManager.xhtml"_ns,
     "chrome://browser/content/sidebar/sidebar-opentabs.html"_ns,
     "chrome://browser/content/sidebar/sidebar-syncedtabs.html"_ns,
+    "chrome://devtools/content/inspector/index.xhtml"_ns,
+    "chrome://devtools/content/inspector/markup/markup.html"_ns,
+    "chrome://devtools/content/netmonitor/index.html"_ns,
+    "chrome://devtools/content/webconsole/index.html"_ns,
     "chrome://global/content/aboutProcesses.html"_ns,
     "chrome://mozapps/content/handling/appChooser.xhtml"_ns,
 };

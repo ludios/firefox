@@ -58,8 +58,8 @@ async function testRuleView(ruleView, nodeFront) {
   const images = panel.getElementsByTagName("img");
   is(images.length, 1, "Tooltip contains an image");
   ok(
-    images[0].getAttribute("src").startsWith("data:"),
-    "Tooltip contains a data-uri image as expected"
+    images[0].getAttribute("src").startsWith("moz-remote-image:"),
+    "Tooltip contains a remotely decoded image as expected"
   );
 
   const dataURL = await getFontFamilyDataURL(
@@ -68,7 +68,7 @@ async function testRuleView(ruleView, nodeFront) {
     nodeFront
   );
   is(
-    images[0].getAttribute("src"),
+    new URL(images[0].src).searchParams.get("url"),
     dataURL,
     "Tooltip contains the correct data-uri image"
   );

@@ -16,6 +16,10 @@
       padding-left: 70px;
     }
 
+    .svg-data-uri {
+      background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 1'><rect width='2' height='1' fill='%23f00'/></svg>") no-repeat;
+    }
+
     .in-style-tag.absolute {
       background: url(https://example.com/browser/devtools/client/inspector/shared/test/test-image.png) no-repeat;
     }
@@ -39,6 +43,7 @@
 </head>
 <body>
   <div class="test-element">test element</div>
+  <div class="svg-data-uri">SVG without a size as data uri</div>
   <div class="absolute in-stylesheet">absolute in stylesheet</div>
   <div class="relative in-stylesheet">relative in stylesheet</div>
   <div class="absolute in-style-tag">absolute in style tag</div>

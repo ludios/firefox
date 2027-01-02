@@ -22,6 +22,12 @@ const {
   getUrlBaseName,
 } = require("resource://devtools/client/netmonitor/src/utils/request-utils.js");
 
+const lazy = {};
+
+ChromeUtils.defineESModuleGetters(lazy, {
+  getMozRemoteImageURL: "moz-src:///toolkit/modules/FaviconUtils.sys.mjs",
+});
+
 const RESPONSE_IMG_NAME = L10N.getStr("netmonitor.response.name");
 const RESPONSE_IMG_DIMENSIONS = L10N.getStr("netmonitor.response.dimensions");
 const RESPONSE_IMG_MIMETYPE = L10N.getStr("netmonitor.response.mime");
@@ -47,6 +53,30 @@ class ImagePreview extends Component {
     };
 
     this.updateDimensions = this.updateDimensions.bind(this);
+    this.onError = this.onError.bind(this);
+  }
+
+  /**
+   * Get a URL that has a content process decode the image, as it comes from the
+   * inspected page.
+   *
+   * @param {number} [size] Max width and height
+   * @returns {string}
+   */
+  getImageURL(size) {
+    const { mimeType, encoding, text } = this.props;
+    return lazy.getMozRemoteImageURL(formDataURI(mimeType, encoding, text), {
+      ...(size && { size }),
+      stretch: false,
+    });
+  }
+
+  onError({ target }) {
+    // SVG images without a size of their own need one.
+    const url = this.getImageURL(300);
+    if (target.getAttribute("src") !== url) {
+      target.src = url;
+    }
   }
 
   updateDimensions({ target }) {
@@ -59,15 +89,16 @@ class ImagePreview extends Component {
   }
 
   render() {
-    const { mimeType, encoding, text, url } = this.props;
+    const { mimeType, url } = this.props;
     const { width, height } = this.state.dimensions;
 
     return div(
       { className: "panel-container response-image-box devtools-monospace" },
       img({
         className: "response-image devtools-checkered-background",
-        src: formDataURI(mimeType, encoding, text),
+        src: this.getImageURL(),
         onLoad: this.updateDimensions,
+        onError: this.onError,
       }),
       div(
         { className: "response-summary" },

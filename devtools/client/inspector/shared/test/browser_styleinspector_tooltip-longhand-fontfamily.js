@@ -57,8 +57,8 @@ async function testRuleView(ruleView, nodeFront) {
   let images = panel.getElementsByTagName("img");
   is(images.length, 1, "Tooltip contains an image");
   ok(
-    images[0].getAttribute("src").startsWith("data:"),
-    "Tooltip contains a data-uri image as expected"
+    images[0].getAttribute("src").startsWith("moz-remote-image:"),
+    "Tooltip contains a remotely decoded image as expected"
   );
 
   let dataURL = await getFontFamilyDataURL(
@@ -67,7 +67,7 @@ async function testRuleView(ruleView, nodeFront) {
     nodeFront
   );
   is(
-    images[0].getAttribute("src"),
+    new URL(images[0].src).searchParams.get("url"),
     dataURL,
     "Tooltip contains the correct data-uri image"
   );
@@ -84,8 +84,8 @@ async function testRuleView(ruleView, nodeFront) {
   images = panel.getElementsByTagName("img");
   is(images.length, 1, "Tooltip contains an image");
   ok(
-    images[0].getAttribute("src").startsWith("data:"),
-    "Tooltip contains a data-uri image as expected"
+    images[0].getAttribute("src").startsWith("moz-remote-image:"),
+    "Tooltip contains a remotely decoded image as expected"
   );
 
   dataURL = await getFontFamilyDataURL(
@@ -94,7 +94,7 @@ async function testRuleView(ruleView, nodeFront) {
     nodeFront
   );
   is(
-    images[0].getAttribute("src"),
+    new URL(images[0].src).searchParams.get("url"),
     dataURL,
     "Tooltip contains the correct data-uri image"
   );
@@ -118,8 +118,8 @@ async function testComputedView(computedView, nodeFront) {
   const images = panel.getElementsByTagName("img");
   is(images.length, 1, "Tooltip contains an image");
   ok(
-    images[0].getAttribute("src").startsWith("data:"),
-    "Tooltip contains a data-uri image as expected"
+    images[0].getAttribute("src").startsWith("moz-remote-image:"),
+    "Tooltip contains a remotely decoded image as expected"
   );
 
   const dataURL = await getFontFamilyDataURL(
@@ -128,7 +128,7 @@ async function testComputedView(computedView, nodeFront) {
     nodeFront
   );
   is(
-    images[0].getAttribute("src"),
+    new URL(images[0].src).searchParams.get("url"),
     dataURL,
     "Tooltip contains the correct data-uri image"
   );
@@ -163,8 +163,8 @@ async function testExpandedComputedViewProperty(computedView, nodeFront) {
   const images = panel.getElementsByTagName("img");
   is(images.length, 1, "Tooltip contains an image");
   ok(
-    images[0].getAttribute("src").startsWith("data:"),
-    "Tooltip contains a data-uri image as expected"
+    images[0].getAttribute("src").startsWith("moz-remote-image:"),
+    "Tooltip contains a remotely decoded image as expected"
   );
 
   const dataURL = await getFontFamilyDataURL(
@@ -173,7 +173,7 @@ async function testExpandedComputedViewProperty(computedView, nodeFront) {
     nodeFront
   );
   is(
-    images[0].getAttribute("src"),
+    new URL(images[0].src).searchParams.get("url"),
     dataURL,
     "Tooltip contains the correct data-uri image"
   );
