@@ -51,7 +51,7 @@ nsCUPSShim::nsCUPSShim() {
   // We try to load all functions even if some fail so that we get the debug log
   // unconditionally.
 #  define CUPS_SHIM_LOAD(opt_, fn_) \
-    success |=                      \
+    success &=                      \
         LoadCupsFunc(mCupsLib, reinterpret_cast<void**>(&fn_), #fn_, opt_);
   CUPS_SHIM_ALL_FUNCS(CUPS_SHIM_LOAD)
 #  undef CUPS_SHIM_LOAD
