@@ -1894,8 +1894,8 @@ DownloadTarget.prototype = {
   /**
    * String containing the path of the directory holding the additional files
    * of a download that involves multiple files, like a complete web page saved
-   * to disk, or null if the download has no such directory. When the data of
-   * the download is removed, this directory is removed as well.
+   * to disk, or null if the download has no such directory. The directory may
+   * have existed before, so other files may be in it.
    */
   filesFolderPath: null,
 
@@ -2996,9 +2996,9 @@ DownloadCopySaver.prototype = {
    */
   async removeData(canRemoveFinalTarget = false) {
     // Defined inline so removeData can be shared with DownloadLegacySaver.
-    async function _tryToRemoveFile(path, recursive = false) {
+    async function _tryToRemoveFile(path) {
       try {
-        await IOUtils.remove(path, { recursive });
+        await IOUtils.remove(path);
       } catch (ex) {
         // On Windows we may get an access denied error instead of a no such
         // file error if the file existed before, and was recently deleted. This
@@ -3019,12 +3019,11 @@ DownloadCopySaver.prototype = {
         canRemoveFinalTarget ||
         (await isPlaceholder(this.download.target.path))
       ) {
-        await _tryToRemoveFile(this.download.target.path);
-        // A download that saved a complete web page also created a directory
-        // holding the additional files of the page, that has to be removed
-        // along with the main file.
-        if (this.download.target.filesFolderPath) {
-          await _tryToRemoveFile(this.download.target.filesFolderPath, true);
+        if (this.persist) {
+          this.persist.removeSavedFiles();
+          this.persist = null;
+        } else {
+          await _tryToRemoveFile(this.download.target.path);
         }
       }
       this.download.target.exists = false;
@@ -3144,6 +3143,14 @@ DownloadLegacySaver.prototype = {
    * actually causes the download cancellation.
    */
   deferCanceled: null,
+
+  /**
+   * The nsIWebBrowserPersist object of a download that saves a complete web
+   * page, or null for other downloads and after the data was removed. It
+   * removes what it saved itself, because the target and the directory with the
+   * additional files may have existed before.
+   */
+  persist: null,
 
   /**
    * This is populated with the value of the aSetProgressBytesFn argument of the

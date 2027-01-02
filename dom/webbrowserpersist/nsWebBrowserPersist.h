@@ -87,6 +87,7 @@ class nsWebBrowserPersist final : public nsIInterfaceRequestor,
 
   nsresult SaveDocumentDeferred(mozilla::UniquePtr<WalkData>&& aData);
   void Cleanup();
+  void AddToCleanupList(nsIFile* aFile, bool aIsDirectory);
   void CleanupLocalFiles();
   nsresult GetValidURIFromObject(nsISupports* aObject, nsIURI** aURI) const;
   static nsresult GetLocalFileFromURI(nsIURI* aURI, nsIFile** aLocalFile);
@@ -163,7 +164,11 @@ class nsWebBrowserPersist final : public nsIInterfaceRequestor,
   nsCOMPtr<nsIWebBrowserPersistURIMap> mFlatURIMap;
   nsTArray<mozilla::UniquePtr<WalkData>> mWalkStack;
   nsTArray<DocData*> mDocList;
-  nsTArray<CleanupData*> mCleanupList;
+  // The files and directories that this object created, oldest first. Files
+  // that OnDataAvailable opens are added on a background thread, with
+  // mOutputMapMutex held. The main thread only uses this while there are no
+  // such downloads.
+  nsTArray<mozilla::UniquePtr<CleanupData>> mCleanupList;
   nsTArray<nsCString> mFilenameList;
   bool mFirstAndOnlyUse;
   bool mSavingDocument;
@@ -172,6 +177,7 @@ class nsWebBrowserPersist final : public nsIInterfaceRequestor,
   mozilla::Atomic<bool> mCancel;
   bool mEndCalled;
   bool mCompleted;
+  bool mRemoveSavedFiles;
   bool mReplaceExisting;
   bool mSerializingOutput;
   bool mIsPrivate;

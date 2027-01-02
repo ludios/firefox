@@ -30,13 +30,18 @@ add_setup(async function test_setup() {
   });
 });
 
-function createPromiseForFilePicker() {
+function createPromiseForFilePicker(existingFile) {
   return new Promise(resolve => {
     MockFilePicker.showCallback = fp => {
       let destFile = tempDir.clone();
       destFile.append(fp.defaultString);
       let filesFolder = tempDir.clone();
       filesFolder.append(fp.defaultString.replace(/\.[^.]*$/, "") + "_files");
+      if (existingFile) {
+        let file = filesFolder.clone();
+        file.append(existingFile);
+        file.create(Ci.nsIFile.NORMAL_FILE_TYPE, 0o644);
+      }
       MockFilePicker.setFiles([destFile]);
       MockFilePicker.filterIndex = 0; // kSaveAsType_Complete
       resolve({ destFile, filesFolder });
@@ -58,7 +63,7 @@ function promiseDownloadFinished(list) {
   });
 }
 
-async function testSavePageComplete(allow) {
+async function testSavePageComplete(allow, existingFile) {
   mockCA.setupForTest(allow);
   await SpecialPowers.pushPrefEnv({
     set: [
@@ -68,7 +73,7 @@ async function testSavePageComplete(allow) {
 
   await BrowserTestUtils.withNewTab({ gBrowser, url: TEST_URL }, async () => {
     let downloadList = await Downloads.getList(Downloads.ALL);
-    let filePickerShown = createPromiseForFilePicker();
+    let filePickerShown = createPromiseForFilePicker(existingFile);
     let downloadFinishedPromise = promiseDownloadFinished(downloadList);
 
     saveBrowser(gBrowser.selectedBrowser);
@@ -89,7 +94,20 @@ async function testSavePageComplete(allow) {
       allow,
       "Target file existence"
     );
-    is(await IOUtils.exists(filesFolder.path), allow, "Files folder existence");
+    if (existingFile) {
+      Assert.deepEqual(
+        await IOUtils.getChildren(filesFolder.path),
+        [PathUtils.join(filesFolder.path, existingFile)],
+        "Only what was there before is left in the files folder"
+      );
+      await IOUtils.remove(filesFolder.path, { recursive: true });
+    } else {
+      is(
+        await IOUtils.exists(filesFolder.path),
+        allow,
+        "Files folder existence"
+      );
+    }
 
     if (allow) {
       ok(!download.error, "Download should not have an error");
@@ -114,4 +132,8 @@ add_task(async function testSavePageCompleteAllow() {
 
 add_task(async function testSavePageCompleteBlock() {
   await testSavePageComplete(false);
+});
+
+add_task(async function testSavePageCompleteBlockWithExistingFolder() {
+  await testSavePageComplete(false, "mine.txt");
 });

@@ -12,6 +12,7 @@
 #include "mozilla/Mutex.h"
 #include "mozilla/Printf.h"
 #include "mozilla/RandomNum.h"
+#include "mozilla/ReverseIterator.h"
 #include "mozilla/TextUtils.h"
 #include "mozilla/WebBrowserPersistDocumentParent.h"
 #include "mozilla/dom/BrowserParent.h"
@@ -345,6 +346,7 @@ nsWebBrowserPersist::nsWebBrowserPersist()
       mCancel(false),
       mEndCalled(false),
       mCompleted(false),
+      mRemoveSavedFiles(false),
       mReplaceExisting(true),
       mSerializingOutput(false),
       mIsPrivate(false),
@@ -582,6 +584,15 @@ NS_IMETHODIMP nsWebBrowserPersist::CancelSave() {
   return Cancel(NS_BINDING_ABORTED);
 }
 
+NS_IMETHODIMP nsWebBrowserPersist::RemoveSavedFiles() {
+  mRemoveSavedFiles = true;
+  if (mCompleted) {
+    CleanupLocalFiles();
+    return NS_OK;
+  }
+  return CancelSave();
+}
+
 nsresult nsWebBrowserPersist::StartUpload(nsIStorageStream* storStream,
                                           nsIURI* aDestinationURI,
                                           const nsACString& aContentType) {
@@ -617,6 +628,10 @@ nsresult nsWebBrowserPersist::StartUpload(nsIInputStream* aInputStream,
 }
 
 void nsWebBrowserPersist::SerializeNextFile() {
+  if (mEndCalled) {
+    return;
+  }
+
   nsresult rv = NS_OK;
   MOZ_ASSERT(mWalkStack.Length() == 0);
 
@@ -935,6 +950,10 @@ NS_IMETHODIMP nsWebBrowserPersist::OnStopRequest(nsIRequest* request,
   if (data) {
     if (NS_SUCCEEDED(mPersistResult) && NS_FAILED(status)) {
       SendErrorStatusChange(true, status, request, data->mFile);
+      if (mPersistFlags & PERSIST_FLAGS_CLEANUP_ON_FAILURE) {
+        // Don't replace the documents if everything is removed again.
+        Cancel(status);
+      }
     }
 
     // Data to upload is skipped, because its upload counts the same bytes.
@@ -1827,6 +1846,10 @@ nsWebBrowserPersist::OnRemoteWalk::OnError(nsresult aFailure) {
 
 void nsWebBrowserPersist::FinishSaveDocumentInternal(nsIURI* aFile,
                                                      nsIFile* aDataPath) {
+  if (mEndCalled) {
+    return;
+  }
+
   // If there are things to persist, create a directory to hold them
   if (mCurrentThingsToPersist > 0) {
     if (aDataPath) {
@@ -1841,6 +1864,10 @@ void nsWebBrowserPersist::FinishSaveDocumentInternal(nsIURI* aFile,
         nsresult rv = aDataPath->Create(nsIFile::DIRECTORY_TYPE, 0755);
         if (NS_SUCCEEDED(rv)) {
           haveDir = true;
+          if (mPersistFlags & PERSIST_FLAGS_CLEANUP_ON_FAILURE) {
+            // Add to list of things to delete later if all goes wrong
+            AddToCleanupList(aDataPath, /* aIsDirectory = */ true);
+          }
         } else {
           SendErrorStatusChange(false, rv, nullptr, aFile);
         }
@@ -1848,13 +1875,6 @@ void nsWebBrowserPersist::FinishSaveDocumentInternal(nsIURI* aFile,
       if (!haveDir) {
         EndDownload(NS_ERROR_FAILURE);
         return;
-      }
-      if (mPersistFlags & PERSIST_FLAGS_CLEANUP_ON_FAILURE) {
-        // Add to list of things to delete later if all goes wrong
-        auto* cleanupData = new CleanupData;
-        cleanupData->mFile = aDataPath;
-        cleanupData->mIsDirectory = true;
-        mCleanupList.AppendElement(cleanupData);
       }
     }
   }
@@ -1904,95 +1924,27 @@ void nsWebBrowserPersist::Cleanup() {
   }
   mDocList.Clear();
 
-  for (i = 0; i < mCleanupList.Length(); i++) {
-    CleanupData* cleanupData = mCleanupList.ElementAt(i);
-    delete cleanupData;
-  }
-  mCleanupList.Clear();
-
   mFilenameList.Clear();
 }
 
+void nsWebBrowserPersist::AddToCleanupList(nsIFile* aFile, bool aIsDirectory) {
+  auto data = std::make_unique<CleanupData>();
+  data->mFile = aFile;
+  data->mIsDirectory = aIsDirectory;
+  mCleanupList.AppendElement(std::move(data));
+}
+
 void nsWebBrowserPersist::CleanupLocalFiles() {
-  // Two passes, the first pass cleans up files, the second pass tests
-  // for and then deletes empty directories. Directories that are not
-  // empty after the first pass must contain files from something else
-  // and are not deleted.
-  int pass;
-  for (pass = 0; pass < 2; pass++) {
-    uint32_t i;
-    for (i = 0; i < mCleanupList.Length(); i++) {
-      CleanupData* cleanupData = mCleanupList.ElementAt(i);
-      nsCOMPtr<nsIFile> file = cleanupData->mFile;
-
-      // Test if the dir / file exists (something in an earlier loop
-      // may have already removed it)
-      bool exists = false;
-      file->Exists(&exists);
-      if (!exists) continue;
-
-      // Test if the file has changed in between creation and deletion
-      // in some way that means it should be ignored
-      bool isDirectory = false;
-      file->IsDirectory(&isDirectory);
-      if (isDirectory != cleanupData->mIsDirectory)
-        continue;  // A file has become a dir or vice versa !
-
-      if (pass == 0 && !isDirectory) {
-        file->Remove(false);
-      } else if (pass == 1 && isDirectory)  // Directory
-      {
-        // Directories are more complicated. Enumerate through
-        // children looking for files. Any files created by the
-        // persist object would have been deleted by the first
-        // pass so if there are any there at this stage, the dir
-        // cannot be deleted because it has someone else's files
-        // in it. Empty child dirs are deleted but they must be
-        // recursed through to ensure they are actually empty.
-
-        bool isEmptyDirectory = true;
-        nsCOMArray<nsIDirectoryEnumerator> dirStack;
-        int32_t stackSize = 0;
-
-        // Push the top level enum onto the stack
-        nsCOMPtr<nsIDirectoryEnumerator> pos;
-        if (NS_SUCCEEDED(file->GetDirectoryEntries(getter_AddRefs(pos))))
-          dirStack.AppendObject(pos);
-
-        while (isEmptyDirectory && (stackSize = dirStack.Count())) {
-          // Pop the last element
-          nsCOMPtr<nsIDirectoryEnumerator> curPos;
-          curPos = dirStack[stackSize - 1];
-          dirStack.RemoveObjectAt(stackSize - 1);
-
-          nsCOMPtr<nsIFile> child;
-          if (NS_FAILED(curPos->GetNextFile(getter_AddRefs(child))) || !child) {
-            continue;
-          }
-
-          bool childIsSymlink = false;
-          child->IsSymlink(&childIsSymlink);
-          bool childIsDir = false;
-          child->IsDirectory(&childIsDir);
-          if (!childIsDir || childIsSymlink) {
-            // Some kind of file or symlink which means dir
-            // is not empty so just drop out.
-            isEmptyDirectory = false;
-            break;
-          }
-          // Push parent enumerator followed by child enumerator
-          nsCOMPtr<nsIDirectoryEnumerator> childPos;
-          child->GetDirectoryEntries(getter_AddRefs(childPos));
-          dirStack.AppendObject(curPos);
-          if (childPos) dirStack.AppendObject(childPos);
-        }
-        dirStack.Clear();
-
-        // If after all that walking the dir is deemed empty, delete it
-        if (isEmptyDirectory) {
-          file->Remove(true);
-        }
-      }
+  auto list = std::move(mCleanupList);
+  // The newest first, so that a directory comes after everything that was saved
+  // in it. One that still isn't empty has someone else's files in it, and its
+  // removal fails.
+  for (const auto& data : Reversed(list)) {
+    // Ignore a file that has become a directory, or vice versa.
+    bool isDirectory = false;
+    data->mFile->IsDirectory(&isDirectory);
+    if (isDirectory == data->mIsDirectory) {
+      data->mFile->Remove(false);
     }
   }
 }
@@ -2308,21 +2260,7 @@ nsresult nsWebBrowserPersist::MakeOutputStreamFromFile(
 
   if (mPersistFlags & PERSIST_FLAGS_CLEANUP_ON_FAILURE) {
     // Add to cleanup list in event of failure
-    auto* cleanupData = new CleanupData;
-    cleanupData->mFile = aFile;
-    cleanupData->mIsDirectory = false;
-    if (NS_IsMainThread()) {
-      mCleanupList.AppendElement(cleanupData);
-    } else {
-      // If we're on a background thread, add the cleanup back on the main
-      // thread.
-      RefPtr<Runnable> addCleanup = NS_NewRunnableFunction(
-          "nsWebBrowserPersist::AddCleanupToList",
-          [self = RefPtr{this}, cleanup = std::move(cleanupData)]() {
-            self->mCleanupList.AppendElement(cleanup);
-          });
-      NS_DispatchToMainThread(addCleanup);
-    }
+    AddToCleanupList(aFile, /* aIsDirectory = */ false);
   }
 
   return NS_OK;
@@ -2385,6 +2323,18 @@ void nsWebBrowserPersist::EndDownloadInternal(nsresult aResult) {
   // mCompleted needs to be set before issuing the stop notification.
   // (Bug 1224437)
   mCompleted = true;
+
+  // Cleanup the channels. This also closes the files, because Windows doesn't
+  // remove open ones.
+  Cleanup();
+
+  // Do file cleanup if required
+  if (mRemoveSavedFiles ||
+      (NS_FAILED(aResult) &&
+       (mPersistFlags & PERSIST_FLAGS_CLEANUP_ON_FAILURE))) {
+    CleanupLocalFiles();
+  }
+
   // State stop notification
   if (mProgressListener) {
     mProgressListener->OnStateChange(
@@ -2393,81 +2343,6 @@ void nsWebBrowserPersist::EndDownloadInternal(nsresult aResult) {
             nsIWebProgressListener::STATE_IS_NETWORK,
         mPersistResult);
   }
-
-  // Do file cleanup if required
-  if (NS_FAILED(aResult) &&
-      (mPersistFlags & PERSIST_FLAGS_CLEANUP_ON_FAILURE)) {
-    CleanupLocalFiles();
-  }
-
-  // Since filenames are randomized per save session, re-saving a page to the
-  // same location leaves behind files from the previous save that now have
-  // different names. Remove any entry in the data directory that was not
-  // written in this session.
-  if (NS_SUCCEEDED(aResult) && mCurrentDataPath) {
-    nsCOMPtr<nsIFile> localDataPath;
-    if (NS_SUCCEEDED(GetLocalFileFromURI(mCurrentDataPath,
-                                         getter_AddRefs(localDataPath)))) {
-      bool exists = false;
-      localDataPath->Exists(&exists);
-      nsCOMPtr<nsIURL> dataPathURL(do_QueryInterface(mCurrentDataPath));
-      nsAutoCString dataDir;
-      if (exists && dataPathURL &&
-          NS_SUCCEEDED(dataPathURL->GetFilePath(dataDir))) {
-        if (!dataDir.IsEmpty() && dataDir.Last() != '/') {
-          dataDir.Append('/');
-        }
-        nsCOMPtr<nsIDirectoryEnumerator> entries;
-        if (NS_SUCCEEDED(
-                localDataPath->GetDirectoryEntries(getter_AddRefs(entries)))) {
-          // Collect stale entries synchronously, then delete asynchronously to
-          // avoid blocking the main thread on I/O. Enumeration must be
-          // synchronous so that files created by a concurrent new save (after
-          // this point) are not included in the deletion list.
-          nsTArray<std::pair<nsString, bool>> toDelete;
-          nsCOMPtr<nsIFile> entry;
-          while (NS_SUCCEEDED(entries->GetNextFile(getter_AddRefs(entry))) &&
-                 entry) {
-            nsAutoString leafNameU16;
-            entry->GetLeafName(leafNameU16);
-            nsAutoCString leafName;
-            CopyUTF16toUTF8(leafNameU16, leafName);
-            // entryPath is built from GetFilePath() (URL path, forward
-            // slashes) + nsIFile leaf name (UTF-8), matching the format used
-            // by CalculateUniqueFilename and SaveSubframeContent when they
-            // insert entries into mFilenameList.
-            nsAutoCString entryPath(dataDir);
-            entryPath.Append(leafName);
-            if (!mFilenameList.Contains(entryPath)) {
-              bool isDir = false;
-              entry->IsDirectory(&isDir);
-              nsAutoString path;
-              entry->GetPath(path);
-              toDelete.AppendElement(std::pair{nsString(path), isDir});
-            }
-          }
-          if (!toDelete.IsEmpty()) {
-            NS_DispatchBackgroundTask(
-                NS_NewRunnableFunction(
-                    "nsWebBrowserPersist::CleanupStaleFiles",
-                    [paths = std::move(toDelete)]() {
-                      for (const auto& [path, isDir] : paths) {
-                        nsCOMPtr<nsIFile> file;
-                        if (NS_SUCCEEDED(
-                                NS_NewLocalFile(path, getter_AddRefs(file)))) {
-                          file->Remove(isDir);
-                        }
-                      }
-                    }),
-                NS_DISPATCH_EVENT_MAY_BLOCK);
-          }
-        }
-      }
-    }
-  }
-
-  // Cleanup the channels
-  Cleanup();
 
   mProgressListener = nullptr;
   mProgressListener2 = nullptr;
@@ -2734,19 +2609,6 @@ nsresult nsWebBrowserPersist::SaveSubframeContent(
   newFrameDataPath.AppendLiteral("_data");
   rv = AppendPathToURI(frameDataURI, newFrameDataPath, frameDataURI);
   NS_ENSURE_SUCCESS(rv, rv);
-
-  // Register the data directory in mFilenameList so the stale-file cleanup
-  // in EndDownloadInternal does not remove it after a successful save.
-  nsCOMPtr<nsIURL> dataURL(do_QueryInterface(frameDataURI));
-  if (dataURL) {
-    nsAutoCString directory, filename;
-    if (NS_SUCCEEDED(dataURL->GetDirectory(directory)) &&
-        NS_SUCCEEDED(dataURL->GetFileName(filename))) {
-      NS_UnescapeURL(filename);
-      directory.Append(filename);
-      mFilenameList.AppendElement(directory);
-    }
-  }
 
   // Make frame document path conformant and unique
   nsCOMPtr<nsIURI> out;

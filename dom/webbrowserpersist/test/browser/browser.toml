@@ -27,6 +27,8 @@ support-files = [
 ["browser_persist_cross_origin_iframe.js"]
 support-files = ["image.html"]
 
+["browser_persist_existing_folder.js"]
+
 ["browser_persist_filename.js"]
 support-files = [
   "file_browserPersist_filename.html",

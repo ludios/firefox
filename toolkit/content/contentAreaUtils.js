@@ -525,6 +525,9 @@ function internalPersist(persistArgs) {
     var filesFolderLeafName = nameWithoutExtension + "_files";
 
     filesFolder.leafName = filesFolderLeafName;
+
+    // Only the persist object knows which files weren't there before.
+    persist.persistFlags |= nsIWBP.PERSIST_FLAGS_CLEANUP_ON_FAILURE;
   }
 
   // Create download and initiate it (below)

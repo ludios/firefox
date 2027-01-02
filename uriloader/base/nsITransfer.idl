@@ -69,9 +69,12 @@ interface nsITransfer : nsIWebProgressListener2 {
      *
      * @param aFilesFolder The directory holding the additional files of a
      *                     transfer that writes more than one file, like a
-     *                     complete web page saved to disk. It is removed along
-     *                     with the target file when the data of the download is
-     *                     removed. May be null.
+     *                     complete web page saved to disk. If aCancelable is an
+     *                     nsIWebBrowserPersist with the flag
+     *                     PERSIST_FLAGS_CLEANUP_ON_FAILURE, it is asked to
+     *                     remove the files that it saved, there and at aTarget,
+     *                     when the data of the download is removed. May be
+     *                     null.
      */
     void init(in nsIURI aSource,
               in nsIURI aSourceOriginalURI,

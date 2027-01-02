@@ -53,7 +53,7 @@ interface nsIWebBrowserPersist : nsICancelable
   /**
    * Automatically cleanup after a failed or cancelled operation, deleting all
    * created files and directories. This flag does nothing for failed upload
-   * operations to remote servers.
+   * operations to remote servers. Directories that contain anything else stay.
    */
   const unsigned long PERSIST_FLAGS_CLEANUP_ON_FAILURE = 8192;
   /**
@@ -252,6 +252,14 @@ interface nsIWebBrowserPersist : nsICancelable
    * cancel with an argument of NS_BINDING_ABORTED.
    */
   void cancelSave();
+
+  /**
+   * Deletes what PERSIST_FLAGS_CLEANUP_ON_FAILURE, which must have been set,
+   * deletes after a failure, even if the operation has succeeded. An operation
+   * that is still running is cancelled first, and its files are deleted before
+   * the progress listener gets STATE_STOP.
+   */
+  void removeSavedFiles();
 };
 
 /**

@@ -442,6 +442,10 @@ DownloadLegacyTransfer.prototype = {
           aDownload.tryToKeepPartialData = true;
         }
 
+        if (filesFolder && aCancelable instanceof Ci.nsIWebBrowserPersist) {
+          aDownload.saver.persist = aCancelable;
+        }
+
         // Start the download before allowing it to be controlled.  Ignore errors.
         aDownload.start().catch(() => {});
 
