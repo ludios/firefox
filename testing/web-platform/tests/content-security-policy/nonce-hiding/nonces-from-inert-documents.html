@@ -48,6 +48,14 @@ for (const [namespace, html] of Object.entries(elements)) {
       assert_false(element.matches("[nonce=abc]"));
     }, `${namespace} element from ${source}`);
   }
+
+  test(t => {
+    const element = sources["DOMParser"](html);
+    t.add_cleanup(() => element.remove());
+    element.removeAttribute("nonce");
+    document.body.append(element);
+    assert_false(element.hasAttribute("nonce"));
+  }, `${namespace} element without its nonce attribute`);
 }
 
 test(t => {

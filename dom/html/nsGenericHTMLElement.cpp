@@ -544,6 +544,7 @@ nsresult nsGenericHTMLElement::BindToTree(BindContext& aContext,
   // Hide any nonce from the DOM, but keep the internal value of the
   // nonce by copying and resetting the internal nonce value.
   if (!aContext.IsMove() && HasFlag(NODE_HAD_NONCE_ATTRIBUTE) &&
+      HasNonEmptyAttr(nsGkAtoms::nonce) &&
       IsInComposedDoc() && OwnerDoc()->GetHasCSPDeliveredThroughHeader() &&
       OwnerDoc()->GetBrowsingContext()) {
     nsContentUtils::AddScriptRunner(NS_NewRunnableFunction(
