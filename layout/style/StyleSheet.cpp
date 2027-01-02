@@ -1262,6 +1262,11 @@ void StyleSheet::SetURIs(nsIURI* aOriginalSheetURI, nsIURI* aBaseURI,
   mOriginalSheetURI = aOriginalSheetURI;
 }
 
+void StyleSheet::CopyURIsFrom(const StyleSheet& aOther) {
+  mURLData = aOther.mURLData;
+  mOriginalSheetURI = aOther.mOriginalSheetURI;
+}
+
 nsIURI* StyleSheet::GetBaseURI() const { return URLData()->BaseURI(); }
 
 nsIReferrerInfo* StyleSheet::GetReferrerInfo() const {

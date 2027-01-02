@@ -203,6 +203,8 @@ skip-if = [
 
 ["test_ext_contentscript_structured_clone.js"]
 
+["test_ext_contentscript_stylesheet_rules.js"]
+
 ["test_ext_contentscript_sync_xhr.js"]
 
 ["test_ext_contentscript_teardown.js"]

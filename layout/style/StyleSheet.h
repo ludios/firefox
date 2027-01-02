@@ -199,6 +199,7 @@ class StyleSheet final : public nsICSSLoaderObserver, public nsWrapperCache {
 
   void SetURIs(nsIURI* aOriginalSheetURI, nsIURI* aBaseURI,
                nsIReferrerInfo* aReferrerInfo, nsIPrincipal* aPrincipal);
+  void CopyURIsFrom(const StyleSheet& aOther);
 
   void SetOriginClean(bool aValue) { Inner().mOriginClean = aValue; }
   bool IsOriginClean() const { return Inner().mOriginClean; }

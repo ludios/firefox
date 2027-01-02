@@ -148,6 +148,11 @@ void SharedStyleSheetCache::LoadCompletedInternal(
       MOZ_ASSERT(data->mSheet->IsConstructed() ||
                      !data->mSheet->HasForcedUniqueInner(),
                  "should not get a forced unique inner during parsing");
+      if (data != &aData) {
+        // This is a clone from before the response, which decides about the
+        // principal and the base URI.
+        data->mSheet->CopyURIsFrom(*aData.mSheet);
+      }
       // Insert the sheet into the tree now the sheet has loaded, but only if
       // the sheet is still relevant, and if this is a top-level sheet.
       const bool needInsertIntoTree = [&] {

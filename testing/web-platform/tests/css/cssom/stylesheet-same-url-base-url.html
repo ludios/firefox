@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSSOM - The base URL of a stylesheet that two elements load at the same time</title>
+<link rel="help" href="https://drafts.csswg.org/css-values/#relative-urls">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<div id="target"></div>
+<script>
+promise_test(async t => {
+  const href = `/common/redirect.py?${token()}&location=/css/cssom/support/a-green.css`;
+  const sheets = await Promise.all([1, 2].map(() => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    t.add_cleanup(() => link.remove());
+    return new Promise((resolve, reject) => {
+      link.onload = () => resolve(link.sheet);
+      link.onerror = reject;
+      document.head.appendChild(link);
+    });
+  }));
+  const expected = new URL("/css/cssom/support/image.png", location).href;
+  for (const sheet of sheets) {
+    const index = sheet.insertRule("#target { background-image: url(image.png) }", sheet.cssRules.length);
+    assert_equals(getComputedStyle(target).backgroundImage, `url("${expected}")`);
+    sheet.deleteRule(index);
+  }
+}, "Inserted rules resolve URLs against the URL that the stylesheet was redirected to");
+</script>
