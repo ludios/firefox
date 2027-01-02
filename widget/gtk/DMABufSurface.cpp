@@ -921,8 +921,10 @@ bool DMABufSurfaceRGBA::CreateExport(mozilla::gl::GLContext* aGLContext,
     return false;
   }
 
+  // The driver writes a modifier for each plane.
+  uint64_t modifiers[BUFFER_SURFACE_PLANES] = {DRM_FORMAT_MOD_INVALID};
   if (!egl->fExportDMABUFImageQuery(mEGLImage[0], &mFOURCCFormat,
-                                    &mBufferPlaneCount, &mBufferModifier)) {
+                                    &mBufferPlaneCount, modifiers)) {
     LOGDMABUF("  ExportDMABUFImageQueryMESA failed, quit\n");
     return false;
   }
@@ -931,6 +933,7 @@ bool DMABufSurfaceRGBA::CreateExport(mozilla::gl::GLContext* aGLContext,
     mBufferPlaneCount = BUFFER_SURFACE_PLANES;
     return false;
   }
+  mBufferModifier = modifiers[0];
   int fds[BUFFER_SURFACE_PLANES] = {-1};
   if (!egl->fExportDMABUFImage(mEGLImage[0], fds, mStrides, mOffsets)) {
     LOGDMABUF("  ExportDMABUFImageMESA failed, quit\n");
@@ -1696,8 +1699,10 @@ bool DMABufSurfaceYUV::CreateYUVPlaneExport(GLContext* aGLContext, int aPlane) {
   }
 
   int bufferPlaneCount = 0;
+  // The driver writes a modifier for each plane.
+  uint64_t modifiers[BUFFER_SURFACE_PLANES] = {DRM_FORMAT_MOD_INVALID};
   if (!egl->fExportDMABUFImageQuery(mEGLImage[aPlane], mDrmFormats + aPlane,
-                                    &bufferPlaneCount, &mBufferModifier)) {
+                                    &bufferPlaneCount, modifiers)) {
     LOGDMABUF("  ExportDMABUFImageQueryMESA failed, quit\n");
     return false;
   }
@@ -1705,6 +1710,7 @@ bool DMABufSurfaceYUV::CreateYUVPlaneExport(GLContext* aGLContext, int aPlane) {
     LOGDMABUF("  wrong plane count %d, quit\n", bufferPlaneCount);
     return false;
   }
+  mBufferModifier = modifiers[0];
   int fds[BUFFER_SURFACE_PLANES] = {-1};
   if (!egl->fExportDMABUFImage(mEGLImage[aPlane], fds, mStrides + aPlane,
                                mOffsets + aPlane)) {
