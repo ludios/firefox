@@ -1,0 +1,43 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>SpeechRecognition: start() with a track that has ended</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<script>
+"use strict";
+
+add_task(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [["media.webspeech.recognition.enable", true]],
+  });
+  const context = new AudioContext();
+  const canvas = document.createElement("canvas");
+  canvas.getContext("2d");
+  for (const stream of [
+    context.createMediaStreamDestination().stream,
+    canvas.captureStream(),
+  ]) {
+    const [track] = stream.getTracks();
+    track.stop();
+    is(track.readyState, "ended", `The ${track.kind} track has ended`);
+    let error = null;
+    try {
+      new SpeechRecognition().start(track);
+    } catch (e) {
+      error = e;
+    }
+    is(
+      error?.name,
+      "InvalidStateError",
+      `start() throws for an ended ${track.kind} track`
+    );
+  }
+  await context.close();
+});
+</script>
+</body>
+</html>

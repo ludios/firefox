@@ -167,6 +167,8 @@ skip-if = [
 
 ["test_start_after_error.html"]
 
+["test_start_with_ended_track.html"]
+
 ["test_stop_returns_result_or_nomatch.html"]
 subsuite = "speech-recognition"
 tags = "mtg parakeet-asr"

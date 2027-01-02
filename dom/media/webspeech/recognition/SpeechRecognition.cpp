@@ -814,14 +814,6 @@ void SpeechRecognition::StartImpl(MediaStreamTrack* aAudioTrack,
 
   // Step 3 (phrases-not-supported) does not apply: Gecko supports contextual
   // biasing, so phrases are honoured rather than rejected (see below).
-  uint32_t graphRate = 0;
-  if (aAudioTrack) {
-    graphRate = aAudioTrack->Graph()->GraphRate();
-  } else {
-    // If using the microphone, it is always at the preferred rate
-    graphRate =
-        CubebUtils::PreferredSampleRate(/* shouldResistFingerPrinting*/ false);
-  }
 
   // init and start the backend
   // Extract phrase strings from our local copy of SpeechRecognitionPhrase
@@ -850,6 +842,15 @@ void SpeechRecognition::StartImpl(MediaStreamTrack* aAudioTrack,
       aRv.ThrowInvalidStateError("MediaStreamTrack is ended");
       return;
     }
+  }
+
+  uint32_t graphRate = 0;
+  if (audioTrack) {
+    graphRate = audioTrack->Graph()->GraphRate();
+  } else {
+    // If using the microphone, it is always at the preferred rate
+    graphRate =
+        CubebUtils::PreferredSampleRate(/* shouldResistFingerPrinting*/ false);
   }
 
   // lang "will default to use the language of the html document root element
