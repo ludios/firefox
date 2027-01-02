@@ -606,7 +606,7 @@ RemoteLazyInputStream::CloneWithRange(uint64_t aStart, uint64_t aLength,
 
   // We no longer have our actor, either because we were constructed without
   // one, or we've already begun reading. Perform the clone locally on our inner
-  // input stream.
+  // input stream, which is already limited to our range.
 
   nsCOMPtr<nsIInputStream> innerStream = mInnerStream;
   if (mAsyncInnerStream) {
@@ -649,7 +649,7 @@ RemoteLazyInputStream::CloneWithRange(uint64_t aStart, uint64_t aLength,
             do_QueryInterface(cloneable)) {
       MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Verbose, ("Cloning with range"));
       nsCOMPtr<nsIInputStream> cloned;
-      rv = cloneableWithRange->CloneWithRange(start, length,
+      rv = cloneableWithRange->CloneWithRange(aStart, length,
                                               getter_AddRefs(cloned));
       if (NS_FAILED(rv)) {
         return rv;
@@ -670,8 +670,8 @@ RemoteLazyInputStream::CloneWithRange(uint64_t aStart, uint64_t aLength,
 
   if (length < UINT64_MAX) {
     MOZ_LOG(gRemoteLazyStreamLog, LogLevel::Verbose,
-            ("Slicing stream with %" PRIu64 " %" PRIu64, start, length));
-    cloned = new SlicedInputStream(cloned.forget(), start, length);
+            ("Slicing stream with %" PRIu64 " %" PRIu64, aStart, length));
+    cloned = new SlicedInputStream(cloned.forget(), aStart, length);
   }
 
   stream = new RemoteLazyInputStream(cloned);

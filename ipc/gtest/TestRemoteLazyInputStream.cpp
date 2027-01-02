@@ -94,6 +94,29 @@ TEST(RemoteLazyInputStream, SliceCannotReachRestOfStream)
   EXPECT_EQ(ReadByID(inner, 0, UINT64_MAX), "345"_ns);
 }
 
+TEST(RemoteLazyInputStream, CloneSliceAfterReading)
+{
+  nsCOMPtr<nsIInputStream> digits = DigitStream();
+  RefPtr<RemoteLazyInputStream> whole =
+      RemoteLazyInputStream::WrapStream(digits);
+  nsCOMPtr<nsIInputStream> slice;
+  ASSERT_NS_SUCCEEDED(whole->CloneWithRange(2, 5, getter_AddRefs(slice)));
+
+  char digit = 0;
+  uint32_t read = 0;
+  ASSERT_NS_SUCCEEDED(slice->Read(&digit, 1, &read));
+  ASSERT_EQ(read, 1u);
+  EXPECT_EQ(digit, '2');
+
+  nsCOMPtr<nsICloneableInputStreamWithRange> cloneable =
+      do_QueryInterface(slice);
+  nsCOMPtr<nsIInputStream> clone;
+  ASSERT_NS_SUCCEEDED(cloneable->Clone(getter_AddRefs(clone)));
+  EXPECT_EQ(ReadAll(clone), "3456"_ns);
+  ASSERT_NS_SUCCEEDED(cloneable->CloneWithRange(0, 2, getter_AddRefs(clone)));
+  EXPECT_EQ(ReadAll(clone), "34"_ns);
+}
+
 TEST(SlicedInputStream, SerializesOnlyTheSlice)
 {
   nsCOMPtr<nsIInputStream> slice = new SlicedInputStream(DigitStream(), 2, 5);
