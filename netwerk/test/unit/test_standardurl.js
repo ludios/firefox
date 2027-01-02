@@ -746,6 +746,21 @@ add_test(function test_backslashReplacement() {
   Assert.equal(url.host, "test.com");
   Assert.equal(url.pathQueryRef, "/example.org/path/to/file");
 
+  // Whether the setter copies the string or shares its buffer depends on the
+  // caller and the length.
+  for (const length of [1, 1000]) {
+    const name = "a".repeat(length);
+    url = stringToURL("http://test.com/")
+      .mutate()
+      .setFilePath(`\\path\\${name}`)
+      .finalize();
+    Assert.equal(url.spec, `http://test.com/path/${name}`);
+
+    url = new URL("http://test.com/");
+    url.pathname = `\\path\\${name}`;
+    Assert.equal(url.href, `http://test.com/path/${name}`);
+  }
+
   run_next_test();
 });
 

@@ -2781,9 +2781,8 @@ nsStandardURL::GetFileExtension(nsACString& result) {
 nsresult nsStandardURL::SetFilePath(const nsACString& input) {
   nsAutoCString str(input);
   str.StripTaggedASCII(ASCIIMask::MaskCRLFTab());
-  const char* filepath = str.get();
 
-  LOG(("nsStandardURL::SetFilePath [filepath=%s]\n", filepath));
+  LOG(("nsStandardURL::SetFilePath [filepath=%s]\n", str.get()));
   auto onExitGuard = MakeScopeExit([&] { SanityCheck(); });
 
   // if there isn't a filepath, then there can't be anything
@@ -2814,6 +2813,7 @@ nsresult nsStandardURL::SetFilePath(const nsACString& input) {
       }
     }
 
+    const char* filepath = str.get();
     rv = mParser->ParseFilePath(filepath, str.Length(), &dirPos, &dirLen,
                                 &basePos, &baseLen, &extPos, &extLen);
     if (NS_FAILED(rv)) {
