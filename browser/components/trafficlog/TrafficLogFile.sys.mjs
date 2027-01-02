@@ -125,8 +125,9 @@ async function seal(connection, path) {
     // Most of the work, which may take as long as it needs.
     await connection.execute("PRAGMA wal_checkpoint(TRUNCATE)");
 
-    // Storage would retry this until no other program has the file open.
-    timer = setTimeout(() => connection.interrupt(), SEAL_TIMEOUT_MS);
+    // Storage retries this until no other program has the file open, or until
+    // the connection is closed.
+    timer = setTimeout(() => connection.close(), SEAL_TIMEOUT_MS);
     let [row] = await connection.execute("PRAGMA journal_mode = DELETE");
     if (row?.getResultByIndex(0) != "delete") {
       throw new Error("Another program has the file open");
