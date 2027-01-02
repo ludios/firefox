@@ -13,6 +13,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include <atomic>
+#include <memory>
 
 #include "absl/strings/str_format.h"
 #include "api/sequence_checker.h"
@@ -133,8 +134,11 @@ class API_AVAILABLE(macos(14.0)) ScreenCapturerSck final
   const SCContentSharingPickerMode picker_modes_;
 
   // Signals that a permanent error occurred. This may be set on any thread, and
-  // is read by CaptureFrame() which runs on the caller's thread.
-  std::atomic<bool> permanent_error_ = false;
+  // is read by CaptureFrame() which runs on the caller's thread. Shared with
+  // the completion handler for starting a stream, which may run after the C++
+  // object is deleted.
+  const std::shared_ptr<std::atomic<bool>> permanent_error_ =
+      std::make_shared<std::atomic<bool>>(false);
 
   // Guards some variables that may be accessed on different threads.
   Mutex lock_;
@@ -227,8 +231,9 @@ ScreenCapturerSck::ScreenCapturerSck(const DesktopCaptureOptions& options)
 ScreenCapturerSck::~ScreenCapturerSck() {
   RTC_DCHECK_RUN_ON(&api_checker_);
   RTC_LOG(LS_INFO) << "ScreenCapturerSck " << this << " destroyed.";
-  [stream_ stopCaptureWithCompletionHandler:nil];
+  // First, because a running callback may still start a stream.
   [helper_ releaseCapturer];
+  [stream_ stopCaptureWithCompletionHandler:nil];
 }
 
 void ScreenCapturerSck::Start(DesktopCapturer::Callback* callback) {
@@ -267,7 +272,7 @@ void ScreenCapturerSck::CaptureFrame() {
   RTC_DCHECK_RUN_ON(&api_checker_);
   int64_t capture_start_time_millis = webrtc::TimeMillis();
 
-  if (permanent_error_) {
+  if (*permanent_error_) {
     RTC_LOG(LS_VERBOSE) << "ScreenCapturerSck " << this
                         << " CaptureFrame() -> ERROR_PERMANENT";
     callback_->OnCaptureResult(Result::ERROR_PERMANENT, nullptr);
@@ -342,7 +347,7 @@ void ScreenCapturerSck::EnsureVisible() {
     RTC_LOG(LS_ERROR)
         << "ScreenCapturerSck " << this
         << " EnsureVisible() reached the maximum number of streams.";
-    permanent_error_ = true;
+    *permanent_error_ = true;
     return;
   }
   SCContentSharingPicker* picker = picker_handle_->GetPicker();
@@ -411,7 +416,7 @@ void ScreenCapturerSck::NotifySourceCancelled(SCStream* stream) {
   RTC_LOG(LS_INFO) << "ScreenCapturerSck " << this << " " << __func__ << ".";
   if (!stream_) {
     // The initial picker was cancelled. There is no stream to fall back to.
-    permanent_error_ = true;
+    *permanent_error_ = true;
   }
 }
 
@@ -425,7 +430,7 @@ void ScreenCapturerSck::NotifySourceError() {
     }
   }
   RTC_LOG(LS_INFO) << "ScreenCapturerSck " << this << " " << __func__ << ".";
-  permanent_error_ = true;
+  *permanent_error_ = true;
 }
 
 void ScreenCapturerSck::NotifyCaptureStopped(SCStream* stream) {
@@ -434,7 +439,7 @@ void ScreenCapturerSck::NotifyCaptureStopped(SCStream* stream) {
     return;
   }
   RTC_LOG(LS_INFO) << "ScreenCapturerSck " << this << " " << __func__ << ".";
-  permanent_error_ = true;
+  *permanent_error_ = true;
 }
 
 bool ScreenCapturerSck::GetSourceList(SourceList* sources) {
@@ -482,14 +487,14 @@ void ScreenCapturerSck::OnShareableContentCreated(SCShareableContent* content,
     RTC_LOG(LS_ERROR) << "ScreenCapturerSck " << this
                       << " getShareableContent failed with error code "
                       << (error ? error.code : 0) << ".";
-    permanent_error_ = true;
+    *permanent_error_ = true;
     return;
   }
 
   if (!content.displays.count) {
     RTC_LOG(LS_ERROR) << "ScreenCapturerSck " << this
                       << " getShareableContent returned no displays.";
-    permanent_error_ = true;
+    *permanent_error_ = true;
     return;
   }
 
@@ -577,21 +582,23 @@ void ScreenCapturerSck::StartWithFilter(SCContentFilter* __strong filter) {
       filter_ = nil;
       RTC_LOG(LS_ERROR) << "ScreenCapturerSck " << this
                         << " addStreamOutput failed.";
-      permanent_error_ = true;
+      *permanent_error_ = true;
       return;
     }
 
+    // The copies are needed to avoid capturing `this` in the Objective-C block.
+    // The block may be executed after `this` is deleted.
+    std::shared_ptr<std::atomic<bool>> permanent_error = permanent_error_;
+    const void* capturer = this;
     auto handler = ^(NSError* error) {
       if (error) {
-        // It should be safe to access `this` here, because the C++ destructor
-        // calls stopCaptureWithCompletionHandler on the stream, which cancels
-        // this handler.
-        permanent_error_ = true;
-        RTC_LOG(LS_ERROR) << "ScreenCapturerSck " << this
+        *permanent_error = true;
+        RTC_LOG(LS_ERROR) << "ScreenCapturerSck " << capturer
                           << " Starting failed with error code " << error.code
                           << ".";
       } else {
-        RTC_LOG(LS_INFO) << "ScreenCapturerSck " << this << " Capture started.";
+        RTC_LOG(LS_INFO) << "ScreenCapturerSck " << capturer
+                         << " Capture started.";
       }
     };
 
