@@ -205,6 +205,15 @@ void HTMLSlotElement::Assign(const Sequence<OwningElementOrText>& aNodes) {
         }
       }
       if (isIdentical) {
+        // Nodes that aren't children of the host are only in
+        // mManuallyAssignedNodes.
+        mManuallyAssignedNodes.RemoveElementsBy([&](nsINode* aNode) {
+          if (nodeIndexMap.Contains(aNode->AsContent())) {
+            return false;
+          }
+          aNode->AsContent()->SetManualSlotAssignment(nullptr);
+          return true;
+        });
         return;
       }
     }

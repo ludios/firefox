@@ -264,6 +264,18 @@ test(() => {
 test(() => {
   let tTree = createTestTree(test_assign);
 
+  tTree.s1.assign(tTree.c1, tTree.c4);
+  assert_array_equals(tTree.s1.assignedNodes(), [tTree.c1], 'c4 is not a child of the host');
+
+  tTree.s1.assign(tTree.c1);
+  tTree.host.appendChild(tTree.c4);
+  assert_array_equals(tTree.s1.assignedNodes(), [tTree.c1]);
+  assert_equals(tTree.c4.assignedSlot, null);
+}, 'assign() drops a node that isn\'t a child of the host even if the assigned nodes don\'t change.');
+
+test(() => {
+  let tTree = createTestTree(test_assign);
+
   tTree.s1.assign(tTree.c1, tTree.c2);
   assert_array_equals(tTree.s1.assignedNodes(), [tTree.c1, tTree.c2]);
   assert_equals(tTree.c1.assignedSlot, tTree.s1);
