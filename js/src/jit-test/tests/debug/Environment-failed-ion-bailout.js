@@ -7,7 +7,7 @@
 const g = newGlobal({newCompartment: true});
 const dbg = new Debugger();
 
-let armed = false, env;
+let armed = false, letGo, env;
 function needStack(n) {
   if (n > 0) {
     needStack(n - 1);
@@ -25,6 +25,9 @@ g.hook = function() {
     frame = frame.older;
   }
   env = frame.environment;
+  if (letGo) {
+    dbg.removeAllDebuggees();
+  }
 };
 
 // Only off-thread compilation takes functions with so many variables.
@@ -58,7 +61,8 @@ g.eval(`
   }
 `);
 
-function test(extra) {
+function test(extra, letGoInHook) {
+  letGo = letGoInHook;
   const f = g.make(extra);
   g.warmUp(f);
 
@@ -66,13 +70,17 @@ function test(extra) {
   g.callAtEndOfStack(f, () => armed);
   assertEq(armed, false);
 
-  const x = env.getVariable('x');
-  assertEq(x === 42 || x.optimizedOut, true);
-  dbg.removeAllDebuggees();
+  if (!letGo) {
+    const x = env.getVariable('x');
+    assertEq(x === 42 || x.optimizedOut, true);
+    dbg.removeAllDebuggees();
+  }
 }
 
 // f isn't always in Ion the first time.
 for (let i = 0; i < 3; i++) {
-  test('');
-  test('closure = () => y;');
+  test('', false);
+  test('closure = () => y;', false);
+  // The frame has to go even if the global isn't a debuggee any more.
+  test('', true);
 }

@@ -184,7 +184,10 @@ void js::jit::JitActivation::removeRematerializedFramesFromDebugger(
   // Ion bailout can fail due to overrecursion and OOM. In such cases we
   // cannot honor any further Debugger hooks on the frame, and need to
   // ensure that its Debugger.Frame entry is cleaned up.
-  if (!cx->realm()->isDebuggee() || !rematerializedFrames_) {
+  //
+  // The frames have to go even if the realm isn't a debuggee any more. Else the
+  // next Ion frame at the same address would get them.
+  if (!rematerializedFrames_) {
     return;
   }
   if (RematerializedFrameTable::Ptr p = rematerializedFrames_->lookup(top)) {
