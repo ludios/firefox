@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<title>Nonces of elements that come from an inert document are hidden</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/urls-and-fetching.html#nonce-attributes">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+const elements = {
+  HTML: `<script nonce="abc"><\/script>`,
+  SVG: `<svg nonce="abc"></svg>`,
+  MathML: `<math nonce="abc"></math>`,
+};
+
+const sources = {
+  "a <template>": html => {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    return template.content.firstChild;
+  },
+  "a clone of a <template>": html => {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    return template.content.cloneNode(true).firstChild;
+  },
+  "importNode() of a <template>": html => {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    return document.importNode(template.content, true).firstChild;
+  },
+  "DOMParser": html =>
+    new DOMParser().parseFromString(`<body>${html}`, "text/html").body.firstChild,
+  "createHTMLDocument()": html => {
+    const inert = document.implementation.createHTMLDocument("");
+    inert.body.innerHTML = html;
+    return inert.body.firstChild;
+  },
+};
+
+for (const [namespace, html] of Object.entries(elements)) {
+  for (const [source, create] of Object.entries(sources)) {
+    test(t => {
+      const element = create(html);
+      t.add_cleanup(() => element.remove());
+      assert_equals(element.getAttribute("nonce"), "abc", "before the insertion");
+      document.body.append(element);
+      assert_equals(element.getAttribute("nonce"), "");
+      assert_equals(element.nonce, "abc");
+      assert_false(element.matches("[nonce=abc]"));
+    }, `${namespace} element from ${source}`);
+  }
+}
+
+test(t => {
+  const element = document.createElement("script");
+  element.setAttribute("nonce", "abc");
+  const inert = new DOMParser().parseFromString("", "text/html");
+  inert.body.append(element);
+  assert_equals(element.getAttribute("nonce"), "abc");
+}, "The nonce isn't hidden in a document without a browsing context");
+</script>

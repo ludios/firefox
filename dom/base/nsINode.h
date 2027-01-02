@@ -164,8 +164,8 @@ enum : uint32_t {
 
   NODE_HAS_BEEN_IN_UA_WIDGET = NODE_FLAG_BIT(7),
 
-  // Set if the node has a nonce value and a header delivered CSP.
-  NODE_HAS_NONCE_AND_HEADER_CSP = NODE_FLAG_BIT(8),
+  // Set once the node has had a nonce attribute.
+  NODE_HAD_NONCE_ATTRIBUTE = NODE_FLAG_BIT(8),
 
   NODE_KEEPS_DOMARENA = NODE_FLAG_BIT(9),
 

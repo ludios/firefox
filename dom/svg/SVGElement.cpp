@@ -333,8 +333,9 @@ nsresult SVGElement::BindToTree(BindContext& aContext, nsINode& aParent) {
 
   // Hide any nonce from the DOM, but keep the internal value of the
   // nonce by copying and resetting the internal nonce value.
-  if (!aContext.IsMove() && HasFlag(NODE_HAS_NONCE_AND_HEADER_CSP) &&
-      IsInComposedDoc() && OwnerDoc()->GetBrowsingContext()) {
+  if (!aContext.IsMove() && HasFlag(NODE_HAD_NONCE_ATTRIBUTE) &&
+      IsInComposedDoc() && OwnerDoc()->GetHasCSPDeliveredThroughHeader() &&
+      OwnerDoc()->GetBrowsingContext()) {
     nsContentUtils::AddScriptRunner(NS_NewRunnableFunction(
         "SVGElement::ResetNonce::Runnable",
         [self = RefPtr<SVGElement>(this)]() {
@@ -368,9 +369,7 @@ void SVGElement::AfterSetAttr(int32_t aNamespaceID, nsAtom* aName,
   if (nsGkAtoms::nonce == aName && kNameSpaceID_None == aNamespaceID) {
     if (aValue) {
       SetNonce(nsAttrValueOrString(aValue).String());
-      if (OwnerDoc()->GetHasCSPDeliveredThroughHeader()) {
-        SetFlags(NODE_HAS_NONCE_AND_HEADER_CSP);
-      }
+      SetFlags(NODE_HAD_NONCE_ATTRIBUTE);
     } else {
       RemoveNonce();
     }
