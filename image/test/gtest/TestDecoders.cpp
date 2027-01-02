@@ -1974,6 +1974,24 @@ TEST_F(ImageDecoders, LargeICOWithPNGMultiChunk) {
   CheckDecoderMultiChunk(LargeICOWithPNGTestCase());
 }
 
+// The entry with the highest depth is narrower than the requested size.
+TEST_F(ImageDecoders, MixedDepthsICODownscaleDuringDecode) {
+  ImageTestCase testCase = GreenMixedDepthsICOTestCase();
+  WithSingleChunkDecode(
+      testCase, Some(testCase.mOutputSize), /* aUseDecodePool */ false,
+      [&](image::Decoder* aDecoder) {
+        ASSERT_FALSE(aDecoder->HasError());
+        EXPECT_EQ(testCase.mSize, aDecoder->Size().ToUnknownSize());
+
+        RawAccessFrameRef currentFrame = aDecoder->GetCurrentFrameRef();
+        ASSERT_TRUE(bool(currentFrame));
+        RefPtr<SourceSurface> surface = currentFrame->GetSourceSurface();
+        ASSERT_TRUE(surface != nullptr);
+        EXPECT_EQ(testCase.mOutputSize, surface->GetSize());
+        EXPECT_TRUE(IsSolidColor(surface, testCase.Color(), testCase.Fuzz()));
+      });
+}
+
 TEST_F(ImageDecoders, MultipleSizesICOSingleChunk) {
   ImageTestCase testCase = GreenMultipleSizesICOTestCase();
 

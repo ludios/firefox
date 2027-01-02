@@ -296,12 +296,14 @@ LexerTransition<ICOState> nsICODecoder::FinishDirEntry() {
       // size between the entry we've found and the desired size. We will choose
       // the smallest resource that is greater than or equal to the desired size
       // (i.e. we assume it's better to downscale a larger icon than to upscale
-      // a smaller one).
+      // a smaller one). A resource that is large enough is better than one that
+      // isn't, even if it has fewer bits per pixel, because we can't upscale.
       int32_t delta = std::min(e.mSize.width - desiredSize->width,
                                e.mSize.height - desiredSize->height);
-      if (!mDirEntry || (e.mBitCount >= mDirEntry->mBitCount &&
-                         ((bestDelta < 0 && delta >= bestDelta) ||
-                          (delta >= 0 && delta <= bestDelta)))) {
+      if (!mDirEntry || (bestDelta < 0 && delta >= 0) ||
+          (e.mBitCount >= mDirEntry->mBitCount &&
+           ((bestDelta < 0 && delta >= bestDelta) ||
+            (delta >= 0 && delta <= bestDelta)))) {
         mDirEntry = &e;
         bestDelta = delta;
       }

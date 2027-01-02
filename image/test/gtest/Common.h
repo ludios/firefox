@@ -584,6 +584,7 @@ ImageTestCase TruncatedSmallGIFTestCase();
 
 ImageTestCase LargeICOWithBMPTestCase();
 ImageTestCase LargeICOWithPNGTestCase();
+ImageTestCase GreenMixedDepthsICOTestCase();
 ImageTestCase GreenMultipleSizesICOTestCase();
 
 ImageTestCase PerfGrayJPGTestCase();
