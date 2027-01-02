@@ -44,7 +44,7 @@ use cubeb_backend::{
 };
 use mach2::mach_time::{mach_absolute_time, mach_timebase_info};
 use std::cmp;
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::fmt;
 use std::mem;
@@ -90,25 +90,41 @@ const VPIO_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
 
 const MACOS_KERNEL_MAJOR_VERSION_MONTEREY: u32 = 21;
 
-// Global registry for tracking valid sync callback pointers.
-static SYNC_CALLBACK_REGISTRY: LazyLock<Mutex<HashSet<usize>>> =
-    LazyLock::new(|| Mutex::new(HashSet::new()));
+// Global registry for tracking valid sync callback pointers. Each pointer has a lock of its own,
+// held while a callback uses the pointer, because a callback can take long: a stream's property
+// listener calls the client.
+static SYNC_CALLBACK_REGISTRY: LazyLock<Mutex<HashMap<usize, Arc<Mutex<bool>>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 fn sync_callback_registry_register(ptr: usize) {
-    SYNC_CALLBACK_REGISTRY.lock().unwrap().insert(ptr);
+    SYNC_CALLBACK_REGISTRY
+        .lock()
+        .unwrap()
+        .insert(ptr, Arc::new(Mutex::new(true)));
 }
 
+// Blocks while a callback uses the pointer.
 fn sync_callback_registry_unregister(ptr: usize) {
-    SYNC_CALLBACK_REGISTRY.lock().unwrap().remove(&ptr);
+    let entry = SYNC_CALLBACK_REGISTRY.lock().unwrap().remove(&ptr);
+    if let Some(valid) = entry {
+        *valid.lock().unwrap() = false;
+    }
 }
 
 fn with_sync_callback_ptr<F>(ptr: *mut c_void, f: F)
 where
     F: FnOnce(),
 {
-    let guard = SYNC_CALLBACK_REGISTRY.lock().unwrap();
-    if guard.contains(&(ptr as usize)) {
-        f();
+    let entry = SYNC_CALLBACK_REGISTRY
+        .lock()
+        .unwrap()
+        .get(&(ptr as usize))
+        .cloned();
+    if let Some(valid) = entry {
+        let valid = valid.lock().unwrap();
+        if *valid {
+            f();
+        }
     }
 }
 
@@ -1075,13 +1091,25 @@ extern "C" fn audiounit_output_callback(
     NO_ERR
 }
 
-#[allow(clippy::cognitive_complexity)]
 extern "C" fn audiounit_property_listener_callback(
     id: AudioObjectID,
     address_count: u32,
     addresses: *const AudioObjectPropertyAddress,
     user: *mut c_void,
 ) -> OSStatus {
+    with_sync_callback_ptr(user, || {
+        handle_property_changes(id, address_count, addresses, user);
+    });
+    NO_ERR
+}
+
+#[allow(clippy::cognitive_complexity)]
+fn handle_property_changes(
+    id: AudioObjectID,
+    address_count: u32,
+    addresses: *const AudioObjectPropertyAddress,
+    user: *mut c_void,
+) {
     assert_ne!(address_count, 0);
 
     let stm = unsafe { &mut *(user as *mut AudioUnitStream) };
@@ -1091,7 +1119,7 @@ extern "C" fn audiounit_property_listener_callback(
             "Switching is already taking place. Skipping event for device {}",
             id
         );
-        return NO_ERR;
+        return;
     }
     stm.switching_device.store(true, Ordering::SeqCst);
 
@@ -1124,7 +1152,7 @@ extern "C" fn audiounit_property_listener_callback(
                 stm.close_on_error();
             });
         }
-        return NO_ERR;
+        return;
     }
     {
         let callback = stm.device_changed_callback.lock().unwrap();
@@ -1138,8 +1166,6 @@ extern "C" fn audiounit_property_listener_callback(
 
     cubeb_log!("Reinitializing stream with new device because of device change, async");
     stm.reinit_async();
-
-    NO_ERR
 }
 
 fn get_default_device(devtype: DeviceType) -> Option<AudioObjectID> {
@@ -1655,7 +1681,7 @@ fn set_buffer_size_sync(unit: AudioUnit, devtype: DeviceType, frames: u32) -> Re
             ),
             NO_ERR
         );
-        // Unregister blocks if callback is in-flight (holds registry lock)
+        // Unregister blocks if callback is in-flight
         sync_callback_registry_unregister(pair_ptr as usize);
         // Safe to drop: callback has either completed or will exit early
         unsafe { drop(Box::from_raw(pair_ptr)) };
@@ -2155,6 +2181,13 @@ extern "C" fn audiounit_collection_changed_callback(
     _in_addresses: *const AudioObjectPropertyAddress,
     in_client_data: *mut c_void,
 ) -> OSStatus {
+    with_sync_callback_ptr(in_client_data, || {
+        handle_collection_change(in_client_data);
+    });
+    NO_ERR
+}
+
+fn handle_collection_change(in_client_data: *mut c_void) {
     let context = unsafe { &mut *(in_client_data as *mut AudioUnitContext) };
 
     let queue = context.serial_queue.clone();
@@ -2191,8 +2224,6 @@ extern "C" fn audiounit_collection_changed_callback(
             }
         }
     });
-
-    NO_ERR
 }
 
 extern "C" fn audiounit_default_device_changed_callback(
@@ -2201,6 +2232,17 @@ extern "C" fn audiounit_default_device_changed_callback(
     in_addresses: *const AudioObjectPropertyAddress,
     in_client_data: *mut c_void,
 ) -> OSStatus {
+    with_sync_callback_ptr(in_client_data, || {
+        handle_default_device_change(in_number_addresses, in_addresses, in_client_data);
+    });
+    NO_ERR
+}
+
+fn handle_default_device_change(
+    in_number_addresses: u32,
+    in_addresses: *const AudioObjectPropertyAddress,
+    in_client_data: *mut c_void,
+) {
     let context = unsafe { &mut *(in_client_data as *mut AudioUnitContext) };
 
     let queue = context.serial_queue.clone();
@@ -2240,8 +2282,6 @@ extern "C" fn audiounit_default_device_changed_callback(
             }
         }
     });
-
-    NO_ERR
 }
 
 #[derive(Debug)]
@@ -2929,6 +2969,7 @@ impl ContextOps for AudioUnitContext {
     fn init(_context_name: Option<&CStr>) -> Result<Box<Self>> {
         run_serially(set_notification_runloop);
         let mut ctx = Box::new(AudioUnitContext::new());
+        sync_callback_registry_register(&*ctx as *const AudioUnitContext as usize);
         let queue_label = format!("{}.context.{:p}", DISPATCH_QUEUE_LABEL, ctx.as_ref());
         ctx.serial_queue =
             Queue::new_with_target(queue_label.as_str(), get_serial_queue_singleton());
@@ -3169,6 +3210,7 @@ impl ContextOps for AudioUnitContext {
             state_callback,
             global_latency_frames,
         ));
+        sync_callback_registry_register(&*boxed_stream as *const AudioUnitStream as usize);
 
         // Rename the task queue to be an unique label.
         let queue_label = format!(
@@ -3240,6 +3282,8 @@ impl Drop for AudioUnitContext {
 
         self.shared_voice_processing_unit =
             SharedVoiceProcessingUnitManager::new(self.serial_queue.clone());
+
+        sync_callback_registry_unregister(self as *const AudioUnitContext as usize);
 
         // Make sure all the pending (device-collection-changed-callback) tasks
         // in queue are done, and cancel all the tasks appended after `drop` is executed.
@@ -5238,6 +5282,9 @@ impl<'ctx> AudioUnitStream<'ctx> {
 
 impl Drop for AudioUnitStream<'_> {
     fn drop(&mut self) {
+        // Before `run_final`, because a running callback may still add tasks to the queue.
+        sync_callback_registry_unregister(self as *const AudioUnitStream as usize);
+
         // Execute destroy in serial queue to avoid collision with reinit when un/plug devices
         self.queue.clone().run_final(|| {
             self.destroy();
