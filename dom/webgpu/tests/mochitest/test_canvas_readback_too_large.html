@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <script src="/tests/SimpleTest/SimpleTest.js"></script>
+    <link rel="stylesheet" href="/tests/SimpleTest/test.css" />
+  </head>
+  <body>
+    <script>
+      const WIDTH = 16384;
+      const HEIGHT = 4100;
+
+      async function testBody() {
+        const adapter = await navigator.gpu.requestAdapter();
+        if (adapter.limits.maxTextureDimension2D < WIDTH) {
+          todo(false, "The adapter doesn't support a canvas of this size.");
+          return;
+        }
+        const device = await adapter.requestDevice({
+          requiredLimits: { maxTextureDimension2D: WIDTH },
+        });
+        ok(
+          device.limits.maxBufferSize < WIDTH * HEIGHT * 4,
+          "The pixels of the canvas shouldn't fit in a buffer"
+        );
+
+        const canvas = document.createElement("canvas");
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+        const context = canvas.getContext("webgpu");
+        context.configure({
+          device,
+          format: navigator.gpu.getPreferredCanvasFormat(),
+        });
+
+        const encoder = device.createCommandEncoder();
+        encoder
+          .beginRenderPass({
+            colorAttachments: [
+              {
+                view: context.getCurrentTexture().createView(),
+                loadOp: "clear",
+                storeOp: "store",
+              },
+            ],
+          })
+          .end();
+        device.queue.submit([encoder.finish()]);
+
+        const context2d = document.createElement("canvas").getContext("2d");
+        context2d.drawImage(canvas, 0, 0);
+
+        const buffer = device.createBuffer({
+          size: 4,
+          usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST,
+        });
+        device.queue.writeBuffer(buffer, 0, new Uint32Array([7]));
+        await buffer.mapAsync(GPUMapMode.READ);
+        is(
+          new Uint32Array(buffer.getMappedRange())[0],
+          7,
+          "The device should still work"
+        );
+      }
+
+      SimpleTest.waitForExplicitFinish();
+      testBody()
+        .catch(e => ok(false, "Unhandled exception " + e))
+        .finally(() => SimpleTest.finish());
+    </script>
+  </body>
+</html>

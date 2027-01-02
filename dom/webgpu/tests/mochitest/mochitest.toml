@@ -29,6 +29,8 @@ scheme = "https"
 
 ["test_basic_canvas.worker.html"]
 
+["test_buffer_map_again.html"]
+
 ["test_buffer_mapping.html"]
 
 ["test_buffer_mapping_invalid_device.html"]
@@ -36,6 +38,8 @@ scheme = "https"
 ["test_buffer_mapping_overlapping_views.html"]
 
 ["test_canvas_readback_before_draw.html"]
+
+["test_canvas_readback_too_large.html"]
 
 ["test_command_buffer_creation.html"]
 

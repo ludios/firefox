@@ -1147,13 +1147,11 @@ pub extern "C" fn wgpu_server_device_create_buffer(
     global.device_create_buffer(device_id, &desc, buffer_id);
     let oom_error = global.device_pop_error_scope(device_id).unwrap();
     let validation_error = global.device_pop_error_scope(device_id).unwrap();
-    if let Some(validation_error) = validation_error {
-        panic!("{validation_error}");
-    }
-    if oom_error.is_some() {
+    let succeeded = oom_error.is_none() && validation_error.is_none();
+    if !succeeded {
         global.buffer_remove(buffer_id);
     }
-    oom_error.is_none()
+    succeeded
 }
 
 /// The status code provided to the buffer mapping closure.
@@ -1378,19 +1376,15 @@ pub unsafe extern "C" fn wgpu_server_buffer_get_mapped_range(
             length: mapping.len(),
             core_mapping: Box::into_raw(Box::new(mapping)),
         },
-        Err(error) => match error {
-            // The map may have been cancelled before the caller got here:
-            // `buffer.destroy()` destroys the resource and `buffer.unmap()`
-            // returns it to the idle state. Report an empty slice so the
-            // caller can turn it into a map error.
-            BufferAccessError::DestroyedResource(_) | BufferAccessError::NotMapped => {
-                BufferMappingResult {
-                    core_mapping: core::ptr::null_mut(),
-                    ptr: core::ptr::null_mut(),
-                    length: 0,
-                }
-            }
-            _ => panic!("{error}"),
+        // The map may have been cancelled before the caller got here:
+        // `buffer.destroy()` destroys the resource and `buffer.unmap()`
+        // returns it to the idle state, from which it can be mapped again with
+        // another range. Report an empty slice so the caller can turn it into a
+        // map error.
+        Err(_) => BufferMappingResult {
+            core_mapping: core::ptr::null_mut(),
+            ptr: core::ptr::null_mut(),
+            length: 0,
         },
     }
 }
