@@ -105,7 +105,6 @@ Maybe<layers::SurfaceDescriptor> SharedTextureDMABuf::ToSurfaceDescriptor() {
 FrontBufferSnapshot SharedTextureDMABuf::GetSnapshot() {
   const RefPtr<gfx::SourceSurface> surface = mSurface->GetAsSourceSurface();
   if (!surface) {
-    MOZ_ASSERT_UNREACHABLE("unexpected to be called");
     gfxCriticalNoteOnce << "Failed to get SourceSurface from DMABufSurface";
     return {};
   }

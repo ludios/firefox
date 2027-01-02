@@ -348,7 +348,8 @@ bool ReadPixelsIntoBuffer(GLContext* gl, uint8_t* aData, int32_t aStride,
 
     GLContext::LocalErrorScope errorScope(*gl);
     gl->fReadPixels(0, 0, width, height, readFormat, readType, data);
-    if (errorScope.GetError()) {
+    // Reading from a lost context writes nothing and isn't an error.
+    if (errorScope.GetError() || gl->IsContextLost()) {
       return false;
     }
   }
