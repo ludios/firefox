@@ -398,6 +398,11 @@ struct ModuleRegions {
 // and including the code section header.
 static ModuleRegions SplitModule(const uint8_t* begin,
                                  const uint8_t* headersEnd, size_t length) {
+  // BytecodeRange is 32-bit, so leave out what is beyond the first byte over
+  // the limit. That's still rejected later as too big. StartsCodeSection finds
+  // nothing in such a module, because DecodePreamble rejects it, too.
+  length = std::min(length, size_t(MaxModuleBytes) + 1);
+
   BytecodeRange codeRange;
   if (!StartsCodeSection(begin, headersEnd, &codeRange)) {
     return ModuleRegions{BytecodeRange(0, length), BytecodeRange(length, 0),
