@@ -97,3 +97,47 @@ add_task(async function test_changes_keyboard_lock_all_the_time() {
     await DOMFullscreenTestUtils.changeFullscreen(browser, false);
   });
 });
+
+add_task(async function test_request_of_frame_without_permission() {
+  await BrowserTestUtils.withNewTab("https://example.com", async browser => {
+    await SimpleTest.promiseFocus(browser);
+    const bc = await SpecialPowers.spawn(browser, [], async () => {
+      const frame = content.document.createElement("iframe");
+      frame.src = "https://example.org";
+      const loaded = ContentTaskUtils.waitForEvent(frame, "load");
+      content.document.body.append(frame);
+      await loaded;
+      return frame.browsingContext;
+    });
+    const checkRequestIsIgnored = async () => {
+      ok(!bc.currentWindowGlobal.fullscreen, "Not in fullscreen yet");
+      await sendMessages(bc, [
+        ["DOMFullscreen:Request", { fullscreenKeyboardLock: "none" }],
+      ]);
+      ok(!bc.currentWindowGlobal.fullscreen, "The request is ignored");
+    };
+    await checkRequestIsIgnored();
+
+    info("The user chooses Full Screen in the context menu of a video");
+    const video = await SpecialPowers.spawn(bc, [], () => {
+      const { ContentDOMReference } = ChromeUtils.importESModule(
+        "resource://gre/modules/ContentDOMReference.sys.mjs"
+      );
+      const element = content.document.createElement("video");
+      content.document.body.append(element);
+      return ContentDOMReference.get(element);
+    });
+    const entered = DOMFullscreenTestUtils.waitForFullScreenState(
+      browser,
+      true
+    );
+    bc.currentWindowGlobal
+      .getActor("ContextMenu")
+      .mediaCommand(video, "fullscreen");
+    await entered;
+    is(document.fullscreenElement, browser, "The video is in fullscreen");
+    await DOMFullscreenTestUtils.changeFullscreen(browser, false);
+
+    await checkRequestIsIgnored();
+  });
+});

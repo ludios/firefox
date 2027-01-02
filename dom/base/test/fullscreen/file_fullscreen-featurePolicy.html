@@ -47,6 +47,10 @@ async function nextTest() {
   let [value, expectedEvent] = tests.shift();
 
   for (const isChrome of [false, true]) {
+    if (isChrome && expectedEvent == "fullscreenerror") {
+      // The parent process can't know that the caller is privileged.
+      continue;
+    }
     opener.info(`Running ${value} ${isChrome ? "w/" : "wo/"} chrome privileges`);
 
     // Create an iframe with an allowfullscreen and with an allow attribute.

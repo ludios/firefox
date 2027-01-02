@@ -3,6 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 export class DOMFullscreenParent extends JSWindowActorParent {
+  // Whether the next request comes from the browser's own UI.
+  requestedByUser = false;
   // These properties get set by browser-fullScreenAndPointerLock.js.
   // TODO: Bug 1743703 - Consider moving the messaging component of
   //       browser-fullScreenAndPointerLock.js into the actor
@@ -131,6 +133,13 @@ export class DOMFullscreenParent extends JSWindowActorParent {
     let window = browser.documentGlobal;
     switch (aMessage.name) {
       case "DOMFullscreen:Request": {
+        if (
+          !this.requestedByUser &&
+          !this.manager.isFeatureAllowed("fullscreen")
+        ) {
+          break;
+        }
+        this.requestedByUser = false;
         const keyboardLockEnabled = Services.prefs.getBoolPref(
           "dom.fullscreen.keyboard_lock.enabled",
           false

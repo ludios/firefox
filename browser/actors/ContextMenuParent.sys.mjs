@@ -96,6 +96,10 @@ export class ContextMenuParent extends JSWindowActorParent {
     let browser = windowGlobal.rootFrameLoader.ownerElement;
     let win = browser.documentGlobal;
     let windowUtils = win.windowUtils;
+    if (command == "fullscreen") {
+      // The user can do this in frames that aren't allowed to do it themselves.
+      this.manager.getActor("DOMFullscreen").requestedByUser = true;
+    }
     this.sendAsyncMessage("ContextMenu:MediaCommand", {
       targetIdentifier,
       command,
