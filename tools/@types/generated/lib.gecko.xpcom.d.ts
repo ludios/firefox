@@ -6840,6 +6840,8 @@ interface nsIWebBrowserPersist extends nsICancelable {
   saveDocument(aDocument: nsISupports, aFile: nsISupports, aDataPath: nsISupports, aOutputContentType: string, aEncodingFlags: u32, aWrapColumn: u32): void;
   /** <!-- binding_to(idl, method, XPIDL_nsIWebBrowserPersist_cancelSave) --> */
   cancelSave(): void;
+  /** <!-- binding_to(idl, method, XPIDL_nsIWebBrowserPersist_removeSavedFiles) --> */
+  removeSavedFiles(): void;
 }
 
 // https://searchfox.org/firefox-main/source/dom/webbrowserpersist/nsIWebBrowserPersistDocument.idl
