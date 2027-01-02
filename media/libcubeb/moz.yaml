@@ -26,6 +26,7 @@ vendoring:
         - 0003-audiounit-ios-compile-fixes.patch
         - 0004-disable-cubeb_one_duplex_one_input-macos10.15.patch
         - 0005-disable-obsolete-mozilla-default-delete.patch
+        - 0006-keep-dummy-output-after-reconfigure.patch
   skip-steps:
     - update-moz-build
   exclude:

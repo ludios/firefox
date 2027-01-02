@@ -1,0 +1,19 @@
+diff --git a/src/cubeb_wasapi.cpp b/src/cubeb_wasapi.cpp
+index f6f1fb13223e..780eb0552f26 100644
+--- a/src/cubeb_wasapi.cpp
++++ b/src/cubeb_wasapi.cpp
+@@ -2640,10 +2640,11 @@ setup_wasapi_stream(cubeb_stream * stm)
+ 
+   // If we don't have an output device but are requesting a loopback device,
+   // we attempt to open that same device in output mode in order to drive the
+-  // loopback via the output events.
+-  stm->has_dummy_output = false;
+-  if (!has_output(stm) &&
++  // loopback via the output events. When the stream is reconfigured, it already
++  // has the dummy output that was set up here before.
++  if ((!has_output(stm) || stm->has_dummy_output) &&
+       stm->input_stream_params.prefs & CUBEB_STREAM_PREF_LOOPBACK) {
++    stm->output_stream_params.format = stm->input_stream_params.format;
+     stm->output_stream_params.rate = stm->input_stream_params.rate;
+     stm->output_stream_params.channels = stm->input_stream_params.channels;
+     stm->output_stream_params.layout = stm->input_stream_params.layout;
