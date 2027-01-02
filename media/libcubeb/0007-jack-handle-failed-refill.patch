@@ -1,0 +1,92 @@
+diff --git a/src/cubeb_jack.cpp b/src/cubeb_jack.cpp
+index 9d64b52c7aa4..e67790dba85b 100644
+--- a/src/cubeb_jack.cpp
++++ b/src/cubeb_jack.cpp
+@@ -15,6 +15,7 @@
+ #include "cubeb/cubeb.h"
+ #include "cubeb_resampler.h"
+ #include "cubeb_utils.h"
++#include <algorithm>
+ #include <dlfcn.h>
+ #include <limits.h>
+ #include <math.h>
+@@ -527,6 +528,21 @@ cbjack_process(jack_nframes_t nframes, void * arg)
+   return 0;
+ }
+ 
++static void
++cbjack_refill_failed(cubeb_stream * stream, float ** bufs_out,
++                     jack_nframes_t nframes)
++{
++  if (bufs_out) {
++    // play silence
++    for (unsigned int c = 0; c < stream->out_params.channels; c++) {
++      if (bufs_out[c]) {
++        std::fill_n(bufs_out[c], nframes, 0.f);
++      }
++    }
++  }
++  stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_ERROR);
++}
++
+ static void
+ cbjack_deinterleave_playback_refill_float(cubeb_stream * stream, float ** in,
+                                           float ** bufs_out,
+@@ -547,6 +563,10 @@ cbjack_deinterleave_playback_refill_float(cubeb_stream * stream, float ** in,
+           ? stream->context->out_resampled_interleaved_buffer_float
+           : NULL,
+       needed_frames);
++  if (done_frames < 0) {
++    cbjack_refill_failed(stream, bufs_out, nframes);
++    return;
++  }
+ 
+   out_interleaved_buffer =
+       stream->context->out_resampled_interleaved_buffer_float;
+@@ -581,7 +601,7 @@ cbjack_deinterleave_playback_refill_float(cubeb_stream * stream, float ** in,
+     }
+   }
+ 
+-  if (done_frames >= 0 && done_frames < needed_frames) {
++  if (done_frames < needed_frames) {
+     // set drained
+     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_DRAINED);
+     // stop stream
+@@ -591,7 +611,7 @@ cbjack_deinterleave_playback_refill_float(cubeb_stream * stream, float ** in,
+     // advance stream position
+     stream->position += done_frames * stream->ratio;
+   }
+-  if (done_frames < 0 || done_frames > needed_frames) {
++  if (done_frames > needed_frames) {
+     // stream error
+     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_ERROR);
+   }
+@@ -617,6 +637,10 @@ cbjack_deinterleave_playback_refill_s16ne(cubeb_stream * stream, short ** in,
+           ? stream->context->out_resampled_interleaved_buffer_s16ne
+           : NULL,
+       needed_frames);
++  if (done_frames < 0) {
++    cbjack_refill_failed(stream, bufs_out, nframes);
++    return;
++  }
+ 
+   s16ne_to_float(stream->context->out_resampled_interleaved_buffer_float,
+                  stream->context->out_resampled_interleaved_buffer_s16ne,
+@@ -649,7 +673,7 @@ cbjack_deinterleave_playback_refill_s16ne(cubeb_stream * stream, short ** in,
+     }
+   }
+ 
+-  if (done_frames >= 0 && done_frames < needed_frames) {
++  if (done_frames < needed_frames) {
+     // set drained
+     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_DRAINED);
+     // stop stream
+@@ -659,7 +683,7 @@ cbjack_deinterleave_playback_refill_s16ne(cubeb_stream * stream, short ** in,
+     // advance stream position
+     stream->position += done_frames * stream->ratio;
+   }
+-  if (done_frames < 0 || done_frames > needed_frames) {
++  if (done_frames > needed_frames) {
+     // stream error
+     stream->state_callback(stream, stream->user_ptr, CUBEB_STATE_ERROR);
+   }
