@@ -102,21 +102,30 @@ amManager.prototype = {
     }
   },
 
+  _isSenderAllowed({ target, targetFrameLoader }) {
+    if (
+      lazy.extensionsWebAPITesting ||
+      !lazy.separatePrivilegedMozillaWebContentProcess
+    ) {
+      return true;
+    }
+    // After a navigation to another process, the previous process can still send
+    // messages for the same target.
+    return (
+      targetFrameLoader == target.frameLoader &&
+      (target.remoteType === null || target.remoteType === "privilegedmozilla")
+    );
+  },
+
   receiveMessage(aMessage) {
+    if (!this._isSenderAllowed(aMessage)) {
+      return undefined;
+    }
+
     let payload = aMessage.data;
 
     switch (aMessage.name) {
       case MSG_PROMISE_REQUEST: {
-        if (
-          !lazy.extensionsWebAPITesting &&
-          lazy.separatePrivilegedMozillaWebContentProcess &&
-          aMessage.target &&
-          aMessage.target.remoteType != null &&
-          aMessage.target.remoteType !== "privilegedmozilla"
-        ) {
-          return undefined;
-        }
-
         let mm = aMessage.target.messageManager;
         let resolve = value => {
           mm.sendAsyncMessage(MSG_PROMISE_RESULT, {
@@ -144,31 +153,11 @@ amManager.prototype = {
       }
 
       case MSG_INSTALL_CLEANUP: {
-        if (
-          !lazy.extensionsWebAPITesting &&
-          lazy.separatePrivilegedMozillaWebContentProcess &&
-          aMessage.target &&
-          aMessage.target.remoteType != null &&
-          aMessage.target.remoteType !== "privilegedmozilla"
-        ) {
-          return undefined;
-        }
-
         AddonManager.webAPI.clearInstalls(payload.ids);
         break;
       }
 
       case MSG_ADDON_EVENT_REQ: {
-        if (
-          !lazy.extensionsWebAPITesting &&
-          lazy.separatePrivilegedMozillaWebContentProcess &&
-          aMessage.target &&
-          aMessage.target.remoteType != null &&
-          aMessage.target.remoteType !== "privilegedmozilla"
-        ) {
-          return undefined;
-        }
-
         let target = aMessage.target.messageManager;
         if (payload.enabled) {
           this._addAddonListener(target);

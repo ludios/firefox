@@ -206,6 +206,8 @@ https_first_disabled = true
 
 ["browser_webapi_install_disabled.js"]
 
+["browser_webapi_old_process.js"]
+
 ["browser_webapi_sendAbuseReport.js"]
 
 ["browser_webapi_theme.js"]
