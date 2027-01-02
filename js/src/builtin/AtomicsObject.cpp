@@ -17,6 +17,8 @@
 #include "mozilla/Maybe.h"
 #include "mozilla/ScopeExit.h"
 
+#include <algorithm>
+
 #include "builtin/Number.h"
 #include "builtin/Promise.h"
 #include "jit/AtomicOperations.h"
@@ -1183,8 +1185,13 @@ static FutexThread::WaitResult AtomicsWaitAsyncCriticalSection(
     // fails, the embeddings should call transferToRuntime on timeoutTask
     // which will clear itself, and set the notify task to be cleaned on
     // shutdown.
+    //
+    // The embedding's timeout manager takes an int32_t, so a timeout of more
+    // than 24 days ends early.
+    double delay =
+        std::min(timeout.value().ToMilliseconds(), double(INT32_MAX));
     (void)state.delayedDispatchToEventLoop(std::move(timeoutTask),
-                                           timeout.value().ToMilliseconds());
+                                           uint32_t(delay));
   }
 
   // Step 31: Leave critical section.
