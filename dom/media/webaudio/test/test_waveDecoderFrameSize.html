@@ -1,0 +1,75 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test that no sample of a wave file is lost, whatever the size of its frames</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+const kRate = 48000;
+const kFrames = 2000;
+
+// A different value for each sample, as an integer with 16 bits.
+function sampleAt(frame, channel, channels) {
+  return ((frame * channels + channel) % 60000) - 30000;
+}
+
+function makeWave(channels, bits) {
+  const frameSize = (channels * bits) / 8;
+  const dataSize = kFrames * frameSize;
+  const view = new DataView(new ArrayBuffer(44 + dataSize));
+  let pos = 0;
+  const tag = s => [...s].forEach(c => view.setUint8(pos++, c.charCodeAt(0)));
+  const u16 = x => view.setUint16((pos += 2) - 2, x, true);
+  const u32 = x => view.setUint32((pos += 4) - 4, x, true);
+  tag("RIFF");
+  u32(36 + dataSize);
+  tag("WAVEfmt ");
+  u32(16);
+  u16(1); // PCM
+  u16(channels);
+  u32(kRate);
+  u32(kRate * frameSize);
+  u16(frameSize);
+  u16(bits);
+  tag("data");
+  u32(dataSize);
+  for (let i = 0; i < kFrames; i++) {
+    for (let c = 0; c < channels; c++) {
+      if (bits == 24) {
+        view.setUint8(pos++, 0);
+      }
+      u16(sampleAt(i, c, channels));
+    }
+  }
+  return view.buffer;
+}
+
+add_task(async function () {
+  const context = new OfflineAudioContext(1, 1, kRate);
+  for (const [channels, bits] of [
+    [2, 16],
+    [5, 16],
+    [7, 16],
+    [2, 24],
+    [3, 24],
+  ]) {
+    const name = `${channels} channels with ${bits} bits`;
+    const buffer = await context.decodeAudioData(makeWave(channels, bits));
+    is(buffer.numberOfChannels, channels, `${name}: number of channels`);
+    is(buffer.length, kFrames, `${name}: number of frames`);
+    let wrong = 0;
+    for (let c = 0; c < channels; c++) {
+      buffer.getChannelData(c).forEach((x, i) => {
+        if (Math.round(x * 32768) != sampleAt(i, c, channels)) {
+          wrong++;
+        }
+      });
+    }
+    is(wrong, 0, `${name}: number of wrong samples`);
+  }
+});
+</script>
+</body>
+</html>

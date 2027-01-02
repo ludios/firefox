@@ -234,6 +234,9 @@ class WAVTrackDemuxer : public MediaTrackDemuxer,
   uint32_t mDataLength;
   uint64_t mTotalChunkLen;
 
+  // DATA_CHUNK_SIZE, rounded down to whole frames, because the decoder drops
+  // the rest of a chunk.
+  uint32_t mChunkSize = DATA_CHUNK_SIZE;
   uint32_t mSamplesPerChunk;
   uint32_t mSamplesPerSecond;
 

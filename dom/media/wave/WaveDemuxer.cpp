@@ -147,9 +147,12 @@ bool WAVTrackDemuxer::Init() {
   if (!mSamplesPerSecond || !mChannels || !mFmtChunk.ValidBitsPerSamples()) {
     return false;
   }
-  mSamplesPerChunk =
-      DATA_CHUNK_SIZE * 8 / mChannels / mFmtChunk.ValidBitsPerSamples();
   mSampleFormat = mFmtChunk.ValidBitsPerSamples();
+  const uint32_t frameSize = mChannels * ((mSampleFormat + 7) / 8);
+  if (frameSize <= DATA_CHUNK_SIZE) {
+    mChunkSize = DATA_CHUNK_SIZE - DATA_CHUNK_SIZE % frameSize;
+  }
+  mSamplesPerChunk = mChunkSize * 8 / mChannels / mSampleFormat;
 
   mInfo->mRate = mSamplesPerSecond;
   mInfo->mChannels = mChannels;
@@ -434,8 +437,8 @@ TimeUnit WAVTrackDemuxer::DurationFromBytes(uint32_t aNumBytes) const {
 }
 
 MediaByteRange WAVTrackDemuxer::FindNextChunk() {
-  if (mOffset + DATA_CHUNK_SIZE < mFirstChunkOffset + mDataLength) {
-    return {mOffset, mOffset + DATA_CHUNK_SIZE};
+  if (mOffset + mChunkSize < mFirstChunkOffset + mDataLength) {
+    return {mOffset, mOffset + mChunkSize};
   }
   return {mOffset, mFirstChunkOffset + mDataLength};
 }
@@ -489,13 +492,7 @@ already_AddRefed<MediaRawData> WAVTrackDemuxer::GetNextChunk(
   ++mChunkIndex;
 
   datachunk->mTime = Duration(mChunkIndex - 1);
-
-  if (static_cast<uint32_t>(mChunkIndex) * DATA_CHUNK_SIZE < mDataLength) {
-    datachunk->mDuration = Duration(1);
-  } else {
-    uint32_t mBytesRemaining = mDataLength - mChunkIndex * DATA_CHUNK_SIZE;
-    datachunk->mDuration = DurationFromBytes(mBytesRemaining);
-  }
+  datachunk->mDuration = DurationFromBytes(datachunk->Size());
   datachunk->mTimecode = datachunk->mTime;
   datachunk->mKeyframe = true;
 
@@ -532,7 +529,7 @@ already_AddRefed<MediaRawData> WAVTrackDemuxer::GetFileHeader(
 }
 
 uint64_t WAVTrackDemuxer::OffsetFromChunkIndex(uint32_t aChunkIndex) const {
-  return mFirstChunkOffset + aChunkIndex * DATA_CHUNK_SIZE;
+  return mFirstChunkOffset + aChunkIndex * mChunkSize;
 }
 
 uint64_t WAVTrackDemuxer::ChunkIndexFromTime(

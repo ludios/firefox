@@ -340,6 +340,8 @@ run-if = [
 
 ["test_waveDecoder.html"]
 
+["test_waveDecoderFrameSize.html"]
+
 ["test_waveShaper.html"]
 
 ["test_waveShaperGain.html"]
