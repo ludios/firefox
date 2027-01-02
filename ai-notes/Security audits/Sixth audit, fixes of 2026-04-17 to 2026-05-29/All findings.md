@@ -19,7 +19,7 @@ Later scans, and what isn't scanned yet: [Overview](<../Overview.md>).
 
 No findings: gfx-layers-webrender (F), media-codecs (J), js-jit-wasm (L). `Findings/main-session.md` has a bug that was in no group's list.
 
-All are fixed: 6B1 and 6K3 on 2027-01-01 with the fifth audit's findings, the rest on 2027-01-02 in e7fd3ea7a8d8^..f90fd18b8fff. The details, also where a report was wrong about something, are in the seventh audit's [Fixes](<../Seventh audit, fixes of 2026-03-06 to 2026-04-17/Fixes/>).
+All are fixed, except parts of 6A2, 6H3 and 6I1, which [Known holes that are left](<../../Security fixes that upstream lacks.md>) describes: 6B1 and 6K3 on 2027-01-01 with the fifth audit's findings (details in `ipc.md` of its [Fixes](<../Fifth audit, fixes of 2026-05-29 to 2026-07-10/Fixes/>)), the rest on 2027-01-02 in e7fd3ea7a8d8^..f90fd18b8fff. The details of the latter, also where a report was wrong about something, are in the seventh audit's [Fixes](<../Seventh audit, fixes of 2026-03-06 to 2026-04-17/Fixes/>).
 
 Tested: yes = reproduced, in at least one of the ways that the report names; part = only one half or a simulation was run; no = read only. Nothing was run on Windows, macOS or Android. [CP] needs a compromised content process.
 

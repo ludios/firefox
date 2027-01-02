@@ -26,6 +26,7 @@ Small enough for a good first bug (skill `file-good-first-bug`):
 - Send Tab with several selected tabs (`browser-sync.js`): `_appendSendTabDeviceList` sends `currentURI.spec` of each tab without `BrowserUtils.getShareableURL`, so also about: pages and Reader View's own URLs. And when the tab under the pointer can't be shared but another selected one can, `populateSendTabToDevicesMenu` returns before it removes the old items, so the submenu is empty or sends the tabs of the previous right-click.
 - `ContentSearchParent.getSuggestions`: checks for `null` only after it has used `suggestions`, so a cancelled request throws a TypeError.
 - `OpenedConnection.interrupt()` (`Sqlite.sys.mjs`): its comment says that the statement fails with NS_ERROR_ABORT and that only read-only connections allow it. In fact `execute()` resolves with the rows so far, and any connection allows it.
+- `gfxFcPlatformFontList::UpdateSystemFontOptions` sets the order of the subpixels and then resets it with `ClearSystemFontOptions`, so the parent process never has one. Moving one line is enough.
 
 In mozStorage, found by reading, not tested:
 
@@ -37,7 +38,13 @@ Larger:
 
 - `IPPProxyManager.#scheduleUsageCheck` (VPN): once the reset time of the quota is in the past, for example because the clock of the computer is ahead, it asks the server for the quota again and again without a pause. Since 2027-01-01 this keeps `browser_IPPProxyManager.js` and `browser_ipprotection_toolbar.js` from ending, and the former used 27 GB; upstream has disabled both (bug 2113038).
 - `AudioEncoder.flush()` fails for Opus with `usedtx` if the input ends in silence: `FFmpegDataEncoder::DrainWithModernAPIs` takes a packet that isn't returned for an error, `EncodeWithModernAPIs` skips it.
-- `gfxFcPlatformFontList::UpdateSystemFontOptions` sets the order of the subpixels and then resets it with `ClearSystemFontOptions`, so the parent process never has one.
+
+In media, found by reading, not tested:
+
+- `VideoSink::SetPlaying`: a video that is paused and played again while its last frame is shown never fires `ended`. Pausing drops the timer that ends it, and with an empty queue nothing sets it again. A change of `playbackRate` during the last frame doesn't move the timer either.
+- `FFmpegAudioEncoder`: `flush()` keeps `mPacketizer`, whose clock has counted a whole packet for the last, partial one. So later chunks get timestamps that are a bit late, more with each flush, and a gap in the input is lost. When it resamples, each flush also loses what is left in the resampler, less than a millisecond.
+- `AudioDecoder` for Vorbis first puts out an `AudioData` with 0 frames, whose `copyTo()` throws.
+- `cubeb_jack`: both refill functions compare the result of an input-only stream with a `needed_frames` of 0, so such a stream reports an error in each period.
 
 Without effect today:
 

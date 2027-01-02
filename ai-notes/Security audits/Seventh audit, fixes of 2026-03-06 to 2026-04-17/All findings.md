@@ -16,7 +16,7 @@ Scans so far, by the date on which upstream landed the fixes:
 
 Later scans, and what isn't scanned yet: [Overview](<../Overview.md>).
 
-630 bugs (726 commits), nearly all of them security bugs, in 22 groups, compared with the tree b7849d4f0b61. That commit isn't in this repository, but `prime` f892203cfe28 has the same code, except that it also records traffic (browser/components/trafficlog). 31 findings: 16 reproduced, 3 in part; six are only likely. All of them were fixed on 2027-01-02 in e7fd3ea7a8d8^..f90fd18b8fff, together with those of the sixth audit; `Fixes/` has the details, also where a report was wrong about something. All are also in upstream main 249bbe33a9a0, and none of the 81 commits that upstream landed from then until 2027-01-01 09:47 UTC (autoland 0698b43271f8) fixes one. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 7A1 is the first finding there, 7A2 the second, and so on (in gfx-fonts-images they are called A, B and C). Reproducers, which aren't in the repository: `~/tmp/secaudit7/work/GROUP/` (for 7A1, 7B1 and 7B2 `work/frontend-platform/`). After the agents had reported, the main session read the code behind each finding and ran the reproducers again; all gave the same result.
+630 bugs (726 commits), nearly all of them security bugs, in 22 groups, compared with the tree b7849d4f0b61. That commit isn't in this repository, but `prime` f892203cfe28 has the same code, except that it also records traffic (browser/components/trafficlog). 31 findings: 16 reproduced, 3 in part; six are only likely. All of them were fixed on 2027-01-02 in e7fd3ea7a8d8^..f90fd18b8fff, together with those of the sixth audit, except that a compromised content process can still start fullscreen without a click (part of 7E2). f952b0b357f7^..8e0d6f57a88f came out of the reviews of these commits. `Fixes/` has the details, also where a report was wrong about something. All are also in upstream main 249bbe33a9a0, and none of the 81 commits that upstream landed from then until 2027-01-01 09:47 UTC (autoland 0698b43271f8) fixes one. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 7A1 is the first finding there, 7A2 the second, and so on (in gfx-fonts-images they are called A, B and C). Reproducers, which aren't in the repository: `~/tmp/secaudit7/work/GROUP/` (for 7A1, 7B1 and 7B2 `work/frontend-platform/`). After the agents had reported, the main session read the code behind each finding and ran the reproducers again; all gave the same result.
 
 No security findings: storage-files (F), dom-markup (H), dom-bindings-workers (J), dom-devices-services (K), js-gc-vm (T), media-codecs (U), media-eme-gmp (X). The letters I and O aren't used. Eight commits are in no group, because they have nothing to do with security; one of them is a test for bug 2015179, which dom-nodes read as well.
 
@@ -80,13 +80,13 @@ Upstream fixes that are backed out and haven't landed again: 2024419 (localizing
 
 ## Found while fixing
 
-Fixed as well. Nobody has looked for more of their kind.
+Fixed as well. For the first two, the other actors of `browser/actors`, `toolkit/actors` and the password manager were read: none of them gives the previous page's process something that is meant for the next page. For the two about the debugger, scripts tried other ways to end a frame (`Fixes/js.md`).
 
 - Moderate-high [CP]: the process of a tab's or frame's previous page gets the saved logins of the site that it navigated to, with an autocomplete search; like 6E2, but worse (0482b08ea089). Reproduced.
 - Moderate [CP]: it also gets WebChannel answers meant for that site, for example the session token of the Mozilla account (94c9fdb2e243).
 - Moderate, web, while the user debugs the page in DevTools: use after free as in 7R1, but without a full stack; a `debugger` statement in the `return()` of an iterator is enough (b86271b4b568). Reproduced. A smaller sibling: e402732beff6.
-- Moderate [CP]: any content process can record what the computer plays, through a loopback stream of cubeb (00e3aeb15b22).
-- Low, web: after a GPU reset, `getError()` on the lost WebGL context can end the process that runs WebGL with an endless recursion (51b01a35ccd7). Reproduced in a gtest.
+- Moderate [CP]: on Windows, any content process can record what the computer plays, through a loopback stream of cubeb (00e3aeb15b22).
+- Low, web: after a GPU reset, `getError()` on the lost WebGL context can end the process that runs WebGL with an endless recursion (51b01a35ccd7). Reproduced in the browser with `lostctx.py anim` in `~/tmp/secaudit7/work/fix-gfx/`.
 - Low [CP]: a request with a service worker as its controller but without a client ends the whole browser (2ffdfbd75165).
 - Low, web: in a split view, the menu about blocked pop-ups is about the other tab (8825df3f5ea0). Reproduced.
 - Low: text with `-webkit-text-security` is shown in clear beside other text (706dd89553fc). Reproduced.
@@ -103,7 +103,7 @@ Fixed, except `FinalizationRegistry.unregister()` and the simplifications. `Debu
 - A video with a huge decode time in its `tfdt` box fails an assertion in debug builds and may end early: `VideoSink::MaybeResolveEndPromise`. Reproduced.
 - DevTools can show the variables of a running function as optimized away: `DebugEnvironments::updateLiveEnvironments` skips older Ion frames but marks the newer ones as done. Not run.
 - Printing with GTK: a print job that was cancelled is still sent to the printer. Not run.
-- `RemoteLazyInputStream::CloneWithRange` adds the offset twice, `Atomics.waitAsync()` gets timeouts of 2^32 ms and more wrong, and `ScriptLoadHandler` ignores a failed decompression. Not run.
+- `RemoteLazyInputStream::CloneWithRange` adds the offset twice, `Atomics.waitAsync()` gets timeouts of more than 2^31 ms wrong, and `ScriptLoadHandler` ignores a failed decompression. Not run.
 - `nsCUPSShim` uses `|=` where it needs `&=`, so it never notices a missing CUPS function. Not run.
 - Possible simplifications: `gfx.canvas.remote.allow-offscreen` has no effect, which leaves the code for workers in gfx/layers/ipc/CanvasChild.cpp dead; `ClientWebGLContext::mDeferJsWarnings` is never set; nothing calls the window capture in `MediaTrackGraph` (`RegisterCaptureTrackForWindow`, `CreateAudioCaptureTrack`, `mCaptureTrackSink`) nor `addContentMarker` in devtools/client/shared/sourceeditor/editor.js.
 

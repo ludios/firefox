@@ -42,4 +42,4 @@ Working copy `~/tmp/ffperf-wk/s6-js`, branch `sec`. Scripts: `~/tmp/secaudit7/wo
 
 ## After the coordinator's review
 
-f32d6e0223af (was f32d6e0223af) got two more test cases and a comment that says why `StartsCodeSection` can't find a code section over the limit; the code is the same. Both shells rebuilt: `large-arraybuffers` 19 passed in each, `wasm-module.js` with `--jitflags=all` 6 passed (debug). The browser wasn't rebuilt.
+f32d6e0223af got two more test cases and a comment that says why `StartsCodeSection` can't find a code section over the limit; the code is the same. Both shells rebuilt: `large-arraybuffers` 19 passed in each, `wasm-module.js` with `--jitflags=all` 6 passed (debug). The browser wasn't rebuilt.
