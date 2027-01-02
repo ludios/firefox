@@ -9,6 +9,7 @@ Found while reviewing and testing the fork. As of 2026-12-29, nothing here has b
 - Holding PgUp or PgDn with smooth scrolling off shows blank areas: 02a6bbe31fb8 with 8f74a8732a69 (small and independent), 8747c78e5a9c with a6186379a43c (what bug 2039711 proposes), 501b68cf25b1 with f8bb9788a068, 5ef18d0ab238 and 089be27f55c5. See `Blank areas while scrolling with PgUp and PgDn.md`.
 - `window.scrollBy()` fires two `scrollend` events for an instant scroll: 8becf822be0c with 6266e92b7078. `helper_scrollend_bubbles.html` even runs its checks twice because of that.
 - The sidebar adds another listener for Escape each time `sidebar.revamp` is toggled, so two of upstream's tests fail when the whole directory runs: 4c2bc4dd5173.
+- mozStorage loses an `interrupt()` that arrives while a statement waits for a lock (1 in 10 in a test, in spite of bug 2086718) or while a batch waits in its `BEGIN` (always): 1c7d65135ce3 with 6bea8a375fda.
 
 ## Not fixed here
 
@@ -24,6 +25,13 @@ Small enough for a good first bug (skill `file-good-first-bug`):
 - `deleteChat` (`firefoxview/chats.mjs`): passes the result of `lazy.log.error(…)` to `catch` instead of a function, so each deletion logs an error and a real failure stays unhandled.
 - Send Tab with several selected tabs (`browser-sync.js`): `_appendSendTabDeviceList` sends `currentURI.spec` of each tab without `BrowserUtils.getShareableURL`, so also about: pages and Reader View's own URLs. And when the tab under the pointer can't be shared but another selected one can, `populateSendTabToDevicesMenu` returns before it removes the old items, so the submenu is empty or sends the tabs of the previous right-click.
 - `ContentSearchParent.getSuggestions`: checks for `null` only after it has used `suggestions`, so a cancelled request throws a TypeError.
+- `OpenedConnection.interrupt()` (`Sqlite.sys.mjs`): its comment says that the statement fails with NS_ERROR_ABORT and that only read-only connections allow it. In fact `execute()` resolves with the rows so far, and any connection allows it.
+
+In mozStorage, found by reading, not tested:
+
+- `interrupt()` doesn't end `WaitForUnlockNotify`, which waits for another connection of the same shared cache, as `Sqlite.sys.mjs` opens them by default.
+- `Sqlite.sys.mjs` resolves interrupted statements like finished ones, so `executeTransaction` takes an interrupted `COMMIT` for a success and leaves the transaction open. A `COMMIT` only waits for a lock without WAL.
+- `AsyncExecuteStatements::executeStatement` runs a statement again after SQLITE_BUSY even if it has returned rows. An `INSERT … RETURNING` whose commit has to wait, which also takes a database without WAL, may return its rows twice.
 
 Without effect today:
 
