@@ -1043,6 +1043,11 @@ ImageTestCase LargeICOWithPNGTestCase() {
                        TEST_CASE_IS_TRANSPARENT);
 }
 
+ImageTestCase GreenDeepAndShallowICOTestCase() {
+  return ImageTestCase("green-deep-and-shallow.ico", "image/x-icon",
+                       IntSize(48, 48), IntSize(24, 24));
+}
+
 ImageTestCase GreenMixedDepthsICOTestCase() {
   return ImageTestCase("green-mixed-depths.ico", "image/x-icon", IntSize(8, 9),
                        IntSize(8, 8));

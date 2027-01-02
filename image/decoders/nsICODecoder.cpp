@@ -272,6 +272,7 @@ LexerTransition<ICOState> nsICODecoder::FinishDirEntry() {
   // as the best resource as well.
   int32_t bestDelta = INT32_MIN;
   IconDirEntryEx* biggestEntry = nullptr;
+  IconDirEntryEx* largeEnoughEntry = nullptr;
 
   for (size_t i = 0; i < mDirEntries.Length(); ++i) {
     IconDirEntryEx& e = mDirEntries[i];
@@ -296,18 +297,26 @@ LexerTransition<ICOState> nsICODecoder::FinishDirEntry() {
       // size between the entry we've found and the desired size. We will choose
       // the smallest resource that is greater than or equal to the desired size
       // (i.e. we assume it's better to downscale a larger icon than to upscale
-      // a smaller one). A resource that is large enough is better than one that
-      // isn't, even if it has fewer bits per pixel, because we can't upscale.
+      // a smaller one).
       int32_t delta = std::min(e.mSize.width - desiredSize->width,
                                e.mSize.height - desiredSize->height);
-      if (!mDirEntry || (bestDelta < 0 && delta >= 0) ||
-          (e.mBitCount >= mDirEntry->mBitCount &&
-           ((bestDelta < 0 && delta >= bestDelta) ||
-            (delta >= 0 && delta <= bestDelta)))) {
+      if (!mDirEntry || (e.mBitCount >= mDirEntry->mBitCount &&
+                         ((bestDelta < 0 && delta >= bestDelta) ||
+                          (delta >= 0 && delta <= bestDelta)))) {
         mDirEntry = &e;
         bestDelta = delta;
       }
+      if (delta >= 0 &&
+          (!largeEnoughEntry || e.mBitCount >= largeEnoughEntry->mBitCount)) {
+        largeEnoughEntry = &e;
+      }
     }
+  }
+
+  // We can't upscale, so a resource with fewer bits per pixel is better than
+  // one that is too small.
+  if (bestDelta < 0 && largeEnoughEntry) {
+    mDirEntry = largeEnoughEntry;
   }
 
   MOZ_ASSERT(mDirEntry);
