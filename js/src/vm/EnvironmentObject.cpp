@@ -3099,7 +3099,7 @@ void DebugEnvironments::takeFrameSnapshot(
       cx->recoverFromOutOfMemory();
       return;
     }
-    for (uint32_t slot = frameSlotStart; slot < frameSlotCount; slot++) {
+    for (uint32_t slot = frameSlotStart; slot < frameSlotEnd; slot++) {
       vec[slot - frameSlotStart].set(frame.unaliasedLocal(slot));
     }
   }
