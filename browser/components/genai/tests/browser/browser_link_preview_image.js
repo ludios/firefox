@@ -47,6 +47,16 @@ async function openPreview(win, url) {
   return card;
 }
 
+function openContainerTab() {
+  return BrowserTestUtils.openNewForegroundTab(gBrowser, () => {
+    gBrowser.selectedTab = BrowserTestUtils.addTab(
+      gBrowser,
+      "https://example.com/",
+      { userContextId: 1 }
+    );
+  });
+}
+
 async function closePreview(card) {
   const panel = card.closest("panel");
   const hidden = BrowserTestUtils.waitForEvent(panel, "popuphidden");
@@ -122,10 +132,7 @@ add_task(async function test_private_window() {
 });
 
 add_task(async function test_container_tab() {
-  const tab = BrowserTestUtils.addTab(gBrowser, "https://example.com/", {
-    userContextId: 1,
-  });
-  await BrowserTestUtils.switchTab(gBrowser, tab);
+  const tab = await openContainerTab();
   const card = await openPreview(window, `${PAGE}?container`);
   Assert.deepEqual(
     await waitForContainersInDiskCache(`${PAGE}?image-container`),
@@ -157,10 +164,7 @@ add_task(async function test_same_link_in_another_container() {
   let card = await openPreview(window, `${PAGE}?both`);
   await closePreview(card);
 
-  const tab = BrowserTestUtils.addTab(gBrowser, "https://example.com/", {
-    userContextId: 1,
-  });
-  await BrowserTestUtils.switchTab(gBrowser, tab);
+  const tab = await openContainerTab();
   card = await openPreview(window, `${PAGE}?both`);
   Assert.equal(card.userContextId, 1, "The card is for the tab's container");
   await closePreview(card);

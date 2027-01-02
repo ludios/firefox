@@ -1192,3 +1192,51 @@ add_task(async function test_link_preview_shows_domain() {
   LinkPreview.keyboardComboActive = false;
   generateStub.restore();
 });
+
+/**
+ * The preview belongs to the page with the link. It must not open over another
+ * tab if it was still loading when the user switched tabs.
+ */
+add_task(async function test_link_preview_stays_with_its_tab() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["browser.ml.linkPreview.enabled", true]],
+  });
+  const generateStub = sinon.stub(LinkPreviewModel, "generateTextAI");
+  const actor =
+    window.browsingContext.currentWindowGlobal.getActor("LinkPreview");
+  const fetchPageData = actor.fetchPageData.bind(actor);
+  const loading = Promise.withResolvers();
+  const fetchStub = sinon.stub(actor, "fetchPageData").callsFake(async url => {
+    await loading.promise;
+    return fetchPageData(url);
+  });
+  const url = "https://example.com/?stays_with_its_tab";
+
+  await BrowserTestUtils.withNewTab("https://example.com/", async () => {
+    const { selectedTab } = gBrowser;
+    const rendered = LinkPreview.renderLinkPreviewPanel(window, url);
+    await BrowserTestUtils.withNewTab("https://example.org/", async () => {
+      loading.resolve();
+      await rendered;
+      const panel = document.getElementById("link-preview-panel");
+      is(panel.state, "closed", "The preview doesn't open over another tab");
+      ok(!panel.firstElementChild, "The preview has no content");
+    });
+
+    is(gBrowser.selectedTab, selectedTab, "Back in the tab with the link");
+    const panel = document.getElementById("link-preview-panel");
+    const shown = BrowserTestUtils.waitForEvent(panel, "popupshown");
+    await LinkPreview.renderLinkPreviewPanel(window, url);
+    await shown;
+    ok(panel.querySelector("link-preview-card"), "The preview has content");
+    is(fetchStub.callCount, 2, "The page was loaded again");
+
+    const hidden = BrowserTestUtils.waitForEvent(panel, "popuphidden");
+    await BrowserTestUtils.withNewTab("https://example.org/", () => hidden);
+    ok(true, "The preview closes when the user switches tabs");
+    panel.remove();
+  });
+
+  fetchStub.restore();
+  generateStub.restore();
+});

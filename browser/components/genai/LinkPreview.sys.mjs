@@ -782,6 +782,8 @@ export const LinkPreview = {
       panel.id = this.linkPreviewPanelId;
       panel.setAttribute("noautofocus", true);
       panel.setAttribute("type", "arrow");
+      panel.setAttribute("tabspecific", true);
+      panel.setAttribute("locationspecific", true);
       panel.style.width = "362px";
       panel.style.setProperty("--og-padding", "var(--space-xlarge)");
       // Match the radius of the image extended out by the padding.
@@ -1111,13 +1113,14 @@ export const LinkPreview = {
     // Get tab context value for telemetry
     const tabValue = this._getTabContextValue(win);
 
-    const { originAttributes } = win.gBrowser.selectedBrowser.browsingContext;
+    const { browsingContext, innerWindowID } = win.gBrowser.selectedBrowser;
+    const { originAttributes } = browsingContext;
     const { userContextId } = originAttributes;
 
     // Reuse or initialize panel.
     if (
       panel?.previewUrl == url &&
-      panel.previewUserContextId == userContextId
+      panel.previewInnerWindowID == innerWindowID
     ) {
       if (panel.state == "closed") {
         panel.openPopupNearMouse();
@@ -1131,7 +1134,7 @@ export const LinkPreview = {
     }
     panel = this.initOrResetPreviewPanel(win, "linkpreview");
     panel.previewUrl = url;
-    panel.previewUserContextId = userContextId;
+    panel.previewInnerWindowID = innerWindowID;
 
     Glean.genaiLinkpreview.start.record({
       cached: false,
@@ -1141,14 +1144,23 @@ export const LinkPreview = {
 
     // TODO we want to immediately add a card as a placeholder to have UI be
     // more responsive while we wait on fetching page data.
-    const browsingContext = win.browsingContext;
-    const actor = browsingContext.currentWindowGlobal.getActor("LinkPreview");
+    const actor =
+      win.browsingContext.currentWindowGlobal.getActor("LinkPreview");
     const fetchTime = Date.now();
     const pageData = await actor.fetchPageData(url);
     // Skip updating content if we've moved on to showing something else.
-    const skipped =
+    let skipped =
       pageData.url != panel.previewUrl ||
-      userContextId != panel.previewUserContextId;
+      innerWindowID != panel.previewInnerWindowID;
+    if (
+      !skipped &&
+      innerWindowID != win.gBrowser.selectedBrowser.innerWindowID
+    ) {
+      // The user has left the page with the link.
+      skipped = true;
+      panel.previewUrl = null;
+      panel.style.setProperty("opacity", "1");
+    }
     Glean.genaiLinkpreview.fetch.record({
       description: !!pageData.meta.description,
       image: !!pageData.meta.imageUrl,
