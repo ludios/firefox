@@ -348,6 +348,38 @@ TEST_F(TestQuotaReservations, QuotaObject_ReservationOnPersistedOrigin) {
   ASSERT_NO_FATAL_FAILURE(ClearStoragesForOrigin(sameGroupOriginMetadata));
 }
 
+// Sizes that come from a content process can't make the usage overflow.
+TEST_F(TestQuotaReservations, QuotaObject_HugeSize) {
+  ASSERT_NO_FATAL_FAILURE(InitializeOrigin(mOriginMetadata));
+
+  for (const bool persisted : {false, true}) {
+    PerformOnIOThread([this, persisted]() {
+      auto lease = AcquireWriteLease(mOriginMetadata);
+      ASSERT_TRUE(lease);
+
+      if (persisted) {
+        mQuotaManager->PersistOrigin(mOriginMetadata);
+      }
+
+      RefPtr<QuotaObject> quotaObject =
+          GetTestQuotaObject(mOriginMetadata, u"huge-size.sqlite"_ns);
+      ASSERT_TRUE(quotaObject);
+      ASSERT_TRUE(quotaObject->MaybeUpdateSize(1000, /* aTruncate */ false));
+
+      const int64_t usage = UsageInMemory(mOriginMetadata);
+      EXPECT_FALSE(quotaObject->IncreaseSize(INT64_MAX));
+      EXPECT_FALSE(quotaObject->IncreaseSize(INT64_MAX - 1000));
+      EXPECT_FALSE(
+          quotaObject->MaybeUpdateSize(INT64_MAX, /* aTruncate */ false));
+      EXPECT_EQ(UsageInMemory(mOriginMetadata), usage);
+
+      EXPECT_TRUE(quotaObject->IncreaseSize(1000));
+      EXPECT_EQ(UsageInMemory(mOriginMetadata), usage + 1000);
+      EXPECT_TRUE(quotaObject->MaybeUpdateSize(0, /* aTruncate */ true));
+    });
+  }
+}
+
 TEST(DirtyTrackingAutoLock, ReservationWithoutOrigin)
 {
   Mutex mutex("ReservationWithoutOrigin");

@@ -173,16 +173,17 @@ bool CanonicalQuotaObject::IncreaseSize(int64_t aDelta) {
   auto originInfo = RefPtr<OriginInfo>{mOriginInfo};
 
   DirtyTrackingAutoLock lock(quotaManager->mQuotaMutex, std::move(originInfo));
+  const auto size = CheckedInt64(mSize) + aDelta;
+  if (!size.isValid()) {
+    return false;
+  }
+
   if (!lock.IsValid()) {
-    AssertNoOverflow(mSize, aDelta);
-    mSize = mSize + aDelta;
+    mSize = size.value();
     return true;
   }
 
-  AssertNoOverflow(mSize, aDelta);
-  int64_t size = mSize + aDelta;
-
-  return LockedMaybeUpdateSize(size, /* aTruncate */ false, lock);
+  return LockedMaybeUpdateSize(size.value(), /* aTruncate */ false, lock);
 }
 
 void CanonicalQuotaObject::DisableQuotaCheck() {

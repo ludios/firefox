@@ -743,7 +743,7 @@ nsresult UpdateDirectoryPaddingFile(nsIFile& aBaseDir,
         bool shouldRevise = false;
 
         if (aIncreaseSize > 0) {
-          if (INT64_MAX - currentPaddingSize < aDecreaseSize) {
+          if (INT64_MAX - currentPaddingSize < aIncreaseSize) {
             shouldRevise = true;
           } else {
             currentPaddingSize += aIncreaseSize;

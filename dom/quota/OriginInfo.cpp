@@ -274,6 +274,11 @@ Maybe<bool> OriginInfo::LockedUpdateUsages(
   QuotaManager* quotaManager = QuotaManager::Get();
   MOZ_ASSERT(quotaManager);
 
+  // No eviction can make room for this, and the sums below could overflow.
+  if (aDelta > quotaManager->mTemporaryStorageLimit) {
+    return Some(false);
+  }
+
   AssertNoOverflow(mClientUsages[aClientType].valueOr(0), aDelta);
   int64_t newClientUsage = mClientUsages[aClientType].valueOr(0) + aDelta;
 

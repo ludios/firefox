@@ -999,6 +999,13 @@ class Manager::CachePutAllAction final : public DBAction {
         } else {
           e.mRequest.bodyDiskSize() = 0;
         }
+        // The size comes from the content process, and is subtracted from the
+        // usage once the entry is deleted. So keep it only if it's added below.
+        if (e.mResponse.type() != ResponseType::Opaque) {
+          e.mResponse.paddingSize() = InternalResponse::UNKNOWN_PADDING_SIZE;
+        } else if (!e.mResponseStream) {
+          e.mResponse.paddingSize() = 0;
+        }
         if (e.mResponseStream) {
           // Gerenate padding size for opaque response if needed.
           if (e.mResponse.type() == ResponseType::Opaque) {
