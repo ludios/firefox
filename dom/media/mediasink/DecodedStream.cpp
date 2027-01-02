@@ -804,18 +804,20 @@ void DecodedStream::SetPreservesPitch(bool aPreservesPitch) {
 RefPtr<GenericPromise> DecodedStream::SetAudioDevice(
     RefPtr<AudioDeviceInfo> aDevice) {
   AssertOwnerThread();
-  if (!mShouldConfigAudioOutput || !mInfo.HasAudio()) {
+  // Start() uses this device if playback hasn't started yet.
+  mDevice = aDevice;
+  if (!mShouldConfigAudioOutput || !mInfo.HasAudio() || !mData) {
     LOG_DS(LogLevel::Debug,
            "SetAudioDevice() called when no audio configuration is needed ("
-           "captured through WebAudio or no audio)");
+           "captured through WebAudio, no audio or not started)");
     return GenericPromise::CreateAndResolve(true, __func__);
   }
   LOG_DS(LogLevel::Debug, "SetAudioDevice() device={}",
          fmt::ptr(aDevice.get()));
-  mDevice = aDevice;
   return InvokeAsync(
       GetMainThreadSerialEventTarget(), __func__,
-      [self = RefPtr{this}, this, aDevice]() -> RefPtr<GenericPromise> {
+      [self = RefPtr{this}, this, aDevice,
+       volume = static_cast<float>(mVolume)]() -> RefPtr<GenericPromise> {
         AssertIsOnMainThread();
         RefPtr<ProcessedMediaTrack> audioOutputTrack;
         for (const auto& track : mOutputTracks) {
@@ -831,6 +833,7 @@ RefPtr<GenericPromise> DecodedStream::SetAudioDevice(
           audioOutputTrack->RemoveAudioOutput(this);
         }
         audioOutputTrack->AddAudioOutput(this, aDevice);
+        audioOutputTrack->SetAudioOutputVolume(this, volume);
         mAudioOutputRegistered = true;
         return audioOutputTrack->Graph()->NotifyWhenDeviceStarted(
             aDevice ? aDevice->DeviceID() : nullptr);

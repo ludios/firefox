@@ -778,6 +778,10 @@ support-files = [
 scheme = "https"
 tags = "capturestream"
 
+["test_captureStream_setSinkId.html"]
+scheme = "https"
+tags = "capturestream"
+
 ["test_capture_stream_av_sync.html"]
 skip-if = [
   "mda_gpu", # Disabled because high intermittent failure

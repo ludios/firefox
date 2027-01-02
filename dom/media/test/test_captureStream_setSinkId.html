@@ -1,0 +1,76 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>A captured media element keeps its volume after setSinkId()</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <script src="../webaudio/test/webaudio.js"></script>
+  <script src="rms-utils.js"></script>
+  <link rel="stylesheet" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+<script>
+"use strict";
+
+add_task(async function testVolumeAfterSetSinkId() {
+  if (!navigator.userAgent.includes("Linux")) {
+    ok(true, "audio loopback is only supported on Linux");
+    return;
+  }
+
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["media.captureStream.enabled", true],
+      // skip the getUserMedia() permission prompt
+      ["media.navigator.permission.disabled", true],
+      // enumerateDevices() without focus
+      ["media.devices.unfocused.enabled", true],
+    ],
+  });
+
+  const loopbackStream =
+    await navigator.mediaDevices.getUserMedia({ audio: true });
+  const ac = new AudioContext();
+  const source = ac.createMediaStreamSource(loopbackStream);
+
+  const audio = document.createElement("audio");
+  audio.src = "tone_1s_nosilence.mp3";
+  audio.loop = true;
+  document.body.appendChild(audio);
+  await audio.play();
+  audio.captureStream();
+
+  let rmsValue = await RMSUtils.waitForRmsOverThreshold(ac, source, 0.01);
+  ok(rmsValue > 0.01, `audible at first, RMS ${rmsValue}`);
+
+  audio.muted = true;
+  rmsValue = await RMSUtils.waitForRmsEqualToThreshold(ac, source, 0);
+  is(rmsValue, 0, "silent after muting");
+
+  const outputLabel = SpecialPowers.getCharPref("media.cubeb.output_device");
+  const output = (await navigator.mediaDevices.enumerateDevices()).find(
+    ({ kind, label }) => kind == "audiooutput" && label == outputLabel
+  );
+  ok(output, `found ${outputLabel}`);
+  await audio.setSinkId(output.deviceId);
+
+  let loudest = 0;
+  for (const end = ac.currentTime + 1; ac.currentTime < end; ) {
+    loudest = Math.max(
+      loudest,
+      await RMSUtils.measureRMSOnceWithFreshScriptProcessor(ac, source)
+    );
+  }
+  is(loudest, 0, "still silent after setSinkId()");
+
+  audio.muted = false;
+  rmsValue = await RMSUtils.waitForRmsOverThreshold(ac, source, 0.01);
+  ok(rmsValue > 0.01, `audible after unmuting, RMS ${rmsValue}`);
+
+  audio.pause();
+  audio.remove();
+  loopbackStream.getTracks().forEach(t => t.stop());
+  await ac.close();
+});
+</script>
+</body>
+</html>
