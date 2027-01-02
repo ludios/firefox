@@ -890,7 +890,7 @@ export class LoginManagerParent extends JSWindowActorParent {
       return BrowsingContext.get(this._overrideBrowsingContextId);
     }
 
-    return this.browsingContext;
+    return this.manager?.browsingContext;
   }
 
   async getGeneratedPassword({ inputMaxLength } = {}) {

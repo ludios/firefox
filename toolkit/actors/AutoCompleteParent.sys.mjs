@@ -693,8 +693,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
    * @param {object[]} results - Non-empty array of autocomplete results.
    */
   _maybeRecordTelemetryEvents(results, inputElementIdentifier = null) {
-    let actor =
-      this.browsingContext.currentWindowGlobal.getActor("LoginManager");
+    let actor = this.manager.getActor("LoginManager");
     actor.maybeRecordPasswordGenerationShownTelemetryEvent(results);
 
     if (!inputElementIdentifier) {
@@ -1190,8 +1189,9 @@ export class AutoCompleteParent extends JSWindowActorParent {
         continue;
       }
       const { actorName, options } = provider;
-      const actor =
-        this.browsingContext.currentWindowGlobal.getActor(actorName);
+      // After a navigation to another process, this.browsingContext already
+      // shows another page, and its saved data isn't for this process.
+      const actor = this.manager.getActor(actorName);
       const entries = await actor?.searchAutoCompleteEntries(
         searchString,
         options
@@ -1224,7 +1224,7 @@ export class AutoCompleteParent extends JSWindowActorParent {
     if (name == "FormAutofill" && !result.builtInParent) {
       return null;
     }
-    return this.browsingContext.currentWindowGlobal.getActor(name);
+    return this.manager.getActor(name);
   }
 
   /**

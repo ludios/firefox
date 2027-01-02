@@ -220,6 +220,9 @@ skip-if = [
 
 ["browser_message_onFormSubmit.js"]
 
+["browser_navigated_frame_origin.js"]
+skip-if = ["!fission"]
+
 ["browser_openPasswordManager.js"]
 
 ["browser_preselect_login.js"]
