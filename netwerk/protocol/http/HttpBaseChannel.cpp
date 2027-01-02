@@ -6977,7 +6977,16 @@ HttpBaseChannel::GetIsProxyUsed(bool* aIsProxyUsed) {
 
 NS_IMETHODIMP
 HttpBaseChannel::GetProxyType(nsIHttpChannelInternal::ProxyType* aProxyType) {
-  *aProxyType = mProxyType.valueOr(nsIHttpChannelInternal::PROXY_TYPE_DIRECT);
+  if (mProxyType) {
+    *aProxyType = *mProxyType;
+  } else if (!mProxyInfo &&
+             (mLoadFlags & (nsICachingChannel::LOAD_ONLY_FROM_CACHE |
+                            nsICachingChannel::LOAD_NO_NETWORK_IO))) {
+    // nsHttpChannel doesn't ask for the proxy of such a load.
+    *aProxyType = nsIHttpChannelInternal::PROXY_TYPE_UNKNOWN;
+  } else {
+    *aProxyType = GetProxyTypeHelper(mProxyInfo);
+  }
   return NS_OK;
 }
 

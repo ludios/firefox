@@ -484,12 +484,16 @@ interface nsIHttpChannelInternal : nsISupports
     [notxpcom, nostdcall] void setConnectionInfo(in nsHttpConnectionInfo aInfo);
 
     /**
-     * This attribute indicates if the channel was loaded via Proxy.
+     * Whether proxyType is anything but PROXY_TYPE_DIRECT.
      */
     [must_use] readonly attribute boolean isProxyUsed;
 
     /**
-     * The type of proxy the channel was loaded through.
+     * The type of proxy the channel was loaded through. If the response didn't
+     * come from the network (it's from the cache or a service worker, or the
+     * load failed), this is the proxy that the channel would have used, or
+     * PROXY_TYPE_UNKNOWN for a load that may only use the cache, because such
+     * a channel doesn't look up the proxy.
      */
     cenum ProxyType : 8 {
       PROXY_TYPE_DIRECT = 0,

@@ -807,7 +807,7 @@ class HttpBaseChannel : public nsHashPropertyBag,
   nsCString mUpgradeProtocol;
   // The proxy type of the connection the response came from. Set by the
   // parent process in a child process. Nothing when the response didn't come
-  // from the network, e.g. a cache hit.
+  // from the network, e.g. a cache hit; GetProxyType then uses mProxyInfo.
   Maybe<nsIHttpChannelInternal::ProxyType> mProxyType;
   // Resumable channel specific data
   nsCString mEntityID;

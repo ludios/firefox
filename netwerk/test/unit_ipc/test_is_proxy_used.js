@@ -12,6 +12,8 @@ registerCleanupFunction(() => {
 });
 
 add_task(async function run_test() {
+  do_get_profile();
+
   let proxy = new NodeHTTPProxyServer();
   await proxy.start();
   registerCleanupFunction(async () => {
@@ -27,7 +29,10 @@ add_task(async function run_test() {
 
   await server.registerPathHandler("/test", (req, resp) => {
     let content = "content";
-    resp.writeHead(200);
+    resp.writeHead(200, {
+      "Cache-Control": "max-age=1000",
+      "Content-Type": "text/plain",
+    });
     resp.end(content);
   });
 
