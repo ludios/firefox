@@ -1040,6 +1040,11 @@ mozilla::ipc::IPCResult WindowGlobalParent::RecvShare(
     return IPC_OK();
   }
 
+  if (!IsCurrentGlobal() || !BrowsingContext()->CanOpenModalPicker()) {
+    aResolver(NS_ERROR_DOM_NOT_ALLOWED_ERR);
+    return IPC_OK();
+  }
+
   // Initialize the ShareWidget
   RefPtr<BrowserParent> parent = GetBrowserParent();
   nsCOMPtr<mozIDOMWindowProxy> openerWindow;
