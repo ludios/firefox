@@ -727,8 +727,9 @@ promise. There are several different sorts of reaction records:
 -   An `await` expression calls `PromiseResolve` on its operand to obtain a
     promise `P`, and then adds a reaction record to `P` that resumes the
     suspended call appropriately. The array entry for that reaction record is a
-    `Debugger.Frame` representing the suspended call. Calls to functions that
-    SpiderMonkey itself implements in JavaScript are left out.
+    `Debugger.Frame` representing the suspended call. For an async function
+    that SpiderMonkey itself implements in JavaScript, it is the `Debugger.Object`
+    of the promise that the call returned.
 
     If the `await`'s operand `A` is a native promise with the standard
     constructor, then `PromiseResolve` simply returns `A` unchanged, and the

@@ -1,5 +1,5 @@
-// Debugger.Object.prototype.getPromiseReactions leaves out suspended
-// self-hosted functions. A handler on their frames could get at internal state.
+// For suspended self-hosted functions, getPromiseReactions gives their promise
+// and no frame. A handler on their frames could get at internal state.
 
 const g = newGlobal({newCompartment: true});
 const dbg = new Debugger();
@@ -10,7 +10,8 @@ g.eval(`
   var promise = new Promise(r => { resolve = r; });
   var stack = new AsyncDisposableStack();
   stack.defer(() => promise);
-  stack.disposeAsync().then(() => { done = true; });
+  var disposed = stack.disposeAsync();
+  disposed.then(() => { done = true; });
 
   async function user() {
     await promise;
@@ -19,9 +20,10 @@ g.eval(`
 `);
 
 const reactions = gw.makeDebuggeeValue(g.promise).getPromiseReactions();
-assertEq(reactions.length, 1);
-assertEq(reactions[0] instanceof Debugger.Frame, true);
-assertEq(reactions[0].callee.name, 'user');
+assertEq(reactions.length, 2);
+assertEq(reactions[0], gw.makeDebuggeeValue(g.disposed));
+assertEq(reactions[1] instanceof Debugger.Frame, true);
+assertEq(reactions[1].callee.name, 'user');
 
 // The self-hosted function still runs to its end.
 g.resolve();

@@ -1456,8 +1456,14 @@ struct DebuggerObject::PromiseReactionRecordBuilder
       return true;
     }
     if (unwrappedGenerator->script()->selfHosted()) {
-      // Frames of self-hosted code are never shown to the debugger.
-      return true;
+      // Frames of self-hosted code are never shown to the debugger. The promise
+      // of an async function leads on to its callers.
+      if (!unwrappedGenerator->is<AsyncFunctionGeneratorObject>()) {
+        return true;
+      }
+      Rooted<PromiseObject*> promise(
+          cx, unwrappedGenerator->as<AsyncFunctionGeneratorObject>().promise());
+      return direct(cx, promise);
     }
     return dbg->getFrame(cx, unwrappedGenerator, &frame) && push(cx, frame);
   }
