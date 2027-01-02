@@ -140,8 +140,8 @@ export var DOMFullscreenTestUtils = {
   },
 
   /**
-   * Wait for the fullscreen warning to be in the expected state, and verify
-   * the warning message if it's shown.
+   * Wait for the fullscreen warning to be in the expected state, and to have the
+   * right message if it's shown.
    *
    * @param {MozBrowser} browser - Browser to get the fullscreen warning.
    * @param {string} expectedState - one of "hidden", "ontop", "onscreen" state.
@@ -159,10 +159,15 @@ export var DOMFullscreenTestUtils = {
     }
 
     let warning = browser.ownerDocument.getElementById("fullscreen-warning");
-    await testContext.scope.BrowserTestUtils.waitForAttribute(
-      expectedState,
+    let exitBtn = warning.querySelector("#fullscreen-exit-button");
+    let expectedBtnL10nId = `fullscreen${isKeyboardLocked ? "-keyboardlock" : ""}-exit${isMac ? "-mac" : ""}-button`;
+    await testContext.scope.BrowserTestUtils.waitForMutationCondition(
       warning,
-      ""
+      { attributes: true, subtree: true },
+      () =>
+        warning.hasAttribute(expectedState) &&
+        (expectedState == "hidden" ||
+          exitBtn.getAttribute("data-l10n-id") == expectedBtnL10nId)
     );
     this.checkWarningState(
       browser,
@@ -176,17 +181,5 @@ export var DOMFullscreenTestUtils = {
         testContext.windowGlobal.requestAnimationFrame(resolve);
       });
     });
-
-    if (expectedState === "hidden") {
-      return;
-    }
-
-    // Check whether the warning message is correct when it's shown.
-    let exitBtn = warning.querySelector("#fullscreen-exit-button");
-    let expectedBtnL10nId = `fullscreen${isKeyboardLocked ? "-keyboardlock" : ""}-exit${isMac ? "-mac" : ""}-button`;
-    testContext.scope.SimpleTest.is(
-      exitBtn.getAttribute("data-l10n-id"),
-      expectedBtnL10nId
-    );
   },
 };

@@ -34,6 +34,9 @@ var PointerlockFsWarning = {
     get delay() {
       return this._delay;
     }
+    set delay(delay) {
+      this._delay = delay;
+    }
   },
 
   showPointerLock(aOrigin) {
@@ -80,12 +83,6 @@ var PointerlockFsWarning = {
       this._element.addEventListener("transitionend", this);
       this._element.addEventListener("transitioncancel", this);
       window.addEventListener("mousemove", this, true);
-      // If the user explicitly disables the prompt, there's no need to detect
-      // activation.
-      if (timeout > 0) {
-        window.addEventListener("activate", this);
-        window.addEventListener("deactivate", this);
-      }
       // The timeout to hide the warning box after a while.
       this._timeoutHide = new this.Timeout(() => {
         window.removeEventListener("activate", this);
@@ -97,6 +94,13 @@ var PointerlockFsWarning = {
         this._state = "ontop";
         this._timeoutHide.start();
       }, delay);
+    }
+    this._timeoutHide.delay = timeout;
+    // If the user explicitly disables the prompt, there's no need to detect
+    // activation.
+    if (timeout > 0) {
+      window.addEventListener("activate", this);
+      window.addEventListener("deactivate", this);
     }
 
     // Set the strings on the warning UI.
@@ -785,6 +789,12 @@ var FullScreen = {
       if (inProcessBC) {
         return needToWaitForChildExit;
       }
+    }
+
+    // A process can say that it left fullscreen while the window is still in
+    // it. Once the window leaves it, MozDOMFullscreen:Exited leads here again.
+    if (document.fullscreenElement) {
+      return needToWaitForChildExit;
     }
 
     PopupNotifications.panel.removeEventListener(

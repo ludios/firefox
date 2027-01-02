@@ -189,6 +189,9 @@ export class DOMFullscreenParent extends JSWindowActorParent {
         break;
       }
       case "DOMFullscreen:UpdateKeyboardLock": {
+        if (window.document.fullscreenElement != browser) {
+          break;
+        }
         // Validate the received keyboardlock state before updating - an
         // infected content process could send something unexpected.
         const keyboardLockEnabled = Services.prefs.getBoolPref(
@@ -203,7 +206,6 @@ export class DOMFullscreenParent extends JSWindowActorParent {
             : "none";
         if (window.document.fullscreenKeyboardLock != newLock) {
           this.manager.updateFullscreenKeyboardLockStatus(newLock);
-          window.PointerlockFsWarning.close("fullscreen-warning");
           window.PointerlockFsWarning.showFullScreen(
             this.browsingContext,
             newLock == "browser"
