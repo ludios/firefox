@@ -10,6 +10,7 @@
 #include "MsaaRootAccessible.h"
 #include "WinUtils.h"
 #include "mozilla/Assertions.h"
+#include "mozilla/StaticMutex.h"
 #include "mozilla/WinHeaderOnlyUtils.h"
 #include "mozilla/a11y/Compatibility.h"
 #include "mozilla/a11y/LocalAccessible.h"
@@ -36,6 +37,11 @@ namespace a11y {
 static const wchar_t kLazyInstantiatorProp[] =
     L"mozilla::a11y::LazyInstantiator";
 
+// Held while the main thread gets an instance from kLazyInstantiatorProp, and
+// from the release of the last reference until the prop is removed, because COM
+// sometimes releases us on another thread. Lock this before mTransplantLock.
+static StaticMutex sPropMutex;
+
 Maybe<bool> LazyInstantiator::sShouldBlockUia;
 
 template <class T>
@@ -44,6 +50,7 @@ already_AddRefed<T> LazyInstantiator::GetRoot(HWND aHwnd) {
   // At this time we only want to check whether the acc service is running. We
   // don't actually want to create the acc service yet.
   if (!GetAccService()) {
+    StaticMutexAutoLock lock(sPropMutex);
     // There must only be one LazyInstantiator per HWND.
     // To track this, we set the kLazyInstantiatorProp on the HWND with a
     // pointer to an existing instance. We only create a new LazyInstatiator if
@@ -131,6 +138,7 @@ void LazyInstantiator::EnableBlindAggregation(HWND aHwnd) {
     return;
   }
 
+  StaticMutexAutoLock lock(sPropMutex);
   LazyInstantiator* existingInstantiator = reinterpret_cast<LazyInstantiator*>(
       ::GetProp(aHwnd, kLazyInstantiatorProp));
 
@@ -160,8 +168,6 @@ LazyInstantiator::~LazyInstantiator() {
     // Disconnect ourselves from the root accessible.
     RefPtr<IUnknown> dummy(mWeakMsaaRoot->Aggregate(nullptr));
   }
-
-  ClearProp();
 }
 
 void LazyInstantiator::ClearProp() {
@@ -468,7 +474,8 @@ LazyInstantiator::Release() {
   ULONG result;
 
   // Always delegate refcounting to mRealRootUnk when it exists
-  {  // Scope for lock
+  {  // Scope for locks
+    StaticMutexAutoLock propLock(sPropMutex);
     MutexAutoLock lock(mTransplantLock);
     if (mRealRootUnk) {
       result = mRealRootUnk.get()->Release();
@@ -481,6 +488,9 @@ LazyInstantiator::Release() {
       }
     } else {
       result = --mRefCnt;
+    }
+    if (!result) {
+      ClearProp();
     }
   }
 
