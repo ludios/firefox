@@ -11,6 +11,7 @@
 #include "gfxFT2FontBase.h"
 #include "gfxPlatformFontList.h"
 #include "mozilla/FontPropertyTypes.h"
+#include "mozilla/Mutex.h"
 #include "mozilla/RefPtr.h"
 #include "nsClassHashtable.h"
 #include FT_FREETYPE_H
@@ -396,10 +397,15 @@ class gfxFcPlatformFontList final : public gfxPlatformFontList {
 
   // The current system font options in effect.
 #ifdef MOZ_WIDGET_GTK
-  cairo_font_options_t* mSystemFontOptions = nullptr;
-  int32_t mFreetypeLcdSetting = -1;  // -1 for not set
+  // Workers use the options while the main thread can replace them.
+  mozilla::Mutex mSystemFontOptionsMutex{
+      "gfxFcPlatformFontList::mSystemFontOptionsMutex"};
+  cairo_font_options_t* mSystemFontOptions
+      MOZ_GUARDED_BY(mSystemFontOptionsMutex) = nullptr;
+  int32_t mFreetypeLcdSetting MOZ_GUARDED_BY(mSystemFontOptionsMutex) =
+      -1;  // -1 for not set
 
-  void ClearSystemFontOptions();
+  void ClearSystemFontOptions() MOZ_REQUIRES(mSystemFontOptionsMutex);
 
   // Returns whether options actually changed.
   // TODO(emilio): We could call this when gsettings change or such, but

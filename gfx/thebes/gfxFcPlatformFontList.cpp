@@ -1603,6 +1603,7 @@ gfxFcPlatformFontList::~gfxFcPlatformFontList() {
     mCheckFontUpdatesTimer = nullptr;
   }
 #ifdef MOZ_WIDGET_GTK
+  MutexAutoLock optionsLock(mSystemFontOptionsMutex);
   ClearSystemFontOptions();
 #endif
 }
@@ -1792,7 +1793,10 @@ nsresult gfxFcPlatformFontList::InitFontListForPlatform() {
   mLocalNames.Clear();
   mFcSubstituteCache.Clear();
 
-  ClearSystemFontOptions();
+  {
+    MutexAutoLock optionsLock(mSystemFontOptionsMutex);
+    ClearSystemFontOptions();
+  }
 
   mAlwaysUseFontconfigGenerics = PrefFontListsUseOnlyGenerics();
   mOtherFamilyNamesInitialized = true;
@@ -3204,6 +3208,7 @@ bool gfxFcPlatformFontList::UpdateSystemFontOptions() {
     GdkDisplay* dpy = gdk_display_get_default();
     if (mozilla::widget::GdkIsX11Display(dpy) &&
         GetXftInt(GDK_DISPLAY_XDISPLAY(dpy), "lcdfilter", &lcdfilter)) {
+      MutexAutoLock lock(mSystemFontOptionsMutex);
       mFreetypeLcdSetting = lcdfilter;
     }
   }
@@ -3211,6 +3216,7 @@ bool gfxFcPlatformFontList::UpdateSystemFontOptions() {
 
   const cairo_font_options_t* options =
       gdk_screen_get_font_options(gdk_screen_get_default());
+  MutexAutoLock lock(mSystemFontOptionsMutex);
   if (!options) {
     bool changed = !!mSystemFontOptions;
     ClearSystemFontOptions();
@@ -3234,6 +3240,7 @@ bool gfxFcPlatformFontList::UpdateSystemFontOptions() {
 
 void gfxFcPlatformFontList::SystemFontOptionsToIpc(
     dom::SystemFontOptions& aOptions) {
+  MutexAutoLock lock(mSystemFontOptionsMutex);
   aOptions.antialias() =
       mSystemFontOptions ? cairo_font_options_get_antialias(mSystemFontOptions)
                          : CAIRO_ANTIALIAS_DEFAULT;
@@ -3249,6 +3256,7 @@ void gfxFcPlatformFontList::SystemFontOptionsToIpc(
 
 void gfxFcPlatformFontList::UpdateSystemFontOptionsFromIpc(
     const dom::SystemFontOptions& aOptions) {
+  MutexAutoLock lock(mSystemFontOptionsMutex);
   ClearSystemFontOptions();
   mSystemFontOptions = cairo_font_options_create();
   cairo_font_options_set_antialias(mSystemFontOptions,
@@ -3262,6 +3270,7 @@ void gfxFcPlatformFontList::UpdateSystemFontOptionsFromIpc(
 }
 
 void gfxFcPlatformFontList::SubstituteSystemFontOptions(FcPattern* aPattern) {
+  MutexAutoLock lock(mSystemFontOptionsMutex);
   if (mSystemFontOptions) {
     cairo_ft_font_options_substitute(mSystemFontOptions, aPattern);
   }
