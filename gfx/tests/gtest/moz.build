@@ -36,6 +36,7 @@ UNIFIED_SOURCES += [
     "TestRenderTextureHostSWGL.cpp",
     "TestShapeText8Bit.cpp",
     "TestSkipChars.cpp",
+    "TestSparseBitSet.cpp",
     "TestTextures.cpp",
     "TestTreeTraversal.cpp",
     "TestVsync.cpp",

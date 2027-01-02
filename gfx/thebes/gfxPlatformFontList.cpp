@@ -3264,6 +3264,11 @@ void gfxPlatformFontList::SetCharacterMap(uint32_t aGeneration,
     return;
   }
 
+  // An installed font that maps code points above U+10FFFF also gets here.
+  if (!aMap.IsValid()) {
+    return;
+  }
+
   if (auto* face =
           family->Faces(list)[aFaceIndex].ToPtr<fontlist::Face>(list)) {
     face->mCharacterMap = GetShmemCharMap(&aMap);

@@ -5,6 +5,8 @@
 #ifndef gfx_thebes_gfxSparseBitSet_h
 #define gfx_thebes_gfxSparseBitSet_h
 
+#include <algorithm>
+
 #include "nsTArray.h"
 #include "zlib.h"
 
@@ -53,6 +55,16 @@ class gfxSparseBitSet {
   gfxSparseBitSet() = default;
   explicit gfxSparseBitSet(uint32_t aReserveCapacity)
       : mBlockIndex(aReserveCapacity), mBlocks(aReserveCapacity) {}
+
+  // Whether a bitset that came from another process is safe to use, and can be
+  // copied to a SharedBitSet.
+  bool IsValid() const {
+    return mBlockIndex.Length() <= 0x110000 / BLOCK_SIZE_BITS &&
+           std::all_of(mBlockIndex.begin(), mBlockIndex.end(),
+                       [&](uint16_t aIndex) {
+                         return aIndex == NO_BLOCK || aIndex < mBlocks.Length();
+                       });
+  }
 
   bool Equals(const gfxSparseBitSet* aOther) const {
     if (mBlockIndex.Length() != aOther->mBlockIndex.Length()) {
