@@ -50,6 +50,9 @@ skip-if = [
 
 ["test_messageChannel_worker.html"]
 
+["test_messageChannel_worker_collected.html"]
+support-files = ["worker_messageChannel_collected.js"]
+
 ["test_messageChannel_worker_forceClose.html"]
 
 ["test_removedWindow.html"]

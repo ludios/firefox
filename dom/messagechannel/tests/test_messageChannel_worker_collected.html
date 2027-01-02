@@ -1,0 +1,36 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>A port that is collected while it reads a message</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+  <script>
+
+SimpleTest.waitForExplicitFinish();
+
+const ROUNDS = 40;
+SpecialPowers.pushPrefEnv({
+  set: [
+    ["javascript.options.mem.gc_allocation_threshold_mb", 1],
+    ["javascript.options.mem.gc_low_frequency_heap_growth", 110],
+    ["javascript.options.mem.gc_high_frequency_large_heap_growth", 110],
+    ["javascript.options.mem.gc_high_frequency_small_heap_growth", 111],
+  ],
+}).then(() => {
+  const worker = new Worker("worker_messageChannel_collected.js");
+  worker.onmessage = e => {
+    if (e.data == ROUNDS) {
+      ok(true, "The worker is still there");
+      worker.terminate();
+      SimpleTest.finish();
+    }
+  };
+  worker.postMessage(ROUNDS);
+});
+
+  </script>
+</body>
+</html>

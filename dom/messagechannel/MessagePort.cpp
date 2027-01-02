@@ -59,21 +59,22 @@ class PostMessageRunnable final : public CancelableRunnable {
     NS_ASSERT_OWNINGTHREAD(Runnable);
 
     // The port can be cycle collected while this runnable is pending in
-    // the event queue.
-    if (!mPort) {
+    // the event queue, and mPort can be cleared while the message is read.
+    RefPtr<MessagePort> port = mPort;
+    if (!port) {
       return NS_OK;
     }
 
-    MOZ_ASSERT(mPort->mPostMessageRunnable == this);
+    MOZ_ASSERT(port->mPostMessageRunnable == this);
 
-    DispatchMessage();
+    DispatchMessage(port);
 
     // We must check if we were waiting for this message in order to shutdown
     // the port.
-    mPort->UpdateMustKeepAlive();
+    port->UpdateMustKeepAlive();
 
-    mPort->mPostMessageRunnable = nullptr;
-    mPort->Dispatch();
+    port->mPostMessageRunnable = nullptr;
+    port->Dispatch();
 
     return NS_OK;
   }
@@ -87,14 +88,14 @@ class PostMessageRunnable final : public CancelableRunnable {
   }
 
  private:
-  void DispatchMessage() const {
+  void DispatchMessage(MessagePort* aPort) const {
     NS_ASSERT_OWNINGTHREAD(Runnable);
 
-    if (NS_FAILED(mPort->CheckCurrentGlobalCorrectness())) {
+    if (NS_FAILED(aPort->CheckCurrentGlobalCorrectness())) {
       return;
     }
 
-    nsCOMPtr<nsIGlobalObject> globalObject = mPort->GetParentObject();
+    nsCOMPtr<nsIGlobalObject> globalObject = aPort->GetParentObject();
 
     AutoJSAPI jsapi;
     if (!globalObject || !jsapi.Init(globalObject)) {
@@ -107,21 +108,21 @@ class PostMessageRunnable final : public CancelableRunnable {
     IgnoredErrorResult rv;
     JS::Rooted<JS::Value> value(cx);
 
-    mData->Read(cx, &value, mPort->mRefMessageBodyService,
+    mData->Read(cx, &value, aPort->mRefMessageBodyService,
                 SharedMessageBody::ReadMethod::StealRefMessageBody, rv);
 
     if (NS_WARN_IF(rv.Failed())) {
       JS_ClearPendingException(cx);
-      mPort->DispatchError();
+      aPort->DispatchError();
       return;
     }
 
     // Create the event
-    RefPtr<MessageEvent> event = new MessageEvent(mPort, nullptr, nullptr);
+    RefPtr<MessageEvent> event = new MessageEvent(aPort, nullptr, nullptr);
 
     Sequence<OwningNonNull<MessagePort>> ports;
     if (!mData->TakeTransferredPortsAsSequence(ports)) {
-      mPort->DispatchError();
+      aPort->DispatchError();
       return;
     }
 
@@ -130,7 +131,7 @@ class PostMessageRunnable final : public CancelableRunnable {
                             ports);
     event->SetTrusted(true);
 
-    mPort->DispatchEvent(*event);
+    aPort->DispatchEvent(*event);
   }
 
  private:
