@@ -70,11 +70,26 @@ add_task(async function test_pictureOfTheDay_wallpaper_gets_dark_theme() {
   feed.fetchImage = async () =>
     new Response(blob, { headers: { "content-type": "image/png" } });
 
-  await feed.onAction({
-    type: at.WIDGETS_PICTURE_SET_WALLPAPER,
-    _target: { window },
-  });
+  const { createImageBitmap } = window;
+  const bitmapSources = [];
+  window.createImageBitmap = source => {
+    bitmapSources.push(source);
+    return createImageBitmap.call(window, source);
+  };
+  try {
+    await feed.onAction({
+      type: at.WIDGETS_PICTURE_SET_WALLPAPER,
+      _target: { window },
+    });
+  } finally {
+    window.createImageBitmap = createImageBitmap;
+  }
 
   const upload = dispatched.find(a => a.type === at.WALLPAPER_UPLOAD);
   Assert.equal(upload?.data.theme, "dark", "saves a dark picture as dark");
+  Assert.deepEqual(
+    bitmapSources.map(source => source.src?.split(":")[0]),
+    ["moz-remote-image"],
+    "doesn't decode the picture in the parent process"
+  );
 });

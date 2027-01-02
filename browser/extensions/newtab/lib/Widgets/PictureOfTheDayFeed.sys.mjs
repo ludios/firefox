@@ -46,7 +46,9 @@ const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   NewTabMerinoWrapper: "resource://newtab/lib/NewTabMerinoWrapper.sys.mjs",
   PersistentCache: "resource://newtab/lib/PersistentCache.sys.mjs",
+  blobAsDataURL: "moz-src:///toolkit/modules/FaviconUtils.sys.mjs",
   calculateTheme: "resource://newtab/lib/Wallpapers/WallpaperThemeUtils.mjs",
+  getMozRemoteImageURL: "moz-src:///toolkit/modules/FaviconUtils.sys.mjs",
   recordWidgetsMerinoResult:
     "resource://newtab/lib/Widgets/WidgetsMerinoResult.sys.mjs",
 });
@@ -313,9 +315,16 @@ export class PictureOfTheDayFeed {
       const blob = await response.blob();
       let theme = "light";
       try {
-        // sys.mjs has no createImageBitmap or OffscreenCanvas, and the hidden
-        // window is macOS only, so decode with the window that asked.
-        theme = await lazy.calculateTheme(win, blob);
+        // sys.mjs has no Image, createImageBitmap or OffscreenCanvas, and the
+        // hidden window is macOS only, so use the window that asked. The
+        // picture comes from the web, so have a content process decode it.
+        const image = new win.Image();
+        image.src = lazy.getMozRemoteImageURL(await lazy.blobAsDataURL(blob), {
+          size: 256,
+          stretch: false,
+        });
+        await image.decode();
+        theme = await lazy.calculateTheme(win, image);
       } catch (e) {
         console.error("PictureOfTheDayFeed: theme calculation failed", e);
       }

@@ -22,15 +22,17 @@ function relativeLuminance(r, g, b) {
 /**
  * @function calculateTheme
  * @param {Window} win - Window to use for constructors
- * @param {Blob} blob - The image file blob to analyze.
+ * @param {Blob|HTMLImageElement} image - The image to analyze. A blob gets
+ * decoded in this process, so in the parent process use only an image element
+ * that a content process has decoded (see getMozRemoteImageURL).
  * @returns {Promise<"dark"|"light">} A promise that resolves to "dark" if the
  * average luminance is below the contrast threshold, otherwise "light".
  */
-export async function calculateTheme(win, blob) {
+export async function calculateTheme(win, image) {
   let totalLuminance = 0;
   let count = 0;
   // Create an offscreen image bitmap
-  const bitmap = await win.createImageBitmap(blob);
+  const bitmap = await win.createImageBitmap(image);
   const scale = Math.min(1, 256 / Math.max(bitmap.width, bitmap.height));
   const width = Math.round(bitmap.width * scale);
   const height = Math.round(bitmap.height * scale);
