@@ -589,7 +589,7 @@ nsresult ScriptLoadHandler::DoOnStreamComplete(nsIChannel* aChannel,
         compressed.swap(buf);
         if (!JS::loader::ScriptBytecodeDecompress(
                 compressed, mRequest->GetSerializedStencilOffset(), buf)) {
-          return NS_ERROR_UNEXPECTED;
+          return aChannel->Cancel(mScriptLoader->RestartLoad(mRequest));
         }
       }
     }
