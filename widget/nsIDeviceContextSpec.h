@@ -82,6 +82,11 @@ class nsIDeviceContextSpec : public nsISupports {
 
   virtual RefPtr<mozilla::gfx::PrintEndDocumentPromise> EndDocument() = 0;
   /**
+   * Called instead of EndDocument() if the job was cancelled or failed. What
+   * was written so far must not be printed.
+   */
+  virtual void AbortDocument() {}
+  /**
    * Note: not all print devices implement mixed page sizing. Internally,
    * aSizeInPoints gets handed off to a PrintTarget, and most PrintTarget
    * subclasses will ignore `aSizeInPoints`.

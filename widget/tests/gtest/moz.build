@@ -7,6 +7,7 @@ with Files("*TestIME*"):
 
 UNIFIED_SOURCES = [
     "TestBaseAppShell.cpp",
+    "TestDeviceContextSpec.cpp",
     "TestFilePickerInputProtection.cpp",
     "TestGfxInfo.cpp",
     "TestIMENotification.cpp",

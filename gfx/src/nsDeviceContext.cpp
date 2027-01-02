@@ -320,7 +320,7 @@ nsresult nsDeviceContext::AbortDocument() {
 #endif
 
   if (mDeviceContextSpec) {
-    (void)mDeviceContextSpec->EndDocument();
+    mDeviceContextSpec->AbortDocument();
   }
 
   mPrintTarget = nullptr;

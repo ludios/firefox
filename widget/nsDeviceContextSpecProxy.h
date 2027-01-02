@@ -42,6 +42,7 @@ class nsDeviceContextSpecProxy final : public nsIDeviceContextSpec {
                            int32_t aEndPage) final;
 
   RefPtr<mozilla::gfx::PrintEndDocumentPromise> EndDocument() final;
+  void AbortDocument() final;
 
   nsresult BeginPage(const IntSize& aSizeInPoints) final;
   nsresult EndPage() final;

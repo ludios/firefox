@@ -93,6 +93,17 @@ nsDeviceContextSpecProxy::EndDocument() {
                                                                  __func__);
 }
 
+void nsDeviceContextSpecProxy::AbortDocument() {
+  if (mRemotePrintJob && !mRemotePrintJob->IsDestroyed()) {
+    (void)mRemotePrintJob->SendAbortPrint(NS_ERROR_ABORT);
+  }
+
+  if (mRecorder) {
+    mRecorder->DetachResources();
+    mRecorder = nullptr;
+  }
+}
+
 nsresult nsDeviceContextSpecProxy::BeginPage(const IntSize& aSizeInPoints) {
   if (!mRemotePrintJob || mRemotePrintJob->IsDestroyed()) {
     mRemotePrintJob = nullptr;

@@ -591,6 +591,9 @@ nsresult nsPrintJob::CleanupOnFailure(nsresult aResult, bool aIsPrinting) {
 
   if (aIsPrinting) {
     SetIsPrinting(false);
+    if (mPrt) {
+      mPrt->mIsAborted = true;
+    }
   } else {
     SetIsPrintPreview(false);
     mIsCreatingPrintPreview = false;
