@@ -1232,6 +1232,8 @@ void WebGPUParent::SwapChainPresent(
       if (!succeeded) {
         data->mUnassignedBufferIds.push_back(bufferId);
         bufferId = 0;
+        // The compositor waits for a texture.
+        mRemoteTextureOwner->PushDummyTexture(aRemoteTextureId, aOwnerId);
       }
     }
   }
