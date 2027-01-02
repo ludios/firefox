@@ -173,9 +173,11 @@ class JitActivation : public Activation {
   RematerializedFrame* lookupRematerializedFrame(uint8_t* top,
                                                  size_t inlineDepth = 0);
 
-  // Remove all rematerialized frames associated with the fp top from the
-  // Debugger.
-  void removeRematerializedFramesFromDebugger(JSContext* cx, uint8_t* top);
+  // Remove all rematerialized frames associated with the fp top. Those from
+  // firstInlineDepth on are removed from the Debugger, too; the caller has
+  // already replaced the others there.
+  void removeRematerializedFramesFromDebugger(JSContext* cx, uint8_t* top,
+                                              size_t firstInlineDepth = 0);
 
   bool hasRematerializedFrame(uint8_t* top, size_t inlineDepth = 0) {
     return !!lookupRematerializedFrame(top, inlineDepth);

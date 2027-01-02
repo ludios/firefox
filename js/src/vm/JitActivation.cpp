@@ -180,10 +180,11 @@ js::jit::RematerializedFrame* js::jit::JitActivation::lookupRematerializedFrame(
 }
 
 void js::jit::JitActivation::removeRematerializedFramesFromDebugger(
-    JSContext* cx, uint8_t* top) {
-  // Ion bailout can fail due to overrecursion and OOM. In such cases we
-  // cannot honor any further Debugger hooks on the frame, and need to
-  // ensure that its Debugger.Frame entry is cleaned up.
+    JSContext* cx, uint8_t* top, size_t firstInlineDepth) {
+  // Ion bailout can fail due to overrecursion and OOM, and an exception can
+  // leave a frame that the Debugger saw too late for a bailout. In such cases
+  // we cannot honor any further Debugger hooks on the frame, and need to ensure
+  // that its Debugger.Frame entry is cleaned up.
   //
   // The frames have to go even if the realm isn't a debuggee any more. Else the
   // next Ion frame at the same address would get them.
@@ -191,7 +192,7 @@ void js::jit::JitActivation::removeRematerializedFramesFromDebugger(
     return;
   }
   if (RematerializedFrameTable::Ptr p = rematerializedFrames_->lookup(top)) {
-    for (uint32_t i = 0; i < p->value().length(); i++) {
+    for (size_t i = firstInlineDepth; i < p->value().length(); i++) {
       DebugAPI::handleUnrecoverableIonBailoutError(cx, p->value()[i].get());
     }
     rematerializedFrames_->remove(p);

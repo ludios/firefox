@@ -1999,9 +1999,10 @@ bool jit::FinishBailoutToBaseline(BaselineBailoutInfo* bailoutInfoArg) {
     }
 
     // After copying from all the rematerialized frames, remove them from
-    // the table to keep the table up to date.
+    // the table to keep the table up to date. If an exception is caught in an
+    // outer inlined frame, the frames inlined into that one are gone.
     guardRemoveRematerializedFramesFromDebugger.release();
-    act->removeRematerializedFrame(outerFp);
+    act->removeRematerializedFramesFromDebugger(cx, outerFp, numFrames);
   }
 
   // If we are unwinding for an exception, we need to unwind scopes.

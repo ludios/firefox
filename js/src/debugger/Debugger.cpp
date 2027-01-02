@@ -6935,10 +6935,10 @@ void DebugAPI::handleIonBailout(JSContext* cx, jit::RematerializedFrame* from,
 /* static */
 void DebugAPI::handleUnrecoverableIonBailoutError(
     JSContext* cx, jit::RematerializedFrame* frame) {
-  // Ion bailout can fail due to overrecursion. In such cases we cannot
-  // honor any further Debugger hooks on the frame, and need to ensure that
-  // its Debugger.Frame entry is cleaned up, and that no environment refers to
-  // it.
+  // Ion bailout can fail due to overrecursion, and an exception can leave an
+  // Ion frame without a bailout. In such cases we cannot honor any further
+  // Debugger hooks on the frame, and need to ensure that its Debugger.Frame
+  // entry is cleaned up, and that no environment refers to it.
   Debugger::terminateDebuggerFrames(cx, frame);
   DebugEnvironments::onFrameLost(frame);
 }

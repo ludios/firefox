@@ -260,7 +260,8 @@ static void OnLeaveIonFrame(JSContext* cx, const InlineFrameIterator& frame,
 
 static void HandleExceptionIon(JSContext* cx, const InlineFrameIterator& frame,
                                ResumeFromException* rfe,
-                               bool* hitBailoutException) {
+                               bool* hitBailoutException,
+                               bool* closedIterator) {
   // A frame that's still mid-generator-resume must not handle the exception
   // here. JSOp::AfterYield hasn't run, so the expression stack slots aren't
   // restored yet and CloseLiveIteratorIon below would read them from the
@@ -277,7 +278,8 @@ static void HandleExceptionIon(JSContext* cx, const InlineFrameIterator& frame,
     return;
   }
 
-  if (ShouldBailoutForDebugger(cx, frame, *hitBailoutException)) {
+  if (!*closedIterator &&
+      ShouldBailoutForDebugger(cx, frame, *hitBailoutException)) {
     // We do the following:
     //
     //   1. Bailout to baseline to reconstruct a baseline frame.
@@ -308,6 +310,7 @@ static void HandleExceptionIon(JSContext* cx, const InlineFrameIterator& frame,
       case TryNoteKind::ForIn:
       case TryNoteKind::Destructuring:
         CloseLiveIteratorIon(cx, frame, tn);
+        *closedIterator = true;
         break;
 
       case TryNoteKind::Catch:
@@ -838,8 +841,14 @@ void HandleException(ResumeFromException* rfe) {
       // attempt to bail out a second time for this Ion frame. Just unwind
       // and continue at the next frame.
       bool hitBailoutException = false;
+
+      // Once we've closed an iterator, we can't bail out for the debugger any
+      // more, because Baseline would handle the exception from the start and
+      // close the iterator again.
+      bool closedIterator = false;
       for (;;) {
-        HandleExceptionIon(cx, frames, rfe, &hitBailoutException);
+        HandleExceptionIon(cx, frames, rfe, &hitBailoutException,
+                           &closedIterator);
 
         if (rfe->kind == ExceptionResumeKind::Bailout ||
             rfe->kind == ExceptionResumeKind::ForcedReturnIon) {
@@ -864,9 +873,10 @@ void HandleException(ResumeFromException* rfe) {
         ++frames;
       }
 
-      // Remove left-over state which might have been needed for bailout.
+      // Remove left-over state which might have been needed for bailout. The
+      // debugger may have rematerialized the frame while we closed an iterator.
       activation->removeIonFrameRecovery(frame.jsFrame());
-      activation->removeRematerializedFrame(frame.fp());
+      activation->removeRematerializedFramesFromDebugger(cx, frame.fp());
 
       // If invalidated, decrement the number of frames remaining on the
       // stack for the given IonScript.
