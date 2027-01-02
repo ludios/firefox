@@ -2243,14 +2243,15 @@ void ServiceWorkerManager::DispatchFetchEvent(nsIInterceptedChannel* aChannel,
   if (!nsContentUtils::IsNonSubresourceRequest(internalChannel)) {
     const Maybe<ServiceWorkerDescriptor>& controller =
         loadInfo->GetController();
-    if (NS_WARN_IF(controller.isNothing())) {
+    const Maybe<ClientInfo>& clientInfo = loadInfo->GetClientInfo();
+    if (NS_WARN_IF(controller.isNothing() || clientInfo.isNothing())) {
       aRv.Throw(NS_ERROR_FAILURE);
       return;
     }
 
     RefPtr<ServiceWorkerRegistrationInfo> registration;
-    nsresult rv = GetClientRegistration(loadInfo->GetClientInfo().ref(),
-                                        getter_AddRefs(registration));
+    nsresult rv =
+        GetClientRegistration(clientInfo.ref(), getter_AddRefs(registration));
     if (NS_WARN_IF(NS_FAILED(rv))) {
       aRv.Throw(rv);
       return;
