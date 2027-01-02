@@ -61,7 +61,7 @@ g.eval(`
   }
 `);
 
-function test(extra, letGoInHook) {
+function test(extra, letGoInHook, name = 'x', value = 42) {
   letGo = letGoInHook;
   const f = g.make(extra);
   g.warmUp(f);
@@ -71,8 +71,8 @@ function test(extra, letGoInHook) {
   assertEq(armed, false);
 
   if (!letGo) {
-    const x = env.getVariable('x');
-    assertEq(x === 42 || x.optimizedOut, true);
+    const found = env.getVariable(name);
+    assertEq(found === value || found.optimizedOut, true);
     dbg.removeAllDebuggees();
   }
 }
@@ -81,6 +81,7 @@ function test(extra, letGoInHook) {
 for (let i = 0; i < 3; i++) {
   test('', false);
   test('closure = () => y;', false);
+  test('{ let z = 1, w = 2; closure = () => w; hook(); }', false, 'z', 1);
   // The frame has to go even if the global isn't a debuggee any more.
   test('', true);
 }

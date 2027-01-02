@@ -1969,23 +1969,13 @@ class DebugEnvironmentProxyHandler : public NurseryAllocableProxyHandler {
           snapshot->setDenseElement(snapshotIndex, vp);
         }
       } else {
+        // The frame is gone and left no snapshot, so the value is lost.
         if (action == GET) {
-          // A {Lexical,Var}EnvironmentObject whose static scope
-          // does not have an environment shape at all is a "hollow"
-          // block object reflected for missing block scopes. Their
-          // slot values are lost.
-          if (!scope->hasEnvironment()) {
-            *accessResult = ACCESS_LOST;
-            return true;
-          }
-
-          if (!GetProperty(cx, env, env, id, vp)) {
-            return false;
-          }
-        } else {
-          if (!SetProperty(cx, env, id, vp)) {
-            return false;
-          }
+          *accessResult = ACCESS_LOST;
+          return true;
+        }
+        if (!SetProperty(cx, env, id, vp)) {
+          return false;
         }
       }
 
