@@ -36,6 +36,11 @@ support-files = [
   "file_browserPersist_a_very_long_filename_used_for_truncation_test.css",
 ]
 
+["browser_persist_full_disk.js"]
+run-if = [
+  "os == 'linux'", # Needs /dev/full.
+]
+
 ["browser_persist_image_accept.js"]
 
 ["browser_persist_mixed_content_image.js"]

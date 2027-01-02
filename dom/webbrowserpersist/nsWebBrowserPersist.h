@@ -130,7 +130,7 @@ class nsWebBrowserPersist final : public nsIInterfaceRequestor,
 
   void FinishDownload();
   void EndDownload(nsresult aResult);
-  void EndDownloadInternal(nsresult aResult);
+  void EndDownloadInternal();
   void SerializeNextFile();
   void CalcTotalProgress();
 

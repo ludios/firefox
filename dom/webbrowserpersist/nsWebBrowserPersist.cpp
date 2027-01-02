@@ -801,6 +801,10 @@ nsWebBrowserPersist::OnWrite::OnFinish(nsIWebBrowserPersistDocument* aDoc,
                                        const nsACString& aContentType,
                                        nsresult aStatus) {
   nsresult rv = aStatus;
+  if (NS_SUCCEEDED(rv) && mLocalFile) {
+    // This writes what is still in the buffer.
+    rv = aStream->Close();
+  }
 
   if (NS_FAILED(rv)) {
     mParent->SendErrorStatusChange(false, rv, nullptr, mFile);
@@ -982,10 +986,7 @@ NS_IMETHODIMP nsWebBrowserPersist::OnStopRequest(nsIRequest* request,
         // are flushed and closed.
         mFileClosePromises.AppendElement(InvokeAsync(
             mBackgroundQueue, __func__, [stream = std::move(data->mStream)]() {
-              nsresult rv = stream->Close();
-              // We don't care if closing failed; we don't care in the
-              // destructor either...
-              return ClosePromise::CreateAndResolve(rv, __func__);
+              return ClosePromise::CreateAndResolve(stream->Close(), __func__);
             }));
       }
     }
@@ -2314,12 +2315,20 @@ void nsWebBrowserPersist::EndDownload(nsresult aResult) {
 
   ClosePromise::All(GetCurrentSerialEventTarget(), mFileClosePromises)
       ->Then(GetCurrentSerialEventTarget(), __func__,
-             [self = RefPtr{this}, aResult]() {
-               self->EndDownloadInternal(aResult);
+             [self = RefPtr{this}](
+                 const ClosePromise::AllPromiseType::ResolveOrRejectValue&
+                     aCloseResults) {
+               // Closing a file writes what is still in its buffer.
+               for (nsresult rv : aCloseResults.ResolveValue()) {
+                 if (NS_SUCCEEDED(self->mPersistResult)) {
+                   self->mPersistResult = rv;
+                 }
+               }
+               self->EndDownloadInternal();
              });
 }
 
-void nsWebBrowserPersist::EndDownloadInternal(nsresult aResult) {
+void nsWebBrowserPersist::EndDownloadInternal() {
   // mCompleted needs to be set before issuing the stop notification.
   // (Bug 1224437)
   mCompleted = true;
@@ -2330,7 +2339,7 @@ void nsWebBrowserPersist::EndDownloadInternal(nsresult aResult) {
 
   // Do file cleanup if required
   if (mRemoveSavedFiles ||
-      (NS_FAILED(aResult) &&
+      (NS_FAILED(mPersistResult) &&
        (mPersistFlags & PERSIST_FLAGS_CLEANUP_ON_FAILURE))) {
     CleanupLocalFiles();
   }
