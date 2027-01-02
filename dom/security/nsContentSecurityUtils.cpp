@@ -1321,6 +1321,7 @@ static nsLiteralCString sImgSrcMozRemoteImageAllowList[] = {
     "chrome://browser/content/preferences/dialogs/applicationManager.xhtml"_ns,
     "chrome://browser/content/sidebar/sidebar-opentabs.html"_ns,
     "chrome://browser/content/sidebar/sidebar-syncedtabs.html"_ns,
+    "chrome://devtools/content/application/index.html"_ns,
     "chrome://devtools/content/inspector/index.xhtml"_ns,
     "chrome://devtools/content/inspector/markup/markup.html"_ns,
     "chrome://devtools/content/netmonitor/index.html"_ns,
@@ -1388,7 +1389,6 @@ static nsLiteralCString sImgSrcDataBlobAllowList[] = {
     "chrome://browser/content/spotlight.html"_ns,
     "chrome://browser/content/syncedtabs/sidebar.html"_ns,
     "chrome://browser/content/webext-panels.xhtml"_ns,
-    "chrome://devtools/content/application/index.html"_ns,
     "chrome://devtools/content/framework/browser-toolbox/window.html"_ns,
     "chrome://devtools/content/framework/toolbox-window.xhtml"_ns,
     "chrome://devtools/content/inspector/index.xhtml"_ns,
@@ -1409,7 +1409,6 @@ static nsLiteralCString sImgSrcHttpsAllowList[] = {
     "about:preferences"_ns,
     "about:settings"_ns,
     "about:welcome"_ns,
-    "chrome://devtools/content/application/index.html"_ns,
     "chrome://devtools/content/framework/browser-toolbox/window.html"_ns,
     "chrome://devtools/content/framework/toolbox-window.xhtml"_ns,
 };
@@ -1417,7 +1416,6 @@ static nsLiteralCString sImgSrcHttpsAllowList[] = {
 //  UNSAFE! Do not use.
 static nsLiteralCString sImgSrcHttpAllowList[] = {
     "about:addons"_ns,
-    "chrome://devtools/content/application/index.html"_ns,
     "chrome://devtools/content/framework/browser-toolbox/window.html"_ns,
     "chrome://devtools/content/framework/toolbox-window.xhtml"_ns,
     // STOP! Do not add anything to this list.

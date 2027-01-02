@@ -4,6 +4,7 @@
 "use strict";
 
 const {
+  Arg,
   generateActorSpec,
   RetVal,
 } = require("resource://devtools/shared/protocol.js");
@@ -14,6 +15,10 @@ const manifestSpec = generateActorSpec({
     fetchCanonicalManifest: {
       request: {},
       response: RetVal("json"),
+    },
+    getIconData: {
+      request: { url: Arg(0, "string") },
+      response: { data: RetVal("longstring") },
     },
   },
 });

@@ -3,9 +3,11 @@ tags = "devtools"
 subsuite = "devtools"
 support-files = [
   "head.js",
+  "resources/manifest/icon-with-cookie.sjs",
   "resources/manifest/icon.svg",
   "resources/manifest/load-fail.html",
   "resources/manifest/load-no-manifest.html",
+  "resources/manifest/load-ok-icon-with-cookie.html",
   "resources/manifest/load-ok-icons.html",
   "resources/manifest/load-ok-json-error.html",
   "resources/manifest/load-ok-manifest-link.html",

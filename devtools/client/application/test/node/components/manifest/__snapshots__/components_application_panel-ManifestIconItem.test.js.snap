@@ -20,7 +20,6 @@ exports[`ManifestIconItem renders the expected snapshop when a label member is m
   >
     <img
       className="manifest-item__icon"
-      src="icon.png"
       title="manifest-icon-img-title-no-sizes"
     />
   </Localized>
@@ -55,7 +54,6 @@ exports[`ManifestIconItem renders the expected snapshop when all label members a
   >
     <img
       className="manifest-item__icon"
-      src="icon.png"
       title="manifest-icon-img-title-no-sizes"
     />
   </Localized>
@@ -90,7 +88,6 @@ exports[`ManifestIconItem renders the expected snapshot for a fully populated ic
   >
     <img
       className="manifest-item__icon"
-      src="icon.png"
       title="manifest-icon-img-title__{\\"sizes\\":\\"128x128\\"}"
     />
   </Localized>

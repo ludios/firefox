@@ -21,6 +21,10 @@ const {
   l10n,
 } = require("resource://devtools/client/application/src/modules/l10n.js");
 
+const {
+  services,
+} = require("resource://devtools/client/application/src/modules/application-services.js");
+
 const Types = require("resource://devtools/client/application/src/types/index.js");
 const ManifestItem = createFactory(
   require("resource://devtools/client/application/src/components/manifest/ManifestItem.js")
@@ -38,6 +42,41 @@ class ManifestIconItem extends PureComponent {
       // }
       ...Types.manifestItemIcon,
     };
+  }
+
+  constructor(props) {
+    super(props);
+
+    this.state = {
+      iconURL: undefined,
+    };
+  }
+
+  componentDidMount() {
+    this.loadIcon();
+  }
+
+  componentDidUpdate(prevProps) {
+    if (prevProps.value.src !== this.props.value.src) {
+      this.loadIcon();
+    }
+  }
+
+  componentWillUnmount() {
+    this.unmounted = true;
+  }
+
+  async loadIcon() {
+    const { src } = this.props.value;
+    let iconURL;
+    try {
+      iconURL = await services.fetchManifestIcon(src);
+    } catch (e) {
+      console.warn(`Couldn't load the manifest icon ${src}`, e);
+    }
+    if (!this.unmounted && src === this.props.value.src) {
+      this.setState({ iconURL });
+    }
   }
 
   getLocalizedImgTitle() {
@@ -63,7 +102,7 @@ class ManifestIconItem extends PureComponent {
   }
 
   render() {
-    const { src, purpose } = this.props.value;
+    const { purpose } = this.props.value;
 
     return ManifestItem(
       {
@@ -78,7 +117,7 @@ class ManifestIconItem extends PureComponent {
         },
         img({
           className: "manifest-item__icon",
-          src,
+          src: this.state.iconURL,
           title: this.getLocalizedImgTitle(),
         })
       ),

@@ -4,6 +4,12 @@
 
 "use strict";
 
+const lazy = {};
+
+ChromeUtils.defineESModuleGetters(lazy, {
+  getMozRemoteImageURL: "moz-src:///toolkit/modules/FaviconUtils.sys.mjs",
+});
+
 // keyword to use in telemetry, as `reason` parameter
 const REASON = "application";
 
@@ -79,6 +85,23 @@ class ApplicationServices {
     }
 
     return response.manifest;
+  }
+
+  /**
+   * Has the inspected page load an icon of its manifest.
+   *
+   * @param {string} url
+   * @returns {Promise<string>} URL that has a content process decode the icon
+   */
+  async fetchManifestIcon(url) {
+    this._assertInit();
+    const manifestFront = await this._toolbox.target.getFront("manifest");
+    const data = await manifestFront.getIconData(url);
+    // SVG icons in data: URLs may have no size of their own, and need one.
+    return lazy.getMozRemoteImageURL(await data.string(), {
+      size: 512,
+      stretch: false,
+    });
   }
 
   _assertInit() {

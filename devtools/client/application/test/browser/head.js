@@ -58,8 +58,8 @@ function getWorkerContainers(doc) {
   return doc.querySelectorAll(".js-sw-container");
 }
 
-async function openNewTabAndApplicationPanel(url) {
-  const tab = await addTab(url);
+async function openNewTabAndApplicationPanel(url, tabOptions) {
+  const tab = await addTab(url, tabOptions);
 
   const toolbox = await gDevTools.showToolboxForTab(tab, {
     toolId: "application",

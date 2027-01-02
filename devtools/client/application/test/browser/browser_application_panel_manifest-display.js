@@ -127,15 +127,41 @@ add_task(async function () {
   );
   const imgEl = iconEl.querySelector(".js-manifest-item-content img");
   Assert.notStrictEqual(imgEl, null, "An image is displayed for the icon");
-  is(
-    imgEl.src,
-    URL_ROOT + "resources/manifest/icon.svg",
-    "The icon image has the the icon url as source"
+  await waitFor(() => imgEl.naturalWidth > 0, "Wait for the icon to load");
+  ok(
+    imgEl.src.startsWith("moz-remote-image:"),
+    "A content process decodes the icon"
   );
   const iconTextContent = iconEl.querySelector(
     ".js-manifest-item-content"
   ).textContent;
   ok(iconTextContent.includes("any"), "Purpose is being displayed");
+
+  // close the tab
+  info("Closing the tab.");
+  await BrowserTestUtils.removeTab(tab);
+});
+
+add_task(async function () {
+  info(
+    "Test that the icons are loaded with the cookies of the tab's container"
+  );
+  const url = URL_ROOT_SSL + "resources/manifest/load-ok-icon-with-cookie.html";
+
+  await enableApplicationPanel();
+  const { panel, tab } = await openNewTabAndApplicationPanel(url, {
+    userContextId: 1,
+  });
+  const doc = panel.panelWin.document;
+
+  await selectPage(panel, "manifest");
+
+  info("Waiting for the manifest to be displayed");
+  await waitUntil(() => doc.querySelector(".js-manifest") !== null);
+
+  const imgEl = findMemberByLabel(doc, "16x16").querySelector("img");
+  await waitFor(() => imgEl.naturalWidth > 0, "Wait for the icon to load");
+  ok(true, "The icon was loaded");
 
   // close the tab
   info("Closing the tab.");

@@ -9,6 +9,17 @@ const {
   manifestSpec,
 } = require("resource://devtools/shared/specs/manifest.js");
 
+const {
+  LongStringActor,
+} = require("resource://devtools/server/actors/string.js");
+
+loader.lazyRequireGetter(
+  this,
+  "imageToImageData",
+  "resource://devtools/server/actors/inspector/utils.js",
+  true
+);
+
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(
@@ -38,6 +49,21 @@ class ManifestActor extends Actor {
     } catch (error) {
       return { manifest: null, errorMessage: error.message };
     }
+  }
+
+  /**
+   * Loads an icon as an image of the page, so with the page's cookies and under
+   * its policies.
+   *
+   * @param {string} url
+   * @returns {Promise<LongStringActor>} data: URL of the icon
+   */
+  async getIconData(url) {
+    const image = new this.targetActor.window.Image();
+    image.src = url;
+    await image.decode();
+    const { data } = await imageToImageData(image);
+    return new LongStringActor(this.conn, data);
   }
 }
 

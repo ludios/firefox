@@ -1,0 +1,13 @@
+<!doctype html>
+<head>
+  <meta charset="utf-8">
+  <title>Manifest successful load (with an icon that needs a cookie)</title>
+  <link rel="manifest" href='data:application/manifest+json,{"name": "Foo", "icons": [{ "sizes": "16x16", "src": "https://example.com/browser/devtools/client/application/test/browser/resources/manifest/icon-with-cookie.sjs", "type": "image/svg"}]}'>
+  <script>
+    "use strict";
+    document.cookie = "manifest-icon=1";
+  </script>
+</head>
+<body>
+<h1>Manifest OK (with an icon that needs a cookie)</h1>
+</body>
