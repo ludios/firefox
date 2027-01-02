@@ -1726,13 +1726,9 @@ bool nsPrintJob::PrePrintSheet() {
   nsresult rv = pageSeqFrame->PrePrintNextSheet(mPagePrintTimer,
                                                 mPrintCallbackRunner, &done);
   if (NS_FAILED(rv)) {
-    // ??? ::PrintSheet doesn't set |printData->mIsAborted = true| if
-    // rv != NS_ERROR_ABORT, but I don't really understand why this should be
-    // the right thing to do?  Shouldn't |printData->mIsAborted| set to true
-    // all the time if something went wrong?
+    printData->mIsAborted = true;
     if (rv != NS_ERROR_ABORT) {
       FirePrintingErrorEvent(rv);
-      printData->mIsAborted = true;
     }
     done = true;
   }
@@ -1789,9 +1785,9 @@ bool nsPrintJob::PrintSheet(nsPrintObject* aPO) {
   // print job without displaying any error messages
   nsresult rv = pageSeqFrame->PrintNextSheet();
   if (NS_FAILED(rv)) {
+    printData->mIsAborted = true;
     if (rv != NS_ERROR_ABORT) {
       FirePrintingErrorEvent(rv);
-      printData->mIsAborted = true;
     }
     return true;
   }

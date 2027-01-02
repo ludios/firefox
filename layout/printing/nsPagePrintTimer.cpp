@@ -216,6 +216,6 @@ void nsPagePrintTimer::Fail() {
   mDone = true;
   Stop();
   if (mPrintJob) {
-    mPrintJob->CleanupOnFailure(NS_OK, false);
+    mPrintJob->CleanupOnFailure(NS_ERROR_FAILURE, true);
   }
 }
