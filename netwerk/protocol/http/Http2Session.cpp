@@ -2290,7 +2290,7 @@ nsresult Http2Session::RecvContinuation(Http2Session* self) {
 
 class UpdateAltSvcEvent : public Runnable {
  public:
-  UpdateAltSvcEvent(const nsCString& header, const nsCString& aOrigin,
+  UpdateAltSvcEvent(const nsCString& header, nsIURI* aOrigin,
                     nsHttpConnectionInfo* aCI)
       : Runnable("net::UpdateAltSvcEvent"),
         mHeader(header),
@@ -2304,14 +2304,9 @@ class UpdateAltSvcEvent : public Runnable {
     nsCString originHost;
     int32_t originPort = -1;
 
-    nsCOMPtr<nsIURI> uri;
-    if (NS_FAILED(NS_NewURI(getter_AddRefs(uri), mOrigin))) {
-      LOG(("UpdateAltSvcEvent origin does not parse %s\n", mOrigin.get()));
-      return NS_OK;
-    }
-    uri->GetScheme(originScheme);
-    uri->GetHost(originHost);
-    uri->GetPort(&originPort);
+    mOrigin->GetScheme(originScheme);
+    mOrigin->GetHost(originHost);
+    mOrigin->GetPort(&originPort);
 
     AltSvcMapping::ProcessHeader(mHeader, originScheme, originHost, originPort,
                                  mCI->GetUsername(), mCI->GetPrivate(), nullptr,
@@ -2322,9 +2317,8 @@ class UpdateAltSvcEvent : public Runnable {
 
  private:
   nsCString mHeader;
-  nsCString mOrigin;
+  nsCOMPtr<nsIURI> mOrigin;
   RefPtr<nsHttpConnectionInfo> mCI;
-  nsCOMPtr<nsIInterfaceRequestor> mCallbacks;
 };
 
 // defined as an http2 extension - alt-svc
@@ -2439,32 +2433,22 @@ nsresult Http2Session::RecvAltSvc(Http2Session* self) {
     return NS_OK;
   }
 
+  nsCOMPtr<nsIURI> originURL;
+  if (NS_FAILED(MakeOriginURL(origin, originURL))) {
+    LOG3(("Http2Session::RecvAltSvc %p origin does not parse %s\n", self,
+          origin.get()));
+    self->ResetDownstreamState();
+    return NS_OK;
+  }
+
   if (!impliedOrigin) {
-    bool okToReroute = true;
+    bool okToReroute = false;
     nsCOMPtr<nsITLSSocketControl> ssl;
     self->mConnection->GetTLSSocketControl(getter_AddRefs(ssl));
-    if (!ssl) {
-      okToReroute = false;
-    }
-
-    // a little off main thread origin parser. This is a non critical function
-    // because any alternate route created has to be verified anyhow
-    nsAutoCString specifiedOriginHost;
-    if (StringBeginsWith(origin, "https://"_ns,
-                         nsCaseInsensitiveCStringComparator)) {
-      specifiedOriginHost.Assign(origin.get() + 8, origin.Length() - 8);
-    } else if (StringBeginsWith(origin, "http://"_ns,
-                                nsCaseInsensitiveCStringComparator)) {
-      specifiedOriginHost.Assign(origin.get() + 7, origin.Length() - 7);
-    }
-
-    int32_t colonOffset = specifiedOriginHost.FindCharInSet(":", 0);
-    if (colonOffset != kNotFound) {
-      specifiedOriginHost.Truncate(colonOffset);
-    }
-
-    if (okToReroute) {
-      ssl->IsAcceptableForHost(specifiedOriginHost, &okToReroute);
+    if (ssl) {
+      nsAutoCString originHost;
+      originURL->GetHost(originHost);
+      ssl->IsAcceptableForHost(originHost, &okToReroute);
     }
 
     if (!okToReroute) {
@@ -2478,7 +2462,7 @@ nsresult Http2Session::RecvAltSvc(Http2Session* self) {
   }
 
   RefPtr<UpdateAltSvcEvent> event =
-      new UpdateAltSvcEvent(altSvcFieldValue, origin, ci);
+      new UpdateAltSvcEvent(altSvcFieldValue, originURL, ci);
   NS_DispatchToMainThread(event);
   self->ResetDownstreamState();
   return NS_OK;
