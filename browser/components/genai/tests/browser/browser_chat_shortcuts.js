@@ -1456,3 +1456,51 @@ add_task(async function test_ime_composition_hides_panel() {
 
   await SpecialPowers.popPrefEnv();
 });
+
+/**
+ * Check that a page in another tab can't open the menu over the selected tab.
+ */
+add_task(async function test_menu_only_for_selected_tab() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["browser.ml.chat.shortcuts", true],
+      ["browser.ml.chat.provider", "http://localhost:8080"],
+    ],
+  });
+
+  const panel = document.getElementById("selection-shortcut-action-panel");
+  const sendShowShortcuts = browser =>
+    SpecialPowers.spawn(browser, [], () => {
+      content.windowGlobalChild
+        .getActor("GenAI")
+        .sendAsyncMessage("GenAI:ShowShortcuts", {
+          selection: "hi",
+          delay: 0,
+          inputType: "",
+          screenXDevPx: 100,
+          screenYDevPx: 100,
+        });
+    });
+
+  await BrowserTestUtils.withNewTab("https://example.com", async background => {
+    await BrowserTestUtils.withNewTab("https://example.org", async browser => {
+      await SimpleTest.promiseFocus(browser);
+      await sendShowShortcuts(background);
+      Assert.equal(panel.state, "closed", "Not for a page in the background");
+
+      await sendShowShortcuts(browser);
+      Assert.notEqual(panel.state, "closed", "The selected page has the menu");
+
+      await BrowserTestUtils.switchTab(
+        gBrowser,
+        gBrowser.getTabForBrowser(background)
+      );
+      await TestUtils.waitForCondition(
+        () => panel.state == "closed",
+        "The menu closes when the user switches tabs"
+      );
+    });
+  });
+
+  await SpecialPowers.popPrefEnv();
+});

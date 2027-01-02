@@ -1067,7 +1067,7 @@ export const GenAI = {
     document.defaultView.gBrowser.tabContainer.addEventListener(
       "TabSelect",
       () => {
-        if (lazy.highlightToSearchFeatureGate && panel.state != "closed") {
+        if (panel.state != "closed") {
           panel.hide();
         }
       }
@@ -1551,6 +1551,13 @@ export const GenAI = {
         break;
       }
       case "GenAI:ShowShortcuts": {
+        if (
+          !browser.browsingContext.canOpenModalPicker ||
+          (windowGlobal && !windowGlobal.isCurrentGlobal)
+        ) {
+          return;
+        }
+
         // Save the latest selection so it can be used by popup
         shortcutPanel.selectionData = { ...data, browser, windowGlobal };
         shortcutPanel.resetCopyConfirmation();

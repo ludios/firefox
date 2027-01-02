@@ -481,6 +481,7 @@ add_task(async function test_copy_confirmation_reset_on_new_selection() {
       );
       Assert.equal(pendingHides.size, 1, "The confirmation scheduled a hide");
 
+      browser.focus();
       GenAI.handleShortcutsMessage(
         "GenAI:ShowShortcuts",
         {
@@ -536,6 +537,7 @@ add_task(async function test_copy_confirmation_reset_during_translation() {
       {},
       window
     );
+    browser.focus();
     GenAI.handleShortcutsMessage(
       "GenAI:ShowShortcuts",
       {
