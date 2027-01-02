@@ -9,7 +9,6 @@ import { IPPLifecycleHelper } from "moz-src:///toolkit/components/ipprotection/I
 import { IPPNimbusHelper } from "moz-src:///toolkit/components/ipprotection/IPPNimbusHelper.sys.mjs";
 import { IPProtectionServerlist } from "moz-src:///toolkit/components/ipprotection/IPProtectionServerlist.sys.mjs";
 import { IPPStartupCache } from "moz-src:///toolkit/components/ipprotection/IPPStartupCache.sys.mjs";
-import { IPPSessionPrefManager } from "moz-src:///toolkit/components/ipprotection/IPPSessionPrefManager.sys.mjs";
 import { IPPSiteRuleManager } from "moz-src:///toolkit/components/ipprotection/IPPSiteRuleManager.sys.mjs";
 
 const lazy = {};
@@ -46,7 +45,6 @@ const coreHelpers = [
   IPPSiteRuleManager,
   IPPProxyManager,
   IPPLifecycleHelper,
-  IPPSessionPrefManager,
   activationHelper(),
   IPPNimbusHelper,
 ].filter(Boolean);

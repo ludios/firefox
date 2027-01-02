@@ -98,3 +98,25 @@ add_task(function test_user_change_after_start_prevents_reset() {
 
   Services.prefs.clearUserPref(TEST_PREF);
 });
+
+/**
+ * Resetting the pref in the meantime, as happens when an extension that set it
+ * is removed, must leave the managed value, and nothing is saved.
+ */
+add_task(function test_reset_keeps_managed_value() {
+  const original = Services.prefs.getCharPref(TEST_PREF);
+
+  let manager = new IPPSessionPrefManagerClass([[TEST_PREF, TEST_VALUE]]);
+  manager.start();
+  manager.start();
+  Services.prefs.setCharPref(TEST_PREF, "https://extension.example.com/");
+  Services.prefs.clearUserPref(TEST_PREF);
+
+  Assert.equal(Services.prefs.getCharPref(TEST_PREF), TEST_VALUE);
+  Assert.ok(!Services.prefs.prefHasUserValue(TEST_PREF));
+
+  manager.stop();
+  manager.stop();
+
+  Assert.equal(Services.prefs.getCharPref(TEST_PREF), original);
+});

@@ -2709,3 +2709,55 @@ add_task(async function test_IPPProxyManager_start_waits_for_the_service() {
   IPProtectionService.uninit();
   sandbox.restore();
 });
+
+/**
+ * Tests that WebRTC is kept to the proxy for as long as channels are filtered,
+ * in every state.
+ */
+add_task(async function test_IPPProxyManager_webrtc_pref() {
+  const PREF = "media.peerconnection.ice.proxy_only_if_behind_proxy";
+  const check = (expected, message) => {
+    Assert.equal(!!IPPProxyManager.active, expected, `Filtering: ${message}`);
+    Assert.equal(Services.prefs.getBoolPref(PREF), expected, message);
+  };
+
+  setupStubs();
+  await initServiceWithFailingPass();
+  check(false, "Off in READY");
+
+  const failing = IPPProxyManager.start(false);
+  Assert.equal(IPPProxyManager.state, IPPProxyStates.ACTIVATING);
+  check(true, "On in ACTIVATING");
+  await failing;
+  Assert.equal(IPPProxyManager.state, IPPProxyStates.ERROR);
+  check(true, "On in ERROR");
+  await IPPProxyManager.stop();
+  check(false, "Off after stopping from ERROR");
+
+  await IPPProxyManager.start(true);
+  Assert.equal(IPPProxyManager.state, IPPProxyStates.READY);
+  check(false, "Off after a failed user activation");
+
+  setupStubs();
+  await IPPProxyManager.start();
+  Assert.equal(IPPProxyManager.state, IPPProxyStates.ACTIVE);
+  check(true, "On in ACTIVE");
+  Services.prefs.setBoolPref(PREF, false);
+  Services.prefs.clearUserPref(PREF);
+  check(true, "Still on after an extension set and reset it");
+
+  setupStubs({
+    validProxyPass: false,
+    proxyUsage: new ProxyUsage("1000000", "0", "3026-02-05T00:00:00.000Z"),
+  });
+  const paused = waitForProxyState(IPPProxyStates.PAUSED);
+  IPPProxyManager.rotateProxyPass();
+  await paused;
+  check(true, "On in PAUSED");
+  await IPPProxyManager.stop();
+  Assert.equal(IPPProxyManager.state, IPPProxyStates.PAUSED);
+  check(false, "Off after stopping from PAUSED");
+
+  Assert.ok(!Services.prefs.prefHasUserValue(PREF), "Nothing should be saved");
+  IPProtectionService.uninit();
+});

@@ -21,6 +21,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
     "moz-src:///toolkit/components/ipprotection/IPPNetworkUtils.sys.mjs",
   IPPNetworkErrorObserver:
     "moz-src:///toolkit/components/ipprotection/IPPNetworkErrorObserver.sys.mjs",
+  IPPSessionPrefManager:
+    "moz-src:///toolkit/components/ipprotection/IPPSessionPrefManager.sys.mjs",
   IPProtectionServerlist:
     "moz-src:///toolkit/components/ipprotection/IPProtectionServerlist.sys.mjs",
   IPProtectionService:
@@ -537,6 +539,7 @@ class IPPProxyManagerSingleton extends EventTarget {
    * @param {import("./IPPChannelFilter.sys.mjs").IPPProxyMode} [mode]
    */
   #createChannelFilter(mode) {
+    lazy.IPPSessionPrefManager.start();
     this.#connection ??= lazy.IPPChannelFilter.create();
     this.#connection.mode =
       mode === undefined ? lazy.IPPMode.getDefault() : lazy.IPPMode.from(mode);
@@ -549,6 +552,7 @@ class IPPProxyManagerSingleton extends EventTarget {
     if (this.#connection) {
       this.#connection.stop();
       this.#connection = null;
+      lazy.IPPSessionPrefManager.stop();
     }
   }
 

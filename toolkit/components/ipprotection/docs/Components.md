@@ -46,7 +46,6 @@ flowchart LR
       IPPProxyManager
       IPPAutoActivation["Auto-Activation Helper"]
       IPPNimbusHelper["Nimbus Eligibility Helper"]
-      IPPSessionPrefManager["Session Pref Manager"]
       IPPSiteRuleManager
     end
 
@@ -60,6 +59,7 @@ flowchart LR
     subgraph Proxy["Proxy stack"]
       IPPChannelFilter
       IPPNetworkErrorObserver
+      IPPSessionPrefManager["Session Pref Manager"]
     end
   end
 
@@ -102,6 +102,7 @@ flowchart LR
   %% Proxy wiring
   IPPProxyManager --> IPPChannelFilter
   IPPProxyManager --> IPPNetworkErrorObserver
+  IPPProxyManager --> IPPSessionPrefManager
   IPPNetworkErrorObserver -- "error events (401)" --> IPPProxyManager
 ```
 
@@ -211,9 +212,10 @@ IPPSignInWatcher
 
 IPPSessionPrefManager
 
-: Sets session-scoped preferences while the
-  proxy is active and resets them when it deactivates, preserving any
-  user-set values.
+: Changes the default values of preferences for as long as `IPPProxyManager`
+  has a channel filter: from the start of an activation until the proxy is
+  stopped, also in `ERROR` and `PAUSED`. Values of the user and of extensions
+  win.
 
 ### Android authentication
 
