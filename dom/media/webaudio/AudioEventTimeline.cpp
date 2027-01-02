@@ -4,6 +4,8 @@
 
 #include "AudioEventTimeline.h"
 
+#include <algorithm>
+
 #include "AudioNodeTrack.h"
 #include "mozilla/ErrorResult.h"
 
@@ -253,10 +255,11 @@ void AudioTimelineEvent::FillFromValueCurve(TimeType aBufferStartTime,
     size_t fillEnd = LimitedCountForDuration<TimeType>(
         aBuffer.Length(),
         // This parameter is used only when time is in ticks:
-        // If tNext aligns exactly with a tick then fill to tNext, thus
-        // ensuring that fillStart is advanced even when timeStep is so small
-        // that tNext == tCurrent.
+        // If tNext aligns exactly with a tick then fill to tNext.
         floor(tNext - aBufferStartTime) + 1.0);
+    // stepPos and tNext are rounded differently, so tNext can be slightly less
+    // than the time of the element at fillStart.  Fill at least that one.
+    fillEnd = std::max(fillEnd, fillStart + 1);
     TimeType fillStartTime =
         aBufferStartTime + static_cast<TimeType>(fillStart);
     FillLinearRamp(fillStartTime, aBuffer.FromTo(fillStart, fillEnd), tCurrent,

@@ -1,0 +1,36 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test setValueCurveAtTime() with values that fall on sample frames</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+add_task(async function () {
+  // 1.236 seconds are 54507.6 sample frames, so 103 steps are 529.2 frames
+  // each, and every fifth value falls on a sample frame.
+  const sampleRate = 44100;
+  const duration = 1.236;
+  const steps = 103;
+  const context = new OfflineAudioContext(1, 1.5 * sampleRate, sampleRate);
+  const source = new ConstantSourceNode(context);
+  const gain = new GainNode(context);
+  gain.gain.setValueCurveAtTime(
+    Float32Array.from({ length: steps + 1 }, (_, i) => i / steps),
+    0,
+    duration
+  );
+  source.connect(gain).connect(context.destination);
+  source.start();
+  const buffer = await context.startRendering();
+
+  const errors = buffer
+    .getChannelData(0)
+    .map((x, i) => Math.abs(x - Math.min(i / sampleRate / duration, 1)));
+  const largest = errors.reduce((a, b) => Math.max(a, b));
+  ok(largest < 1e-6, `The curve is a straight line, largest error ${largest}`);
+});
+</script>
+</body>
+</html>
