@@ -1805,7 +1805,11 @@ bool SavedStacks::checkForEvalInFramePrev(
 
   Maybe<LiveSavedFrameCache::FramePtr> maybeTarget =
       LiveSavedFrameCache::FramePtr::create(cx, iter);
-  MOZ_ASSERT(maybeTarget);
+  if (!maybeTarget) {
+    // The target is a wasm frame on a continuation stack, which is never
+    // cached. Keep the next older frame on the stack as the parent.
+    return true;
+  }
 
   const LiveSavedFrameCache::FramePtr& target = *maybeTarget;
 
