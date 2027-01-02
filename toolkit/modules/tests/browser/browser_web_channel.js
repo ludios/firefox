@@ -4,6 +4,7 @@
 
 ChromeUtils.defineESModuleGetters(this, {
   WebChannel: "resource://gre/modules/WebChannel.sys.mjs",
+  sinon: "resource://testing-common/Sinon.sys.mjs",
 });
 
 const HTTP_PATH = "http://example.com";
@@ -177,12 +178,22 @@ var gTests = [
                 isnot(aMessage.command, "no_response_expected");
 
                 if (aMessage.command === "loaded") {
+                  const actor =
+                    aPostRedirectSender.browsingContext.currentWindowGlobal.getActor(
+                      "WebChannel"
+                    );
+                  const sendSpy = sinon.spy(actor, "sendAsyncMessage");
                   // The message should not be received on the preRedirectChannel
                   // because the target window has redirected.
                   preRedirectChannel.send(
                     { command: "no_response_expected" },
                     preRedirectSender
                   );
+                  ok(
+                    sendSpy.notCalled,
+                    "The process of the other origin doesn't get the message"
+                  );
+                  sendSpy.restore();
                   postRedirectChannel.send(
                     { command: "done" },
                     aPostRedirectSender

@@ -227,6 +227,14 @@ WebChannel.prototype = {
         );
         return;
       }
+      // The child checks this too, but the message is already in its process
+      // then.
+      if (!principal.subsumes(currentWindowGlobal.documentPrincipal)) {
+        console.error(
+          "Failed to send a WebChannel message. Principal mismatch."
+        );
+        return;
+      }
       currentWindowGlobal
         .getActor("WebChannel")
         .sendAsyncMessage("WebChannelMessageToContent", {
