@@ -218,6 +218,11 @@ class AsyncExecuteStatements final : public Runnable,
   bool mCancelRequested;
 
   /**
+   * The connection's mInterruptCount when the statements were queued.
+   */
+  const uint32_t mInitialInterruptCount;
+
+  /**
    * This is the mutex that protects our state from changing between threads.
    * This includes the following variables:
    *   - mCancelRequested is only set on the calling thread while the lock is

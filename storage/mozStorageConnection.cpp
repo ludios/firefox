@@ -843,6 +843,7 @@ Connection::Connection(Service* aService, int aFlags,
       sharedDBMutex("Connection::sharedDBMutex"),
       eventTargetOpenedOn(WrapNotNull(GetCurrentSerialEventTarget())),
       mIsStatementOnHelperThreadInterruptible(false),
+      mInterruptCount(0),
       mDBConn(nullptr),
       mDefaultTransactionType(mozIStorageConnection::TRANSACTION_DEFERRED),
       mDestroying(false),
@@ -2419,6 +2420,7 @@ Connection::Interrupt() {
     if (!isClosed(lockedScope)) {
       MOZ_ASSERT(mDBConn);
       ::sqlite3_interrupt(mDBConn);
+      mInterruptCount++;
     }
   }
 

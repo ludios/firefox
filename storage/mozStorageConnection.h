@@ -354,6 +354,13 @@ class Connection final : public mozIStorageConnection,
    */
   Atomic<bool> mIsStatementOnHelperThreadInterruptible;
 
+  /**
+   * How often Interrupt() has been called. SQLite forgets an interrupt when a
+   * statement starts, so a statement that waits for a lock needs this to notice
+   * one that arrived between two tries.
+   */
+  Atomic<uint32_t> mInterruptCount;
+
  private:
   ~Connection();
   nsresult initializeInternal();

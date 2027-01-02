@@ -86,6 +86,7 @@ AsyncExecuteStatements::AsyncExecuteStatements(
       mIntervalStart(TimeStamp::Now()),
       mState(PENDING),
       mCancelRequested(false),
+      mInitialInterruptCount(aConnection->mInterruptCount),
       mMutex(aConnection->sharedAsyncExecutionMutex),
       mDBMutex(aConnection->sharedDBMutex) {
   NS_ASSERTION(mStatements.Length(), "We weren't given any statements!");
@@ -231,7 +232,8 @@ bool AsyncExecuteStatements::executeStatement(StatementData& aData) {
       // Check for cancellation before retrying
       {
         MutexAutoLock lockedScope(mMutex);
-        if (mCancelRequested) {
+        if (mCancelRequested ||
+            mConnection->mInterruptCount != mInitialInterruptCount) {
           mState = CANCELED;
           return false;
         }
@@ -240,13 +242,6 @@ bool AsyncExecuteStatements::executeStatement(StatementData& aData) {
 
     // lock the sqlite mutex so sqlite3_errmsg cannot change
     SQLiteMutexAutoLock lockedScope(mDBMutex);
-
-    // Stepping clears an interrupt requested while we were retrying, so check
-    // for it before retrying.
-    if (busyRetry && ::sqlite3_is_interrupted(mNativeConnection)) {
-      mState = CANCELED;
-      return false;
-    }
 
     int rc = mConnection->stepStatement(mNativeConnection, aStatement);
 

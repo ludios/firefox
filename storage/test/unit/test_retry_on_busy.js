@@ -3,7 +3,7 @@
 
 /* eslint-disable mozilla/no-arbitrary-setTimeout */
 
-const { clearInterval, setInterval, setTimeout } = ChromeUtils.importESModule(
+const { setTimeout } = ChromeUtils.importESModule(
   "resource://gre/modules/Timer.sys.mjs"
 );
 
@@ -277,17 +277,33 @@ add_task(async function test_interrupt_busy_wait() {
   await execute(db2, "BEGIN IMMEDIATE");
 
   let insert = db1.createAsyncStatement("INSERT INTO t DEFAULT VALUES");
-  let promise = promiseExecuteStatementOutcome(insert);
-  // An interrupt arriving before the statement starts executing is discarded,
-  // so keep interrupting until it completes.
-  let interval = setInterval(() => db1.interrupt(), 100);
-  let { reason } = await promise;
-  clearInterval(interval);
+  let interruptInsert = async delay => {
+    let promise = promiseExecuteStatementOutcome(insert);
+    if (delay) {
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+    db1.interrupt();
+    return (await promise).reason;
+  };
   Assert.equal(
-    reason,
+    await interruptInsert(0),
+    Ci.mozIStorageStatementCallback.REASON_CANCELED,
+    "Interrupt stops a statement that will have to wait for a lock"
+  );
+  Assert.equal(
+    await interruptInsert(50),
     Ci.mozIStorageStatementCallback.REASON_CANCELED,
     "Interrupt stops a statement waiting for a lock"
   );
+
+  // Without a timeout, many of the interrupts arrive between two tries.
+  await execute(db1, "PRAGMA busy_timeout = 0");
+  for (let i = 0; i < 200; i++) {
+    let reason = await interruptInsert(5);
+    if (reason != Ci.mozIStorageStatementCallback.REASON_CANCELED) {
+      Assert.ok(false, `Interrupt ${i} doesn't stop the retries`);
+    }
+  }
   insert.finalize();
 
   await execute(db2, "ROLLBACK");
