@@ -381,6 +381,8 @@ fn validate_stream_params(p: &StreamParams) -> cubeb::Result<()> {
         && p.channels <= MAX_CHANNELS
         && p.rate >= MIN_RATE
         && p.rate <= MAX_RATE
+        // No client records what other processes play.
+        && p.prefs & ffi::CUBEB_STREAM_PREF_LOOPBACK == 0
     {
         Ok(())
     } else {
