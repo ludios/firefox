@@ -81,6 +81,7 @@ SharedTextureDMABuf::~SharedTextureDMABuf() = default;
 void SharedTextureDMABuf::CleanForRecycling() {
   SharedTexture::CleanForRecycling();
   mSemaphoreFd = nullptr;
+  mPendingSemaphoreFd = nullptr;
 }
 
 Maybe<layers::SurfaceDescriptor> SharedTextureDMABuf::ToSurfaceDescriptor() {
@@ -152,6 +153,7 @@ void SharedTextureDMABuf::onBeforeQueueSubmit(
     const ffi::WGPUGlobal* aContext, RawId aQueueId,
     nsTArray<ffi::WGPUVkSemaphoreHandle>& aSignalSemaphores) {
   SharedTexture::onBeforeQueueSubmit(aContext, aQueueId, aSignalSemaphores);
+  mPendingSemaphoreFd = nullptr;
 
   int32_t rawFd = -1;
   auto semaphore =
@@ -170,7 +172,14 @@ void SharedTextureDMABuf::onBeforeQueueSubmit(
     return;
   }
 
-  mSemaphoreFd = new gfx::FileHandleWrapper(UniqueFileHandle(rawFd));
+  mPendingSemaphoreFd = new gfx::FileHandleWrapper(UniqueFileHandle(rawFd));
+}
+
+void SharedTextureDMABuf::SetSubmissionIndex(uint64_t aSubmissionIndex) {
+  SharedTexture::SetSubmissionIndex(aSubmissionIndex);
+  if (mPendingSemaphoreFd) {
+    mSemaphoreFd = std::move(mPendingSemaphoreFd);
+  }
 }
 
 }  // namespace mozilla::webgpu

@@ -41,6 +41,8 @@ class SharedTextureDMABuf final : public SharedTexture {
       const ffi::WGPUGlobal* aContext, RawId aQueueId,
       nsTArray<ffi::WGPUVkSemaphoreHandle>& aSignalSemaphores) override;
 
+  void SetSubmissionIndex(uint64_t aSubmissionIndex) override;
+
   void CleanForRecycling() override;
 
   UniqueFileHandle CloneDmaBufFd();
@@ -52,6 +54,8 @@ class SharedTextureDMABuf final : public SharedTexture {
   const layers::SurfaceDescriptorDMABuf mSurfaceDescriptor;
   const ffi::WGPUDMABufInfo mDMABufInfo;
   RefPtr<gfx::FileHandleWrapper> mSemaphoreFd;
+  // Becomes mSemaphoreFd if the submission that signals it succeeds.
+  RefPtr<gfx::FileHandleWrapper> mPendingSemaphoreFd;
 };
 
 }  // namespace webgpu

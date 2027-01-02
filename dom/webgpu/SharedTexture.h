@@ -54,7 +54,7 @@ class SharedTexture {
 
   gfx::IntSize GetSize() { return gfx::IntSize(mWidth, mHeight); }
 
-  void SetSubmissionIndex(uint64_t aSubmissionIndex);
+  virtual void SetSubmissionIndex(uint64_t aSubmissionIndex);
   uint64_t GetSubmissionIndex() const { return mSubmissionIndex; }
 
   void SetOwnerId(const layers::RemoteTextureOwnerId aOwnerId) {
