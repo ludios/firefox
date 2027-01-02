@@ -15,7 +15,8 @@ namespace mozilla {
 FFmpegAudioEncoder<LIBAV_VER>::FFmpegAudioEncoder(
     const FFmpegLibWrapper* aLib, AVCodecID aCodecID,
     const RefPtr<TaskQueue>& aTaskQueue, const EncoderConfig& aConfig)
-    : FFmpegDataEncoder(aLib, aCodecID, aTaskQueue, aConfig) {}
+    : FFmpegDataEncoder(aLib, aCodecID, aTaskQueue, aConfig),
+      mInputSampleRate(AssertedCast<int>(aConfig.mSampleRate)) {}
 
 RefPtr<MediaDataEncoder::InitPromise> FFmpegAudioEncoder<LIBAV_VER>::Init() {
   FFMPEGA_LOG("Init");
@@ -66,9 +67,7 @@ MediaResult FFmpegAudioEncoder<LIBAV_VER>::InitEncoder() {
   mCodecContext->flags |= AV_CODEC_FLAG_FRAME_DURATION;
 #endif
 
-  // Find a compatible input rate for the codec, update the encoder config, and
-  // note the rate at which this instance was configured.
-  mInputSampleRate = AssertedCast<int>(mConfig.mSampleRate);
+  // Find a compatible input rate for the codec, and update the encoder config.
   const int* supportedSampleRatesList = nullptr;
 #if LIBAVCODEC_VERSION_MAJOR >= 63
   // FFmpeg 63 replaced AVCodec::supported_samplerates with this query API.

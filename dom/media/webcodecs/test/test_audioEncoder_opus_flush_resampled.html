@@ -1,0 +1,56 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>An encoder that resamples its input can go on after flush()</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+// Opus has no mode for 44100 Hz, so the encoder resamples it.
+add_task(async function () {
+  for (const sampleRate of [48000, 44100]) {
+    const config = { codec: "opus", sampleRate, numberOfChannels: 1 };
+    const { supported } = await AudioEncoder.isConfigSupported(config);
+    if (!supported) {
+      todo(false, `No Opus encoder for ${sampleRate} Hz`);
+      continue;
+    }
+    let chunks = 0;
+    let error = null;
+    const encoder = new AudioEncoder({
+      output: () => chunks++,
+      error: e => (error = e),
+    });
+    encoder.configure(config);
+    for (let round = 0; round < 3; round++) {
+      chunks = 0;
+      for (let i = 0; i < 10 && !error; i++) {
+        const data = new AudioData({
+          format: "f32",
+          sampleRate,
+          numberOfFrames: 1024,
+          numberOfChannels: 1,
+          timestamp: Math.round(((round * 10 + i) * 1024e6) / sampleRate),
+          data: new Float32Array(1024),
+        });
+        encoder.encode(data);
+        data.close();
+      }
+      if (!error) {
+        await encoder.flush().catch(e => (error = e));
+      }
+      is(error, null, `${sampleRate} Hz, round ${round}: no error`);
+      ok(chunks >= 10, `${sampleRate} Hz, round ${round}: ${chunks} chunks`);
+      if (error) {
+        break;
+      }
+    }
+    if (encoder.state != "closed") {
+      encoder.close();
+    }
+  }
+});
+</script>
+</body>
+</html>

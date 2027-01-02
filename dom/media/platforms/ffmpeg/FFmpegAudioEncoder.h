@@ -61,7 +61,7 @@ class FFmpegAudioEncoder<LIBAV_VER> : public FFmpegDataEncoder<LIBAV_VER> {
   };
   // Rate at which this instance has been configured, which might be different
   // from the rate the underlying encoder is running at.
-  int mInputSampleRate = 0;
+  const int mInputSampleRate;
   UniquePtr<SpeexResamplerState, ResamplerDestroy> mResampler;
   uint64_t mPacketsDelivered = 0;
   // Threshold under which a packet isn't returned to the encoder user,

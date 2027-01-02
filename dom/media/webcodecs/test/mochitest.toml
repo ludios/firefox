@@ -29,6 +29,12 @@ skip-if = [
   "os == 'android'", # WebCodecs isn't enabled yet on Android
 ]
 
+["test_audioEncoder_opus_flush_resampled.html"]
+scheme = "https"
+skip-if = [
+  "os == 'android'", # WebCodecs isn't enabled yet on Android
+]
+
 ["test_audioEncoder_vorbis.html"]
 scheme = "https"
 skip-if = [
