@@ -224,3 +224,56 @@ add_task(async function test_user_disable_user_policies_ignored() {
     "DisableMacOSUserPolicies only counts from a provider's own policies"
   );
 });
+
+// The lists are merged into ExtensionSettings when the policies are applied, so
+// one that survived from a weaker source would change what the stronger one
+// allows.
+add_task(async function test_extension_policies_overridden_together() {
+  const ALLOW = {
+    ExtensionSettings: { "a@test": { installation_mode: "allowed" } },
+    ExtensionInstallAllowlist: ["a@test"],
+    ExtensionInstallForcelist: ["a@test"],
+  };
+  const BLOCK = {
+    ExtensionSettings: { "*": { installation_mode: "blocked" } },
+    ExtensionInstallBlocklist: ["*"],
+  };
+
+  for (let [blockName, block] of Object.entries(BLOCK)) {
+    for (let [allowName, allow] of Object.entries(ALLOW)) {
+      let weaker = { [allowName]: allow, Other: true };
+      let stronger = { [blockName]: block };
+      let expected = { Other: true, [blockName]: block };
+
+      deepEqual(
+        combine(fakeProvider(weaker), fakeProvider(stronger)).policies,
+        expected,
+        `${blockName} of a later provider overrides ${allowName}`
+      );
+      deepEqual(
+        combine(providerWithUserPolicies(stronger, weaker)).policies,
+        expected,
+        `${blockName} of a provider overrides ${allowName} of the user`
+      );
+    }
+  }
+});
+
+add_task(async function test_extension_policies_of_one_provider_kept() {
+  let policies = {
+    ExtensionSettings: { "a@test": { installation_mode: "allowed" } },
+    ExtensionInstallBlocklist: ["*"],
+  };
+
+  deepEqual(
+    combine(fakeProvider({ OnlyJson: true }), fakeProvider(policies)).policies,
+    { OnlyJson: true, ...policies },
+    "Extension policies from the same provider are all kept"
+  );
+  deepEqual(
+    combine(fakeProvider(policies), fakeProvider({ OnlyPlatform: true }))
+      .policies,
+    { ...policies, OnlyPlatform: true },
+    "A later provider without extension policies overrides none"
+  );
+});

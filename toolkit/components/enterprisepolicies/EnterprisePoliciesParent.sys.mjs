@@ -88,6 +88,8 @@ const EXTENSION_LIST_POLICIES = [
   "ExtensionInstallForcelist",
 ];
 
+const EXTENSION_POLICIES = ["ExtensionSettings", ...EXTENSION_LIST_POLICIES];
+
 // Chrome's extension list policies are all subsets of ExtensionSettings, so we
 // turn them into ExtensionSettings rather than implement them separately.
 // Chrome parses them in this order and parses ExtensionSettings last, so a
@@ -1112,6 +1114,19 @@ class macOSPoliciesProvider extends PoliciesProvider {
   }
 }
 
+// Returns what is left of the policies of a source once a stronger source sets
+// `strongerPolicies`. The extension policies are applied as one, so if the
+// stronger source sets any of them, none of the weaker source's are left.
+function withoutOverriddenPolicies(policies, strongerPolicies) {
+  let overridden = new Set(Object.keys(strongerPolicies));
+  if (EXTENSION_POLICIES.some(name => overridden.has(name))) {
+    EXTENSION_POLICIES.forEach(name => overridden.add(name));
+  }
+  return Object.fromEntries(
+    Object.entries(policies).filter(([name]) => !overridden.has(name))
+  );
+}
+
 export class CombinedProvider extends PoliciesProvider {
   constructor() {
     super();
@@ -1132,16 +1147,21 @@ export class CombinedProvider extends PoliciesProvider {
     // Combine the top-level policies of every provider, with providers added
     // later taking precedence over those added earlier. User policies rank
     // below all of them and are dropped when DisableMacOSUserPolicies is set.
-    let policies = Object.assign({}, ...this._providers.map(p => p.policies));
+    let policies = {};
+    for (let provider of this._providers) {
+      let stronger = { ...provider.policies };
+      policies = {
+        ...withoutOverriddenPolicies(policies, stronger),
+        ...stronger,
+      };
+    }
     const userPolicies = Object.assign(
       {},
       ...this._providers.map(p => p.userPolicies)
     );
     // Drop the user entries an admin also sets, so every admin policy comes
     // after the user-only ones and its callbacks run last.
-    let userOnly = Object.fromEntries(
-      Object.entries(userPolicies).filter(([name]) => !(name in policies))
-    );
+    let userOnly = withoutOverriddenPolicies(userPolicies, policies);
     if (this._disablesUserPolicies(policies)) {
       let ignored = Object.keys(userOnly);
       if (ignored.length) {
