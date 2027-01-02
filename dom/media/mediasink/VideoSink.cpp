@@ -408,9 +408,9 @@ void VideoSink::TryUpdateRenderedVideoFrames() {
   // If we send this future frame to the compositor now, it will be rendered
   // immediately and break A/V sync. Instead, we schedule a timer to send it
   // later.
-  int64_t delta =
-      (v->mTime - clockTime).ToMicroseconds() / mAudioSink->PlaybackRate();
-  TimeStamp target = nowTime + TimeDuration::FromMicroseconds(delta);
+  TimeStamp target = nowTime + TimeDuration::FromMicroseconds(
+                                   (v->mTime - clockTime).ToMicroseconds() /
+                                   mAudioSink->PlaybackRate());
   RefPtr<VideoSink> self = this;
   mUpdateScheduler.Ensure(
       target, [self]() { self->UpdateRenderedVideoFramesByTimer(); },
@@ -684,9 +684,10 @@ void VideoSink::MaybeResolveEndPromise() {
           "Not reach video end time yet, reschedule timer to resolve "
           "end promise. clockTime={}, endTime={}",
           clockTime.ToMicroseconds(), mVideoFrameEndTime.ToMicroseconds());
-      int64_t delta = (mVideoFrameEndTime - clockTime).ToMicroseconds() /
-                      mAudioSink->PlaybackRate();
-      TimeStamp target = nowTime + TimeDuration::FromMicroseconds(delta);
+      TimeStamp target =
+          nowTime + TimeDuration::FromMicroseconds(
+                        (mVideoFrameEndTime - clockTime).ToMicroseconds() /
+                        mAudioSink->PlaybackRate());
       auto resolveEndPromise = [self = RefPtr<VideoSink>(this)]() {
         self->mEndPromiseHolder.ResolveIfExists(true, __func__);
         self->mUpdateScheduler.CompleteRequest();

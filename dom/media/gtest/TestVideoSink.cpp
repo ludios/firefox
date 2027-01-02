@@ -268,3 +268,22 @@ TEST_F(TestVideoSinkPause, RendersLastFrameWhenAllExpired) {
   mVideoSink->SetPlaying(false);
   EXPECT_EQ(mContainer->CurrentIntrinsicSize().value(), kSize3);
 }
+
+TEST_F(TestVideoSinkPause, EndPromiseWaitsForFarEndTime) {
+  auto ended = std::make_shared<bool>(false);
+  mVideoSink->OnEnded(TrackInfo::kVideoTrack)
+      ->Then(AbstractThread::GetCurrent(), __func__,
+             [ended] { *ended = true; });
+  // INT64_MAX would be an infinite duration.
+  PushVideoFrame(kSize1, TimeUnit::FromMicroseconds(INT64_MAX - 1));
+  mVideoQueue.Finish();
+  SpinEventLoopUntil("the last frame is rendered"_ns,
+                     [&] { return mVideoQueue.GetSize() == 0; });
+
+  bool waited = false;
+  NS_DelayedDispatchToCurrentThread(
+      NS_NewRunnableFunction(__func__, [&] { waited = true; }), 100);
+  SpinEventLoopUntil("an early end would have been noticed"_ns,
+                     [&] { return waited; });
+  EXPECT_FALSE(*ended);
+}
