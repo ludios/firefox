@@ -147,12 +147,12 @@ class nsPACMan final : public nsIStreamLoaderObserver,
    * configuration has changed (and we should reload the pac file)
    */
   bool IsPACURI(const nsACString& spec) {
-    return mPACURISpec.Equals(spec) || mPACURIRedirectSpec.Equals(spec) ||
+    return PACURISpec().Equals(spec) || mPACURIRedirectSpec.Equals(spec) ||
            mNormalPACURISpec.Equals(spec);
   }
 
   bool IsPACURI(nsIURI* uri) {
-    if (mPACURISpec.IsEmpty() && mPACURIRedirectSpec.IsEmpty()) {
+    if (PACURISpec().IsEmpty() && mPACURIRedirectSpec.IsEmpty()) {
       return false;
     }
 
@@ -240,6 +240,11 @@ class nsPACMan final : public nsIStreamLoaderObserver,
   // can be altered on the main thread.
   void AssignPACURISpec(const nsACString& aSpec);
 
+  nsCString PACURISpec() {
+    auto spec = mPACURISpec.Lock();
+    return spec.ref();
+  }
+
   // PAC thread operations only
   void PostProcessPendingQ();
   void PostCancelPendingQ(nsresult, bool aShutdown = false);
@@ -271,7 +276,8 @@ class nsPACMan final : public nsIStreamLoaderObserver,
   // These specs are not nsIURI so that they can be used off the main thread.
   // The non-normalized versions are directly from the configuration, the
   // normalized version has been extracted from an nsIURI
-  nsCString mPACURISpec;
+  // Changes on the main thread, and the PAC thread reads it.
+  DataMutex<nsCString> mPACURISpec;
   nsCString mPACURIRedirectSpec;
   nsCString mNormalPACURISpec;
 

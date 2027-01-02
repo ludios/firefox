@@ -366,6 +366,7 @@ static const char* kPACIncludePath =
 
 nsPACMan::nsPACMan(nsISerialEventTarget* mainThreadEventTarget)
     : NeckoTargetHolder(mainThreadEventTarget),
+      mPACURISpec("nsPACMan::mPACURISpec"),
       mLoader("nsPACMan::mLoader"),
       mLoadPending(false),
       mShutdown(false),
@@ -461,11 +462,12 @@ nsresult nsPACMan::AsyncGetProxyForURI(nsIURI* uri, nsPACManCallback* callback,
   if (mShutdown) return NS_ERROR_NOT_AVAILABLE;
 
   // Maybe Reload PAC
-  if (!mPACURISpec.IsEmpty() && !mScheduledReload.IsNull() &&
+  nsCString spec = PACURISpec();
+  if (!spec.IsEmpty() && !mScheduledReload.IsNull() &&
       TimeStamp::Now() > mScheduledReload) {
     LOG(("nsPACMan::AsyncGetProxyForURI reload as scheduled\n"));
 
-    LoadPACFromURI(mAutoDetect ? ""_ns : mPACURISpec, false);
+    LoadPACFromURI(mAutoDetect ? ""_ns : spec, false);
   }
 
   RefPtr<PendingPACQuery> query =
@@ -531,7 +533,7 @@ nsresult nsPACMan::LoadPACFromURI(const nsACString& aSpec,
     mLoadFailureCount = 0;
   }
   mAutoDetect = aSpec.IsEmpty();
-  mPACURISpec.Assign(aSpec);
+  AssignPACURISpec(aSpec);
 
   // reset to Null
   mScheduledReload = TimeStamp();
@@ -661,7 +663,8 @@ nsresult nsPACMan::ConfigureWPAD(nsACString& aSpec) {
 
 void nsPACMan::AssignPACURISpec(const nsACString& aSpec) {
   MOZ_ASSERT(NS_IsMainThread(), "wrong thread");
-  mPACURISpec.Assign(aSpec);
+  auto spec = mPACURISpec.Lock();
+  spec->Assign(aSpec);
 }
 
 void nsPACMan::StartLoading() {
@@ -720,7 +723,8 @@ void nsPACMan::ContinueLoadingAfterPACUriKnown() {
     if (ios) {
       nsCOMPtr<nsIChannel> channel;
       nsCOMPtr<nsIURI> pacURI;
-      NS_NewURI(getter_AddRefs(pacURI), mPACURISpec);
+      nsCString spec = PACURISpec();
+      NS_NewURI(getter_AddRefs(pacURI), spec);
 
       // NOTE: This results in GetProxyForURI being called
       if (pacURI) {
@@ -737,7 +741,7 @@ void nsPACMan::ContinueLoadingAfterPACUriKnown() {
                       nsIRequest::LOAD_NORMAL, ios);
       } else {
         LOG(("nsPACMan::StartLoading Failed pacspec uri conversion %s\n",
-             mPACURISpec.get()));
+             spec.get()));
       }
 
       if (channel) {
@@ -865,7 +869,7 @@ bool nsPACMan::ProcessPending() {
   // first we need to consider the system proxy changing the pac url
   if (mSystemProxySettings &&
       NS_SUCCEEDED(mSystemProxySettings->GetPACURI(PACURI)) &&
-      !PACURI.IsEmpty() && !PACURI.Equals(mPACURISpec)) {
+      !PACURI.IsEmpty() && !PACURI.Equals(PACURISpec())) {
     query->UseAlternatePACFile(PACURI);
     LOG(("Use PAC from system settings: %s\n", PACURI.get()));
     completed = true;
@@ -1031,7 +1035,7 @@ nsPACMan::AsyncOnChannelRedirect(nsIChannel* oldChannel, nsIChannel* newChannel,
   if (NS_FAILED(rv)) return rv;
 
   LOG(("nsPACMan redirect from original %s to redirected %s\n",
-       mPACURISpec.get(), mPACURIRedirectSpec.get()));
+       PACURISpec().get(), mPACURIRedirectSpec.get()));
 
   // do not update mPACURISpec - that needs to stay as the
   // configured URI so that we can determine when the config changes.

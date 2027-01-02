@@ -144,7 +144,7 @@ class TestPACMan : public ::testing::Test {
   }
 
   void AssertPACSpecEqualTo(const char* aExpected) {
-    ASSERT_STREQ(aExpected, mPACMan->mPACURISpec.get());
+    ASSERT_STREQ(aExpected, mPACMan->PACURISpec().get());
   }
 
  private:
