@@ -8,7 +8,9 @@
 #include "VideoConduit.h"
 #include "VideoStreamFactory.h"
 #include "api/field_trials_view.h"
+#include "api/make_ref_counted.h"
 #include "api/video/resolution.h"
+#include "api/video_codecs/video_codec.h"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "mozilla/Span.h"
@@ -154,6 +156,39 @@ TEST(VideoStreamFactoryLimits, SimulcastIgnoredLayerHasLimits)
   ASSERT_EQ(limits.Length(), 3U);
   EXPECT_GE(limits[0].min_bitrate_bps, 0);
   EXPECT_GE(limits[0].max_bitrate_bps, limits[0].min_bitrate_bps);
+}
+
+// libwebrtc's encoders divide by the size of each simulcast layer, so layers
+// that are scaled down to nothing must still have a size, but not be sent.
+TEST(VideoStreamFactory, SimulcastLayerWithoutResolutionIsInactive)
+{
+  NoFieldTrials trials;
+  for (const char* codec : {"VP8", "VP9", "AV1"}) {
+    VideoCodecConfig codecConfig(120, codec, VideoEncodingConstraints());
+    auto config = MakeConfig(webrtc::PayloadStringToCodecType(codec));
+    for (double scale : {1e4, 2.0, 1.0}) {
+      auto& encoding = codecConfig.mEncodings.emplace_back();
+      encoding.constraints.scaleDownBy = scale;
+      config.simulcast_layers.emplace_back();
+    }
+    config.number_of_streams = config.simulcast_layers.size();
+
+    auto factory =
+        webrtc::make_ref_counted<VideoStreamFactory>(codecConfig, 0, 0, 0, 0);
+    factory->SetEncoderInfo(webrtc::VideoEncoder::EncoderInfo());
+    auto streams = factory->CreateEncoderStreams(trials, 640, 480, config);
+    ASSERT_EQ(streams.size(), 3U);
+    EXPECT_FALSE(streams[0].active);
+    EXPECT_GT(streams[0].width, 0U);
+    EXPECT_GT(streams[0].height, 0U);
+    EXPECT_TRUE(streams[1].active);
+    EXPECT_EQ(streams[1].width, 320U);
+    EXPECT_EQ(streams[1].height, 240U);
+    EXPECT_EQ(streams[1].min_bitrate_bps, kViEMinCodecBitrate_bps);
+    EXPECT_TRUE(streams[2].active);
+    EXPECT_EQ(streams[2].width, 640U);
+    EXPECT_EQ(streams[2].height, 480U);
+  }
 }
 
 }  // namespace mozilla

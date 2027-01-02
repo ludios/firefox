@@ -291,6 +291,12 @@ std::vector<webrtc::VideoStream> VideoStreamFactory::CreateEncoderStreams(
     if (video_stream.width == 0 || video_stream.height == 0) {
       CSFLogInfo(LOGTAG, "%s Stream with RID %s ignored: has no resolution.",
                  __FUNCTION__, encoding.rid.c_str());
+      if (streamCount > 1) {
+        // libwebrtc's encoders skip inactive simulcast layers, but divide by
+        // the size of each layer.
+        video_stream.active = false;
+        video_stream.width = video_stream.height = 1;
+      }
     }
 
     streams.push_back(video_stream);
