@@ -239,6 +239,9 @@ export class IPPChannelFilter {
       return;
     }
 
+    // For Local Network Access: the channel doesn't know the address that the
+    // proxy connects to, and the filter lets requests to local ones go around it.
+    channel.loadInfo.ipAddressSpace = Ci.nsILoadInfo.Public;
     proxyFilter.onProxyFilterResult(this.proxyInfo);
 
     // Notify observers that the channel is being proxied

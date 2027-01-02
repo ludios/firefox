@@ -753,6 +753,30 @@ add_task(async function test_tab_exclusion_follows_the_channel_tab() {
   Services.prefs.clearUserPref(INCLUSION_PREF);
 });
 
+/**
+ * Whatever comes through the proxy counts as public, so that the page needs the
+ * permission for local addresses, which the filter doesn't send to the proxy.
+ */
+add_task(async function test_applyFilter_address_space() {
+  const filter = new IPPChannelFilter();
+  filter.initialize(new ProxyPass(createProxyPassToken()), makeConnectServer());
+
+  const load = uri => {
+    const channel = NetUtil.newChannel({ uri, loadUsingSystemPrincipal: true });
+    return [applyFilter(filter, channel), channel.loadInfo.ipAddressSpace];
+  };
+  Assert.deepEqual(
+    load("https://example.com/"),
+    [filter.proxyInfo, Ci.nsILoadInfo.Public],
+    "A proxied channel"
+  );
+  Assert.deepEqual(
+    load("http://192.168.0.1/"),
+    ["default", Ci.nsILoadInfo.Unknown],
+    "A channel that isn't proxied"
+  );
+});
+
 function makeConnectServer() {
   return new Server({
     hostname: "test.example.com",

@@ -34,7 +34,7 @@ Privacy and network:
 - WebRTC: `getStats()` gives `null` as the address of a local candidate until it has its mDNS name. With `media.peerconnection.ice.no_host`, host addresses stay hidden, also from sites that may use the camera; with a relay-only policy, `icecandidateerror` has no address. A TURN server can't redirect to loopback or link-local addresses.
 - Connections are closed after unknown transfer codings and after data beyond the end of a response. So are those of a 205 response, unless it says `Content-Length: 0`. Extensions can't send `Transfer-Encoding` or an invalid `Content-Length`.
 - With the VPN, or with an extension that sets the WebRTC policy `disable_non_proxied_udp`, WebRTC also keeps to the proxy in pages from the cache or a service worker and in `about:blank`, `srcdoc` and `blob:` frames of pages that came through a proxy, and always in extension pages and local files. All this doesn't apply if the user has changed `media.peerconnection.ice.proxy_only_if_behind_proxy`.
-- The VPN goes by the address of a request, not by the page: what local pages and extensions load goes through it, also the pictures in Reader View. Requests to addresses in the local network, including 100.64.0.0/10, don't, whichever page makes them; those to names such as `nas.local` do. The VPN's own exceptions for sites still go by the page.
+- The VPN goes by the address of a request, not by the page: what local pages and extensions load goes through it, also the pictures in Reader View. Requests to addresses in the local network, including 100.64.0.0/10, don't, whichever page makes them; those to names such as `nas.local` do. Pages that came through the VPN count as public, so they get the Local Network Access prompt. The VPN's own exceptions for sites still go by the page.
 - MLS (needs an origin trial token): a third-party frame starts with new keys in each top-level site, and needs access to storage. Once the site has been granted storage access there, the frame has the keys that the site uses as a page.
 - Remote Settings ignores bundles that aren't newer than what is there, and keeps the local data when its certificate has expired.
 
@@ -159,7 +159,7 @@ Others:
 - Linux before 5.6, and containers without `openat2`: a symlink that the user has can still lead a compromised `file:` process to what the browser has open, except files in `/proc` itself.
 - Android and macOS: a compromised content process can guess the number of another process's video surface (`SurfaceTextureDescriptor`, `SurfaceDescriptorMacIOSurface`). Clients there really send these, so they need an owner check.
 - `FT_Load_Sfnt_Table` runs without the lock of the shared font face; a lock there would deadlock with `gfxFT2FontBase::GetFTGlyphExtents`.
-- `Unknown` as the IP address space still allows everything. It is left for documents that came through a proxy or from outside the web.
+- `Unknown` as the IP address space still allows everything. It is left for documents that came through a proxy other than the VPN's or from outside the web.
 - The macOS root updater takes any directory from a caller that has a valid MAR file.
 - A sandboxed popup loses its sandbox flags after it has shown an `about:` page.
 - Linux: only the bundled `ffvpx` refuses AV1 frames with missing tiles, not a system FFmpeg with hardware decoding.
