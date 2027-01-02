@@ -39,6 +39,7 @@ vendoring:
     - name: fetch
     - name: patches
       patches:
+        - ots-cff-dicts.patch
         - ots-lz4.patch
         - ots-rlbox.patch
         - ots-total-work-limits.patch

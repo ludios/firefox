@@ -1,0 +1,22 @@
+<!DOCTYPE HTML>
+<title>CFF fonts with ambiguous Private DICTs are refused</title>
+<script src="/tests/SimpleTest/SimpleTest.js"></script>
+<link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+<script>
+// The refused fonts have a subroutine with an invalid operator, which a
+// rasterizer uses for the glyph "B", but where the sanitizer checked another.
+for (const [name, status] of [
+  ["cff-plain-good", "loaded"],
+  ["cff-cid-good", "loaded"],
+  ["cff-cid-no-private", "error"],
+  ["cff-cid-two-privates", "error"],
+  ["cff-cid-two-subrs", "error"],
+  ["cff-fds-no-ros", "error"],
+]) {
+  add_task(async function() {
+    const face = new FontFace(name, `url(${name}.otf)`);
+    await face.load().catch(() => {});
+    is(face.status, status, name);
+  });
+}
+</script>

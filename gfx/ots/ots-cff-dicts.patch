@@ -1,0 +1,67 @@
+diff --git a/src/cff.cc b/src/cff.cc
+index c28543b..147e09c 100644
+--- a/src/cff.cc
++++ b/src/cff.cc
+@@ -557,6 +557,9 @@ bool ParsePrivateDictData(
+             return OTS_FAILURE();  // not reached.
+           }
+           local_subrs_index = out_cff->local_subrs_per_font.back();
++          if (local_subrs_index->offset_to_next) {
++            return OTS_FAILURE();  // two or more local_subrs?
++          }
+         } else { // type == DICT_DATA_TOPLEVEL
+           if (out_cff->local_subrs) {
+             return OTS_FAILURE();  // two or more local_subrs?
+@@ -720,10 +723,6 @@ bool ParseDictData(ots::Buffer& table, ots::Buffer& dict,
+       const int32_t op = operands.back().as_operator();
+       operands.pop_back();
+ 
+-      if (op == 18 && type == DICT_DATA_FDARRAY) {
+-        have_private = true;
+-      }
+-
+       if (op == 24) {  // vstore
+         if (type != DICT_DATA_TOPLEVEL) {
+           return OTS_FAILURE();
+@@ -745,11 +744,6 @@ bool ParseDictData(ots::Buffer& table, ots::Buffer& dict,
+     }
+     operands.clear();
+     dict.set_offset(dict_offset);
+-
+-    if (type == DICT_DATA_FDARRAY && !have_private) {
+-      return OTS_FAILURE();  // CFF2 FD must have PrivateDICT entry (even if 0, 0)
+-    }
+-
+   }
+ 
+   while (dict.offset() < dict.length()) {
+@@ -1121,6 +1115,10 @@ bool ParseDictData(ots::Buffer& table, ots::Buffer& dict,
+ 
+       // Private DICT (2 * number)
+       case 18: {
++        if (have_private) {
++          return OTS_FAILURE();  // two or more Private DICTs?
++        }
++        have_private = true;
+         if (operands.size() != 2) {
+           return OTS_FAILURE();
+         }
+@@ -1238,6 +1236,18 @@ bool ParseDictData(ots::Buffer& table, ots::Buffer& dict,
+         return OTS_FAILURE();
+     }
+   }
++
++  if (type == DICT_DATA_FDARRAY && !have_private) {
++    return OTS_FAILURE();  // FD must have PrivateDICT entry (even if 0, 0)
++  }
++
++  // Whether a font is CID-keyed decides which Private DICT its glyphs use, so
++  // FDArray and FDSelect have to agree with ROS about it.
++  if (type == DICT_DATA_TOPLEVEL && !cff2 &&
++      (have_ros != (out_cff->font_dict_length != 0) ||
++       have_ros != !out_cff->fd_select.empty())) {
++    return OTS_FAILURE();
++  }
+   return true;
+ }
+ 

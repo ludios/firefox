@@ -10,6 +10,16 @@ subsuite = "gpu"
 
 ["test_bug513439.html"]
 
+["test_font_sanitizer_cff_dicts.html"]
+support-files = [
+  "cff-cid-good.otf",
+  "cff-cid-no-private.otf",
+  "cff-cid-two-privates.otf",
+  "cff-cid-two-subrs.otf",
+  "cff-fds-no-ros.otf",
+  "cff-plain-good.otf",
+]
+
 ["test_font_sanitizer_limits.html"]
 support-files = [
   "many-charstring-ops.otf",
