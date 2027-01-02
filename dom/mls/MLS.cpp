@@ -9,6 +9,7 @@
 #include "MLSTypeUtils.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/Logging.h"
+#include "mozilla/StorageAccess.h"
 #include "mozilla/dom/MLSGroupView.h"
 #include "mozilla/dom/MLSTransactionChild.h"
 #include "mozilla/dom/MLSTransactionMessage.h"
@@ -16,10 +17,13 @@
 #include "mozilla/dom/Promise.h"
 #include "mozilla/dom/TypedArray.h"
 #include "mozilla/ipc/BackgroundChild.h"
+#include "mozilla/ipc/BackgroundUtils.h"
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/ipc/PBackgroundChild.h"
+#include "mozilla/ipc/PBackgroundSharedTypes.h"
 #include "nsCOMPtr.h"
 #include "nsDebug.h"
+#include "nsICookieJarSettings.h"
 #include "nsIGlobalObject.h"
 #include "nsTArray.h"
 
@@ -51,8 +55,17 @@ mozilla::LazyLogModule gMlsLog("MLS");
 
   // Get the principal and perform some validation on it.
   // We do not allow MLS in Private Browsing Mode for now.
-  nsIPrincipal* principal = global->PrincipalOrNull();
-  if (!principal || !principal->GetIsContentPrincipal() ||
+  nsCOMPtr<nsIPrincipal> principal;
+  if (auto storageKey = global->GetStorageKey(); storageKey.isOk()) {
+    principal = mozilla::ipc::PrincipalInfoToPrincipal(storageKey.inspect())
+                    .unwrapOr(nullptr);
+  }
+  const StorageAccess access = global->GetStorageAccess();
+  nsICookieJarSettings* cookieJarSettings = global->GetCookieJarSettings();
+  const bool allowed = access == StorageAccess::eAllow ||
+                       (cookieJarSettings &&
+                        StoragePartitioningEnabled(access, cookieJarSettings));
+  if (!allowed || !principal || !principal->GetIsContentPrincipal() ||
       principal->GetIsInPrivateBrowsing()) {
     aRv.ThrowSecurityError("Cannot create MLS store for origin");
     return nullptr;
@@ -76,7 +89,7 @@ mozilla::LazyLogModule gMlsLog("MLS");
   MOZ_ALWAYS_TRUE(childEndpoint.Bind(actor));
 
   MOZ_ALWAYS_TRUE(backgroundChild->SendCreateMLSTransaction(
-      std::move(parentEndpoint), WrapNotNull(principal)));
+      std::move(parentEndpoint), WrapNotNull(principal.get())));
 
   return MakeAndAddRef<MLS>(global, actor);
 }

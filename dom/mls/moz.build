@@ -32,4 +32,5 @@ include("/ipc/chromium/chromium-config.mozbuild")
 
 FINAL_LIBRARY = "xul"
 
+BROWSER_CHROME_MANIFESTS += ["tests/browser.toml"]
 MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]

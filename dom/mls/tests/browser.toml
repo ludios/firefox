@@ -1,0 +1,6 @@
+[DEFAULT]
+prefs = [
+  "dom.origin-trials.mls.state=1",
+]
+
+["browser_partition.js"]
