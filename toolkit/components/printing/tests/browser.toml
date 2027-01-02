@@ -111,6 +111,9 @@ support-files = ["simplifyNonArticleSample.html"]
 
 ["browser_print_stream.js"]
 
+["browser_print_text_security.js"]
+support-files = ["file_print_text_security.html"]
+
 ["browser_sheet_count.js"]
 
 ["browser_system_dialog_subdialog_hidden.js"]

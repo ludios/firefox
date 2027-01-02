@@ -4562,7 +4562,11 @@ bool nsTextFrame::PropertyProvider::GetSourceText(Range aRange,
 
   // text-transform must not affect a plain text copy, so we always map back to
   // the DOM text, even for a transformed textrun. The DOM text is never masked,
-  // so we must explicitly return false for masked password characters.
+  // so we must explicitly return false for masked password characters, and for
+  // text that -webkit-text-security hides.
+  if (mTextStyle->TextSecurityMaskChar()) {
+    return false;
+  }
   aText.SetCapacity(aRange.Length());
   for (uint32_t i = aRange.start; i < aRange.end; ++i) {
     if (transformedTextRun && transformedTextRun->mStyles[i]->mMaskPassword) {
