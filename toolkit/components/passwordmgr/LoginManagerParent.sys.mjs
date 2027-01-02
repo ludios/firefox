@@ -893,6 +893,18 @@ export class LoginManagerParent extends JSWindowActorParent {
     return this.manager?.browsingContext;
   }
 
+  /**
+   * The window that the messages come from. After a navigation to another
+   * process, this.browsingContext already shows another page.
+   */
+  #getWindowGlobalToUse() {
+    if (this._overrideBrowsingContextId) {
+      return this.getBrowsingContextToUse()?.currentWindowGlobal;
+    }
+
+    return this.manager;
+  }
+
   async getGeneratedPassword({ inputMaxLength } = {}) {
     if (
       !lazy.LoginHelper.enabled ||
@@ -902,12 +914,11 @@ export class LoginManagerParent extends JSWindowActorParent {
       return null;
     }
 
-    let browsingContext = this.getBrowsingContextToUse();
-    if (!browsingContext) {
+    let windowGlobal = this.#getWindowGlobalToUse();
+    if (!windowGlobal) {
       return null;
     }
-    let framePrincipalOrigin =
-      browsingContext.currentWindowGlobal.documentPrincipal.origin;
+    let framePrincipalOrigin = windowGlobal.documentPrincipal.origin;
     // Use the same password if we already generated one for this origin so that it doesn't change
     // with each search/keystroke and the user can easily re-enter a password in a confirmation field.
     let generatedPW =
@@ -930,7 +941,7 @@ export class LoginManagerParent extends JSWindowActorParent {
     };
     if (lazy.LoginHelper.improvedPasswordRulesEnabled) {
       generatedPW.value = await lazy.PasswordRulesManager.generatePassword(
-        browsingContext.currentWindowGlobal.documentURI,
+        windowGlobal.documentURI,
         { inputMaxLength }
       );
     } else {
@@ -965,10 +976,8 @@ export class LoginManagerParent extends JSWindowActorParent {
       return;
     }
 
-    let browsingContext = this.getBrowsingContextToUse();
-
     let framePrincipalOrigin =
-      browsingContext.currentWindowGlobal.documentPrincipal.origin;
+      this.#getWindowGlobalToUse().documentPrincipal.origin;
     let generatedPW =
       gGeneratedPasswordsByPrincipalOrigin.get(framePrincipalOrigin);
 
@@ -1028,7 +1037,6 @@ export class LoginManagerParent extends JSWindowActorParent {
     browser,
     formOrigin,
     {
-      browsingContextId,
       formActionOrigin,
       autoFilledLoginGuid,
       usernameField,
@@ -1058,9 +1066,7 @@ export class LoginManagerParent extends JSWindowActorParent {
       return;
     }
 
-    let browsingContext = BrowsingContext.get(browsingContextId);
-    let framePrincipalOrigin =
-      browsingContext.currentWindowGlobal.documentPrincipal.origin;
+    let framePrincipalOrigin = this.manager.documentPrincipal.origin;
 
     let formLogin = new LoginInfo(
       formOrigin,
@@ -1254,8 +1260,8 @@ export class LoginManagerParent extends JSWindowActorParent {
       return;
     }
 
-    let browsingContext = this.getBrowsingContextToUse();
-    if (!browsingContext) {
+    let windowGlobal = this.#getWindowGlobalToUse();
+    if (!windowGlobal) {
       return;
     }
 
@@ -1275,8 +1281,7 @@ export class LoginManagerParent extends JSWindowActorParent {
     this._editSeq = (this._editSeq ?? 0) + 1;
     const seq = this._editSeq;
 
-    let framePrincipalOrigin =
-      browsingContext.currentWindowGlobal.documentPrincipal.origin;
+    let framePrincipalOrigin = windowGlobal.documentPrincipal.origin;
 
     lazy.log("Got framePrincipalOrigin: ", framePrincipalOrigin);
 

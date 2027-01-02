@@ -92,6 +92,12 @@ async function sendFromOldWindow(actorName, message, data, check) {
 }
 
 add_setup(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["signon.generation.available", true],
+      ["signon.generation.enabled", true],
+    ],
+  });
   await LoginTestUtils.addLogin({
     origin: NEW_ORIGIN,
     username: "user",
@@ -121,6 +127,26 @@ add_task(async function test_saved_logins() {
       const { logins } = await spy.firstCall.returnValue;
       Assert.deepEqual(logins, [], "No logins of the new page's site");
       is(spy.firstCall.thisValue.origin, OLD_ORIGIN, "Searched as old window");
+    }
+  );
+  spy.restore();
+});
+
+add_task(async function test_generated_password() {
+  const spy = sinon.spy(LoginManagerParent.prototype, "getGeneratedPassword");
+  await sendFromOldWindow(
+    "LoginManager",
+    "PasswordManager:autoCompleteLogins",
+    SEARCH,
+    async newWindow => {
+      await TestUtils.waitForCondition(() => spy.called, "Waiting for search");
+      const oldPassword = await spy.firstCall.returnValue;
+      const newPassword = await newWindow
+        .getActor("LoginManager")
+        .getGeneratedPassword();
+      ok(oldPassword, "The old window gets a password");
+      ok(newPassword, "The new window gets a password");
+      isnot(oldPassword, newPassword, "Each site has its own password");
     }
   );
   spy.restore();

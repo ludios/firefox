@@ -2523,11 +2523,9 @@ export class LoginManagerChild extends JSWindowActorChild {
 
       let { login: autoFilledLogin } =
         docState.fillsByRootElement.get(form.rootElement) || {};
-      let browsingContextId = win.windowGlobalChild.browsingContext.id;
       let formActionOrigin = LoginHelperDOM.getFormActionOrigin(form);
 
       detail = {
-        browsingContextId,
         formActionOrigin,
         autoFilledLoginGuid: autoFilledLogin && autoFilledLogin.guid,
         usernameField: mockUsername,
