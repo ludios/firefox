@@ -1455,6 +1455,10 @@ struct DebuggerObject::PromiseReactionRecordBuilder
       // removing the realm from debuggee.  Do nothing for this case.
       return true;
     }
+    if (unwrappedGenerator->script()->selfHosted()) {
+      // Frames of self-hosted code are never shown to the debugger.
+      return true;
+    }
     return dbg->getFrame(cx, unwrappedGenerator, &frame) && push(cx, frame);
   }
 
