@@ -1737,7 +1737,7 @@ already_AddRefed<gfx::SourceSurface> WebGLContext::GetBackBufferSnapshot(
 
   RefPtr<gfx::DataSourceSurface> dataSurf =
       gfx::Factory::CreateDataSourceSurface(
-          gfx::IntSize(surfSize.x, surfSize.y), surfFormat);
+          gfx::IntSize(surfSize.x, surfSize.y), surfFormat, /* aZero */ true);
   if (!dataSurf) {
     NS_WARNING("Failed to alloc DataSourceSurface for GetBackBufferSnapshot");
     return nullptr;
