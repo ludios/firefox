@@ -445,6 +445,52 @@ TEST(ServiceWorkerRegistrar, TestWriteData)
   ASSERT_TRUE(data.mExpandos.IsEmpty());
 }
 
+TEST(ServiceWorkerRegistrar, TestWriteDataWithLineBreaks)
+{
+  {
+    RefPtr<ServiceWorkerRegistrarTest> swr = new ServiceWorkerRegistrarTest;
+
+    ServiceWorkerRegistrationData good;
+    good.scope() = "https://scope_good.org"_ns;
+    good.currentWorkerURL() = "currentWorkerURL"_ns;
+    good.cacheName() = u"cacheName"_ns;
+    good.updateViaCache() =
+        nsIServiceWorkerRegistrationInfo::UPDATE_VIA_CACHE_IMPORTS;
+    good.navigationPreloadState().headerValue() = "true"_ns;
+
+    const auto spec = "spec"_ns;
+    good.principal() = mozilla::ipc::ContentPrincipalInfo(
+        mozilla::OriginAttributes(), spec, spec, mozilla::Nothing(), spec);
+
+    nsTArray<ServiceWorkerRegistrationData> bad;
+    for (const char* lineBreak : {"\n", "\r"}) {
+      bad.AppendElement(good)->scope().Append(lineBreak);
+      bad.AppendElement(good)->currentWorkerURL().Append(lineBreak);
+      bad.AppendElement(good)->cacheName().AppendASCII(lineBreak);
+      bad.AppendElement(good)->navigationPreloadState().headerValue().Append(
+          lineBreak);
+    }
+
+    auto& data = swr->TestGetData();
+    for (const auto& reg : bad) {
+      data.AppendElement(ServiceWorkerRegistrar::ServiceWorkerData{reg, {}});
+    }
+    data.AppendElement(ServiceWorkerRegistrar::ServiceWorkerData{good, {}});
+
+    nsresult rv = swr->TestWriteData();
+    ASSERT_EQ(NS_OK, rv) << "WriteData() should not fail";
+  }
+
+  RefPtr<ServiceWorkerRegistrarTest> swr = new ServiceWorkerRegistrarTest;
+
+  nsresult rv = swr->TestReadData();
+  ASSERT_EQ(NS_OK, rv) << "ReadData() should not fail";
+
+  const auto& data = swr->TestGetData();
+  ASSERT_EQ((uint32_t)1, data.Length()) << "1 entry should be found";
+  ASSERT_STREQ("https://scope_good.org", data[0].mRegistration.scope().get());
+}
+
 TEST(ServiceWorkerRegistrar, TestVersion2Migration)
 {
   nsAutoCString buffer(

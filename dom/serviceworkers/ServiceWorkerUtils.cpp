@@ -168,8 +168,15 @@ bool ServiceWorkersStorageAllowedForClient(
 
 bool ServiceWorkerRegistrationDataIsValid(
     const ServiceWorkerRegistrationData& aData) {
-  return !aData.scope().IsEmpty() && !aData.currentWorkerURL().IsEmpty() &&
-         !aData.cacheName().IsEmpty();
+  // The registrar writes each of these strings on a line of its own.
+  auto isLine = [](const auto& aString) {
+    return !aString.Contains('\n') && !aString.Contains('\r');
+  };
+  return !aData.scope().IsEmpty() && isLine(aData.scope()) &&
+         !aData.currentWorkerURL().IsEmpty() &&
+         isLine(aData.currentWorkerURL()) && !aData.cacheName().IsEmpty() &&
+         isLine(aData.cacheName()) &&
+         isLine(aData.navigationPreloadState().headerValue());
 }
 
 class WorkerCheckMayLoadSyncRunnable final : public WorkerMainThreadRunnable {

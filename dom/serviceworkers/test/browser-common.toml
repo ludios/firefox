@@ -67,6 +67,8 @@ skip-if = [
 
 ["browser_purgeTrackers_serviceWorkers.js"]
 
+["browser_register_line_breaks.js"]
+
 ["browser_remote_type_process_swap.js"]
 
 ["browser_storage_permission.js"]

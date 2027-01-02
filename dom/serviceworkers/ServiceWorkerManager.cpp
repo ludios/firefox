@@ -857,10 +857,10 @@ ServiceWorkerManager::RegisterForTest(nsIPrincipal* aPrincipal,
   const nsCOMPtr<nsIPrincipal> principal(aPrincipal);
   regPromise->Then(
       GetMainThreadSerialEventTarget(), __func__,
-      [self, outer, principal, scope = std::move(scope)](
-          const ServiceWorkerRegistrationDescriptor& regDesc) {
+      [self, outer,
+       principal](const ServiceWorkerRegistrationDescriptor& regDesc) {
         RefPtr<ServiceWorkerRegistrationInfo> registration =
-            self->GetRegistration(principal, NS_ConvertUTF16toUTF8(scope));
+            self->GetRegistration(principal, regDesc.Scope());
         if (registration) {
           outer->MaybeResolve(registration);
         } else {
@@ -909,6 +909,16 @@ RefPtr<ServiceWorkerRegistrationPromise> ServiceWorkerManager::Register(
         CopyableErrorResult(std::move(err)), __func__);
   }
 
+  // The strings come from a content process, and the parser that has just
+  // accepted them skips newlines.
+  nsAutoCString scope;
+  nsAutoCString scriptSpec;
+  if (NS_FAILED(rv = scopeURI->GetSpec(scope)) ||
+      NS_FAILED(rv = scriptURI->GetSpec(scriptSpec))) {
+    return ServiceWorkerRegistrationPromise::CreateAndReject(
+        CopyableErrorResult(rv), __func__);
+  }
+
   // If the previous validation step passed then we must have a principal.
   auto principalOrErr = aClientInfo.GetPrincipal();
 
@@ -925,8 +935,7 @@ RefPtr<ServiceWorkerRegistrationPromise> ServiceWorkerManager::Register(
         CopyableErrorResult(rv), __func__);
   }
 
-  RefPtr<ServiceWorkerJobQueue> queue =
-      GetOrCreateJobQueue(scopeKey, aScopeURL);
+  RefPtr<ServiceWorkerJobQueue> queue = GetOrCreateJobQueue(scopeKey, scope);
 
   RefPtr<ServiceWorkerResolveWindowPromiseOnRegisterCallback> cb =
       new ServiceWorkerResolveWindowPromiseOnRegisterCallback();
@@ -941,7 +950,7 @@ RefPtr<ServiceWorkerRegistrationPromise> ServiceWorkerManager::Register(
   }
 
   RefPtr<ServiceWorkerRegisterJob> job = new ServiceWorkerRegisterJob(
-      principal, aScopeURL, aType, aScriptURL,
+      principal, scope, aType, scriptSpec,
       static_cast<ServiceWorkerUpdateViaCache>(aUpdateViaCache), lifetime,
       ipAddressSpace);
 
