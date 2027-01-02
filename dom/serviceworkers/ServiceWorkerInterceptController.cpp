@@ -108,6 +108,18 @@ ServiceWorkerInterceptController::ShouldPrepareForIntercept(
     return NS_OK;
   }
 
+  // The script of a worker has to be same-origin, so don't let a content
+  // process use these types to reach the service worker of another site.
+  nsContentPolicyType type = loadInfo->InternalContentPolicyType();
+  if (type == nsIContentPolicy::TYPE_INTERNAL_WORKER ||
+      type == nsIContentPolicy::TYPE_INTERNAL_SHARED_WORKER) {
+    nsCOMPtr<nsIPrincipal> loadingPrincipal = loadInfo->GetLoadingPrincipal();
+    if (!loadingPrincipal ||
+        NS_FAILED(loadingPrincipal->CheckMayLoad(aURI, false))) {
+      return NS_OK;
+    }
+  }
+
   nsCOMPtr<nsIPrincipal> principal;
   nsresult rv = StoragePrincipalHelper::GetPrincipal(
       aChannel, StoragePrincipalHelper::eForeignPartitionedPrincipal,

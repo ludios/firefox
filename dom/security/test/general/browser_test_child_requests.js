@@ -290,6 +290,46 @@ add_task(async function test_force_cookies() {
   Services.cookies.remove(host, "strict", "/", {});
 });
 
+// The script of a worker is requested from the service worker of its own URL,
+// like a page.
+add_task(async function test_service_worker_of_other_site() {
+  // Without this, such a request only gets to partitioned service workers.
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["network.cookie.cookieBehavior", Ci.nsICookieService.BEHAVIOR_ACCEPT],
+    ],
+  });
+  await BrowserTestUtils.withNewTab(`${OTHER}?page`, async otherBrowser => {
+    await SpecialPowers.spawn(otherBrowser, [`${OTHER}?sw`], async url => {
+      await content.navigator.serviceWorker.register(url);
+      await content.navigator.serviceWorker.ready;
+    });
+    await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
+      const { TYPE_INTERNAL_WORKER, TYPE_INTERNAL_SHARED_WORKER } =
+        Ci.nsIContentPolicy;
+      for (const contentPolicyType of [
+        TYPE_INTERNAL_WORKER,
+        TYPE_INTERNAL_SHARED_WORKER,
+      ]) {
+        for (const url of [OTHER, `${OWN}?redirect&${OTHER}`]) {
+          const { body } = await load(browser, {
+            url,
+            securityFlags: CORS | SEC_COOKIES_INCLUDE,
+            contentPolicyType,
+            forceCookies: true,
+          });
+          is(body, "", `Can't read ${url} as type ${contentPolicyType}`);
+        }
+      }
+    });
+    await SpecialPowers.spawn(otherBrowser, [], async () => {
+      const registration = await content.navigator.serviceWorker.ready;
+      await registration.unregister();
+    });
+  });
+  await SpecialPowers.popPrefEnv();
+});
+
 add_task(async function test_principal() {
   await BrowserTestUtils.withNewTab(`${OWN}?page`, async browser => {
     let result = await load(browser, {

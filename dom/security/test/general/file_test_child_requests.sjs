@@ -17,6 +17,13 @@ function handleRequest(request, response) {
     response.setHeader("Location", argument);
     return;
   }
+  if (allowed === "sw") {
+    response.setHeader("Content-Type", "text/javascript");
+    response.write(`onfetch = e => e.respondWith(
+      new Response('"secret"', { headers: { "Content-Type": "text/javascript" } })
+    );`);
+    return;
+  }
   if (allowed === "css") {
     response.setHeader("Content-Type", "text/css");
     response.write("body { color: rgb(1, 2, 3); }");
