@@ -324,21 +324,11 @@ bool GLBlitHelper::BlitDescriptor(const layers::SurfaceDescriptorD3D10& desc,
   const gfx::IntSize uvSize(ySize.width / divisors.width,
                             ySize.height / divisors.height);
 
-  const auto yuvColorSpace = [&]() {
-    switch (colorSpace) {
-      case gfx::ColorSpace2::UNKNOWN:
-      case gfx::ColorSpace2::SRGB:
-      case gfx::ColorSpace2::DISPLAY_P3:
-        MOZ_CRASH("Expected BT* colorspace");
-      case gfx::ColorSpace2::BT601_525:
-        return gfx::YUVColorSpace::BT601;
-      case gfx::ColorSpace2::BT709:
-        return gfx::YUVColorSpace::BT709;
-      case gfx::ColorSpace2::BT2020:
-        return gfx::YUVColorSpace::BT2020;
-    }
-    MOZ_ASSERT_UNREACHABLE();
-  }();
+  if (colorSpace == gfx::ColorSpace2::UNKNOWN ||
+      colorSpace == gfx::ColorSpace2::DISPLAY_P3) {
+    return false;
+  }
+  const auto yuvColorSpace = gfx::ToYUVColorSpace(colorSpace);
 
   const DrawBlitProg::BaseArgs baseArgs = {SubRectMat3(clipRect, ySize), yFlip,
                                            fbSize, destRect, clipSize};
