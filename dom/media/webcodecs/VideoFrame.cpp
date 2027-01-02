@@ -1046,8 +1046,31 @@ static Result<RefPtr<VideoFrame>, MediaResult> CreateVideoFrameFromBuffer(
             static_cast<size_t>(combinedLayout.mAllocationSize)) {
           return Err(MediaResult(NS_ERROR_INVALID_ARG, "data is too small"_ns));
         }
+        if (!optLayout) {
+          return CreateImageFromBuffer(format, colorSpace, codedSize, aData);
+        }
 
-        return CreateImageFromBuffer(format, colorSpace, codedSize, aData);
+        // CreateImageFromBuffer() takes only tightly packed planes.
+        const CombinedBufferLayout packedLayout =
+            MOZ_TRY(ComputeLayoutAndAllocationSize(
+                gfx::IntRect({0, 0}, codedSize), format, nullptr));
+        nsTArray<uint8_t> packed;
+        if (!packed.SetLength(packedLayout.mAllocationSize, fallible)) {
+          return Err(MediaResult(NS_ERROR_OUT_OF_MEMORY,
+                                 "Failed to allocate the packed planes"_ns));
+        }
+        for (size_t i = 0; i < packedLayout.mComputedLayouts.Length(); ++i) {
+          const ComputedPlaneLayout& from = combinedLayout.mComputedLayouts[i];
+          const ComputedPlaneLayout& to = packedLayout.mComputedLayouts[i];
+          for (size_t y = 0; y < to.mSourceHeight; ++y) {
+            PodCopy(packed.Elements() + to.mDestinationOffset +
+                        y * to.mDestinationStride,
+                    aData.Elements() + from.mDestinationOffset +
+                        y * from.mDestinationStride,
+                    to.mSourceWidthBytes);
+          }
+        }
+        return CreateImageFromBuffer(format, colorSpace, codedSize, packed);
       }));
 
   MOZ_ASSERT(data);
