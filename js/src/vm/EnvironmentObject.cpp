@@ -3311,6 +3311,25 @@ void DebugEnvironments::onDiscardWasmCont(
 }
 #endif  // ENABLE_WASM_JSPI
 
+/* static */
+void DebugEnvironments::onFrameLost(AbstractFramePtr frame) {
+  DebugEnvironments* envs = frame.realm()->debugEnvs();
+  if (!envs) {
+    return;
+  }
+
+  for (auto iter = envs->missingEnvs.modIter(); !iter.done(); iter.next()) {
+    if (iter.get().key().frame() == frame) {
+      iter.remove();
+    }
+  }
+  for (auto iter = envs->liveEnvs.modIter(); !iter.done(); iter.next()) {
+    if (iter.get().value().frame() == frame) {
+      iter.remove();
+    }
+  }
+}
+
 void DebugEnvironments::onRealmUnsetIsDebuggee(Realm* realm) {
   if (DebugEnvironments* envs = realm->debugEnvs()) {
     envs->proxiedEnvs.clear();

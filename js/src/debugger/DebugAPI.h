@@ -173,8 +173,8 @@ class DebugAPI {
   static void handleIonBailout(JSContext* cx, jit::RematerializedFrame* from,
                                jit::BaselineFrame* to);
 
-  // Detach any Debugger frames from an Ion frame after an error occurred while
-  // it bailed out.
+  // Detach any Debugger frames and debug environments from an Ion frame after
+  // an error occurred while it bailed out.
   static void handleUnrecoverableIonBailoutError(
       JSContext* cx, jit::RematerializedFrame* frame);
 

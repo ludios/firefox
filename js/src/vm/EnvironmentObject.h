@@ -1581,6 +1581,10 @@ class DebugEnvironments {
   static void onDiscardWasmCont(
       JSRuntime* rt, mozilla::FunctionRef<bool(uintptr_t)> stackHasAddress);
 #endif
+  // Purge the entries of a frame that is about to be freed without having gone
+  // through the onPop* functions or forwardLiveFrame. The values of its
+  // unaliased variables are lost.
+  static void onFrameLost(AbstractFramePtr frame);
   static void onRealmUnsetIsDebuggee(Realm* realm);
 };
 
