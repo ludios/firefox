@@ -8,7 +8,7 @@ Summary: no memory-safety variant was found. Two small gaps next to this window'
 
 ## Findings
 
-### 1. TrackBuffersManager::ProcessFrames: `sequence` mode recomputes the timestamps without the check of bug 2014870
+### 1. TrackBuffersManager::ProcessFrames: the check of bug 2014870 comes too late, and `sequence` mode recomputes the timestamps without it
 
 **CONFIRMED** (reproduced in the optimized and in the debug build).
 
@@ -29,11 +29,13 @@ if (appendMode == SourceBufferAppendMode::Sequence) {
 
 **Path:** the page sets `sb.mode = 'sequence'` and `sb.timestampOffset = 9223372036851.7`, and appends an fMP4 segment with two samples of 1 s (timescale 1000000). They fit. It then appends a segment that starts at 0 again, with samples of 1.5 s. The first check passes with the old offset. The discontinuity makes `CheckSequenceDiscontinuity` set the offset to the group end timestamp, and offset + 1.5 s overflows. The invalid end goes into the comparisons further down in the same function, which hit the release assertion.
 
+**Second variant, in any mode** (a reviewer found it; reproduced in the optimized and in the debug build): the check comes too late if the offset doesn't even fit in the track's time base. `GetTimestampOffset().ToBase(sample->mTime)` then returns `TimeUnit::Invalid()`, whose base is 1000000, and the next `timestampOffset + …` calls `IsZero()` on it in `TimeUnit::operator+` (different bases), a release assertion. A track with a timescale of 10000000 and `sb.timestampOffset = 9e12` is enough: `python3 t1.py segments`.
+
 **Tried to refute:** whether an earlier check catches the new offset (no: `CheckSequenceDiscontinuity` doesn't look at the duration of the sample); whether the invalid value can be used without an assertion (no such use found, so there is no wrong interval in the track buffer).
 
 **Reproducer:** `cd /home/at/tmp/secaudit8/work/media-demux-codecs && python3 t1.py sequence [BINARY]` (needs port 30820; prints the tab's title and whether it crashed). In the debug build: `Assertion failure: IsValid() && aOther.IsValid(), at dom/media/TimeUnits.cpp:219`. `python3 t1.py control` appends the same segments in `segments` mode without an offset, and doesn't crash.
 
-**Fix:** repeat the `IsValid()` check after the second computation, and `continue`. One lambda that computes the three values and returns false if any is invalid would serve both places.
+**Fix:** one lambda for both places, which checks `timestampOffset.IsValid()` right after `ToBase`, then computes the three values, and returns false if any is invalid; then `continue`. Checking only the three values leaves the second variant. Better still: let `operator+` and `operator-` of `TimeUnit` return an invalid value if one operand is invalid.
 
 ### 2. Moof::Moof: `TimeUnit::MultDouble` does MOZ_CRASH for a small crafted fMP4 (next to bug 2014850)
 
@@ -68,7 +70,7 @@ return TimeUnit(static_cast<int64_t>(multiplied), mBase);
 
 **Reproducer:** `python3 t1.py multdouble [BINARY]` (MSE) and `python3 t1.py multdouble-file [BINARY]` (plain file), in the same directory as above. Debug build: `TimeUnit tick count after multiplication 1 * 18014398505287680.000000 is too high ... Hit MOZ_CRASH() at dom/media/TimeUnits.cpp:336`.
 
-**Fix:** let `MultDouble` return `TimeUnit::Invalid()` when the product is outside of +-2^53 or is NaN, and let `Moof::Moof` set `mValid = false` if a decode time isn't valid. Returning an invalid time alone isn't enough, since later comparisons would assert. The only other callers of `TimeUnit::MultDouble` are in `MediaDecoderStateMachine.cpp`, which multiplies small thresholds by the playback rate.
+**Fix:** let `MultDouble` return `TimeUnit::Invalid()` when the product is outside of +-2^53 or is NaN, and let `Moof::Moof` set `mValid = false` if that product isn't valid, before it adds it to `dtsOffset`: an invalid time has the base 1000000, so the addition asserts in `operator+` for any other timescale (see 1). Returning an invalid time alone isn't enough either, since later comparisons would assert. The only other callers of `TimeUnit::MultDouble` are in `MediaDecoderStateMachine.cpp`, which multiplies small thresholds by the playback rate.
 
 ### 3. TimeUnit: two more double-to-int64 casts that let exactly 2^63 pass (variant of bugs 2014865 and 2014895)
 
@@ -85,7 +87,7 @@ return TimeUnit(static_cast<int64_t>(multiplied), mBase);
 
 **Path:** a time near 2^63 ticks (from `timestampOffset` or a container) which is converted to another base or to microseconds, where the product rounds to exactly 2^63.
 
-**Fix:** `>=` in both. Other unchecked arithmetic in the same class, for the same commit: `FromHns` (`aValue * 100`), `Reduced()` (`abs(INT64_MIN)`), `ToTicksAtRate` (`mTicks.value() * aRate / mBase`).
+**Fix:** `>=` in both, together with the fix of 1: until then, an invalid result of `ToBase` crashes the tab in `ProcessFrames`, where there is only a wrong time now. Other unchecked arithmetic in the same class, for the same commit: `FromHns` (`aValue * 100`), `Reduced()` (`abs(INT64_MIN)`), `ToTicksAtRate` (`mTicks.value() * aRate / mBase`).
 
 ## Weak leads
 
@@ -118,7 +120,7 @@ return TimeUnit(static_cast<int64_t>(multiplied), mBase);
 - `ADTS::StripHeader` (`Adts.cpp:95`): `header` is never parsed, so `crcPresent` is always false, and the 2 CRC bytes stay in the packet.
 - `VBRHeader::Offset` (`MP3FrameParser.cpp:363`): `AssertedCast<int64_t>(fractional)` is always 0, so it never interpolates.
 - `WMFVideoMFTManager::CreateBasicVideoFrame`: the returns for a bad stride and for a plane size overflow don't unlock the buffer.
-- `VideoFrame` from a video element: the timestamp is in seconds, not microseconds (there is a TODO).
+- `VideoFrame` from a video element: the timestamp is in seconds, not microseconds, unless the page gives one.
 - `AudioDecoderTraits::Validate`: prints the number of channels in the message about an invalid sample rate.
 
 ## Looked suspicious, and is fine

@@ -2,7 +2,7 @@
 
 Each audit took six weeks of upstream's security fixes and looked for incomplete ones and for the same mistake nearby.
 
-The reports say how to use holes that upstream still has. On 2026-12-31 the user decided to publish them with the fork. That doesn't cover filing bugs: [Upstream bugs to report](<../Upstream bugs to report.md>).
+The reports say how to use holes that upstream still has, and, where the table doesn't say that they are fixed, the fork too. On 2026-12-31 the user decided to publish them with the fork. That doesn't cover filing bugs: [Upstream bugs to report](<../Upstream bugs to report.md>).
 
 | Audit | Upstream fixes landed | Findings | Fixed in the fork | Scratch directory (reproducers in `work/`) |
 |---|---|---|---|---|

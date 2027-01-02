@@ -27,7 +27,7 @@ Two findings: one that any page can use after a click of the user, one low for a
 
       icon.src = favicon ? "page-icon:" + this.#uri.spec : "";
 
-  (or `favicon.dataURI` through `BrowserUtils`/`getMozRemoteImageURL`, if the icon should be decoded in a content process.)
+  That ends the request, so (b) and (c), but the parent still decodes the stored icon, as it does for every `page-icon:`. To end (a) as well: `favicon.dataURI` through `getMozRemoteImageURL`, which decodes in a content process.
 - Reproducer: `cd /home/at/tmp/secaudit8/work/frontend-a11y-widget; timeout 120 python3 -I t-trustpanel.py [firefox binary]` (ports 30900 and 30901; prints the server's log and the parent's `http-on-opening-request`).
 
 ### 2. UITour sends the answers for a tour page to the page that has replaced it

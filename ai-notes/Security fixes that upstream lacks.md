@@ -4,7 +4,7 @@ On 2026-12-25, agents read upstream's security fixes of the previous six weeks (
 
 OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to d830cd230909 and b3cfc5080d78, and then those of the 212 repairs and of 28 commits of the audits (576aafc0cae0^..1d9479ee9e1c), which led to 0383ebb8928d^..58db059e55ed.
 
-A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31 and their follow-ups f04a02bba47f^..8dfa41dd9491, a fifth to the 65 commits f291cb7dcf14^..7f31d7851258 of 2027-01-01. A sixth and a seventh led to the 96 commits e7fd3ea7a8d8^..f90fd18b8fff of 2027-01-02, some of them for holes that turned up while fixing.
+A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31 and their follow-ups f04a02bba47f^..8dfa41dd9491, a fifth to the 65 commits f291cb7dcf14^..7f31d7851258 of 2027-01-01. A sixth and a seventh led to the 96 commits e7fd3ea7a8d8^..f90fd18b8fff of 2027-01-02, some of them for holes that turned up while fixing. An eighth found [17 more](<Security audits/Eighth audit, fixes of 2026-01-23 to 2026-03-06/All findings.md>), which aren't fixed yet.
 
 The reports of the audits, with ways to use the holes: [Security audits](<Security audits/Overview.md>).
 
@@ -14,7 +14,7 @@ The reports of the audits, with ways to use the holes: [Security audits](<Securi
 - Upstream will fix many of the other holes in its own way. When a rebase conflicts in such a place, prefer upstream's version if it covers the case in the commit message, and keep the fork's test.
 - Fields of `BrowsingContext` and `WindowContext`: the fork replaced most `CanSet::Unrestricted` with an owner, embedder or parent check. A new upstream field or a new sender needs the same thought.
 - The parent process now validates the principals, the origin attributes and the `Origin` header of requests from content processes, and keeps back responses that the principal may not read. New upstream code that requests with a foreign principal from a content process gets NS_ERROR_CONTENT_BLOCKED; so far these were honest: style sheets of users and extensions, XSLT, developer tools (the checks are off only for processes of a tab that they debug), PDF viewer, reader mode.
-- Images of websites in the browser's own interface go through `moz-remote-image:`, which requests them with a null principal. A new upstream user of it that names another principal still works, but an image with `Cross-Origin-Resource-Policy: same-origin` doesn't show.
+- Images of websites in the browser's own interface go through `moz-remote-image:`, which requests them with a null principal. (The trust panel's icon doesn't yet: 8A1 of the eighth audit.) A new upstream user of it that names another principal still works, but an image with `Cross-Origin-Resource-Policy: same-origin` doesn't show.
 - `HttpChannelOpenArgs` has no `thirdPartyFlags`, and responses sent to a content process have no `Authorization` headers. A conflict there most likely means that upstream code reads them in the content process.
 - The `documentURI` of a `WindowGlobalParent` is whatever the content process says; only the principal is validated. `E10SUtils.mayLoadInRemoteType()` tells whether the process could have loaded such a URL.
 

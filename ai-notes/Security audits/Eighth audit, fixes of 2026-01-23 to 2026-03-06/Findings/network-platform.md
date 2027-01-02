@@ -23,9 +23,9 @@ A good fix: request `GSS_C_DELEG_POLICY_FLAG` (32768, RFC 5896; MIT krb5 and Hei
 - [CP] `InputStreamLengthWrapper::Deserialize` doesn't validate `params.length()`. The consumers read (HTTP upload, WebSocket) tolerate a wrong length.
 - [CP] `nsMIMEInputStream::Deserialize` accepts params without a stream but with `startedReading = true`: null dereference in the parent, crash only.
 - [CP] Deeply nested `InputStreamParams` might exhaust the parent's stack. Not checked, crash only.
-- [PA] `Http2Session::CleanupStream` uses the raw `aStream` after `CloseStream(aStream)`. Not shown to be reachable with the last reference.
-- [PA] `Http2Session::Finish0RTT` and `Http2StreamBase::Finish0RTT` use the stream and the racing transaction across adoption without strong references; HTTP/3 takes them since bug 2045847. Safe today, because the establisher's queued runnable keeps the transaction alive. Hardening only.
-- [PA] WebTransport over HTTP/2 (`network.webtransport.http2.enabled`, off by default): `Http2WebTransportStream::TakeOutputCapsule` and `WriteMaintenanceCapsules` call `mSendStreamPipeIn->AsyncWait`, which is null for incoming unidirectional streams, so a server could crash the parent. Worth fixing before the pref is turned on.
+- [a server] `Http2Session::CleanupStream` uses the raw `aStream` after `CloseStream(aStream)`. Not shown to be reachable with the last reference.
+- [a server] `Http2Session::Finish0RTT` and `Http2StreamBase::Finish0RTT` use the stream and the racing transaction across adoption without strong references; HTTP/3 takes them since bug 2045847. Safe today, because the establisher's queued runnable keeps the transaction alive. Hardening only.
+- [a server] WebTransport over HTTP/2 (`network.webtransport.http2.enabled`, off by default): `Http2WebTransportStream::TakeOutputCapsule` and `WriteMaintenanceCapsules` call `mSendStreamPipeIn->AsyncWait`, which is null for incoming unidirectional streams, so a server could crash the parent. Worth fixing before the pref is turned on.
 - `nsTextFormatter::cvt_S` (xpcom/string/nsTextFormatter.cpp) measures the whole string before applying the precision, as `cvt_s` did before bug 2013230. No caller uses a precision with a string. Hardening only.
 
 ## Ordinary bugs

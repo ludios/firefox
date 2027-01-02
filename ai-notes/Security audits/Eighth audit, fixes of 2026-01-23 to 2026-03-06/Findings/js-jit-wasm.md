@@ -1,6 +1,6 @@
 # js-jit-wasm (eighth audit)
 
-Lines are for `/home/at/tmp/secaudit8-src` (3f28fee8843e). Nothing here is for the browser; all tests were run in the JS shells.
+Lines are for `/home/at/tmp/secaudit8-src` (3f28fee8843e). All tests were run in the JS shells, none in the browser.
 
 ## Findings
 
