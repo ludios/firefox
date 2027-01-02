@@ -272,6 +272,26 @@ add_task(async function test_site_list() {
   BrowserTestUtils.removeTab(tab);
 });
 
+add_task(async function test_ipv6_site() {
+  const IPV6_ORIGIN = "https://[2001:db8::1]";
+  addPermission(IPV6_ORIGIN, Services.perms.ALLOW_ACTION);
+  let { tab, control } = await openNotificationsPane();
+
+  is(
+    getRow(control, IPV6_ORIGIN)?.label,
+    "2001:db8::1",
+    "A site with an IPv6 address is listed"
+  );
+  is(
+    getTestRows(control).length,
+    ORIGINS.length,
+    "The other sites are listed as well"
+  );
+
+  removePermission(IPV6_ORIGIN);
+  BrowserTestUtils.removeTab(tab);
+});
+
 add_task(async function test_live_refresh() {
   let { tab, control } = await openNotificationsPane();
   let hasDelta = () =>

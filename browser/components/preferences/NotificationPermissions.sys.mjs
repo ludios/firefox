@@ -96,7 +96,7 @@ function displayHostFor(principal) {
   if (!host) {
     return principal.origin;
   }
-  return lazy.idnService.domainToDisplay(host).replace(/^www\./, "");
+  return lazy.idnService.convertToDisplayIDN(host).replace(/^www\./, "");
 }
 
 /**

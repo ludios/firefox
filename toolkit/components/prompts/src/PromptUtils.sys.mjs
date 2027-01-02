@@ -65,7 +65,7 @@ export var PromptUtils = {
       );
       const displayHost =
         "moz-proxy://" +
-        idnService.domainToDisplay(info.host) +
+        idnService.convertToDisplayIDN(info.host) +
         ":" +
         info.port;
       let realm = aAuthInfo.realm;

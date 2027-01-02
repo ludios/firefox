@@ -177,3 +177,53 @@ add_task(async function testProxyAuthPromptMerge() {
   BrowserTestUtils.removeTab(tabA);
   BrowserTestUtils.removeTab(tabB);
 });
+
+/**
+ * Tests that the prompt opens for a proxy with an IPv6 address, and names it.
+ */
+add_task(async function testProxyAuthPromptIPv6() {
+  let proxyInfo = Cc["@mozilla.org/network/protocol-proxy-service;1"]
+    .getService(Ci.nsIProtocolProxyService)
+    .newProxyInfo("http", "::1", 3128, "", "", 0, 0, null);
+  let channel = Services.io
+    .getProtocolHandler("http")
+    .QueryInterface(Ci.nsIProxiedProtocolHandler)
+    .newProxiedChannel(
+      proxyChannel.URI,
+      proxyInfo,
+      0,
+      null,
+      proxyChannel.loadInfo
+    );
+
+  let prompter = Cc["@mozilla.org/passwordmanager/authpromptfactory;1"]
+    .getService(Ci.nsIPromptFactory)
+    .getPrompt(window, Ci.nsIAuthPrompt2);
+  let promptOpened = PromptTestUtils.waitForPrompt(null, {
+    modalType: Services.prompt.MODAL_TYPE_WINDOW,
+  });
+  let { callback, promise } = getAuthPromptCallback();
+  prompter.asyncPromptAuth(
+    channel,
+    callback,
+    null,
+    Ci.nsIAuthPrompt2.LEVEL_NONE,
+    {
+      username: "",
+      password: "",
+      domain: "",
+      flags: Ci.nsIAuthInformation.AUTH_PROXY,
+      authenticationScheme: "basic",
+      realm: "test realm",
+    }
+  );
+
+  let prompt = await promptOpened;
+  Assert.stringContains(
+    prompt.ui.infoBody.textContent,
+    "moz-proxy://::1:3128",
+    "The prompt names the proxy."
+  );
+  PromptTestUtils.handlePrompt(prompt, {});
+  Assert.ok(await promise, "Received callback from proxy auth call.");
+});
