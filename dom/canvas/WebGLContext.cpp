@@ -1701,6 +1701,8 @@ Maybe<uvec2> WebGLContext::SnapshotInto(GLuint srcFb, const gfx::IntSize& size,
   gl->fFlush();
 
   uint8_t* dstPtr = dest.begin().get();
+  // Reading from a lost context writes nothing.
+  memset(dstPtr, 0, srcByteCount.value());
   gl->fReadPixels(0, 0, size.width, size.height, LOCAL_GL_RGBA,
                   LOCAL_GL_UNSIGNED_BYTE, dstPtr);
 
@@ -1737,7 +1739,7 @@ already_AddRefed<gfx::SourceSurface> WebGLContext::GetBackBufferSnapshot(
 
   RefPtr<gfx::DataSourceSurface> dataSurf =
       gfx::Factory::CreateDataSourceSurface(
-          gfx::IntSize(surfSize.x, surfSize.y), surfFormat, /* aZero */ true);
+          gfx::IntSize(surfSize.x, surfSize.y), surfFormat);
   if (!dataSurf) {
     NS_WARNING("Failed to alloc DataSourceSurface for GetBackBufferSnapshot");
     return nullptr;
