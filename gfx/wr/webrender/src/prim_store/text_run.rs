@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 use api::{ColorF, FontInstanceFlags, FontSize, GlyphInstance, GlyphShadowMode, RasterSpace};
+use api::MAX_TEXT_RUN_LENGTH;
 use api::interned_prims::TextRunKey;
 use api::units::LayoutToWorldTransform;
 use api::units::*;
@@ -82,6 +83,8 @@ impl DlResolve<TextRunKey> for TextRunTemplate {
             .iter()
             // A `GlyphKey` has 26 bits for the index, more than any font needs.
             .filter(|glyph| glyph.index & 0xFC000000 == 0)
+            // The display list builder splits longer runs.
+            .take(MAX_TEXT_RUN_LENGTH)
             .map(|glyph| GlyphInstance {
                 index: glyph.index,
                 point: LayoutPoint::from_au(glyph.point),
