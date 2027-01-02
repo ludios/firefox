@@ -308,6 +308,49 @@ add_task(async function testSharingIconHiddenOnWorkerTerminate() {
   BrowserTestUtils.removeTab(tab);
 });
 
+add_task(async function testSharingIconStaysWhenUnopenedPortGoesAway() {
+  info("Test that the icon stays when a worker that didn't open the port ends");
+
+  let tab = await BrowserTestUtils.openNewForegroundTab(gBrowser, TEST_URL);
+  let browser = gBrowser.selectedBrowser;
+  await requestAndOpenPort(browser, [
+    { usbVendorId: 0x2341, usbProductId: 0x0043 },
+  ]);
+  await waitForIconVisible("Icon should be visible while the port is open");
+
+  await SpecialPowers.spawn(browser, [], async () => {
+    content.openPort = content.testPort;
+    const source = `navigator.serial.getPorts().then(ports => {
+      self.ports = ports;
+      postMessage(ports.length);
+    });`;
+    const url = content.URL.createObjectURL(new content.Blob([source]));
+    const worker = new content.Worker(url);
+    const count = await new Promise(resolve => {
+      worker.onmessage = e => resolve(e.data);
+    });
+    is(count, 1, "The worker should see the port");
+    worker.terminate();
+  });
+
+  // Meanwhile the parent process hears about the end of the worker.
+  await requestAndOpenPort(browser, [
+    { usbVendorId: 0x0403, usbProductId: 0x6002 },
+  ]);
+  await SpecialPowers.spawn(browser, [], async () => {
+    await content.testPort.close();
+  });
+  await TestUtils.waitForTick();
+  ok(isIconVisible(), "Icon should still be visible for the first port");
+
+  await SpecialPowers.spawn(browser, [], async () => {
+    await content.openPort.close();
+  });
+  await waitForIconHidden("Icon should be hidden after the last port closes");
+
+  BrowserTestUtils.removeTab(tab);
+});
+
 add_task(async function testSharingIconHiddenOnIframeRemoval() {
   info(
     "Test that a port opened in an iframe shows the icon and hides on removal"

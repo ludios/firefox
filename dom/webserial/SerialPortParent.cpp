@@ -547,12 +547,11 @@ void SerialPortParent::ActorDestroy(ActorDestroyReason aWhy) {
       service->Close(mPortId);
     }
     mIsOpen = false;
+    // Covers the case where the port was still open when the actor went away
+    // (e.g. content process crash or iframe navigation) so the browser sharing
+    // indicator count stays in sync.
+    NotifySharingStateChanged();
   }
-
-  // Covers the case where the port was still open when the actor went away
-  // (e.g. content process crash or iframe navigation) so the browser sharing
-  // indicator count stays in sync.
-  NotifySharingStateChanged();
 
   nsTArray<RefPtr<SerialPortParent>> clones = std::move(mClones);
   for (const auto& clone : clones) {
