@@ -25,15 +25,16 @@ function getTempDir() {
   return SpecialPowers.Services.dirsvc.get("TmpD", Ci.nsIFile);
 }
 
-// STATE_STOP from nsIWebProgressListener.idl
+// From nsIWebProgressListener.idl
 const STATE_STOP = 0x00000010;
+const STATE_IS_NETWORK = 0x00040000;
 
 var progressListener = {
   onProgressChange() {
     /* Ignore progress callback */
   },
   onStateChange(aProgress, aRequest, aStateFlag) {
-    if (aStateFlag & STATE_STOP) {
+    if (aStateFlag & STATE_STOP && aStateFlag & STATE_IS_NETWORK) {
       var dirExists = false;
       var videoExists = false;
 

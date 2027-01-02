@@ -960,20 +960,15 @@ NS_IMETHODIMP nsWebBrowserPersist::OnStopRequest(nsIRequest* request,
       }
     }
 
-    // Data to upload is skipped, because its upload counts the same bytes.
-    nsCOMPtr<nsIFileURL> fileURL = do_QueryInterface(data->mFile);
-    if (fileURL) {
-      mCompletedProgress += data->mSelfProgress;
-    }
-
     // If there is a stream ref and we weren't canceled,
     // close it away from the main thread.
     // We don't do this when there's an error/cancelation,
     // because our consumer may try to delete the file, which will error
     // if we're still holding on to it, so we have to close it pronto.
+    bool closing = false;
     {
       MutexAutoLock lock(data->mStreamMutex);
-      if (data->mStream && NS_SUCCEEDED(status) && !mCancel) {
+      if (data->mStream && NS_SUCCEEDED(status) && !mEndCalled) {
         if (!mBackgroundQueue) {
           nsresult rv = NS_CreateBackgroundTaskQueue(
               "WebBrowserPersist", getter_AddRefs(mBackgroundQueue));
@@ -984,14 +979,22 @@ NS_IMETHODIMP nsWebBrowserPersist::OnStopRequest(nsIRequest* request,
         // Now steal the stream ref and close it away from the main thread,
         // keeping the promise around so we don't finish before all files
         // are flushed and closed.
-        mFileClosePromises.AppendElement(InvokeAsync(
+        RefPtr<ClosePromise> promise = InvokeAsync(
             mBackgroundQueue, __func__, [stream = std::move(data->mStream)]() {
               return ClosePromise::CreateAndResolve(stream->Close(), __func__);
-            }));
+            });
+        mFileClosePromises.AppendElement(promise);
+        promise->Then(GetCurrentSerialEventTarget(), __func__,
+                      [self = RefPtr{this}, keyPtr](
+                          const ClosePromise::ResolveOrRejectValue& aResult) {
+                        self->OnFileClosed(keyPtr, aResult.ResolveValue());
+                      });
+        closing = true;
       }
     }
-    MutexAutoLock lock(mOutputMapMutex);
-    mOutputMap.Remove(keyPtr);
+    if (!closing) {
+      RemoveOutputData(keyPtr);
+    }
   } else {
     // if we didn't find the data in mOutputMap, try mUploadList
     UploadData* upData = mUploadList.Get(keyPtr);
@@ -1014,6 +1017,36 @@ NS_IMETHODIMP nsWebBrowserPersist::OnStopRequest(nsIRequest* request,
   }
 
   return NS_OK;
+}
+
+void nsWebBrowserPersist::OnFileClosed(nsISupports* aKey, nsresult aResult) {
+  if (mEndCalled) {
+    return;
+  }
+  if (NS_FAILED(aResult)) {
+    // Closing the file wrote what was still in its buffer.
+    if (OutputData* data = mOutputMap.Get(aKey)) {
+      SendErrorStatusChange(false, aResult, nullptr, data->mFile);
+    }
+    EndDownload(aResult);
+    return;
+  }
+  RemoveOutputData(aKey);
+  SerializeNextFile();
+}
+
+void nsWebBrowserPersist::RemoveOutputData(nsISupports* aKey) {
+  MutexAutoLock lock(mOutputMapMutex);
+  mozilla::UniquePtr<OutputData> data;
+  mOutputMap.Remove(aKey, &data);
+  if (!data) {
+    return;
+  }
+  // Data to upload is skipped, because its upload counts the same bytes.
+  nsCOMPtr<nsIFileURL> fileURL = do_QueryInterface(data->mFile);
+  if (fileURL) {
+    mCompletedProgress += data->mSelfProgress;
+  }
 }
 
 //*****************************************************************************
@@ -2315,17 +2348,7 @@ void nsWebBrowserPersist::EndDownload(nsresult aResult) {
 
   ClosePromise::All(GetCurrentSerialEventTarget(), mFileClosePromises)
       ->Then(GetCurrentSerialEventTarget(), __func__,
-             [self = RefPtr{this}](
-                 const ClosePromise::AllPromiseType::ResolveOrRejectValue&
-                     aCloseResults) {
-               // Closing a file writes what is still in its buffer.
-               for (nsresult rv : aCloseResults.ResolveValue()) {
-                 if (NS_SUCCEEDED(self->mPersistResult)) {
-                   self->mPersistResult = rv;
-                 }
-               }
-               self->EndDownloadInternal();
-             });
+             [self = RefPtr{this}]() { self->EndDownloadInternal(); });
 }
 
 void nsWebBrowserPersist::EndDownloadInternal() {

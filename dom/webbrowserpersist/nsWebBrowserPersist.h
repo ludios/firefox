@@ -31,7 +31,7 @@ class nsIReferrerInfo;
 class nsIStorageStream;
 class nsIWebBrowserPersistDocument;
 
-using ClosePromise = mozilla::MozPromise<nsresult, nsresult, true>;
+using ClosePromise = mozilla::MozPromise<nsresult, nsresult, false>;
 
 class nsWebBrowserPersist final : public nsIInterfaceRequestor,
                                   public nsIWebBrowserPersist,
@@ -132,6 +132,8 @@ class nsWebBrowserPersist final : public nsIInterfaceRequestor,
   void EndDownload(nsresult aResult);
   void EndDownloadInternal();
   void SerializeNextFile();
+  void OnFileClosed(nsISupports* aKey, nsresult aResult);
+  void RemoveOutputData(nsISupports* aKey);
   void CalcTotalProgress();
 
   void SetApplyConversionIfNeeded(nsIChannel* aChannel);
