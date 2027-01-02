@@ -739,6 +739,15 @@ static bool AllLoadsCanceled(const SheetLoadData& aData) {
   return true;
 }
 
+bool SheetLoadData::HasOriginCleanAncestors() const {
+  for (const auto* data = mParentData.get(); data; data = data->mParentData) {
+    if (!data->mSheet->IsOriginClean()) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void SheetLoadData::OnStartRequest(nsIRequest* aRequest) {
   MOZ_ASSERT(NS_IsMainThread());
   NotifyStart(aRequest);
@@ -825,9 +834,6 @@ nsresult SheetLoadData::VerifySheetReadyToParse(nsresult aStatus,
   }
 
   const bool originClean = [&] {
-    if (mParentData && !mParentData->mSheet->IsOriginClean()) {
-      return false;
-    }
     if (IsPrivilegedURI(mURI)) {
       // We share privileged uris across origins (see SheetLoadDataHashKey), so
       // never consider them origin-clean for the purposes of CSSOM.
@@ -867,7 +873,7 @@ nsresult SheetLoadData::VerifySheetReadyToParse(nsresult aStatus,
       if (mCompatMode != eCompatibility_NavQuirks) {
         return false;
       }
-      if (!originClean) {
+      if (!originClean || !HasOriginCleanAncestors()) {
         return false;
       }
       if (StaticPrefs::layout_css_quirks_final_uri_check() &&
@@ -1567,8 +1573,7 @@ nsresult Loader::LoadSheetAsyncInternal(SheetLoadData& aLoadData,
     if (nsCOMPtr<nsITimedChannel> timedChannel =
             do_QueryInterface(httpChannel)) {
       timedChannel->SetInitiatorType(aLoadData.InitiatorTypeString());
-      if (aLoadData.mParentData &&
-          !aLoadData.mParentData->mSheet->IsOriginClean()) {
+      if (!aLoadData.HasOriginCleanAncestors()) {
         // This is a child sheet load of a cross-origin stylesheet.
         //
         // The resource timing of the sub-resources that a document loads
@@ -1696,8 +1701,7 @@ void Loader::AddPerformanceEntryForCachedSheet(SheetLoadData& aLoadData) {
       !aLoadData.mNetworkMetadata->GetPerfData()) {
     return;
   }
-  if (aLoadData.mParentData &&
-      !aLoadData.mParentData->mSheet->IsOriginClean()) {
+  if (!aLoadData.HasOriginCleanAncestors()) {
     return;
   }
   nsAutoCString name;

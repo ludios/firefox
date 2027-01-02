@@ -315,6 +315,10 @@ class SheetLoadData final
 
   nsLiteralString InitiatorTypeString();
 
+  // Whether all the sheets that @import-ed us, directly or not, are
+  // origin-clean.
+  bool HasOriginCleanAncestors() const;
+
  private:
   const SheetLoadData& RootLoadData() const {
     const auto* top = this;

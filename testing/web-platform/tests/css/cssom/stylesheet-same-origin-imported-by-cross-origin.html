@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSSOM - A same-origin stylesheet is origin-clean even if a cross-origin one imported it before</title>
+<link rel="help" href="https://drafts.csswg.org/cssom/#concept-css-style-sheet-origin-clean-flag">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/get-host-info.sub.js"></script>
+<script src="/common/utils.js"></script>
+<script>
+const { ORIGIN, HTTP_REMOTE_ORIGIN } = get_host_info();
+
+function load(t, href) {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  t.add_cleanup(() => link.remove());
+  return new Promise((resolve, reject) => {
+    link.onload = () => resolve(link.sheet);
+    link.onerror = reject;
+    document.head.appendChild(link);
+  });
+}
+
+promise_test(async t => {
+  const url = `${ORIGIN}/css/cssom/stylesheet-same-origin.css?${token()}`;
+  const importer = await load(t,
+    `${HTTP_REMOTE_ORIGIN}/css/cssom/support/import-param.sub.css?url=${encodeURIComponent(url)}`);
+  assert_throws_dom("SecurityError", () => importer.cssRules, "The importing stylesheet");
+  const sheet = await load(t, url);
+  assert_equals(sheet.cssRules.length, 1, "The same-origin stylesheet");
+}, "A cross-origin @import doesn't make a same-origin stylesheet unreadable");
+</script>
