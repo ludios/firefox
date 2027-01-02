@@ -967,3 +967,59 @@ TEST(TestWinDND, IsValidDropFilesData)
     ::GlobalFree(hglobal);
   }
 }
+
+static void AppendLink(nsIMutableArray* aTransferables,
+                       const nsAString& aUrlAndTitle) {
+  nsCOMPtr<nsISupportsString> data =
+      do_CreateInstance(NS_SUPPORTS_STRING_CONTRACTID);
+  ASSERT_TRUE(NS_SUCCEEDED(data->SetData(aUrlAndTitle)));
+  nsCOMPtr<nsITransferable> transferable =
+      do_CreateInstance("@mozilla.org/widget/transferable;1");
+  transferable->Init(nullptr);
+  ASSERT_TRUE(
+      NS_SUCCEEDED(transferable->SetTransferData("text/x-moz-url", data)));
+  ASSERT_TRUE(NS_SUCCEEDED(aTransferables->AppendElement(transferable)));
+}
+
+// Links that aren't http(s) have a second file with their Zone.Identifier,
+// which must not get lost or mixed up when several links are dragged.
+TEST(TestWinDND, ZoneIdentifiersOfSeveralLinks)
+{
+  nsCOMPtr<nsIMutableArray> transferables = nsArray::Create();
+  AppendLink(transferables, u"mailto:first@example.com\nfirst"_ns);
+  AppendLink(transferables, u"https://example.com/\nsecond"_ns);
+  AppendLink(transferables, u"mailto:third@example.com\nthird"_ns);
+  RefPtr<IDataObject> dataObj;
+  ASSERT_TRUE(NS_SUCCEEDED(MakeDataObject(transferables, dataObj)));
+
+  FORMATETC fe;
+  SET_FORMATETC(fe, nsClipboard::GetClipboardFileDescriptorFormatW(), nullptr,
+                DVASPECT_CONTENT, -1, TYMED_HGLOBAL);
+  STGMEDIUM stg{};
+  ASSERT_EQ(dataObj->GetData(&fe, &stg), S_OK);
+  auto* group = static_cast<FILEGROUPDESCRIPTORW*>(GlobalLock(stg.hGlobal));
+  ASSERT_TRUE(group);
+  ASSERT_EQ(group->cItems, 5u);
+  for (UINT i = 0; i < group->cItems; i++) {
+    nsDependentString name(group->fgd[i].cFileName);
+    EXPECT_EQ(StringEndsWith(name, u":Zone.Identifier"_ns), i == 1 || i == 4)
+        << i;
+  }
+  GlobalUnlock(stg.hGlobal);
+  ReleaseStgMedium(&stg);
+
+  for (LONG index : {1, 4}) {
+    SET_FORMATETC(fe, ::RegisterClipboardFormat(CFSTR_FILECONTENTS), nullptr,
+                  DVASPECT_CONTENT, index, TYMED_HGLOBAL);
+    ASSERT_EQ(dataObj->GetData(&fe, &stg), S_OK) << index;
+    nsDependentCSubstring contents(
+        static_cast<const char*>(GlobalLock(stg.hGlobal)),
+        GlobalSize(stg.hGlobal));
+    EXPECT_TRUE(StringBeginsWith(contents, "[ZoneTransfer]"_ns)) << index;
+    GlobalUnlock(stg.hGlobal);
+    ReleaseStgMedium(&stg);
+  }
+
+  fe.lindex = 5;
+  EXPECT_EQ(dataObj->GetData(&fe, &stg), DV_E_LINDEX);
+}

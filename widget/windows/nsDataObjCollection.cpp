@@ -304,7 +304,7 @@ HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
   HGLOBAL hGlobalMemory;
   HRESULT hr;
   size_t buffersize = sizeof(UINT);
-  size_t alloclen =
+  const size_t descriptorSize =
       aIsWideChar ? sizeof(FILEDESCRIPTORW) : sizeof(FILEDESCRIPTORA);
 
   hGlobalMemory = GlobalAlloc(GHND, buffersize);
@@ -325,7 +325,8 @@ HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
     }
     auto releaseStgMedium =
         mozilla::MakeScopeExit([&]() { ReleaseStgMedium(&workingmedium); });
-    // Now we need to pull out the filedescriptor
+    // Now we need to pull out the filedescriptors. A link can have a second one
+    // for its Zone.Identifier.
     auto* tmemory = (char*)::GlobalLock(workingmedium.hGlobal);
     if (tmemory == nullptr) {
       return E_FAIL;
@@ -334,11 +335,14 @@ HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
         reinterpret_cast<FILEDESCRIPTOR*>(tmemory + sizeof(UINT));
     auto unlockStgMedium =
         mozilla::MakeScopeExit([&]() { GlobalUnlock(workingmedium.hGlobal); });
-    mozilla::CheckedInt<size_t> totalsize =
-        mozilla::CheckedInt<size_t>(buffersize) + alloclen;
+    const UINT count = *reinterpret_cast<UINT*>(tmemory);
+    mozilla::CheckedInt<size_t> alloclen =
+        mozilla::CheckedInt<size_t>(count) * descriptorSize;
+    mozilla::CheckedInt<size_t> totalsize = alloclen + buffersize;
     if (!totalsize.isValid()) {
       return E_FAIL;
     }
+    MOZ_ASSERT(alloclen.isValid());
     HGLOBAL reallocedGlobalMemory =
         ::GlobalReAlloc(hGlobalMemory, totalsize.value(), GHND);
     if (reallocedGlobalMemory == nullptr) {
@@ -352,8 +356,8 @@ HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
       return E_FAIL;
     }
     FILEDESCRIPTOR* copyloc = (FILEDESCRIPTOR*)((char*)realbuffer + buffersize);
-    memcpy(copyloc, buffer, alloclen);
-    realbuffer->cItems++;
+    memcpy(copyloc, buffer, alloclen.value());
+    realbuffer->cItems += count;
     GlobalUnlock(hGlobalMemory);
     buffersize = totalsize.value();
   }
@@ -364,20 +368,42 @@ HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
   return S_OK;
 }
 
+// The number of descriptors that GetFileDescriptors gets from a data object.
+static ULONG CountFileDescriptors(nsDataObj* aDataObj) {
+  FORMATETC fe;
+  SET_FORMATETC(fe, nsClipboard::GetClipboardFileDescriptorFormatW(), nullptr,
+                DVASPECT_CONTENT, -1, TYMED_HGLOBAL);
+  STGMEDIUM medium{};
+  if (aDataObj->GetData(&fe, &medium) != S_OK) {
+    return 0;
+  }
+  auto releaseStgMedium =
+      mozilla::MakeScopeExit([&]() { ReleaseStgMedium(&medium); });
+  auto* group = static_cast<FILEGROUPDESCRIPTORW*>(GlobalLock(medium.hGlobal));
+  if (!group) {
+    return 0;
+  }
+  const ULONG count = group->cItems;
+  GlobalUnlock(medium.hGlobal);
+  return count;
+}
+
 HRESULT nsDataObjCollection::GetFileContents(LPFORMATETC pFE,
                                              LPSTGMEDIUM pSTM) {
-  ULONG num = 0;
-  ULONG numwanted = (pFE->lindex == -1) ? 0 : pFE->lindex;
-  FORMATETC fEtc = *pFE;
-  fEtc.lindex = -1;  // We're lying to the data object so it thinks it's alone
+  ULONG index = (pFE->lindex == -1) ? 0 : pFE->lindex;
+  FORMATETC fe = *pFE;
 
-  // The key for this data type is to figure out which data object the index
-  // corresponds to and then just pass it along
+  // The key for this data type is to figure out which data object the index,
+  // which refers to the result of GetFileDescriptors, corresponds to and then
+  // just pass on which of the files of this object is wanted
   for (uint32_t i = 0; i < mDataObjects.Length(); ++i) {
     nsDataObj* dataObj = mDataObjects.ElementAt(i);
-    if (dataObj->QueryGetData(&fEtc) != S_OK) continue;
-    if (num == numwanted) return dataObj->GetData(pFE, pSTM);
-    num++;
+    const ULONG count = CountFileDescriptors(dataObj);
+    if (index < count) {
+      fe.lindex = static_cast<LONG>(index);
+      return dataObj->GetData(&fe, pSTM);
+    }
+    index -= count;
   }
   return DV_E_LINDEX;
 }
