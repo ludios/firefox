@@ -70,4 +70,11 @@ TEST_F(WebGLContextLoss, SnapshotIsClear) {
                           [](uint8_t b) { return !b; }));
 }
 
+TEST_F(WebGLContextLoss, GetErrorReportsIt) {
+  EXPECT_EQ(mWebGL->GetError(), GLenum(LOCAL_GL_NO_ERROR));
+  LosableGLContext::Lose(*mWebGL->GL());
+  EXPECT_EQ(mWebGL->GetError(), GLenum(LOCAL_GL_CONTEXT_LOST));
+  EXPECT_TRUE(mWebGL->IsContextLost());
+}
+
 }  // namespace mozilla

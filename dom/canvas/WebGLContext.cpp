@@ -1875,10 +1875,14 @@ bool WebGLContext::Has64BitTimestamps() const {
 static bool CheckContextLost(gl::GLContext* gl, bool* const out_isGuilty) {
   MOZ_ASSERT(gl);
 
-  const auto resetStatus = gl->fGetGraphicsResetStatus();
+  auto resetStatus = gl->fGetGraphicsResetStatus();
   if (resetStatus == LOCAL_GL_NO_ERROR) {
-    *out_isGuilty = false;
-    return false;
+    if (!gl->IsContextLost()) {
+      *out_isGuilty = false;
+      return false;
+    }
+    // MakeCurrent() refuses a lost context, so this may be another's status.
+    resetStatus = LOCAL_GL_UNKNOWN_CONTEXT_RESET_ARB;
   }
 
   // Assume guilty unless we find otherwise!
