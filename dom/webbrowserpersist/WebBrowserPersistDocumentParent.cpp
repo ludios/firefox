@@ -67,8 +67,8 @@ mozilla::ipc::IPCResult WebBrowserPersistDocumentParent::RecvAttributes(
   mReflection = new WebBrowserPersistRemoteDocument(this, std::move(aAttrs),
                                                     *principal, aPostStream);
   RefPtr<WebBrowserPersistRemoteDocument> reflection = mReflection;
-  mOnReady->OnDocumentReady(reflection);
-  mOnReady = nullptr;
+  nsCOMPtr<nsIWebBrowserPersistDocumentReceiver> onReady = std::move(mOnReady);
+  onReady->OnDocumentReady(reflection);
   return IPC_OK();
 }
 
@@ -77,11 +77,12 @@ mozilla::ipc::IPCResult WebBrowserPersistDocumentParent::RecvInitFailure(
   if (!mOnReady || mReflection) {
     return IPC_FAIL_NO_REASON(this);
   }
-  mOnReady->OnError(aFailure);
-  mOnReady = nullptr;
+  nsCOMPtr<nsIWebBrowserPersistDocumentReceiver> onReady = std::move(mOnReady);
   // Warning: Send__delete__ deallocates this object.
   IProtocol* mgr = Manager();
-  if (!Send__delete__(this)) {
+  bool sent = Send__delete__(this);
+  onReady->OnError(aFailure);
+  if (!sent) {
     return IPC_FAIL_NO_REASON(mgr);
   }
   return IPC_OK();

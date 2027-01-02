@@ -42,14 +42,15 @@ void WebBrowserPersistResourcesParent::ActorDestroy(ActorDestroyReason aWhy) {
 
 mozilla::ipc::IPCResult WebBrowserPersistResourcesParent::Recv__delete__(
     const nsresult& aStatus) {
-  mVisitor->EndVisit(mDocument, aStatus);
-  mVisitor = nullptr;
+  nsCOMPtr<nsIWebBrowserPersistResourceVisitor> visitor = std::move(mVisitor);
+  visitor->EndVisit(mDocument, aStatus);
   return IPC_OK();
 }
 
 mozilla::ipc::IPCResult WebBrowserPersistResourcesParent::RecvVisitResource(
     const nsACString& aURI, const nsContentPolicyType& aContentPolicyType) {
-  mVisitor->VisitResource(mDocument, aURI, aContentPolicyType);
+  nsCOMPtr<nsIWebBrowserPersistResourceVisitor> visitor = mVisitor;
+  visitor->VisitResource(mDocument, aURI, aContentPolicyType);
   return IPC_OK();
 }
 
@@ -75,17 +76,19 @@ WebBrowserPersistResourcesParent::RecvVisitBrowsingContext(
     return IPC_OK();
   }
 
-  mVisitor->VisitBrowsingContext(mDocument, aContext.get());
+  nsCOMPtr<nsIWebBrowserPersistResourceVisitor> visitor = mVisitor;
+  visitor->VisitBrowsingContext(mDocument, aContext.get());
   return IPC_OK();
 }
 
 NS_IMETHODIMP
 WebBrowserPersistResourcesParent::OnDocumentReady(
     nsIWebBrowserPersistDocument* aSubDocument) {
-  if (!mVisitor) {
+  nsCOMPtr<nsIWebBrowserPersistResourceVisitor> visitor = mVisitor;
+  if (!visitor) {
     return NS_ERROR_FAILURE;
   }
-  mVisitor->VisitDocument(mDocument, aSubDocument);
+  visitor->VisitDocument(mDocument, aSubDocument);
   return NS_OK;
 }
 
