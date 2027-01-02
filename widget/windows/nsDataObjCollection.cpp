@@ -297,6 +297,21 @@ HRESULT nsDataObjCollection::GetText(LPFORMATETC pFE, LPSTGMEDIUM pSTM) {
   return S_OK;
 }
 
+// Applications that something is dragged to can replace the data, so a count
+// that doesn't fit isn't trusted.
+template <typename GroupDesc>
+static UINT CountFileDescriptors(HGLOBAL aGroup) {
+  auto* group = static_cast<GroupDesc*>(GlobalLock(aGroup));
+  if (!group) {
+    return 0;
+  }
+  const UINT count = group->cItems;
+  GlobalUnlock(aGroup);
+  return nsClipboard::FileGroupDescriptorHasItems<GroupDesc>(aGroup, count)
+             ? count
+             : 0;
+}
+
 HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
                                                 LPSTGMEDIUM pSTM,
                                                 bool aIsWideChar) {
@@ -327,6 +342,10 @@ HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
         mozilla::MakeScopeExit([&]() { ReleaseStgMedium(&workingmedium); });
     // Now we need to pull out the filedescriptors. A link can have a second one
     // for its Zone.Identifier.
+    const UINT count =
+        aIsWideChar
+            ? CountFileDescriptors<FILEGROUPDESCRIPTORW>(workingmedium.hGlobal)
+            : CountFileDescriptors<FILEGROUPDESCRIPTORA>(workingmedium.hGlobal);
     auto* tmemory = (char*)::GlobalLock(workingmedium.hGlobal);
     if (tmemory == nullptr) {
       return E_FAIL;
@@ -335,7 +354,6 @@ HRESULT nsDataObjCollection::GetFileDescriptors(LPFORMATETC pFE,
         reinterpret_cast<FILEDESCRIPTOR*>(tmemory + sizeof(UINT));
     auto unlockStgMedium =
         mozilla::MakeScopeExit([&]() { GlobalUnlock(workingmedium.hGlobal); });
-    const UINT count = *reinterpret_cast<UINT*>(tmemory);
     mozilla::CheckedInt<size_t> alloclen =
         mozilla::CheckedInt<size_t>(count) * descriptorSize;
     mozilla::CheckedInt<size_t> totalsize = alloclen + buffersize;
@@ -379,13 +397,7 @@ static ULONG CountFileDescriptors(nsDataObj* aDataObj) {
   }
   auto releaseStgMedium =
       mozilla::MakeScopeExit([&]() { ReleaseStgMedium(&medium); });
-  auto* group = static_cast<FILEGROUPDESCRIPTORW*>(GlobalLock(medium.hGlobal));
-  if (!group) {
-    return 0;
-  }
-  const ULONG count = group->cItems;
-  GlobalUnlock(medium.hGlobal);
-  return count;
+  return CountFileDescriptors<FILEGROUPDESCRIPTORW>(medium.hGlobal);
 }
 
 HRESULT nsDataObjCollection::GetFileContents(LPFORMATETC pFE,
