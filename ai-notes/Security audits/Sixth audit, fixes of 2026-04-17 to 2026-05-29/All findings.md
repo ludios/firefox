@@ -19,7 +19,7 @@ Later scans, and what isn't scanned yet: [Overview](<../Overview.md>).
 
 No findings: gfx-layers-webrender (F), media-codecs (J), js-jit-wasm (L). `Findings/main-session.md` has a bug that was in no group's list.
 
-6B1 and 6K3 were fixed on 2027-01-01 with the fifth audit's findings; the rest is open.
+All are fixed: 6B1 and 6K3 on 2027-01-01 with the fifth audit's findings, the rest on 2027-01-02 in e7fd3ea7a8d8^..f90fd18b8fff. The details, also where a report was wrong about something, are in the seventh audit's [Fixes](<../Seventh audit, fixes of 2026-03-06 to 2026-04-17/Fixes/>).
 
 Tested: yes = reproduced, in at least one of the ways that the report names; part = only one half or a simulation was run; no = read only. Nothing was run on Windows, macOS or Android. [CP] needs a compromised content process.
 
@@ -76,6 +76,8 @@ Tested: yes = reproduced, in at least one of the ways that the report names; par
 6H1 is the most likely to hurt somebody without any attacker.
 
 ## Not security, but wrong
+
+All fixed too, except the simplifications.
 
 - WAV files whose frame size doesn't divide 768 bytes, for example 5 or 7 channels of 16 bits, lose samples and swap channels: `DATA_CHUNK_SIZE` in dom/media/wave/WaveDemuxer.h. Reproduced.
 - `setSinkId()` makes an element that is muted or quiet, and captured with `mozCaptureStream()`, audible at full volume: `DecodedStream::SetAudioDevice`. Not run.

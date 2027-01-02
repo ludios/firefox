@@ -33,6 +33,12 @@ In mozStorage, found by reading, not tested:
 - `Sqlite.sys.mjs` resolves interrupted statements like finished ones, so `executeTransaction` takes an interrupted `COMMIT` for a success and leaves the transaction open. A `COMMIT` only waits for a lock without WAL.
 - `AsyncExecuteStatements::executeStatement` runs a statement again after SQLITE_BUSY even if it has returned rows. An `INSERT … RETURNING` whose commit has to wait, which also takes a database without WAL, may return its rows twice.
 
+Larger:
+
+- `IPPProxyManager.#scheduleUsageCheck` (VPN): once the reset time of the quota is in the past, for example because the clock of the computer is ahead, it asks the server for the quota again and again without a pause. Since 2027-01-01 this keeps `browser_IPPProxyManager.js` and `browser_ipprotection_toolbar.js` from ending, and the former used 27 GB; upstream has disabled both (bug 2113038).
+- `AudioEncoder.flush()` fails for Opus with `usedtx` if the input ends in silence: `FFmpegDataEncoder::DrainWithModernAPIs` takes a packet that isn't returned for an error, `EncodeWithModernAPIs` skips it.
+- `gfxFcPlatformFontList::UpdateSystemFontOptions` sets the order of the subpixels and then resets it with `ClearSystemFontOptions`, so the parent process never has one.
+
 Without effect today:
 
 - `AudioDecoderInputTrack::AppendTimeStretchedDataToSegment`: `memset` gets the number of samples instead of bytes. No chunk without data gets there, because gaps are filled with real zeros before.

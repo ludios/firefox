@@ -4,7 +4,7 @@ On 2026-12-25, agents read upstream's security fixes of the previous six weeks (
 
 OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to d830cd230909 and b3cfc5080d78, and then those of the 212 repairs and of 28 commits of the audits (576aafc0cae0^..1d9479ee9e1c), which led to 0383ebb8928d^..58db059e55ed.
 
-A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31 and their follow-ups f04a02bba47f^..8dfa41dd9491, a fifth to the 65 commits f291cb7dcf14^..7f31d7851258 of 2027-01-01. A sixth found 35 more holes, of which 33 are still open: [its list](<Security audits/Sixth audit, fixes of 2026-04-17 to 2026-05-29/All findings.md>). A seventh found 31 more, open as well: [its list](<Security audits/Seventh audit, fixes of 2026-03-06 to 2026-04-17/All findings.md>).
+A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31 and their follow-ups f04a02bba47f^..8dfa41dd9491, a fifth to the 65 commits f291cb7dcf14^..7f31d7851258 of 2027-01-01. A sixth and a seventh led to the 96 commits e7fd3ea7a8d8^..f90fd18b8fff of 2027-01-02, some of them for holes that turned up while fixing.
 
 The reports of the audits, with ways to use the holes: [Security audits](<Security audits/Overview.md>).
 
@@ -33,6 +33,9 @@ Privacy and network:
 - Requests through a proxy never join a direct HTTP/2 connection.
 - WebRTC: `getStats()` gives `null` as the address of a local candidate until it has its mDNS name. With `media.peerconnection.ice.no_host`, host addresses stay hidden, also from sites that may use the camera; with a relay-only policy, `icecandidateerror` has no address. A TURN server can't redirect to loopback or link-local addresses.
 - Connections are closed after unknown transfer codings and after data beyond the end of a response. So are those of a 205 response, unless it says `Content-Length: 0`. Extensions can't send `Transfer-Encoding` or an invalid `Content-Length`.
+- With the VPN, or with an extension that sets the WebRTC policy `disable_non_proxied_udp`, WebRTC also keeps to the proxy in pages from the cache or a service worker and in `about:blank`, `srcdoc` and `blob:` frames of pages that came through a proxy, and always in extension pages and local files.
+- The VPN goes by the address of a request, not by the page: what local pages and extensions load goes through it, also the pictures in Reader View. Requests to addresses in the local network, including 100.64.0.0/10, don't, whichever page makes them; those to names such as `nas.local` do.
+- MLS (needs an origin trial token): a third-party frame starts with new keys in each top-level site, and needs access to storage.
 - Remote Settings ignores bundles that aren't newer than what is there, and keeps the local data when its certificate has expired.
 
 Pages:
@@ -65,7 +68,8 @@ Pages:
 Graphics and media:
 
 - A frame draws at most 131072 pieces of repeated images; see below. Filter chains end at 4096 nodes. An SVG image or a gradient border of more than 2 GB of pixels isn't drawn.
-- Fonts with extremely long outlines or deeply nested glyphs are refused.
+- Fonts with extremely long outlines or deeply nested glyphs are refused, and so are CFF fonts that leave open which subroutines a glyph uses.
+- WebGL 2 doesn't copy between integer and other formats, as the specification demands.
 - AV1 frames with missing tiles are refused. WebCodecs no longer reports errors from before a `reset()`.
 - When a `<source>` of a video fails to decode, the video is blank until the next one has a frame. `mozGetMetadata()` gives no tags of files from other sites. WebCodecs refuses AV1 with temporal layers but without a bitrate.
 - `createImageBitmap()` scales an SVG image from its natural size if it is cropped, too, so the result is less sharp than without a crop.
@@ -88,6 +92,11 @@ Browser and desktop:
 - Policies such as `BlockAboutConfig` cover every spelling of the `chrome:` URL.
 - Windows: images dragged to a folder and files saved from DevTools are marked as coming from the internet.
 - Windows: the file picker doesn't open in the last directory if that is on a network path without a drive letter. The profiler has no symbols for libraries that only a child process loads from a network share.
+- Save Page As leaves everything in `NAME_files` that it didn't write itself, so the files of an earlier save stay there too. Text hidden with `-webkit-text-security` can't be copied from a PDF made by printing. A print job that was cancelled or failed isn't sent to the printer.
+- The icon of a search engine is stored as a PNG of at most 64×64 pixels, so an SVG one doesn't adapt to dark mode any more, and one that can't be decoded isn't stored.
+- DevTools previews show only the first frame of an animated image. When debugging an older Firefox, the icons of a page's manifest aren't shown.
+- The menu for selected text, link previews and the share dialog open only for the page in front of the user. A link preview closes when the user leaves the page.
+- If the stronger of two sources of policies sets any of `ExtensionSettings`, `ExtensionInstallAllowlist`, `ExtensionInstallBlocklist` and `ExtensionInstallForcelist`, all four of the weaker one are ignored.
 - Android: format characters in file names, e.g. joiners in emoji, become `_`. The camera needs an answer from the app each time, and the page that asked must still be shown.
 - GTK: pages can't start a drag of `file:` URLs; of several URLs only the first reaches other programs; `about:` and `chrome:` links can't be dragged to another Firefox process. `.desktop` files of web apps have other names.
 - Link previews show the domain, not the site's own name for itself. In chat messages of the AI window, a link shows its target if its text is another URL, and an ambiguous URL in its encoded form.
@@ -119,6 +128,8 @@ A compromised content process can still:
 - name the same site in another container (upstream bug 2064204);
 - read the rest of `~/.config` and `~/.local/share` on Linux, for example the profiles of other browsers;
 - capture the pointer for a frame of another site in the visible tab without a pressed button;
+- keep the toolbars hidden after its page has left fullscreen, and lock the pointer without the warning;
+- use MLS without an origin trial token and in private windows;
 - read the clipboard without a user gesture, and use WebRTC sockets without a Local Network Access prompt;
 - capture another camera, screen or window than the one the user allowed, or from another frame of the page (the prompt's list comes from the process, so binding the permission to a device wouldn't be enough);
 - go on reading the location after the user has withdrawn the permission, until the page closes;
@@ -136,6 +147,10 @@ Others:
 - In an embedded site, a script can still set a `Partitioned` cookie beside an HttpOnly one, before the site gets storage access or with `cookieStore.set()` (rest of 5C8). That needs an XSS in the site.
 - After a save in the Style Editor, the page can name a second local `.css` file near the saved one and read it (rest of 5A2).
 - Local Network Access doesn't check the imported scripts in updates of a service worker that was registered by an older version of the fork, until its page registers it again. Probably the same happens if a page registers one before Firefox knows where the page came from.
+- Clearing data by origin or host leaves the MLS keys, because `ClearMessagingLayerSecurityStateByPrincipal` looks for their files under a name that isn't encoded, and the header `Clear-Site-Data` doesn't include them. Clearing everything or a whole site works.
+- The parent process still decodes the icons of search engines that were stored before 2027-01-02, until the engine is updated, and about:debugging the icons of another device's tabs.
+- Pages that were open before the VPN started keep WebRTC around it until they are reloaded.
+- With an accelerated 2D canvas, a WebGL canvas is copied into it on the GPU. If the GPU is reset during the copy, the page might still see old video memory. Checking for an error after each copy would cost one more wait per `drawImage()`. Never tried.
 - Android: 5B2, 5B3, 5B5 to 5B8, 5K3 and 5K4 of the fifth audit, because nobody builds this fork for Android.
 - Low impact, left on purpose: a page can crash its own tab with a second percentage in `linear()`, or by removing nodes from a selection across a slot; a color string that is too short from a compromised content process crashes the browser on macOS (`nsColorPicker::GetNSColorFromHexString`).
 - A key that is held down can still confirm a page's file picker if it repeats for the first time only after 500 ms, as it does with the default of X11 and with slow keyboard settings of Windows. The picker of the desktop portal, the default on Linux, has no delay at all: it's another program, and nothing tells us when it appeared.
@@ -152,6 +167,6 @@ Others:
 ## Not tested
 
 - Never compiled here: macOS, Kotlin and Java code.
-- Windows: the gtests and about a hundred checks of the browser ran in a virtual machine without a GPU, but no mochitests. The updater, the maintenance service and the file picker on a network path were only compiled.
-- Never run: video decoding with Vulkan, gamepads on Windows and macOS, real cameras, PipeWire cameras, screen sharing on Wayland, encrypted MP4, VP8 decoding with VA-API, GTK drags from other programs and to them on Wayland.
+- Windows: the gtests and about a hundred checks of the browser ran in a virtual machine without a GPU, but no mochitests. The updater, the maintenance service and the file picker on a network path were only compiled, and so were the fixes of 2027-01-02: LazyInstantiator (accessibility), drags of several links, `cubeb_wasapi`, sRGB video in WebGL and the clearkey library.
+- Never run: the DMABUF fixes of 2027-01-02, `cubeb_jack` (only in a test program), video decoding with Vulkan, gamepads on Windows and macOS, real cameras, PipeWire cameras, screen sharing on Wayland, encrypted MP4, VP8 decoding with VA-API, GTK drags from other programs and to them on Wayland.
 - Fixes against a compromised content process mostly have no test, because that needs a patched process. Many were shown once with one.
