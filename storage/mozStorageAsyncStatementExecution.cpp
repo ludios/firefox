@@ -86,7 +86,7 @@ AsyncExecuteStatements::AsyncExecuteStatements(
       mIntervalStart(TimeStamp::Now()),
       mState(PENDING),
       mCancelRequested(false),
-      mInitialInterruptCount(aConnection->mInterruptCount),
+      mInitialInterruptCount(0),
       mMutex(aConnection->sharedAsyncExecutionMutex),
       mDBMutex(aConnection->sharedDBMutex) {
   NS_ASSERTION(mStatements.Length(), "We weren't given any statements!");
@@ -228,15 +228,14 @@ bool AsyncExecuteStatements::executeStatement(StatementData& aData) {
     if (busyRetry) {
       // Yield, and try again
       (void)PR_Sleep(PR_INTERVAL_NO_WAIT);
+    }
 
-      // Check for cancellation before retrying
-      {
-        MutexAutoLock lockedScope(mMutex);
-        if (mCancelRequested ||
-            mConnection->mInterruptCount != mInitialInterruptCount) {
-          mState = CANCELED;
-          return false;
-        }
+    {
+      MutexAutoLock lockedScope(mMutex);
+      if (mCancelRequested ||
+          mConnection->mInterruptCount != mInitialInterruptCount) {
+        mState = CANCELED;
+        return false;
       }
     }
 
@@ -503,6 +502,8 @@ AsyncExecuteStatements::Cancel() {
 NS_IMETHODIMP
 AsyncExecuteStatements::Run() {
   MOZ_ASSERT(mConnection->isConnectionReadyOnThisThread());
+
+  mInitialInterruptCount = mConnection->mInterruptCount;
 
   // Do not run if we have been canceled.
   {

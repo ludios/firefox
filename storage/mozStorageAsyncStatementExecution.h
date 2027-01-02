@@ -218,9 +218,9 @@ class AsyncExecuteStatements final : public Runnable,
   bool mCancelRequested;
 
   /**
-   * The connection's mInterruptCount when the statements were queued.
+   * The connection's mInterruptCount when Run() started.
    */
-  const uint32_t mInitialInterruptCount;
+  uint32_t mInitialInterruptCount;
 
   /**
    * This is the mutex that protects our state from changing between threads.

@@ -270,43 +270,82 @@ add_task(async function test_async_connections_default_busy_timeout() {
 });
 
 add_task(async function test_interrupt_busy_wait() {
+  const { REASON_CANCELED, REASON_FINISHED } = Ci.mozIStorageStatementCallback;
+  let sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
   let db1 = await promiseAsyncDatabase("interrupt-busy.sqlite");
   await execute(db1, "PRAGMA journal_mode = WAL");
   await execute(db1, "CREATE TABLE t(id INTEGER PRIMARY KEY)");
   let db2 = await promiseClone(db1);
   await execute(db2, "BEGIN IMMEDIATE");
 
+  // These are enough rows to get them before the INSERTs end, which shows that
+  // the batch has started.
+  let select = db1.createAsyncStatement(
+    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n LIMIT 15)
+     SELECT i FROM n`
+  );
   let insert = db1.createAsyncStatement("INSERT INTO t DEFAULT VALUES");
-  let interruptInsert = async delay => {
-    let promise = promiseExecuteStatementOutcome(insert);
-    if (delay) {
-      await new Promise(resolve => setTimeout(resolve, delay));
-    }
-    db1.interrupt();
-    return (await promise).reason;
+  let executeBatch = () => {
+    let started = Promise.withResolvers();
+    let completed = Promise.withResolvers();
+    db1.executeAsync([select, insert, insert], {
+      handleResult: started.resolve,
+      handleError() {},
+      handleCompletion: completed.resolve,
+    });
+    return { started: started.promise, completed: completed.promise };
   };
-  Assert.equal(
-    await interruptInsert(0),
-    Ci.mozIStorageStatementCallback.REASON_CANCELED,
-    "Interrupt stops a statement that will have to wait for a lock"
-  );
-  Assert.equal(
-    await interruptInsert(50),
-    Ci.mozIStorageStatementCallback.REASON_CANCELED,
-    "Interrupt stops a statement waiting for a lock"
-  );
 
   // Without a timeout, many of the interrupts arrive between two tries.
   await execute(db1, "PRAGMA busy_timeout = 0");
+  let reasons = new Set();
   for (let i = 0; i < 200; i++) {
-    let reason = await interruptInsert(5);
-    if (reason != Ci.mozIStorageStatementCallback.REASON_CANCELED) {
-      Assert.ok(false, `Interrupt ${i} doesn't stop the retries`);
-    }
+    let batch = executeBatch();
+    await batch.started;
+    await sleep(5);
+    db1.interrupt();
+    // If the interrupt gets lost, this waits until the test times out.
+    reasons.add(await batch.completed);
   }
-  insert.finalize();
+  Assert.deepEqual(
+    [...reasons],
+    [REASON_CANCELED],
+    "A single interrupt stops the wait for a lock"
+  );
 
+  let batch = executeBatch();
+  await batch.started;
+  let queued = promiseExecuteStatementOutcome(insert);
+  db1.interrupt();
+  Assert.equal(await batch.completed, REASON_CANCELED, "The batch is stopped");
+  await sleep(50);
   await execute(db2, "ROLLBACK");
+  Assert.equal(
+    (await queued).reason,
+    REASON_FINISHED,
+    "Interrupt doesn't stop a statement that was still queued"
+  );
+
+  // This batch waits in its BEGIN.
+  await execute(db1, "PRAGMA busy_timeout = 60000");
+  await execute(db2, "BEGIN IMMEDIATE");
+  batch = executeBatch();
+  for (let i = 0; i < 20; i++) {
+    await sleep(10);
+    db1.interrupt();
+  }
+  await execute(db2, "ROLLBACK");
+  Assert.equal(
+    await batch.completed,
+    REASON_CANCELED,
+    "Interrupt stops a batch that is waiting to begin"
+  );
+  let [count] = await execute(db1, "SELECT count(*) FROM t");
+  Assert.equal(count.getResultByIndex(0), 1, "Only the queued row is there");
+
+  select.finalize();
+  insert.finalize();
   await promiseClose(db1);
   await promiseClose(db2);
 });
