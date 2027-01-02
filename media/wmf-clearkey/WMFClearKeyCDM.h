@@ -11,6 +11,7 @@
 #include <wrl.h>
 #include <wrl/client.h>
 
+#include <string>
 #include <unordered_map>
 #include <variant>
 
@@ -159,7 +160,7 @@ class SessionManagerWrapper final : public RefCounted, private cdm::Host_11 {
   //   4. check result to see if the session method succeed or not
   class SyncResultChecker final {
    public:
-    using ResultType = std::variant<const char*, bool>;
+    using ResultType = std::variant<bool, std::string>;
     explicit SyncResultChecker(SessionManagerWrapper& aOwner)
         : mOwner(aOwner), mIdx(sIdx++), mKeySession(nullptr) {
       mOwner.mActiveSyncResultChecker.insert({mIdx, this});
@@ -183,8 +184,8 @@ class SessionManagerWrapper final : public RefCounted, private cdm::Host_11 {
     friend void SessionManagerWrapper::OnRejectPromise(uint32_t, cdm::Exception,
                                                        uint32_t, const char*,
                                                        uint32_t);
-    void SetResultConstChar(const char* aResult) {
-      mResult.emplace<const char*>(aResult);
+    void SetResultString(const char* aResult) {
+      mResult.emplace<std::string>(aResult);
     }
     void SetResultBool(bool aResult) { mResult.emplace<bool>(aResult); }
 

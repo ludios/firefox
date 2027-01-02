@@ -248,7 +248,7 @@ void SessionManagerWrapper::OnResolveNewSessionPromise(
       rv != mActiveSyncResultChecker.end()) {
     LOG("Generated request (promise-id=%u, sessionId=%s)", aPromiseId,
         aSessionId);
-    rv->second->SetResultConstChar(aSessionId);
+    rv->second->SetResultString(aSessionId);
     std::string sessionId{aSessionId};
     MOZ_ASSERT(mSessions.find(sessionId) == mSessions.end());
     mSessions[sessionId] = rv->second->GetKeySession();
@@ -286,12 +286,12 @@ HRESULT SessionManagerWrapper::GenerateRequest(cdm::InitDataType aInitDataType,
   SyncResultChecker checker(*this, aSession);
   mSessionManager->CreateSession(checker.GetPromiseId(), aInitDataType,
                                  aInitData, aInitDataSize, aSessionType);
-  auto* rv = std::get_if<const char*>(&checker.GetResult());
+  auto* rv = std::get_if<std::string>(&checker.GetResult());
   if (!rv) {
     LOG("Failed to generate request, no session Id!");
     return E_FAIL;
   }
-  aSessionIdOut = std::string(*rv);
+  aSessionIdOut = *rv;
   return S_OK;
 }
 
