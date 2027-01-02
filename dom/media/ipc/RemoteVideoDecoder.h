@@ -21,7 +21,6 @@ class KnowsCompositorVideo : public layers::KnowsCompositor {
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(KnowsCompositorVideo, override)
 
   RefPtr<layers::TextureForwarder> GetTextureForwarder() override;
-  layers::LayersIPCActor* GetLayersIPCActor() override;
 
   static already_AddRefed<KnowsCompositorVideo> TryCreateForIdentifier(
       const layers::TextureFactoryIdentifier& aIdentifier);

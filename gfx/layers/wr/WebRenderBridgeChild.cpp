@@ -361,10 +361,6 @@ RefPtr<TextureForwarder> WebRenderBridgeChild::GetTextureForwarder() {
   return static_cast<TextureForwarder*>(GetCompositorBridgeChild());
 }
 
-LayersIPCActor* WebRenderBridgeChild::GetLayersIPCActor() {
-  return static_cast<LayersIPCActor*>(GetCompositorBridgeChild());
-}
-
 void WebRenderBridgeChild::SyncWithCompositor(
     const Maybe<uint64_t>& aWindowID) {
   if (!IPCOpen()) {

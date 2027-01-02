@@ -212,7 +212,7 @@ void ImageContainer::EnsureImageClient() {
 
 bool ImageContainer::HasOpenImageClient() const {
   return mImageClient &&
-         mImageClient->GetForwarder()->GetLayersIPCActor()->IPCOpen();
+         mImageClient->GetForwarder()->GetTextureForwarder()->IPCOpen();
 }
 
 ImageContainer::ImageContainer(ImageUsageType aUsageType, Mode aFlag)

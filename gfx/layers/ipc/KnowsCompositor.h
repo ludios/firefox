@@ -13,7 +13,6 @@
 namespace mozilla::layers {
 
 class TextureForwarder;
-class LayersIPCActor;
 class ImageBridgeChild;
 
 /**
@@ -169,10 +168,9 @@ class KnowsCompositor {
   }
 
   /**
-   * Helpers for finding other related interface. These are infallible.
+   * Can return null once the channel to the compositor is closed.
    */
   virtual RefPtr<TextureForwarder> GetTextureForwarder() = 0;
-  virtual LayersIPCActor* GetLayersIPCActor() = 0;
 
  protected:
   struct SharedData {
@@ -204,8 +202,6 @@ class KnowsCompositorMediaProxy : public KnowsCompositor {
       const TextureFactoryIdentifier& aIdentifier);
 
   RefPtr<TextureForwarder> GetTextureForwarder() override;
-
-  LayersIPCActor* GetLayersIPCActor() override;
 
   void SyncWithCompositor(
       const Maybe<uint64_t>& aWindowID = Nothing()) override;

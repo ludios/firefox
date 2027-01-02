@@ -186,7 +186,7 @@ BufferTextureData* BufferTextureData::CreateInternal(
 }
 
 BufferTextureData* BufferTextureData::CreateForYCbCr(
-    KnowsCompositor* aAllocator, const gfx::IntRect& aDisplay,
+    LayersIPCChannel* aAllocator, const gfx::IntRect& aDisplay,
     const gfx::IntSize& aYSize, uint32_t aYStride,
     const gfx::IntSize& aCbCrSize, uint32_t aCbCrStride, StereoMode aStereoMode,
     gfx::ColorDepth aColorDepth, gfx::YUVColorSpace aYUVColorSpace,
@@ -212,9 +212,8 @@ BufferTextureData* BufferTextureData::CreateForYCbCr(
       crOffset, aStereoMode, aColorDepth, aYUVColorSpace, aColorRange,
       aTransferFunction, aSubsampling, aHDRMetadata);
 
-  return CreateInternal(
-      aAllocator ? aAllocator->GetTextureForwarder().get() : nullptr,
-      descriptor, gfx::BackendType::NONE, bufSize.value(), aTextureFlags);
+  return CreateInternal(aAllocator, descriptor, gfx::BackendType::NONE,
+                        bufSize.value(), aTextureFlags);
 }
 
 void BufferTextureData::FillInfo(TextureData::Info& aInfo) const {

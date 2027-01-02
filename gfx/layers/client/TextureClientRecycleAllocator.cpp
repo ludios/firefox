@@ -154,7 +154,9 @@ TextureClientRecycleAllocator::CreateOrRecycle(
 
   {
     MutexAutoLock lock(mLock);
-    if (mIsDestroyed || !mKnowsCompositor->GetTextureForwarder()) {
+    RefPtr<TextureForwarder> forwarder =
+        mKnowsCompositor->GetTextureForwarder();
+    if (mIsDestroyed || !forwarder) {
       return Err(NS_ERROR_NOT_AVAILABLE);
     }
     if (!mPooledClients.empty()) {
@@ -171,8 +173,7 @@ TextureClientRecycleAllocator::CreateOrRecycle(
             textureHolder->GetTextureClient());
         textureHolder->ClearTextureClient();
         textureHolder = nullptr;
-        mKnowsCompositor->GetTextureForwarder()->GetThread()->Dispatch(
-            task.forget());
+        forwarder->GetThread()->Dispatch(task.forget());
       } else {
         textureHolder->GetTextureClient()->RecycleTexture(
             aHelper.mTextureFlags);

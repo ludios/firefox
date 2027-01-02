@@ -1442,7 +1442,9 @@ already_AddRefed<TextureClient> TextureClient::CreateFromSurface(
     BackendSelector aSelector, TextureFlags aTextureFlags,
     TextureAllocationFlags aAllocFlags) {
   // also test the validity of aAllocator
-  if (!aAllocator || !aAllocator->GetTextureForwarder()->IPCOpen()) {
+  RefPtr<TextureForwarder> forwarder =
+      aAllocator ? aAllocator->GetTextureForwarder() : nullptr;
+  if (!forwarder || !forwarder->IPCOpen()) {
     return nullptr;
   }
 
@@ -1529,7 +1531,9 @@ already_AddRefed<TextureClient> TextureClient::CreateForYCbCr(
     gfx::ColorRange aColorRange, gfx::TransferFunction aTransferFunction,
     gfx::ChromaSubsampling aSubsampling, TextureFlags aTextureFlags,
     const Maybe<gfx::HDRMetadata>& aHDRMetadata) {
-  if (!aAllocator || !aAllocator->GetLayersIPCActor()->IPCOpen()) {
+  RefPtr<TextureForwarder> forwarder =
+      aAllocator ? aAllocator->GetTextureForwarder() : nullptr;
+  if (!forwarder || !forwarder->IPCOpen()) {
     return nullptr;
   }
 
@@ -1538,15 +1542,14 @@ already_AddRefed<TextureClient> TextureClient::CreateForYCbCr(
   }
 
   TextureData* data = BufferTextureData::CreateForYCbCr(
-      aAllocator, aDisplay, aYSize, aYStride, aCbCrSize, aCbCrStride,
+      forwarder, aDisplay, aYSize, aYStride, aCbCrSize, aCbCrStride,
       aStereoMode, aColorDepth, aYUVColorSpace, aColorRange, aTransferFunction,
       aSubsampling, aTextureFlags, aHDRMetadata);
   if (!data) {
     return nullptr;
   }
 
-  return MakeAndAddRef<TextureClient>(data, aTextureFlags,
-                                      aAllocator->GetTextureForwarder().get());
+  return MakeAndAddRef<TextureClient>(data, aTextureFlags, forwarder);
 }
 
 TextureClient::TextureClient(TextureData* aData, TextureFlags aFlags,

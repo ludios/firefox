@@ -48,7 +48,7 @@ class BufferTextureData : public TextureData {
       ShmemAllocator aAllocator);
 
   static BufferTextureData* CreateForYCbCr(
-      KnowsCompositor* aAllocator, const gfx::IntRect& aDisplay,
+      LayersIPCChannel* aAllocator, const gfx::IntRect& aDisplay,
       const gfx::IntSize& aYSize, uint32_t aYStride,
       const gfx::IntSize& aCbCrSize, uint32_t aCbCrStride,
       StereoMode aStereoMode, gfx::ColorDepth aColorDepth,

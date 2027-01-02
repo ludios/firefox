@@ -115,7 +115,6 @@ class ImageBridgeChild final : public PImageBridgeChild,
   NS_INLINE_DECL_THREADSAFE_REFCOUNTING(ImageBridgeChild, override);
 
   RefPtr<TextureForwarder> GetTextureForwarder() override { return this; }
-  LayersIPCActor* GetLayersIPCActor() override { return this; }
 
   /**
    * Creates the image bridge with a dedicated thread for ImageBridgeChild.
