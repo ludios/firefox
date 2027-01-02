@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>FileReaderSync with a blob of 4 GiB</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css"/>
+</head>
+<body>
+  <script>
+
+SimpleTest.waitForExplicitFinish();
+
+function read() {
+  let blob = new Blob([new Uint8Array(2 ** 20)]);
+  while (blob.size < 2 ** 32) {
+    blob = new Blob(Array(16).fill(blob));
+  }
+  let error;
+  try {
+    new FileReaderSync().readAsArrayBuffer(blob);
+  } catch (e) {
+    error = e.name;
+  }
+  postMessage([blob.size, error]);
+}
+
+const url = URL.createObjectURL(new Blob([`(${read})()`]));
+const worker = new Worker(url);
+worker.onmessage = e => {
+  const [size, error] = e.data;
+  is(size, 2 ** 32, "The blob has 4 GiB");
+  is(error, "NotReadableError", "It is too large for readAsArrayBuffer()");
+  URL.revokeObjectURL(url);
+  SimpleTest.finish();
+};
+
+  </script>
+</body>
+</html>

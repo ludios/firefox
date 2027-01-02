@@ -53,7 +53,11 @@ void FileReaderSync::ReadAsArrayBuffer(JSContext* aCx,
   // Check blobSize is in uint32_t's range because SyncRead expects an uint32_t
   // js_pod_arena_malloc also expects a 32 bits integer on 32 bits systems
   CheckedInt<uint32_t> blobSize = aBlob.GetSize(aRv);
-  if (NS_WARN_IF(aRv.Failed() || !blobSize.isValid())) {
+  if (NS_WARN_IF(aRv.Failed())) {
+    return;
+  }
+  if (!blobSize.isValid()) {
+    aRv.Throw(NS_ERROR_DOM_FILE_NOT_READABLE_ERR);
     return;
   }
 
