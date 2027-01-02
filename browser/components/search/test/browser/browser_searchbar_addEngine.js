@@ -56,8 +56,10 @@ add_task(async function test_addEngine() {
     .getSelectableButtons(false)
     .find(b => b.engine?.id == engine.id);
 
-  // Image URL in testEngine.xml is very long, so we only check its end.
-  Assert.ok(oneOffButton?.image.endsWith("AElFTkSuQmCC"), "Image is correct");
+  await TestUtils.waitForCondition(
+    () => oneOffButton?.image.startsWith("data:image/png;base64,"),
+    "Waiting for the engine's image"
+  );
 
   await SearchService.removeEngine(engine);
   BrowserTestUtils.removeTab(tab);

@@ -7,6 +7,7 @@
 
 const KEYWORD = "keyword";
 let timerManager;
+let originalIconURL;
 
 add_setup(async function () {
   let server = useHttpServer();
@@ -52,7 +53,9 @@ add_task(async function test_installEngine_with_updates_enabled() {
     name: "original engine",
     method: "GET",
     updateFile: "opensearch/simple.xml",
-    imageURL: "data:image/png;base64,Zm9v", // engineMaker sets to te resolution to 16x16.
+    // engineMaker sets to te resolution to 16x16.
+    imageURL:
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP4z8AAAAMBAQD3A0FDAAAAAElFTkSuQmCC",
   };
 
   Services.prefs.setBoolPref("browser.search.update", true);
@@ -88,9 +91,9 @@ add_task(async function test_installEngine_with_updates_enabled() {
     "Should not be able to get the engine by the new name"
   );
 
-  Assert.equal(
-    await engine.getIconURL(16),
-    "data:image/png;base64,Zm9v",
+  originalIconURL = await engine.getIconURL(16);
+  Assert.ok(
+    originalIconURL.startsWith("data:image/png;base64,iVBOR"),
     "Has the original icon."
   );
 });
@@ -100,6 +103,10 @@ add_task(async function test_engineUpdate() {
 
   let promiseUpdate = SearchTestUtils.promiseSearchNotification(
     SearchUtils.MODIFIED_TYPE.CHANGED,
+    SearchUtils.TOPIC_ENGINE_MODIFIED
+  );
+  let promiseIconChanged = SearchTestUtils.promiseSearchNotification(
+    SearchUtils.MODIFIED_TYPE.ICON_CHANGED,
     SearchUtils.TOPIC_ENGINE_MODIFIED
   );
 
@@ -125,8 +132,10 @@ add_task(async function test_engineUpdate() {
     "Should not be able to get the engine by the old name"
   );
 
-  Assert.ok(
-    (await engine.getIconURL(16)).startsWith("data:image/png;base64,iVBOR"),
+  await promiseIconChanged;
+  Assert.notEqual(
+    await engine.getIconURL(16),
+    originalIconURL,
     "Has the new icon."
   );
 });

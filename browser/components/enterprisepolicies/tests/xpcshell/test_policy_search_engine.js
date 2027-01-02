@@ -202,7 +202,14 @@ add_task(async function test_install_and_remove() {
   let engine = SearchService.getEngineByName("Foo");
   Assert.notEqual(engine, null, "Specified search engine should be installed");
 
-  Assert.equal(await engine.getIconURL(), iconURL, "Icon should be present");
+  let engineIconURL = await TestUtils.waitForCondition(
+    () => engine.getIconURL(),
+    "Waiting for the icon"
+  );
+  Assert.ok(
+    engineIconURL.startsWith("data:image/png;base64,"),
+    "Icon should be present"
+  );
   Assert.equal(engine.queryCharset, "UTF-8", "Should default to utf-8");
 
   await setupPolicyEngineWithJsonForSearch({

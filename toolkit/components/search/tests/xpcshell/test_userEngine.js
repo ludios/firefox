@@ -208,13 +208,13 @@ add_task(async function test_changeIcon() {
   Assert.ok(true, "Observers are notified");
   Assert.deepEqual(
     Object.keys(engine._iconMapObj),
-    ["16"],
+    ["64"],
     "One icon with the correct resolution was added."
   );
-  Assert.equal(
-    await engine.getIconURL(),
-    await SearchTestUtils.fetchAsDataUrl(svgIconUrl),
-    "Correct icon was added."
+  let svgIconPNG = await engine.getIconURL();
+  Assert.ok(
+    svgIconPNG.startsWith("data:image/png;base64,"),
+    "The icon was re-encoded."
   );
 
   info("Test replacing the svg by a larger ico.");
@@ -228,13 +228,17 @@ add_task(async function test_changeIcon() {
   Assert.ok(true, "Observers are notified");
   Assert.deepEqual(
     Object.keys(engine._iconMapObj),
-    ["32"],
-    "Icon with the correct resolution was added and old icon removed."
+    ["64"],
+    "Icon with the correct resolution was added."
+  );
+  Assert.ok(
+    (await engine.getIconURL()).startsWith("data:image/png;base64,"),
+    "The icon was re-encoded."
   );
   Assert.notEqual(
     await engine.getIconURL(),
-    await SearchTestUtils.fetchAsDataUrl(bigIconUrl),
-    "The icon was re-scaled."
+    svgIconPNG,
+    "The old icon was replaced."
   );
 });
 

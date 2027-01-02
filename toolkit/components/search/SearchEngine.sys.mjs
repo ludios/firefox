@@ -746,8 +746,7 @@ export class SearchEngine {
 
   /**
    * Adds an icon from an http[s], data, or moz-extension URL to the
-   * icon map, downloading http[s] icons and rescaling icons with a size
-   * larger than MAX_ICON_SIZE.
+   * icon map, downloading http[s] icons and re-encoding http[s] and data icons.
    *
    * @param {string} iconURL
    *   A URI string pointing to the engine's icon.
@@ -788,9 +787,9 @@ export class SearchEngine {
   }
 
   /**
-   * Downloads the requested icon if the url is http[s], determines
-   * its size if not provided and rescales the icon if its size exceeds
-   * MAX_ICON_SIZE.
+   * Downloads the requested icon if the url is http[s], determines its size if
+   * not provided, and re-encodes the icon as a small PNG unless it belongs to
+   * an extension.
    *
    * @param {string} iconURL
    *   A URI string pointing to the engine's icon.
@@ -802,7 +801,7 @@ export class SearchEngine {
    * @param {object} [options.originAttributes]
    *   The origin attributes to use to load the icon.
    * @returns {Promise<[string, number]>}
-   *   Resolves to [dataURL, size] if successful and rejects if there was an error.
+   *   Resolves to [iconURL, size] if successful and rejects if there was an error.
    */
   async _downloadAndRescaleIcon(iconURL, options = {}) {
     let uri = lazy.SearchUtils.makeURI(iconURL);
@@ -821,7 +820,6 @@ export class SearchEngine {
         }
         return [iconURL, size];
       }
-      // We also fetch data URLs to ensure the size doesn't exceed MAX_ICON_SIZE.
       case "data":
       case "http":
       case "https": {
@@ -829,24 +827,11 @@ export class SearchEngine {
           uri,
           options.originAttributes
         );
-        if (byteArray.length > lazy.SearchUtils.MAX_ICON_SIZE) {
-          lazy.logConsole.debug(
-            `Rescaling icon for search engine ${this.name}.`
-          );
-          [byteArray, contentType] = lazy.SearchUtils.rescaleIcon(
-            byteArray,
-            contentType,
-            32
-          );
-          size = 32;
-        }
-
-        if (!size) {
-          size = lazy.SearchUtils.decodeSize(byteArray, contentType, 16);
-        }
-
-        let dataURL = "data:" + contentType + ";base64," + byteArray.toBase64();
-        return [dataURL, size];
+        let [dataURL, width] = await lazy.SearchUtils.reencodeIcon(
+          byteArray,
+          contentType
+        );
+        return [dataURL, size || width];
       }
       default:
         throw new Error(`URL scheme ${uri.scheme} is not allowed`);

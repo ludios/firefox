@@ -13,6 +13,7 @@ import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 
 const lazy = XPCOMUtils.declareLazy({
   SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
+  getMozRemoteImageURL: "moz-src:///toolkit/modules/FaviconUtils.sys.mjs",
   logConsole: () =>
     console.createInstance({
       logModule: "SearchUtils",
@@ -624,8 +625,52 @@ export var SearchUtils = {
   },
 
   /**
+   * Re-encodes an icon as a PNG of at most 64x64 pixels, which is enough for
+   * the places that show icons of search engines, also on HiDPI screens. The
+   * icon may come from the web, so a content process decodes it.
+   *
+   * @param {Uint8Array} byteArray
+   *   Byte array containing the icon payload.
+   * @param {string} contentType
+   *   Mime type of the payload.
+   * @returns {Promise<[string, number]>}
+   *   Resolves to the data: URL of the PNG and to its width, or to 16 instead
+   *   of the width if the icon isn't square. Rejects if the icon can't be
+   *   decoded.
+   */
+  async reencodeIcon(byteArray, contentType) {
+    let uri = Services.io.newURI(
+      lazy.getMozRemoteImageURL(
+        `data:${contentType};base64,${byteArray.toBase64()}`,
+        // SVG images can be drawn larger than their own size, if they have one.
+        { size: 64, stretch: contentType == "image/svg+xml" }
+      )
+    );
+    let channel = Services.io.newChannelFromURI(
+      uri,
+      null,
+      Services.scriptSecurityManager.getSystemPrincipal(),
+      null,
+      Ci.nsILoadInfo.SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
+      Ci.nsIContentPolicy.TYPE_IMAGE
+    );
+    let image = await ChromeUtils.fetchDecodedImage(uri, channel);
+
+    let stream = Cc["@mozilla.org/image/tools;1"]
+      .getService(Ci.imgITools)
+      .encodeImage(image, "image/png");
+    let png = new Uint8Array(stream.available());
+    new BinaryInputStream(stream).readArrayBuffer(png.length, png.buffer);
+    return [
+      `data:image/png;base64,${png.toBase64()}`,
+      image.width == image.height ? image.width : 16,
+    ];
+  },
+
+  /**
    * Decodes the image to extract the size. Returns `fallbackSize`
-   * if the image is not square or there is a decoding error.
+   * if the image is not square or there is a decoding error. This process
+   * decodes the image; for images from the web, use `reencodeIcon`.
    *
    * @param {Uint8Array} byteArray the raw image data
    * @param {string} contentType the contentType
@@ -674,7 +719,8 @@ export var SearchUtils = {
   },
 
   /**
-   * Tries to rescale an icon to a given size.
+   * Tries to rescale an icon to a given size. This process decodes the icon;
+   * for icons from the web, use `reencodeIcon`.
    *
    * @param {Uint8Array} byteArray
    *   Byte array containing the icon payload.

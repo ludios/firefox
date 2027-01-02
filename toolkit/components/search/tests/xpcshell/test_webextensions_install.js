@@ -169,8 +169,8 @@ add_task(async function test_load_favicon_redirect() {
 
   Assert.ok(await engine.getIconURL(), "Should have set an iconURI");
   Assert.ok(
-    (await engine.getIconURL()).startsWith("data:image/x-icon;base64,"),
-    "Should have saved the expected content type for the icon"
+    (await engine.getIconURL()).startsWith("data:image/png;base64,"),
+    "Should have saved the icon as a PNG"
   );
 
   // User uninstalls their engine
@@ -311,8 +311,8 @@ add_task(async function test_load_icon_http_url_ico() {
     "Should have the correct 3 icons."
   );
   Assert.ok(
-    iconMapObj[16].startsWith("data:image/x-icon;base64,"),
-    "Should have saved the expected content type for the 16x16 icon"
+    iconMapObj[16].startsWith("data:image/png;base64,"),
+    "Should have saved the 16x16 icon as a PNG"
   );
 
   // User uninstalls their engine

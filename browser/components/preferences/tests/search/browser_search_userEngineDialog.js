@@ -538,7 +538,8 @@ add_task(async function test_icon() {
   // Set up favicon.
   let pageUrl = "https://search.test/";
   let iconUrl = "https://search.test/favicon.svg";
-  let dataURL = "data:image/svg+xml;base64,PHN2Zy8+";
+  let dataURL =
+    "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 2'><circle r='1'/></svg>";
 
   await PlacesTestUtils.addVisits({ uri: new URL(pageUrl).URI });
   await PlacesTestUtils.setFaviconForPage(pageUrl, iconUrl, dataURL);
@@ -565,10 +566,14 @@ add_task(async function test_icon() {
   let engine = await promiseIcon;
 
   Assert.ok(true, "Icon was added");
-  Assert.equal(await engine.getIconURL(), dataURL, "Icon is correct");
+  let oldIconURL = await engine.getIconURL();
+  Assert.ok(
+    oldIconURL.startsWith("data:image/png;base64,"),
+    "Icon was re-encoded"
+  );
 
   // Change favicon.
-  dataURL = "data:image/svg+xml;base64,PHN2Zz48Y2lyY2xlIHI9IjEiLz48L3N2Zz4=";
+  dataURL = dataURL.replace("r='1'", "r='2'");
   await PlacesTestUtils.setFaviconForPage(pageUrl, iconUrl, dataURL);
 
   // Edit engine and check favicon.
@@ -588,7 +593,7 @@ add_task(async function test_icon() {
   await promiseIcon;
 
   Assert.ok(true, "Icon was changed");
-  Assert.equal(await engine.getIconURL(), dataURL, "New icon is correct");
+  Assert.notEqual(await engine.getIconURL(), oldIconURL, "Icon is a new one");
 
   // Clean up.
   BrowserTestUtils.removeTab(gBrowser.selectedTab);

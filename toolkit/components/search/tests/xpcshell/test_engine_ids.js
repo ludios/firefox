@@ -95,7 +95,8 @@ add_task(async function test_enterprise_policy_engine_id() {
           {
             Name: "policy",
             Description: "Test policy engine",
-            IconURL: "data:image/gif;base64,R0lGODl",
+            IconURL:
+              "data:image/gif;base64,R0lGODlhAQABAIABAAAA/wAAACwAAAAAAQABAAACAkQBADs=",
             Alias: "p",
             URLTemplate: "https://example.com?q={searchTerms}",
             SuggestURLTemplate: "https://example.com/suggest/?q={searchTerms}",

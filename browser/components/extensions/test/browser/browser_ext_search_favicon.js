@@ -194,14 +194,20 @@ add_task(async function test_search_favicon() {
     "browser.search.get result for other extension"
   );
 
-  // HTTP URLs should be provided as-is.
+  // Icons with HTTP URLs are downloaded and re-encoded.
+  let httpIconUrl =
+    await SearchService.getEngineByName("HTTP Icon").getIconURL();
+  Assert.ok(
+    httpIconUrl.startsWith("data:image/png;base64,"),
+    "HTTP icon is a data: URL"
+  );
   Assert.deepEqual(
     engines.httpEngine,
     {
       name: "HTTP Icon",
       isDefault: false,
       alias: undefined,
-      favIconUrl: `data:image/png;base64,${HTTP_ICON_DATA}`,
+      favIconUrl: httpIconUrl,
     },
     "browser.search.get result for extension with HTTP icon URL"
   );

@@ -224,7 +224,6 @@ add_task(async function tabReachesTheSwitcher() {
 });
 
 add_task(async function test_icon() {
-  let icon = "data:image/png;base64,bm90IGFuIGljb24=";
   let engine = await SearchService.addUserEngine({
     name: "Engine with icon",
     url: "https://example.com/user?q={searchTerms}",
@@ -234,7 +233,10 @@ add_task(async function test_icon() {
   await PlacesUtils.favicons.getFaviconForPage(
     Services.io.newURI("https://example.com")
   );
-  await engine.changeIcon(icon);
+  await engine.changeIcon(
+    "data:image/gif;base64,R0lGODlhAQABAIABAAAA/wAAACwAAAAAAQABAAACAkQBADs="
+  );
+  let icon = await engine.getIconURL();
   await SearchService.setDefault(engine, SearchService.CHANGE_REASON.UNKNOWN);
 
   info("Check the icon in a new tab.");
@@ -242,9 +244,12 @@ add_task(async function test_icon() {
   await assertIcon(tab, icon);
 
   info("Change the icon and check if it's updated.");
-  icon = "data:image/gif;base64,bm90IGFuIGljb24y";
-  await engine.changeIcon(icon);
-  await assertIcon(tab, icon);
+  await engine.changeIcon(
+    "data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs="
+  );
+  let newIcon = await engine.getIconURL();
+  Assert.notEqual(newIcon, icon, "The icon changed");
+  await assertIcon(tab, newIcon);
 
   BrowserTestUtils.removeTab(tab);
   await SearchService.removeEngine(engine);
