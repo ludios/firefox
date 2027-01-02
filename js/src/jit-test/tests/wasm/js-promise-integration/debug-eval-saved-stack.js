@@ -1,3 +1,5 @@
+// |jit-test| skip-if: !wasmJSPromiseIntegrationEnabled()
+
 // The debugger evaluates code in a wasm frame on a continuation stack, and that
 // captures a stack for the allocation site of a promise.
 

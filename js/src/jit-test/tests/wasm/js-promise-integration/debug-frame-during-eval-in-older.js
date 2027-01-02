@@ -1,3 +1,5 @@
+// |jit-test| skip-if: !wasmJSPromiseIntegrationEnabled()
+
 // While the debugger evaluates code in an older frame, a Debugger.Frame of a
 // wasm frame on a continuation stack still works.
 
