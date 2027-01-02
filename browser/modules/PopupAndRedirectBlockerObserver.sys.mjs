@@ -154,12 +154,11 @@ export var PopupAndRedirectBlockerObserver = {
    * @param {*} aEvent
    */
   async onPopupShowing(aEvent) {
-    const window = aEvent.originalTarget.documentGlobal;
-    const { gBrowser, document } = window;
+    const { document } = aEvent.originalTarget.documentGlobal;
 
     // We get `uriHost` from the principal whenever possible and fall
     // back to the `spec` for special pages without a host, e.g. "about:".
-    const browser = gBrowser.selectedBrowser;
+    const browser = this.getBrowserForMenu(aEvent.target);
     const uriOrPrincipal = browser.isContentPrincipal
       ? browser.contentPrincipal
       : browser.currentURI;
@@ -192,21 +191,35 @@ export var PopupAndRedirectBlockerObserver = {
     );
     blockedPopupDontShowMessage.removeAttribute("checked");
 
-    gBrowser.selectedBrowser.popupAndRedirectBlocker
+    browser.popupAndRedirectBlocker
       .getBlockedRedirect()
       .then(blockedRedirect => {
-        this.onPopupShowingBlockedRedirect(blockedRedirect, window);
+        this.onPopupShowingBlockedRedirect(blockedRedirect, browser);
       });
-    gBrowser.selectedBrowser.popupAndRedirectBlocker
-      .getBlockedPopups()
-      .then(blockedPopups => {
-        this.onPopupShowingBlockedPopups(blockedPopups, window);
-      });
+    browser.popupAndRedirectBlocker.getBlockedPopups().then(blockedPopups => {
+      this.onPopupShowingBlockedPopups(blockedPopups, browser);
+    });
   },
 
-  onPopupShowingBlockedRedirect(aBlockedRedirect, aWindow) {
-    const { gBrowser, document } = aWindow;
-    const browser = gBrowser.selectedBrowser;
+  /**
+   * Get the browser of the notification that the "options" popup belongs to. In
+   * split view, each browser shows its own notification, and a click on the
+   * button opens the popup before it selects the browser's tab.
+   *
+   * @param {Element} aPopup
+   * @returns {MozBrowser}
+   */
+  getBrowserForMenu(aPopup) {
+    const { gBrowser } = aPopup.documentGlobal;
+    return (
+      gBrowser.splitViewBrowsers.find(browser =>
+        gBrowser.getBrowserContainer(browser).contains(aPopup.triggerNode)
+      ) ?? gBrowser.selectedBrowser
+    );
+  },
+
+  onPopupShowingBlockedRedirect(aBlockedRedirect, browser) {
+    const { document } = browser.documentGlobal;
 
     const blockedRedirectSeparator = document.getElementById(
       "blockedRedirectSeparator"
@@ -247,9 +260,8 @@ export var PopupAndRedirectBlockerObserver = {
     lazy.assignAutoAccessKeys(menuitem.parentNode);
   },
 
-  onPopupShowingBlockedPopups(aBlockedPopups, aWindow) {
-    const { gBrowser, document } = aWindow;
-    const browser = gBrowser.selectedBrowser;
+  onPopupShowingBlockedPopups(aBlockedPopups, browser) {
+    const { document } = browser.documentGlobal;
 
     const blockedPopupsSeparator = document.getElementById(
       "blockedPopupsSeparator"

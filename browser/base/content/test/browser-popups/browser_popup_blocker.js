@@ -306,6 +306,36 @@ add_task(async function test_allow_after_navigation() {
   BrowserTestUtils.removeTab(tab);
 });
 
+// In split view, the menu should be about the tab whose notification it belongs
+// to, also if the other tab is selected.
+add_task(async function test_split_view() {
+  const tab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    baseURL + "popup_blocker.html"
+  );
+  await waitForPopupNotification(tab);
+  const otherTab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    "https://example.org"
+  );
+  gBrowser.addTabSplitView([tab, otherTab]);
+  is(gBrowser.selectedTab, otherTab, "The other tab is selected");
+
+  const menu = await openBlockedPopupOptions(tab);
+  is(
+    document.l10n.getAttributes(
+      document.getElementById("blockedPopupAllowSite")
+    ).args.uriHost,
+    "example.com",
+    "The menu names the site whose popups are blocked"
+  );
+  await waitForBlockedPopups(2, { doc: document });
+
+  menu.hidePopup();
+  BrowserTestUtils.removeTab(otherTab);
+  BrowserTestUtils.removeTab(tab);
+});
+
 async function waitForPopupNotification(tab) {
   await TestUtils.waitForCondition(
     () => tab.linkedBrowser.popupAndRedirectBlocker.getBlockedPopupCount() == 2,
