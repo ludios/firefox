@@ -3533,7 +3533,7 @@ already_AddRefed<MediaSink> MediaDecoderStateMachine::CreateAudioSink() {
             : nullptr,
         mOutputTracks, CanonicalOutputPrincipal(), mVolume, mPlaybackRate,
         mPreservesPitch, outputCaptureInfo.mShouldConfigAudioOutput,
-        outputCaptureInfo.mDevice, mAudioQueue, mVideoQueue);
+        mSinkDevice.Ref(), mAudioQueue, mVideoQueue);
     mAudibleListener.DisconnectIfExists();
     mAudibleListener = stream->AudibleEvent().Connect(
         OwnerThread(), this, &MediaDecoderStateMachine::AudioAudibleChanged);
