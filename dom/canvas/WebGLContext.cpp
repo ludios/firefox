@@ -1940,6 +1940,8 @@ void WebGLContext::RunContextLossTimer() { mContextLossHandler.RunTimer(); }
 // At a bare minimum, from context lost to context restores, it would take 3
 // full timer iterations: detection, webglcontextlost, webglcontextrestored.
 void WebGLContext::CheckForContextLoss() {
+  mContextLossHandler.ClearTimer();
+
   bool isGuilty = true;
   const auto isContextLost = CheckContextLost(gl, &isGuilty);
   if (!isContextLost) return;

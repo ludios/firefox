@@ -9,7 +9,9 @@
 #include "gfxPlatform.h"
 #include "gtest/gtest.h"
 #include "mozilla/Preferences.h"
+#include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/gfx/2D.h"
+#include "nsThreadUtils.h"
 
 namespace mozilla {
 
@@ -37,6 +39,14 @@ class WebGLContextLoss : public ::testing::Test {
       GTEST_SKIP() << "No usable WebGL context in this environment: "
                    << result.error->c_str();
     }
+  }
+
+  void RunCheck() {
+    mWebGL->RunContextLossTimer();
+    bool done = false;
+    NS_DelayedDispatchToCurrentThread(
+        NS_NewRunnableFunction("WebGLContextLoss", [&] { done = true; }), 1500);
+    SpinEventLoopUntil("WebGLContextLoss"_ns, [&] { return done; });
   }
 
   RefPtr<WebGLContext> mWebGL;
@@ -74,6 +84,14 @@ TEST_F(WebGLContextLoss, GetErrorReportsIt) {
   EXPECT_EQ(mWebGL->GetError(), GLenum(LOCAL_GL_NO_ERROR));
   LosableGLContext::Lose(*mWebGL->GL());
   EXPECT_EQ(mWebGL->GetError(), GLenum(LOCAL_GL_CONTEXT_LOST));
+  EXPECT_TRUE(mWebGL->IsContextLost());
+}
+
+TEST_F(WebGLContextLoss, IsCheckedForAgain) {
+  RunCheck();
+  EXPECT_FALSE(mWebGL->IsContextLost());
+  LosableGLContext::Lose(*mWebGL->GL());
+  RunCheck();
   EXPECT_TRUE(mWebGL->IsContextLost());
 }
 
