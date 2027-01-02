@@ -269,6 +269,70 @@ add_task(async function test_bug2025170_unblock_popup() {
   BrowserTestUtils.removeTab(tab);
 });
 
+// "Allow" should apply to the site that it names, also if the tab went to
+// another site while the menu was open.
+add_task(async function test_allow_after_navigation() {
+  const tab = await BrowserTestUtils.openNewForegroundTab(
+    gBrowser,
+    baseURL + "popup_blocker.html"
+  );
+  const menu = await openBlockedPopupOptions(tab);
+  const allow = document.getElementById("blockedPopupAllowSite");
+  is(
+    document.l10n.getAttributes(allow).args.uriHost,
+    "example.com",
+    "The menu names the site"
+  );
+
+  const otherURL =
+    baseURL.replace("example.com", "example.org") + "popup_blocker.html";
+  const loaded = BrowserTestUtils.browserLoaded(tab.linkedBrowser, {
+    wantLoad: otherURL,
+  });
+  BrowserTestUtils.startLoadingURIString(tab.linkedBrowser, otherURL);
+  await loaded;
+  const otherNotification = await waitForPopupNotification(tab);
+
+  allow.doCommand();
+  Assert.deepEqual(
+    Services.perms.getAllByTypes(["popup"]).map(p => p.principal.origin),
+    ["https://example.com"],
+    "Only the site that the menu named may open popups"
+  );
+  ok(otherNotification.isConnected, "The other site's popups stay blocked");
+
+  menu.hidePopup();
+  clearAllPermissionsByPrefix("popup");
+  BrowserTestUtils.removeTab(tab);
+});
+
+async function waitForPopupNotification(tab) {
+  await TestUtils.waitForCondition(
+    () => tab.linkedBrowser.popupAndRedirectBlocker.getBlockedPopupCount() == 2,
+    "Waiting for 2 popups to be blocked"
+  );
+  return TestUtils.waitForCondition(
+    () =>
+      gBrowser
+        .getNotificationBox(tab.linkedBrowser)
+        .getNotificationWithValue("popup-blocked"),
+    "Waiting for the notification"
+  );
+}
+
+async function openBlockedPopupOptions(tab) {
+  const notification = await waitForPopupNotification(tab);
+  const menu = document.getElementById("blockedPopupOptions");
+  const shown = BrowserTestUtils.waitForEvent(menu, "popupshown");
+  EventUtils.synthesizeMouseAtCenter(
+    notification.querySelector(".notification-button"),
+    {},
+    window
+  );
+  await shown;
+  return menu;
+}
+
 async function testPopupBlockingToolbar(
   tab,
   expectedBlocked = 2,

@@ -180,6 +180,10 @@ export var PopupAndRedirectBlockerObserver = {
         "popups-infobar-allow2",
         { uriHost }
       );
+      // The tab may navigate or get closed while the menu is open, so keep
+      // the site that the label names.
+      blockedPopupAllowSite.browser = browser;
+      blockedPopupAllowSite.principal = browser.contentPrincipal;
     }
 
     // "Dont show this message when..."
@@ -380,6 +384,7 @@ export var PopupAndRedirectBlockerObserver = {
   async toggleAllowPopupsForSite(aEvent) {
     const window = aEvent.originalTarget.documentGlobal;
     const { gBrowser } = window;
+    const { browser, principal } = aEvent.target;
 
     if (Services.prefs.prefIsLocked("dom.disable_open_during_load")) {
       return;
@@ -388,17 +393,24 @@ export var PopupAndRedirectBlockerObserver = {
     // The toggle should only be visible (and therefore clickable) if
     // popups are currently blocked.
     Services.perms.addFromPrincipal(
-      gBrowser.contentPrincipal,
+      principal,
       "popup",
       Services.perms.ALLOW_ACTION
     );
-    gBrowser.getNotificationBox().removeCurrentNotification();
+
+    // The notification and the blocked popups may be those of another site by
+    // now.
+    const windowGlobal = browser.browsingContext?.currentWindowGlobal;
+    if (!windowGlobal?.documentPrincipal.equals(principal)) {
+      return;
+    }
+    gBrowser.getNotificationBox(browser).removeCurrentNotification();
 
     // The order is important here. We want to unblock all popups of the
     // current document first and then potentially redirect somewhere
     // else.
-    await gBrowser.selectedBrowser.popupAndRedirectBlocker.unblockAllPopups();
-    await gBrowser.selectedBrowser.popupAndRedirectBlocker.unblockFirstRedirect();
+    await browser.popupAndRedirectBlocker.unblockAllPopups();
+    await browser.popupAndRedirectBlocker.unblockFirstRedirect();
   },
 
   editPopupSettings(aEvent) {
