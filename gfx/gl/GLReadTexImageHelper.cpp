@@ -321,8 +321,9 @@ bool ReadPixelsIntoBuffer(GLContext* gl, uint8_t* aData, int32_t aStride,
     }
 
     int32_t stride = aSize.width * BytesPerPixel(readFormatGFX);
-    tempSurf = Factory::CreateDataSourceSurfaceWithStride(aSize, readFormatGFX,
-                                                          stride);
+    // A lost context reports no error, so don't leave old memory in here.
+    tempSurf = Factory::CreateDataSourceSurfaceWithStride(
+        aSize, readFormatGFX, stride, /* aZero */ true);
     if (NS_WARN_IF(!tempSurf)) {
       return false;
     }

@@ -603,7 +603,10 @@ nsresult DMABufSurface::ReadIntoBuffer(mozilla::gl::GLContext* aGLContext,
   }
 
   ScopedBindFramebuffer bind(aGLContext, autoFBForTex.FB());
-  ReadPixelsIntoBuffer(aGLContext, aData, aStride, aSize, aFormat);
+  if (!ReadPixelsIntoBuffer(aGLContext, aData, aStride, aSize, aFormat)) {
+    LOGDMABUF("ReadIntoBuffer: ReadPixelsIntoBuffer failed.");
+    return NS_ERROR_FAILURE;
+  }
   return NS_OK;
 }
 
@@ -613,7 +616,7 @@ already_AddRefed<gfx::DataSourceSurface> DMABufSurface::GetAsSourceSurface() {
   gfx::IntSize size(GetWidth(), GetHeight());
   const auto format = gfx::SurfaceFormat::B8G8R8A8;
   RefPtr<gfx::DataSourceSurface> source =
-      gfx::Factory::CreateDataSourceSurface(size, format);
+      gfx::Factory::CreateDataSourceSurface(size, format, /* aZero */ true);
   if (NS_WARN_IF(!source)) {
     LOGDMABUF("GetAsSourceSurface: CreateDataSourceSurface failed.");
     return nullptr;
