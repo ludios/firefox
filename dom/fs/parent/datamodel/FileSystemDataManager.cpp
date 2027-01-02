@@ -220,7 +220,9 @@ FileSystemDataManager::GetOrCreateFileSystemDataManager(
           });
     }
 
-    if (dataManager->IsClosing()) {
+    // If the open failed, the manager closes itself once it has told the
+    // ones that wait for it.
+    if (!dataManager->IsOpen()) {
       // First, we need to wait for the close to be finished. After that the
       // manager is closed and it can't be opened again. The only option is
       // to create a new manager and open it. However, all this stuff is
@@ -397,7 +399,7 @@ RefPtr<BoolPromise> FileSystemDataManager::OnOpen() {
 }
 
 RefPtr<BoolPromise> FileSystemDataManager::OnClose() {
-  MOZ_ASSERT(mState == State::Closing);
+  MOZ_ASSERT(mState == State::Initial || mState == State::Closing);
 
   return mClosePromiseHolder.Ensure(__func__);
 }

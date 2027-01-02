@@ -192,8 +192,6 @@ class FileSystemDataManager
 
   bool IsOpening() const { return mState == State::Opening; }
 
-  bool IsClosing() const { return mState == State::Closing; }
-
   void RequestAllowToClose();
 
   RefPtr<BoolPromise> BeginOpen();

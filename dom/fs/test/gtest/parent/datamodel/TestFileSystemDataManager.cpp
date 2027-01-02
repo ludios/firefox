@@ -3,11 +3,13 @@
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "FileSystemDataManager.h"
+#include "FileSystemFileManager.h"
 #include "TestHelpers.h"
 #include "mozilla/MozPromise.h"
 #include "mozilla/SpinEventLoopUntil.h"
 #include "mozilla/dom/quota/ForwardDecls.h"
 #include "mozilla/dom/quota/test/QuotaManagerDependencyFixture.h"
+#include "nsIFile.h"
 
 namespace mozilla::dom::fs::test {
 
@@ -178,6 +180,57 @@ TEST_F(TestFileSystemDataManager,
   };
 
   PerformOnBackgroundThread(std::move(backgroundTask));
+}
+
+TEST_F(TestFileSystemDataManager, GetOrCreateFileSystemDataManager_FailedOpen) {
+  ASSERT_NO_FATAL_FAILURE(InitializeStorage());
+  ASSERT_NO_FATAL_FAILURE(InitializeTemporaryStorage());
+  ASSERT_NO_FATAL_FAILURE(InitializeTemporaryOrigin(GetTestOriginMetadata()));
+
+  // A directory in place of the database makes the open fail.
+  nsCOMPtr<nsIFile> databaseFile;
+  PerformOnIOThread([&databaseFile]() {
+    auto result = data::GetDatabaseFile(GetTestOriginMetadata());
+    ASSERT_TRUE(result.isOk());
+    databaseFile = result.unwrap();
+    databaseFile->Remove(/* aRecursive */ false);
+    ASSERT_EQ(NS_OK, databaseFile->Create(nsIFile::DIRECTORY_TYPE, 0755));
+  });
+
+  PerformOnBackgroundThread([]() {
+    uint32_t pending = 0;
+    bool failed = false;
+
+    // This asks for a manager after each event, and so also between the
+    // failure of the open and the close of the manager.
+    SpinEventLoopUntil("An open has failed"_ns, [&pending, &failed]() {
+      if (failed) {
+        return true;
+      }
+
+      pending++;
+      data::FileSystemDataManager::GetOrCreateFileSystemDataManager(
+          GetTestOriginMetadata())
+          ->Then(
+              GetCurrentSerialEventTarget(), __func__,
+              [&pending](const Registered<data::FileSystemDataManager>&) {
+                ADD_FAILURE() << "The manager isn't open";
+                pending--;
+              },
+              [&pending, &failed](nsresult) {
+                failed = true;
+                pending--;
+              });
+      return false;
+    });
+
+    SpinEventLoopUntil("All opens have failed"_ns,
+                       [&pending]() { return !pending; });
+  });
+
+  PerformOnIOThread([&databaseFile]() {
+    ASSERT_EQ(NS_OK, databaseFile->Remove(/* aRecursive */ true));
+  });
 }
 
 }  // namespace mozilla::dom::fs::test
