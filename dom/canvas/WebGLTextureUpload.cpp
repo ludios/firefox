@@ -1431,6 +1431,18 @@ static bool ValidateCopyTexImageFormats(WebGLContext* webgl,
     return false;
   }
 
+  const auto isInteger = [](const webgl::FormatInfo* const format) {
+    return format->componentType == webgl::ComponentType::Int ||
+           format->componentType == webgl::ComponentType::UInt;
+  };
+  if ((isInteger(srcFormat) || isInteger(dstFormat)) &&
+      srcFormat->componentType != dstFormat->componentType) {
+    webgl->ErrorInvalidOperation(
+        "Integer destinations need a source with the same component type, and"
+        " integer sources such a destination. (GLES 3.0.4 p140)");
+    return false;
+  }
+
   return true;
 }
 
@@ -1440,6 +1452,7 @@ class ScopedCopyTexImageSource {
   WebGLContext* const mWebGL;
   GLuint mRB;
   GLuint mFB;
+  bool mIsComplete = true;
 
  public:
   ScopedCopyTexImageSource(WebGLContext* webgl, uint32_t srcWidth,
@@ -1447,6 +1460,8 @@ class ScopedCopyTexImageSource {
                            const webgl::FormatInfo* srcFormat,
                            const webgl::FormatUsageInfo* dstUsage);
   ~ScopedCopyTexImageSource();
+
+  bool IsComplete() const { return mIsComplete; }
 };
 
 ScopedCopyTexImageSource::ScopedCopyTexImageSource(
@@ -1484,6 +1499,11 @@ ScopedCopyTexImageSource::ScopedCopyTexImageSource(
               WebGLExtensionID::WEBGL_color_buffer_float)) {
         sizedFormat = LOCAL_GL_RGBA32F;
         webgl->WarnIfImplicit(WebGLExtensionID::WEBGL_color_buffer_float);
+        break;
+      }
+
+      if (webgl->IsExtensionEnabled(WebGLExtensionID::EXT_color_buffer_float)) {
+        sizedFormat = LOCAL_GL_RGBA32F;
         break;
       }
 
@@ -1540,38 +1560,34 @@ ScopedCopyTexImageSource::ScopedCopyTexImageSource(
                       srcHeight, 0);
 
   // Now create the swizzled FB we'll be exposing.
+  // Leave RB and FB alive, and FB bound.
 
-  GLuint rgbaRB = 0;
-  GLuint rgbaFB = 0;
   {
-    gl->fGenRenderbuffers(1, &rgbaRB);
-    gl::ScopedBindRenderbuffer scopedRB(gl, rgbaRB);
+    gl->fGenRenderbuffers(1, &mRB);
+    gl::ScopedBindRenderbuffer scopedRB(gl, mRB);
     gl->fRenderbufferStorage(LOCAL_GL_RENDERBUFFER, sizedFormat, srcWidth,
                              srcHeight);
 
-    gl->fGenFramebuffers(1, &rgbaFB);
-    gl->fBindFramebuffer(LOCAL_GL_FRAMEBUFFER, rgbaFB);
+    gl->fGenFramebuffers(1, &mFB);
+    gl->fBindFramebuffer(LOCAL_GL_FRAMEBUFFER, mFB);
     gl->fFramebufferRenderbuffer(LOCAL_GL_FRAMEBUFFER,
                                  LOCAL_GL_COLOR_ATTACHMENT0,
-                                 LOCAL_GL_RENDERBUFFER, rgbaRB);
+                                 LOCAL_GL_RENDERBUFFER, mRB);
 
     const GLenum status = gl->fCheckFramebufferStatus(LOCAL_GL_FRAMEBUFFER);
     if (status != LOCAL_GL_FRAMEBUFFER_COMPLETE) {
-      MOZ_CRASH("GFX: Temp framebuffer is not complete.");
+      mIsComplete = false;
+      return;
     }
   }
 
-  // Draw-blit rgbaTex into rgbaFB.
+  // Draw-blit rgbaTex into mFB.
   const gfx::IntSize srcSize(srcWidth, srcHeight);
   {
-    const gl::ScopedBindFramebuffer bindFB(gl, rgbaFB);
+    const gl::ScopedBindFramebuffer bindFB(gl, mFB);
     gl->BlitHelper()->DrawBlitTextureToFramebuffer(scopedTex.Texture(), srcSize,
                                                    srcSize);
   }
-
-  // Leave RB and FB alive, and FB bound.
-  mRB = rgbaRB;
-  mFB = rgbaFB;
 }
 
 template <typename T>
@@ -1580,11 +1596,7 @@ static inline GLenum ToGLHandle(const T& obj) {
 }
 
 ScopedCopyTexImageSource::~ScopedCopyTexImageSource() {
-  if (!mFB) {
-    MOZ_ASSERT(!mRB);
-    return;
-  }
-  MOZ_ASSERT(mRB);
+  if (!mRB && !mFB) return;
 
   gl::GLContext* gl = mWebGL->gl;
 
@@ -1854,6 +1866,10 @@ static bool DoCopyTexOrSubImage(WebGLContext* webgl, bool isSubImage,
     const auto& srcFormat = srcUsage->format;
     ScopedCopyTexImageSource maybeSwizzle(webgl, srcTotalWidth, srcTotalHeight,
                                           srcFormat, dstUsage);
+    if (!maybeSwizzle.IsComplete()) {
+      error = LOCAL_GL_OUT_OF_MEMORY;
+      break;
+    }
 
     error = DoCopyTexSubImage(gl, target, level, writeX, writeY, zOffset, readX,
                               readY, rwWidth, rwHeight);
