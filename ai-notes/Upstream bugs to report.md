@@ -13,7 +13,7 @@ Found while reviewing and testing the fork. As of 2026-12-29, nothing here has b
 
 ## Not fixed here
 
-More, not sorted by size: "Not security, but wrong" in the `All findings.md` of the [fourth, fifth, sixth and seventh audit](<Security audits/Overview.md>).
+More, not sorted by size: "Not security, but wrong" in the `All findings.md` of the [fourth to eighth audit](<Security audits/Overview.md>).
 
 Small enough for a good first bug (skill `file-good-first-bug`):
 
