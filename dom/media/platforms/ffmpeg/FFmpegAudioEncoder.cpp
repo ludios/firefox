@@ -321,9 +321,9 @@ FFmpegAudioEncoder<LIBAV_VER>::EncodeOnePacket(Span<float> aSamples,
             aSamples.Length());
   } else {
     MOZ_ASSERT(mCodecContext->sample_fmt == AV_SAMPLE_FMT_FLTP);
-    DeinterleaveAndConvertBuffer(aSamples.data(), mFrame->nb_samples,
-                                 mConfig.mNumberOfChannels,
-                                 mFrame->extended_data);
+    DeinterleaveAndConvertBuffer(
+        aSamples.data(), mFrame->nb_samples, mConfig.mNumberOfChannels,
+        reinterpret_cast<float**>(mFrame->extended_data));
   }
 
   // Now send the AVFrame to ffmpeg for encoding, same code for audio and video.
