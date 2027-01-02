@@ -80,6 +80,8 @@ impl DlResolve<TextRunKey> for TextRunTemplate {
         let glyphs = key
             .glyphs
             .iter()
+            // A `GlyphKey` has 26 bits for the index, more than any font needs.
+            .filter(|glyph| glyph.index & 0xFC000000 == 0)
             .map(|glyph| GlyphInstance {
                 index: glyph.index,
                 point: LayoutPoint::from_au(glyph.point),

@@ -251,7 +251,10 @@ impl FontContext {
             return;
         }
 
-        assert_eq!(index, 0);
+        if index != 0 {
+            return;
+        }
+
         let data = CFData::from_arc(bytes);
         let ct_font_desc = match font_manager::create_font_descriptor_with_data(data) {
             Err(_) => return,
