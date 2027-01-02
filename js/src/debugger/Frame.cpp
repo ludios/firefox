@@ -1375,7 +1375,9 @@ AbstractFramePtr DebuggerFrame::getReferent(Handle<DebuggerFrame*> frame) {
 #ifdef ENABLE_WASM_JSPI
 static mozilla::UniquePtr<FrameIter::Data> FindFrameIterDataForFP(
     JSContext* cx, AbstractFramePtr fp) {
-  FrameIter frames(cx);
+  // While the debugger evaluates code in an older frame, `fp` is among the
+  // frames that the link of the evaluation skips.
+  FrameIter frames(cx, FrameIter::IGNORE_DEBUGGER_EVAL_PREV_LINK);
   for (; !frames.done(); ++frames) {
     if (!frames.isWasm() || !frames.hasUsableAbstractFramePtr() ||
         frames.abstractFramePtr() != fp) {
@@ -1389,6 +1391,8 @@ static mozilla::UniquePtr<FrameIter::Data> FindFrameIterDataForFP(
     if (!data) {
       oomUnsafe.crash("GetFrameIterDataForFP");
     }
+    // Only this search ignores the link, `older` has to follow it.
+    data->debuggerEvalOption_ = FrameIter::FOLLOW_DEBUGGER_EVAL_PREV_LINK;
     return data;
   }
 
