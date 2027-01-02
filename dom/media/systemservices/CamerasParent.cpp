@@ -5,6 +5,7 @@
 #include "CamerasParent.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "CamerasTypes.h"
 #include "MediaEngineSource.h"
@@ -501,6 +502,17 @@ int32_t AggregateCapturer::StartStream(
     const NormalizedConstraints& aConstraints,
     const dom::VideoResizeModeEnum& aResizeMode) {
   MOZ_ASSERT(mVideoCaptureThread->IsOnCurrentThread());
+
+  // The constraints come from the content process as they are, and OnFrame
+  // needs a valid range. NaN compares as false.
+  const auto& frameRate = aConstraints.mFrameRate;
+  if (!(frameRate.mMin <= frameRate.mMax) ||
+      std::isnan(frameRate.mIdeal.valueOr(0.))) {
+    LOG("AggregateCapturer::{} id={}, stream={}: Invalid frame rate", __func__,
+        mCaptureId, aStreamId);
+    return -1;
+  }
+
   Maybe<webrtc::VideoCaptureCapability> oldCapability;
   Maybe<webrtc::VideoCaptureCapability> newCapability;
   {

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+#include <limits>
 #include <memory>
 
 #include "CamerasParent.h"
@@ -394,6 +395,31 @@ TEST_F(TestAggregateCapturer, StartStream) {
 
   mAggregator->StartStream(mAggregator->mCaptureId, cap, constraints,
                            resizeMode);
+}
+
+TEST_F(TestAggregateCapturer, StartStreamInvalidFrameRate) {
+  const dom::VideoResizeModeEnum resizeMode =
+      dom::VideoResizeModeEnum::Crop_and_scale;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  webrtc::VideoCaptureCapability cap;
+  mFactory->mDeviceInfo->GetCapability(DeviceInfoFake::kId, 0, cap);
+
+  auto capturer = mFactory->mCapturers[mAggregator->mCaptureId];
+  EXPECT_CALL(*capturer, StartCapture(Eq(cap))).WillOnce(Return(0));
+
+  auto start = [&](double aMin, double aMax, Maybe<double> aIdeal) {
+    NormalizedConstraints constraints;
+    constraints.mFrameRate.mMin = aMin;
+    constraints.mFrameRate.mMax = aMax;
+    constraints.mFrameRate.mIdeal = aIdeal;
+    return mAggregator->StartStream(mAggregator->mCaptureId, cap, constraints,
+                                    resizeMode);
+  };
+  EXPECT_NE(start(nan, 30, Nothing()), 0);
+  EXPECT_NE(start(0, nan, Nothing()), 0);
+  EXPECT_NE(start(0, 30, Some(nan)), 0);
+  EXPECT_NE(start(30, 15, Nothing()), 0);
+  EXPECT_EQ(start(15, 30, Some(60)), 0);
 }
 
 TEST_F(TestAggregateCapturer, StartStreamCombined) {
