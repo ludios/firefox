@@ -113,12 +113,8 @@ already_AddRefed<NativeLayerRootWayland> NativeLayerRootWayland::Create(
 }
 
 void NativeLayerRootWayland::SetDRMFormat(DRMFormat* aFormat) {
-  if (aFormat) {
-    aFormat->AddRef();
-  }
-  if (DRMFormat* oldFormat = mDRMFormat.exchange(aFormat)) {
-    oldFormat->Release();
-  }
+  MutexAutoLock lock(mDRMFormatMutex);
+  mDRMFormat = aFormat;
 }
 
 void NativeLayerRootWayland::ConfigureScaleLocked(
@@ -306,7 +302,7 @@ void NativeLayerRootWayland::Shutdown() {
 
   mRootSurface = nullptr;
   mTmpBuffer = nullptr;
-  mDRMFormat = nullptr;
+  SetDRMFormat(nullptr);
 }
 
 NativeLayerRootWayland::NativeLayerRootWayland(
@@ -330,7 +326,6 @@ NativeLayerRootWayland::~NativeLayerRootWayland() {
   MOZ_DIAGNOSTIC_ASSERT(
       !mRootSurface,
       "NativeLayerRootWayland destroyed without Shutdown() call!");
-  SetDRMFormat(nullptr);
 }
 
 #ifdef MOZ_LOGGING

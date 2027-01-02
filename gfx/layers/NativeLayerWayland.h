@@ -94,7 +94,8 @@ class NativeLayerRootWayland final : public NativeLayerRoot {
   }
 
   already_AddRefed<widget::DRMFormat> GetDRMFormat() {
-    return do_AddRef(mDRMFormat.load());
+    MutexAutoLock lock(mDRMFormatMutex);
+    return do_AddRef(mDRMFormat);
   }
   void SetDRMFormat(widget::DRMFormat* aFormat);
 
@@ -154,7 +155,8 @@ class NativeLayerRootWayland final : public NativeLayerRoot {
   RefPtr<widget::WaylandSurface> mRootSurface;
 
   // Copy of DRM format we use to create DMABuf surfaces
-  Atomic<widget::DRMFormat*> mDRMFormat{nullptr};
+  Mutex mDRMFormatMutex{"NativeLayerRootWayland::mDRMFormatMutex"};
+  RefPtr<widget::DRMFormat> mDRMFormat MOZ_GUARDED_BY(mDRMFormatMutex);
 
   // Empty buffer attached to mSurface. We need to have something
   // attached to make mSurface and all child visible.
