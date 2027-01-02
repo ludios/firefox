@@ -4,12 +4,12 @@ Found while reviewing and testing the fork. As of 2026-12-29, nothing here has b
 
 ## Fixed here, worth sending
 
-- Extensions that use `webRequest.filterResponseData()`: responses hang or lose data: e3728f201fc7, dcd430bcc473, f6115b0e5f1f, 20b8f6533227, 0ab509b9d592, 38e4f3565c6d, 9c6a050ae17a.
-- With `layout.css.system-ui.enabled` = false, content processes don't share the built-in style sheets, and a page can measure the preview of an autofill value with a font called `system-ui`: 46836b4a461d. Because of the latter, report it as a security bug.
-- Holding PgUp or PgDn with smooth scrolling off shows blank areas: 02a6bbe31fb8 with 8f74a8732a69 (small and independent), 8747c78e5a9c with a6186379a43c (what bug 2039711 proposes), 501b68cf25b1 with f8bb9788a068, 5ef18d0ab238 and 089be27f55c5. See `Blank areas while scrolling with PgUp and PgDn.md`.
-- `window.scrollBy()` fires two `scrollend` events for an instant scroll: 8becf822be0c with 6266e92b7078. `helper_scrollend_bubbles.html` even runs its checks twice because of that.
-- The sidebar adds another listener for Escape each time `sidebar.revamp` is toggled, so two of upstream's tests fail when the whole directory runs: 4c2bc4dd5173.
-- mozStorage loses an `interrupt()` that arrives while a statement waits for a lock (1 in 10 in a test, in spite of bug 2086718) or while a batch waits in its `BEGIN` (always): 1c7d65135ce3 with 6bea8a375fda.
+- Extensions that use `webRequest.filterResponseData()`: responses hang or lose data: fbe15e6ba126, e357e96c14e9, bffea3927d0a, 8acb9f60bde8, 06a79a390ed0, 11c713dc611e, f561d3db7dd7.
+- With `layout.css.system-ui.enabled` = false, content processes don't share the built-in style sheets, and a page can measure the preview of an autofill value with a font called `system-ui`: 68d1caf2f647. Because of the latter, report it as a security bug.
+- Holding PgUp or PgDn with smooth scrolling off shows blank areas: 1d735d7c12ee with 14a0718d9232 (small and independent), 81e9971ff032 with 1c2cacea0cf3 (what bug 2039711 proposes), 6bf4e17fdae4 with 554299edc15d, 8ef52f1facd8 and 716c14a429b7. See `Blank areas while scrolling with PgUp and PgDn.md`.
+- `window.scrollBy()` fires two `scrollend` events for an instant scroll: a263d0dea7fe with 8233e3e5f0ba. `helper_scrollend_bubbles.html` even runs its checks twice because of that.
+- The sidebar adds another listener for Escape each time `sidebar.revamp` is toggled, so two of upstream's tests fail when the whole directory runs: 09cb60ee5a2a.
+- mozStorage loses an `interrupt()` that arrives while a statement waits for a lock (1 in 10 in a test, in spite of bug 2086718) or while a batch waits in its `BEGIN` (always): cb767d3f39c2 with 779a14865b0d.
 
 ## Not fixed here
 

@@ -12,7 +12,7 @@ The last action on origin/main is a landing for every bug of the group. 2088661 
 
 ## Weak leads
 
-1. `NoteWeakMapChildrenTracer::onEdge` (xpcom/base/CycleCollectedJSRuntime.cpp): origin/main still skips gray children and reports the others, the reverse of what is meant (a regression of bug 2040304). The fork already fixes this in 43b9d542eff6, whose message says that no current weak map is affected. Worth reporting upstream.
+1. `NoteWeakMapChildrenTracer::onEdge` (xpcom/base/CycleCollectedJSRuntime.cpp): origin/main still skips gray children and reports the others, the reverse of what is meant (a regression of bug 2040304). The fork already fixes this in bc40592a2b7d, whose message says that no current weak map is affected. Worth reporting upstream.
 2. `JSStructuredCloneReader::readSavedFrameFields` (js/src/vm/StructuredClone.cpp): crafted clone data can make a SavedFrame its own parent through a back reference, so that a walk of the stack may never end. A hang only, and it needs a sender that writes raw clone data, e.g. a compromised content process. Read, not reproduced.
 3. `js::AsyncModuleExecutionRejected` (js/src/vm/Modules.cpp): at its recursion limit it returns false, the caller clears the exception, and the ancestors stay in evaluating-async, so their import promises never settle. Related to 2080099; not a memory safety problem.
 4. `WeakRefObject::construct` (js/src/builtin/WeakRefObject.cpp) puts the target in `Zone::keptObjects` without exposing it. A shared symbol whose zone is in the Prepare state could still be gray there. This matters only if a cycle collection runs before `clearKeptObjects`; I found no path where it does.
@@ -20,10 +20,10 @@ The last action on origin/main is a landing for every bug of the group. 2088661 
 
 ## The fork's own commits
 
-- js/src/gc and cycle collector (425cd120bda5, 43b9d542eff6, 050f06d1e06c): no bad interaction with the GC fixes. All three were read together with the gray marking code.
-- StructuredClone.cpp (f4124ef6d06b, ad3a18de2f83): the string back references, `readPredictedKey` / `skipString` and `writeNativeProperties` check offsets and lengths that come from the data. No variant of 2049646.
+- js/src/gc and cycle collector (2c89a3926be4, bc40592a2b7d, 4ccf1a0d2a2d): no bad interaction with the GC fixes. All three were read together with the gray marking code.
+- StructuredClone.cpp (22fb41577381, 75486756db01): the string back references, `readPredictedKey` / `skipString` and `writeNativeProperties` check offsets and lengths that come from the data. No variant of 2049646.
 - js/src/jit (nine commits for Xrays and DOM lists): none touches code that these fixes changed. Checked against the missing read barrier class: `getElementPure` returns `GetWrapper()`, which exposes the object; the Xray lookup cache (`sDOMXrayLookups`) exposes a value when it is read, and `XrayLookupsChanged()` runs for each sweep group, after compacting and when a wrapper is nuked; `GuardRealm` keeps the realm alive through a wrapper and checks that it isn't dead.
-- a9a68642958a turns off Nightly's diagnostic assertions. A `MOZ_DIAGNOSTIC_ASSERT` near these fixes therefore protects nothing in the fork's builds. None of the fixes relies on one.
+- 1c05d36504e4 turns off Nightly's diagnostic assertions. A `MOZ_DIAGNOSTIC_ASSERT` near these fixes therefore protects nothing in the fork's builds. None of the fixes relies on one.
 
 ## Tests
 

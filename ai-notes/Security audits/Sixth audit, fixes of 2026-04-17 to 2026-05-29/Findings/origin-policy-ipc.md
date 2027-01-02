@@ -1,6 +1,6 @@
 # Sixth audit: origin-policy-ipc
 
-All file references are for `/home/at/tmp/secaudit6-src` (prime e3174bbb2a0b). Reproducers are in `/home/at/tmp/secaudit6/work/origin-policy-ipc/`; each runs with `timeout 55 python3 FILE` and uses ports 30640-30642.
+All file references are for `/home/at/tmp/secaudit6-src` (prime 726541c48b9e). Reproducers are in `/home/at/tmp/secaudit6/work/origin-policy-ipc/`; each runs with `timeout 55 python3 FILE` and uses ports 30640-30642.
 
 ## 1. [CP] amManager checks the remote type of the page that is shown now, not of the process that sent the message: a web process can disable or uninstall any add-on
 
@@ -31,7 +31,7 @@ Minimal fix: judge the sender. In `BrowserParent::ReceiveMessage`, or in the mes
 
 **CONFIRMED** (reproduced with the optimized browser: `genpw.py`). Severity: moderate (a compromised content process learns the password that the user will later create on another site); desktop and the GeckoView code alike.
 
-Original fix: bug 2038678 again (judging the sender by the BrowsingContext's current window), and the fork's own fixes that made the password manager go by the sender's principal (3d85828e135a and others).
+Original fix: bug 2038678 again (judging the sender by the BrowsingContext's current window), and the fork's own fixes that made the password manager go by the sender's principal (7c64ccc6e5df and others).
 
 Variant: `toolkit/components/passwordmgr/LoginManagerParent.sys.mjs`, `getGeneratedPassword`, lines 905-915:
 

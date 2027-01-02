@@ -1,19 +1,19 @@
-# ipc: fixes in ~/tmp/ffperf-wk/s5-ipc (branch sec, on top of 8dfa41dd9491)
+# ipc: fixes in ~/tmp/ffperf-wk/s5-ipc (branch sec, on top of 4a6c34557715)
 
 Commits, in order:
 
-1. 359ab17a94b1 List directories with entries that the sandbox denies (new bug, see below)
-2. 5b32b467d754 Linux sandbox: deny the profile wherever it is and what links lead to (5B1)
-3. 5e800044a130 Don't give a handle for the channel of a failed `<object>` to the child (5E1)
-4. 42c9bc7dbdff Don't let a background tab capture the pointer (5E3, in part)
-5. 83375c9519d4 Tell a process only about the purged cookies that it knows (5E4)
-6. da71b1269665 GeckoView: check the scope of push messages in the parent (5E2)
-7. f2d60f8ac0fe Monitor gamepads for a channel opened while the monitoring stops (5H1, functional bug)
-8. 2ff8212fab59 Use the Windows gamepad service only on its own thread (5H1)
-9. c607df383f68 Close a serial port that is opened while its permission is revoked (5H2)
-10. 007832327b89 Don't cut the ids of remote accessibles to 32 bits (5H3)
-11. 2c690d0f32ac Windows: set the zone of an image that is dragged to a folder (5B4)
-12. badaf3822d12 DevTools: set the zone of responses and sources that are saved (5B4)
+1. ef0a38dfe093 List directories with entries that the sandbox denies (new bug, see below)
+2. 84a5a518e266 Linux sandbox: deny the profile wherever it is and what links lead to (5B1)
+3. c7c5121d1f59 Don't give a handle for the channel of a failed `<object>` to the child (5E1)
+4. 999496f1df38 Don't let a background tab capture the pointer (5E3, in part)
+5. 600afdf3c04f Tell a process only about the purged cookies that it knows (5E4)
+6. b9c8e5453690 GeckoView: check the scope of push messages in the parent (5E2)
+7. 20c62b0709b3 Monitor gamepads for a channel opened while the monitoring stops (5H1, functional bug)
+8. 7f6c43fc6897 Use the Windows gamepad service only on its own thread (5H1)
+9. e57c30a1e294 Close a serial port that is opened while its permission is revoked (5H2)
+10. 77be60d195cc Don't cut the ids of remote accessibles to 32 bits (5H3)
+11. 3b6cd281a46d Windows: set the zone of an image that is dragged to a folder (5B4)
+12. 888219ff6a96 DevTools: set the zone of responses and sources that are saved (5B4)
 
 Per finding:
 
@@ -33,7 +33,7 @@ Per finding:
 
 New bugs:
 
-- Fixed (commit 1): since 9c671feee4af (fourth round) file:/// and file:///dev/ were empty, because the listing stopped at the first denied entry.
+- Fixed (commit 1): since 02a42651b9ae (fourth round) file:/// and file:///dev/ were empty, because the listing stopped at the first denied entry.
 - Left, upstream, functional: "Download file" in the context menu of the debugger's editor (devtools/client/debugger/src/actions/context-menus/editor.js) imports `downloadFile`, which doesn't exist since fadb58c37562.
 
 Behaviour that could be noticed:

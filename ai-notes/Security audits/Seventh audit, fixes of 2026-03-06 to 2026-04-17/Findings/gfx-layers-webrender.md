@@ -99,7 +99,7 @@ Backouts: 2023443's first landing 0517b85e48a4 was backed out (7f7b80f213e1), re
 | 2021178 | `Maybe<>` from the size and stride helpers | complete, no variants found | all callers listed, the main ones read |
 | 2021909 | `FreeShmemSection` | complete, no variants found | ISurfaceAllocator, TextureReadLock read |
 | 2022381 | surface of `BufferTextureHost::GetAsSurface` outlived the buffer | complete, no variants found | CanvasTranslator and the other callers read; see the second weak lead |
-| 2022731 | namespace 0 in external image ids | complete, no variants found | replaced by 2023443; the fork picks the ids in the compositor (a468c8874905) |
+| 2022731 | namespace 0 in external image ids | complete, no variants found | replaced by 2023443; the fork picks the ids in the compositor (ac343fc3b0cd) |
 | 2022874 | shmem too small for a decoded RGB frame | complete, no variants found | RemoteMediaManagerChild checks stride and size |
 | 2023130 | shadowed `owner` while waiting for a remote texture | complete, no variants found | the code was rewritten since; RemoteTextureMap 60-330 and 560-1420 read |
 | 2023140 | raw pointer from `VideoBridgeChild::GetSingleton` | variant: see 1 | every user of `GetSingleton`, `GetTextureForwarder` and `GetLayersIPCActor` listed and the ones on the decoder path read |

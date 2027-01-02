@@ -1,6 +1,6 @@
 # Group gfx-canvas-image: variant analysis, fixes of 2026-04-17 to 2026-05-29
 
-Read in `/home/at/tmp/secaudit6-src` (e3174bbb2a0b). Lines are for that tree. Scripts are in `/home/at/tmp/secaudit6/work/gfx-canvas-image/t/`.
+Read in `/home/at/tmp/secaudit6-src` (726541c48b9e). Lines are for that tree. Scripts are in `/home/at/tmp/secaudit6/work/gfx-canvas-image/t/`.
 
 ## 1. Drawing a WebGL canvas whose GL context was lost into a 2D canvas returns uninitialised heap of the parent or GPU process, and the host doesn't notice the loss by itself
 
@@ -8,7 +8,7 @@ Read in `/home/at/tmp/secaudit6-src` (e3174bbb2a0b). Lines are for that tree. Sc
 - Severity guess: high if a real reset behaves like the simulation. Web content reads malloc'ed memory of the parent process (on Linux WebGL normally runs there; elsewhere in the GPU process) through `getImageData`, as often as it likes. What keeps it from being worse is that it needs a lost GL context or a failed readback, which depends on the driver.
 - Who: [WEB]. Any page with a WebGL canvas and an accelerated 2D canvas.
 - Original fixes: bug 2022610 (test 7fcac6ea3be9 of bug 2038907) and bug 2031524 (fix 9225ae77810d, `VideoFrame.copyTo`): part of a malloc'ed buffer stays unwritten, and script gets it.
-- Upstream: yes, `origin/main` has the same code for all three parts below. The fork's two commits to WebGLContext.cpp (ca09e66f5b29, 7f6088e3902e) don't touch it.
+- Upstream: yes, `origin/main` has the same code for all three parts below. The fork's two commits to WebGLContext.cpp (d6318f1d88d2, 6570f63a442c) don't touch it.
 
 ### The variant
 
@@ -59,7 +59,7 @@ The process that ran the failing call was the parent process (command line print
 
 ### Refutation tried
 
-- `readBuffer(NONE)`, pixel pack state, a bound PBO, a bound framebuffer, rasterizer discard and active transform feedback can't make the read fail or the blit a no-op: `mDefaultFB_ReadBuffer` stays in Gecko, `SnapshotInto` resets the rest, `ScopedPrepForResourceClear` and `ScopedDrawBlitState` turn off discard, and the fork's 7f6088e3902e pauses transform feedback in `ScopedBindProgram`, which the one draw in GLBlitHelper uses. So I know no trigger without a driver error or a loss.
+- `readBuffer(NONE)`, pixel pack state, a bound PBO, a bound framebuffer, rasterizer discard and active transform feedback can't make the read fail or the blit a no-op: `mDefaultFB_ReadBuffer` stays in Gecko, `SnapshotInto` resets the rest, `ScopedPrepForResourceClear` and `ScopedDrawBlitState` turn off discard, and the fork's 6570f63a442c pauses transform feedback in `ScopedBindProgram`, which the one draw in GLBlitHelper uses. So I know no trigger without a driver error or a loss.
 - The back buffer itself is never shown uncleared: `GetDefaultFBForRead` -> `ValidateAndInitFB` clears it while `mDefaultFB_IsInvalid`.
 - `loseContext()` of WEBGL_lose_context sets Gecko's flag first, so it doesn't lead here.
 - On a real lost context other calls fail as well. With antialiasing, `GetDefaultFBForRead` may have to create `mResolvedDefaultFB`, which should fail its completeness check, and then nothing is drawn; with `antialias: false` there is no such check. I infer this from the code and haven't seen it on a driver.

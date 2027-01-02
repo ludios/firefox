@@ -4,18 +4,18 @@ Working copy `~/tmp/ffperf-wk/s4-media`, branch `sec`, 12 commits on e2b1800c89f
 
 ## Commits, in order
 
-1. 66c06008861b Drop the video image when a media element drops its decoder (K1)
-2. 2d68c4a0fcdd Forget the encryption init data when a media element drops its decoder (new, see below)
-3. 5e0793a60e99 Return no tags of cross-origin media from mozGetMetadata() (K2)
-4. 66e15d8feae8 Refuse Vorbis codebooks with a value mapping but no dimensions (K3; `media/libvorbis/codebook-dimensions.patch`, listed in `moz.yaml`)
-5. a7287d0496ec Copy the sample for VideoToolbox in AppleVTDecoder (J1, not compiled)
-6. 68b977c73620 Check the subsample sizes after the Annex B conversion on Android (J3, not compiled)
-7. 9f91443f8a33 List the missing patches in the README of ffvpx
-8. 5900e61b826f Refuse VP8 frames whose header ends past its partition in VA-API (J2; `media/ffvpx/vaapi-vp8-partition-size.patch`)
-9. f0061458a44c Return an AVERROR when libaom refuses a layer ID (J4; `libaomenc-svc.patch` changed, too)
-10. 736cdba45069 Refuse AV1 with temporal layers but without a bitrate (J4)
-11. 42961711aba8 Refuse a default constant IV that isn't 8 or 16 bytes long (weak lead)
-12. 2249dcd8c5c7 Fail when a surface can't be converted to BGRA for a VideoFrame (weak lead)
+1. 6b9c5f10ac8d Drop the video image when a media element drops its decoder (K1)
+2. 437ed986b284 Forget the encryption init data when a media element drops its decoder (new, see below)
+3. dbc79215341c Return no tags of cross-origin media from mozGetMetadata() (K2)
+4. 9ff28ff501f9 Refuse Vorbis codebooks with a value mapping but no dimensions (K3; `media/libvorbis/codebook-dimensions.patch`, listed in `moz.yaml`)
+5. 89ade03c0576 Copy the sample for VideoToolbox in AppleVTDecoder (J1, not compiled)
+6. 4f41b65d4db5 Check the subsample sizes after the Annex B conversion on Android (J3, not compiled)
+7. ff6d7b87a687 List the missing patches in the README of ffvpx
+8. 0a800c01bf9e Refuse VP8 frames whose header ends past its partition in VA-API (J2; `media/ffvpx/vaapi-vp8-partition-size.patch`)
+9. 2f3ec31700d7 Return an AVERROR when libaom refuses a layer ID (J4; `libaomenc-svc.patch` changed, too)
+10. 0735a5d5851e Refuse AV1 with temporal layers but without a bitrate (J4)
+11. 395c0147a64f Refuse a default constant IV that isn't 8 or 16 bytes long (weak lead)
+12. c9db79761b09 Fail when a surface can't be converted to BGRA for a VideoFrame (weak lead)
 
 ## Notes per finding
 

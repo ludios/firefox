@@ -97,7 +97,7 @@ I read all 14 diffs. All of them are on `origin/main`, and none was backed out.
 
 ## The fork's own changes
 
-I read the fork's commits to layout, style sheets, selector matching and invalidation, and found no security problem. The incremental rebuild of the cascade data (662288ee2d5f) keeps its own reference to each sheet's contents, so nothing dangles. I read about two thirds of that diff. For b7066f40c667, 2a242356e50e and cba788c218e8 (`:has()` invalidation) I only checked that they add no unsafe code.
+I read the fork's commits to layout, style sheets, selector matching and invalidation, and found no security problem. The incremental rebuild of the cascade data (78b501c645f6) keeps its own reference to each sheet's contents, so nothing dangles. I read about two thirds of that diff. For 1b5e1b64fed2, 9f1453a9a01e and dbd2baae8eab (`:has()` invalidation) I only checked that they add no unsafe code.
 
 ## Fuzzing
 

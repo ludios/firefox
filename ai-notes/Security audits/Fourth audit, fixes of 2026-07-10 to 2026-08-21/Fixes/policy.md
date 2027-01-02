@@ -4,14 +4,14 @@ Working copy ~/tmp/ffperf-wk/s4-policy, branch sec, base e2b1800c89f8. The base 
 
 ## Commits, in order
 
-1. 93816e8f6fed E1. The principal of the document goes along with the form data, the parent validates it and saves its origin (without origin attributes) as `origin` in each node of `formdata`; restoring needs the same URL and the same origin, checked in parent and child. Session files without `origin`: restored if the URL tells the origin (http, https, ...), not for about:blank, about:srcdoc and data:. Opaque about:blank and about:srcdoc documents (sandboxed frames) are never restored. Covers restored, reopened, discarded tabs and GeckoView (same buildRestoreData).
-2. 80cc3bbeddeb found on the way: PrivacyFilter (privacy_level 1) shifted the frame positions of form data.
-3. 1ac613ba28f8 E2, with the path filter of the weak leads. Both topics (cookie-changed, private-cookie-changed) go through the new check, and events held back during bfcache are only queued after it. The service worker path (CookieStoreSubscriptionService) already filtered right.
-4. 037426552961 E3.
-5. 4a602a0d9eb7 E5, by the pref.
-6. 00d8fffa02cb E6, with the null dereference of the weak leads. Both suggested fixes were not enough or broke honest use: dropping a foreign id isn't enough, since the frame's docshell fills in its own window for 0; requiring a same-site triggering principal breaks location.reload() in the frame, because a history entry keeps the embedder's principal.
-7. 3bf37485b8d2 weak lead ClientManagerService::RemoveSource.
-8. 64593ab46701 weak lead Pickle::AlignInt.
+1. 60352e16e314 E1. The principal of the document goes along with the form data, the parent validates it and saves its origin (without origin attributes) as `origin` in each node of `formdata`; restoring needs the same URL and the same origin, checked in parent and child. Session files without `origin`: restored if the URL tells the origin (http, https, ...), not for about:blank, about:srcdoc and data:. Opaque about:blank and about:srcdoc documents (sandboxed frames) are never restored. Covers restored, reopened, discarded tabs and GeckoView (same buildRestoreData).
+2. a5099612f5f1 found on the way: PrivacyFilter (privacy_level 1) shifted the frame positions of form data.
+3. 140a9e91a89f E2, with the path filter of the weak leads. Both topics (cookie-changed, private-cookie-changed) go through the new check, and events held back during bfcache are only queued after it. The service worker path (CookieStoreSubscriptionService) already filtered right.
+4. 838288b04615 E3.
+5. 16ae8d6963a7 E5, by the pref.
+6. f0ad74a0806f E6, with the null dereference of the weak leads. Both suggested fixes were not enough or broke honest use: dropping a foreign id isn't enough, since the frame's docshell fills in its own window for 0; requiring a same-site triggering principal breaks location.reload() in the frame, because a history entry keeps the embedder's principal.
+7. 1e219758f199 weak lead ClientManagerService::RemoveSource.
+8. 0944d02b3d7c weak lead Pickle::AlignInt.
 
 ## Left
 

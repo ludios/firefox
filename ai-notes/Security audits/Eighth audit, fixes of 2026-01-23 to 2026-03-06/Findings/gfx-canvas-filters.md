@@ -28,7 +28,7 @@ Status: done; all 14 commits were examined. Everything is by reading, except two
 ### 2. The fork's lock for the release of a DirectWrite font stream covers only one of the two stream classes
 
 - Rating: WEAK as a vulnerability (the mistake is certain by reading, but no path was found on which a thread gets the stream back during its last release); [WEB] if there is one, Windows only. Severity guess: sec-low. Worth doing because the fix is three lines and was already judged right for the twin.
-- Original: the fork's 7c0ee9373857 "Lock DWriteFontFileStream::Release from the decrement on" (`gfx/2d/NativeFontResourceDWrite.cpp`). Not tied to a bug of this group; found while reading the fonts of 2016367.
+- Original: the fork's 398c3692b226 "Lock DWriteFontFileStream::Release from the decrement on" (`gfx/2d/NativeFontResourceDWrite.cpp`). Not tied to a bug of this group; found while reading the fonts of 2016367.
 - Variant: `gfx/thebes/gfxDWriteCommon.cpp`, `gfxDWriteFontFileStream::Release`, the class for web fonts in the content process, which has the same map of streams by key and still has the old code:
 
       uint32_t count = --mRefCnt;
@@ -45,7 +45,7 @@ Status: done; all 14 commits were examined. Everything is by reading, except two
 - Path: thread A decrements to 0 and hasn't locked yet; thread B calls `gfxDWriteFontFileLoader::CreateStreamFromKey`, which finds the stream in the map under the lock and adds a reference, and then releases it, so its count is 0 as well; whichever locks first deletes the stream, and the other reads `mRefCnt` of freed memory and, if that is 0, deletes it a second time. `CreateStreamFromKey` is called by DirectWrite, by `gfxDWriteFontEntry::InitSkrifaFontFace`, by `ScaledFontDWrite` (font file data) and by Skia's `SkTypeface_win_dw.cpp` (`openStream`), which can be on other threads than the main thread.
 - Refutation attempts: all those callers start from an `IDWriteFontFile` or a font face. The `gfxDWriteFontEntry` of a web font holds `mFontFileStream` as long as `mFontFile`, and DirectWrite presumably holds the stream as long as a face uses it, so the count should get to 0 only once nobody has the key any more. A font face that outlives its font entry (a `ScaledFont` or `SkTypeface` held by a recording or by a worker's canvas) is the case to look at; whether DirectWrite gives its stream back while a face exists can't be seen from the source.
 - Upstream: `origin/main` has the old code in both classes.
-- Fix: as in 7c0ee9373857, take `sFontFileStreamsMutex` before the decrement.
+- Fix: as in 398c3692b226, take `sFontFileStreamsMutex` before the decrement.
 
 ## Filter node attributes: what is refused where (`gfx/2d/FilterNodeSoftware.cpp`)
 
@@ -59,7 +59,7 @@ Status: done; all 14 commits were examined. Everything is by reading, except two
 | COLOR_MATRIX | elements clamped in `ApplyColorMatrix_Scalar`; NaN gives wrong colours only; alpha mode only compared |
 | FLOOD | colour converted per channel; NaN gives a wrong colour |
 | TILE | source rect unchecked; empty gives nothing; loops in int64. A 1x1 tile over a big rect is slow |
-| TABLE/DISCRETE/LINEAR/GAMMA_TRANSFER | fewer than 2 (table) or 1 (discrete) entries is the identity since 4bc9c2f9b62e and the fork's 4e6a4d684b75; values rounded and clamped to 0..255; NaN 0 |
+| TABLE/DISCRETE/LINEAR/GAMMA_TRANSFER | fewer than 2 (table) or 1 (discrete) entries is the identity since 4bc9c2f9b62e and the fork's 522291794822; values rounded and clamped to 0..255; NaN 0 |
 | CONVOLVE_MATRIX | size must be positive, its area is checked and must be the matrix's length, the target must be inside, divisor 0 refused; scaled values limited to 1e6; kernelUnitLength <= 0, NaN or infinite replaced; margins in double with `RectIsInt32Safe`; edge mode only compared; render rect only intersected |
 | DISPLACEMENT_MAP | scale non-finite 0, huge gives an empty result; channels > A refused (2015091) |
 | TURBULENCE | base frequency, seed, stitching: unchecked, lattice indexes are masked with 0xff; type: unknown gives nothing; numOctaves has no limit (slow, known) |
@@ -75,14 +75,14 @@ WebRender's SVG filter graph: layout builds tables of 4x256 and kernels of at mo
 
 ## Examined and refuted
 
-- Font descriptors on macOS: the fork's c5141b095f55 made `UnscaledFontMac::ValidateFontDescriptor`, which covers the index, UTF-8, NULs and the absolute path, and both users (recordings through `Factory`, and `WebRenderBridgeParent`) call it. Upstream has only the check of the index: a path that isn't UTF-8 gives a null `CFStringRef` to `CFURLCreateWithFileSystemPath` there. Instance data is checked for its length on all four platforms; variations are counted by the payload's size and clamped to the axes (macOS) or by FreeType.
+- Font descriptors on macOS: the fork's ad49345bf98c made `UnscaledFontMac::ValidateFontDescriptor`, which covers the index, UTF-8, NULs and the absolute path, and both users (recordings through `Factory`, and `WebRenderBridgeParent`) call it. Upstream has only the check of the index: a path that isn't UTF-8 gives a null `CFStringRef` to `CFURLCreateWithFileSystemPath` there. Instance data is checked for its length on all four platforms; variations are counted by the payload's size and clamped to the axes (macOS) or by FreeType.
 - ConvolutionFilter: SSE2, NEON and LSX load coefficients with unaligned loads or one by one, so they don't have the AVX2 bug. Reads past the row: at most 28 bytes, and every row buffer (`PadBytesForSIMD`, `rowBufferWidth`) is padded to 32 bytes. The row window of `BGRAConvolve2D` and of `DownscalingFilter`/`Downscaler` was simulated with a copy of `ComputeFilterValues` (`work/gfx-canvas-filters/conv.cpp` and `window.cpp`, `g++ -O2 -std=c++20`, `./conv 0 330; ./conv 1 3000 1; ./window 3000 1 200`): no index out of range and no row used before it is written.
 - WebGL: compressed upload with depth 0 on a 2D target; CPU data while a PBO is bound; `dstOffset` with respecification; overflow of a snapshot's byte size; `ImportSurfaceDescriptor` ignoring the result of `TexImage`. All sources of `TexUnpackSurface::TexOrSubImage` pass the size check of f02f0ad1c581.
 - `SourceBuffer`: the move constructor and assignment take over the custom realloc and free; `Append`, `Compact` and the iterators with a removed chunk.
 - `Span`: all other methods compare without adding.
 - WebGPU: the code of 2018451 was reworked since. `GetFrontBufferSnapshot` refuses sizes above INT16_MAX and computes the bytes per row in size_t; every `SharedTexture*::GetSnapshot` copies only the bytes of the pixels, with release assertions on both lengths, so padding of a row isn't sent to content; `DeviceCreateSwapChain` gets the size of the readback buffer from a `CheckedInt`, and server.rs limits texture extents to 32767. `RemoteTextureMap::GetLatestBufferSnapshot`, `CanvasManagerChild::GetSnapshot`, `ExternalTexture.cpp` (`createPlane`), and `WriteTexture` and `CopyExternalImageToTexture` in `Queue.cpp` check their sizes too. All three callers of `MappedRangeGuard::Create` handle a null result. The other products of a height and a stride in dom/webgpu, dom/canvas, gfx/2d and image are limited by `AllowedSurfaceSize` or checked. External textures: content can send only a buffer, whose planes are checked against its length, or the handle of a decoded frame, which `VideoBridgeParent::LookupTexture` finds by the content process's own id; IOSurface sizes and formats are read from the surface itself (for D3D11 see the weak leads). `cleared = true` for imported swap chain textures is known from the first audit.
 - Copies: `CanvasUtils::ApplyImageExtraction`, `CopySurface` in HTMLCanvasElement, `SourceSurfaceSkia::ExtractSubrect`, `ScaleDataSourceSurface` in ImageBitmap.
-- `FilterNodeConvolveMatrixSoftware` and `FilterNodeLightingSoftware` after the fork's 3c9ff3ab0381 (extra pixel in the requested rect): right; rects that aren't int32-safe give no result.
+- `FilterNodeConvolveMatrixSoftware` and `FilterNodeLightingSoftware` after the fork's 2ead512c619f (extra pixel in the requested rect): right; rects that aren't int32-safe give no result.
 
 ## Weak leads
 

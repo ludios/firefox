@@ -30,7 +30,7 @@ Weaknesses:
 Tests:
 - ipc2: all remaining failures also on `ipc`; not run: gtests RemoteLazyInputStream.*, IPCBlobUtils.* -> run with the combination. wpt IndexedDB only up to keygenerator.
 - ipc: 16,800 mochitest + 3,929 wpt checks; known failures same on `ipc`.
-- messages of 0fce384cbfdd and 88fde9bc9a6d on prime wrongly say that the sender is killed.
+- messages of 4be17a03bf85 and d66668024508 on prime wrongly say that the sender is killed.
 
 ## web2 (added 05:32)
 Behaviour:

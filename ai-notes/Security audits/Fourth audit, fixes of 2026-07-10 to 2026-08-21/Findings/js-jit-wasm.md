@@ -8,7 +8,7 @@ Tree: /home/at/tmp/secaudit4-src (15afc8cb2a25). Reproducers and fuzzers: /home/
 
 - Rating: CONFIRMED (reproduced in ff/firefox, optimized build).
 - Severity guess: low to moderate. The read is outside the object, but on x86-64 it only gave crashes at non-canonical addresses, for the reason below. It needs an extension's content script (or a user script) that sets a property on the window of an iframe and later asks for that window's prototype; the page decides when iframes go away and how many.
-- Where it comes from: not one of the 58 commits. I found it while checking the fork's CacheIR stubs for Xrays as siblings of 2045578 ("a fast path that skips a check"). 81df9af915fa already says "The wrapper of a window's expando object can be nuked before the Xray of the window. Don't take the dead proxy for the expando object" and fixes that in `GetXrayExpando` of js/src/jit/CacheIR.cpp. The C++ code that the stubs copy has the same mistake and wasn't changed.
+- Where it comes from: not one of the 58 commits. I found it while checking the fork's CacheIR stubs for Xrays as siblings of 2045578 ("a fast path that skips a check"). 67a35e807f8c already says "The wrapper of a window's expando object can be nuked before the Xray of the window. Don't take the dead proxy for the expando object" and fixes that in `GetXrayExpando` of js/src/jit/CacheIR.cpp. The C++ code that the stubs copy has the same mistake and wasn't changed.
 - Variant: `XrayTraits::getExpandoObjectInternal`, js/xpconnect/wrappers/XrayWrapper.cpp:1367:
 
       JSObject* expandoWrapper = GetCachedXrayExpando(exclusiveWrapper);

@@ -41,7 +41,7 @@ File:line references are for `/home/at/tmp/secvar2-src`. No memory-safety varian
 - **Path:** the sandbox sets `HTMLElement.prototype[sym] = a` through the Xray -> `el[sym]` in a hot function -> `GetPropIRGenerator::tryAttachXrayCrossCompartmentWrapper` finds the property, `containsPure` misses it, and the stub caches `a` -> `HTMLElement.prototype[sym] = b` changes only a slot -> the stub still returns `a`.
 - **Tested:** `timeout 60 python3 xray.py`, 3000 reads after the change: 2489 stale with `Symbol('x')` in another zone; 0 stale with `Symbol.for('x')`, with a string, and with every key in the same zone. The binary is `prime` of 2026-12-26 without the 211 commits; the function is the same in the tree.
 - **Other use:** line 3948 (`GetName`) has only string ids, so it is right.
-- **Upstream too:** no. Upstream caches only getters there; the caching of methods is from 1d591c86645d.
+- **Upstream too:** no. Upstream caches only getters there; the caching of methods is from c1195016be9f.
 - **Fix:** in `tryAttachXrayCrossCompartmentWrapper`, return `NoAction` if the id is a unique symbol and the holder has an expando; or wrap the id for the expando's zone before `containsPure`.
 
 ## Weak leads

@@ -52,10 +52,10 @@ All in `/home/at/tmp/secaudit5/work/js-gc-vm/`:
 | 2013993 | prototype shapes in NativeIterator not aligned | complete, no variants found (users in Iteration.h and MacroAssembler.cpp read) |
 | 2023026 | CreateBigInt left a BigInt partly initialized | complete, no variants found (fix read; the other callers of `createUninitialized` only listed; `oomTest`) |
 | 2029719 | self-hosted XDR options of the shell | not security (shell with `--fuzzing-safe` only) |
-| 2042727 | Atomics.wait entered again from an interrupt callback | not security (the upstream fix is in the shell; fork commits e0c224397bed and 9ef7d38d79cf, which handle this in the engine, read, correct) |
+| 2042727 | Atomics.wait entered again from an interrupt callback | not security (the upstream fix is in the shell; fork commits d9d36a38b464 and dc77d2cbcc8d, which handle this in the engine, read, correct) |
 | 2042745 | WeakMap::checkAfterMovingGC assumed that nothing stays in the nursery | complete, no variants found (all such tables in js/src/gc, js/src/vm and the browser's side read). The semispace nursery is off by default |
 | 2042753 | Debugger.Frame kept a pointer into a destroyed wasm continuation stack | complete for what I read: only the diff. Area left to the fourth audit |
-| 2042756 | exception from a Debugger hook in the prolog of an async module | complete, no variants found (Modules.cpp evaluation and async paths read, with fork commits 6e6bffc5829f and 3015918bb4f4) |
+| 2042756 | exception from a Debugger hook in the prolog of an async module | complete, no variants found (Modules.cpp evaluation and async paths read, with fork commits 28d2d3856ee7 and 6397a8c500cc) |
 | 2042858 | atom longer than MAX_LENGTH from the parser | complete, no variants found (all string and atom builders listed and checked) |
 | 2042991 | Debugger onStep handler run from an interrupt | not security (the upstream fix applies only with `--fuzzing-safe`; same two fork commits) |
 | 2043275 | stealing a zero-length resizable buffer | complete; see the weak leads for DOM callers. All steal, detach and resize code and the DOM callers of `StealArrayBufferContents` read |

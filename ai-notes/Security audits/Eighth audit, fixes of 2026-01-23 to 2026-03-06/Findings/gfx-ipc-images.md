@@ -2,11 +2,11 @@
 
 Group: pictures, surfaces and display data that a content process sends to the GPU or parent process. 17 fixes of 2026-01-29 to 2026-03-05.
 
-Everything here is by reading `/home/at/tmp/secaudit8-src` (3f28fee8843e). Nothing was run: no candidate survived long enough to need a reproducer, and the ASan and debug builds weren't ready.
+Everything here is by reading `/home/at/tmp/secaudit8-src` (a57950e439bb). Nothing was run: no candidate survived long enough to need a reproducer, and the ASan and debug builds weren't ready.
 
 ## Findings
 
-None. No fix in the group is incomplete in a way that I could trace to a memory error, and I found no sibling with the same mistake. All 17 fixes are still present; some were rewritten since, mostly by the fork's own commits (adcf501658be, 10a98c789d5a, 77086d9387b9, 3fd842dddc5c, db3a79c2498e, 0b736da2233c, 87471ffdacad, 68724c06e9fd, 3c40461eb272).
+None. No fix in the group is incomplete in a way that I could trace to a memory error, and I found no sibling with the same mistake. All 17 fixes are still present; some were rewritten since, mostly by the fork's own commits (2585f1308bf1, 71d1f5c567c0, 9659f5f5b91f, c3891bdbea48, c5503eb940cb, 374ad240562b, 0766c6210cda, a6f379d630e1, 15c740acd7d6).
 
 2018113 landed in two parts. The second (629a8193cb25, "validate more stuff in ComputeYCbCrBufferSize") is in none of the group files. It put the checks of the display rectangle and of the chroma size into the shared function, which is why the separate fixes of 2015268, 2016370, 2018103 and 2018126 now hold for every caller and not only for the one that each was written for.
 

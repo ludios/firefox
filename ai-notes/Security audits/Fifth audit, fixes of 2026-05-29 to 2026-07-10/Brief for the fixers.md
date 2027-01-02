@@ -2,7 +2,7 @@
 
 The owner of this fork (branch `prime` of `~/code/firefox/firefox`, daily browser on Windows and Linux; nobody builds it for Android) asked on 2026-12-31 to fix "everything that would be good to fix", and on 2027-01-01 to go on with the fifth audit. The findings are in `ai-notes/Security audits/Fifth audit, fixes of 2026-05-29 to 2026-07-10/` in your working copy: the short list is `All findings.md`, whose IDs your prompt uses (5C2 = the second finding in `Findings/network-storage.md`), the details are in `Findings/GROUP.md`. Reproducers: `~/tmp/secaudit5/work/GROUP/`. Your prompt says which findings are yours and names your working copy.
 
-The fixes of the fourth audit are already in your copy (commits 93816e8f6fed..bf882804a214 and five follow-ups on top of 3aefadc90bbb); `ai-notes/Security fixes that upstream lacks.md` lists all fixes of the fork and the holes that are known. The findings were made before those, so the code can look a bit different now.
+The fixes of the fourth audit are already in your copy (commits 60352e16e314..b420de317683 and five follow-ups on top of d5c38f401924); `ai-notes/Security fixes that upstream lacks.md` lists all fixes of the fork and the holes that are known. The findings were made before those, so the code can look a bit different now.
 
 ## Working copy, builds, tests
 

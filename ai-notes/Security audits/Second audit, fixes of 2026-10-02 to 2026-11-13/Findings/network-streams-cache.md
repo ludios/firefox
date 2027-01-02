@@ -84,7 +84,7 @@ File and line references are for `/home/at/tmp/secvar2-src`. "[CP]" means that t
 | 2077265 | CacheFileIOManager instance and shutdown state | complete, no variants found; diff |
 | 2077490 | `mProgressSink` read on the retargeted thread | complete, no variants found; traced (nsJARChannel, nsBaseChannel, nsHttpChannel) |
 | 2078279 | file streams on files in `/proc` | weak lead only |
-| 2078599 | cycle collector: zero refcounts, reentrance (9 parts) | complete, no variants found; read all parts. The fork has no commits of its own in `nsCycleCollector.cpp`; `425cd120bda5` and `43b9d542eff6` (weak maps) agree with the fixes, `a9a68642958a` only turns off diagnostic asserts |
+| 2078599 | cycle collector: zero refcounts, reentrance (9 parts) | complete, no variants found; read all parts. The fork has no commits of its own in `nsCycleCollector.cpp`; `2c89a3926be4` and `bc40592a2b7d` (weak maps) agree with the fixes, `1c05d36504e4` only turns off diagnostic asserts |
 | 2078946 | TLS short writes retried with other data | complete, no variants found; traced (HTTP/2 output queue, early data) |
 | 2078992 | request pacing events | complete, no variants found; diff |
 | 2079046 | HTTP/2 session freed while streams are added | complete, no variants found; traced (other callers, HTTP/3) |

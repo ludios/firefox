@@ -122,7 +122,7 @@ Depth: for each bug I read the fix and the code around it in the current tree, u
 ## Also read, nothing found
 
 - `SkPDFFont.cpp`, `SkPDFSubsetFont.cpp`, the FreeType typeface in `SkFontHost_cairo.cpp`, `CanvasDrawEventRecorder.cpp`, `WebGLChild.cpp`, `TextureHostWrapperD3D11.cpp`.
-- The fork's commits that are newer than the last audit, or that touch these classes: 312b3b75d51a (freed tile textures are kept for 5 s), 5a76f0686ff4 (staging uploads), fce4f674a714 and c420f9dcc004 (limits for tiled images), 737801c1c76a, a468c8874905 (external image ids; the shared surface ids can't collide with them, since their namespace is never 0 and they have to increase), d729629c1a08, 408bead62f16, a20e8f8999fc, 7192b5477879, 03f89def7c8e, 54325927eb9e (the sibling bounds and lookups in `RecordedEventImpl.h` are right). Retained text (0fa4b30bb697, 3c654880d685, 0e50b0f70e6c, 380f4cdaab19): read only the diffs; the audit of 2026-12-26 read it.
+- The fork's commits that are newer than the last audit, or that touch these classes: 93bbb43e4501 (freed tile textures are kept for 5 s), 6a7359624a46 (staging uploads), cdc0eeff4a69 and 497ab7700f0c (limits for tiled images), 12ca0984a2cb, ac343fc3b0cd (external image ids; the shared surface ids can't collide with them, since their namespace is never 0 and they have to increase), 575cb6aafccc, e8c5a756e020, 1b37979fe71e, e171d9a1feb7, 986bff3f9d8a, 0302daa7982f (the sibling bounds and lookups in `RecordedEventImpl.h` are right). Retained text (de79142d8717, 73ff6de01cb5, f074906d8a52, e1098de0a363): read only the diffs; the audit of 2026-12-26 read it.
 
 ## Not examined
 

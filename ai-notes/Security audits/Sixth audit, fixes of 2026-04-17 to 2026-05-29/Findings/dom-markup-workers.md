@@ -2,13 +2,13 @@
 
 One finding, which needs a compromised content process. Nothing that web content alone can reach.
 
-File and line references are for `/home/at/tmp/secaudit6-src` (e3174bbb2a0b). Reproducers are in `/home/at/tmp/secaudit6/work/dom-markup-workers/`; run them there one at a time. They use ports 30630 (Marionette) and 30631-30633.
+File and line references are for `/home/at/tmp/secaudit6-src` (726541c48b9e). Reproducers are in `/home/at/tmp/secaudit6/work/dom-markup-workers/`; run them there one at a time. They use ports 30630 (Marionette) and 30631-30633.
 
 ## 1. A compromised content process reads another site's pages through that site's service worker
 
 - **CONFIRMED**: reproduced in `ff/firefox` (ctl.py), and every link read. **[CP]**, all platforms.
 - **Severity guess: moderate to high.** It defeats site isolation for every site with a service worker that answers from the network or a cache, including what the site keeps only for a logged-in user. It needs code execution in a content process first, and the victim's service worker must have been registered earlier.
-- **Original fixes:** the fork's check of what content processes ask for, `NeckoParent::IsValidLoadInfoFrom` (0cea85156d1d), and b983a0f63fe6 for number 80 of known.md ("lets that site's service worker answer"). Both closed this for navigation flags only. Bug 2038803 (008bab1f0dff) is why the answer is then readable: a tainting that the service worker synthesized replaces the CORS and same-origin checks.
+- **Original fixes:** the fork's check of what content processes ask for, `NeckoParent::IsValidLoadInfoFrom` (c99b043149fd), and 0841672134f7 for number 80 of known.md ("lets that site's service worker answer"). Both closed this for navigation flags only. Bug 2038803 (008bab1f0dff) is why the answer is then readable: a tainting that the service worker synthesized replaces the CORS and same-origin checks.
 - **Upstream `origin/main` (249bbe33a9a0): yes**, by reading. It refuses document loads from a child too, but has the same rule for the two worker types, and no `IsValidLoadInfoFrom` and no `ChildMayReadResponse`.
 
 **Variant.** For most requests the parent takes the service worker of the client. For a "non-subresource" request it takes the one of the *URL*, and these include two types that a content process may still send:
@@ -93,7 +93,7 @@ The victim's SameSite=Lax and Strict cookies aren't sent; those without the attr
 | 2038623 | stencil that borrows from a freed buffer | complete, no variants found (off-thread decoding, ScriptPreloader, startup cache and XUL scripts read) |
 | 2038660 | baseline CSP of chrome documents | complete (extended by 2040297 to all documents with the system principal); the only exceptions are test files and a pref |
 | 2038669 | event handlers from xulstore.json | complete for event handlers; weak lead. Session store restores only `customizemode` |
-| 2038800 | DOM cycles made by the parser | complete here: 53f19087f75a (number 132), c33fd026a370 and f08a89b5f2d4 closed what it left |
+| 2038800 | DOM cycles made by the parser | complete here: 08ec75b5c382 (number 132), 47fd2e17d0ed and 1991831b81e0 closed what it left |
 | 2038803 | tainting after interception and redirects | complete for web content; variant: see 1 |
 | 2039873 | SharedWorker with the system principal | complete, no variants found (PSharedWorker, PRemoteWorker, PServiceWorker* and blob URL registration read) |
 

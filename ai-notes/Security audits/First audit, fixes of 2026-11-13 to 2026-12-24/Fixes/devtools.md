@@ -4,22 +4,22 @@ Working copy ~/tmp/ffperf-wk/sec-devtools, branch `sec`.
 
 ## Findings (all 12 confirmed)
 
-- 1 (records of the bundle stored without a signature): fixed, 900268113974. The bundle's changes are merged as _importChanges() does it, and that list is both verified and stored.
-- 2 (grip that updates an unrelated front): fixed, e326fa75a808.
-- 3 (targets of other tabs): fixed, fe8414766e17. The parent process checks the document with the same helper as the content process; top level targets must be in the debugged browser element. Dedicated workers go by their document; with dom.worker.remoteDebugger.enabled (on in Nightly builds, so on here) the parent process itself sends the worker targets, so there the document may run in another process. url and title of a target still come from the content process: about its own document it can lie anyway.
-- 4 (actor ID check of new fronts): fixed, c3f3eafebc73, with the weak lead about prefixes. f720875dcd25 adds the check for existing fronts named only by ID (`domnode#actorid`, `domstylerule#actorid`), which the finding left open.
-- 5 (updates of other targets' resources): fixed, fb0347bc4219, with the weak lead about bypassActorIDCheck.
-- 6 (prefix check only in one transport): fixed, ed0dd145493c. Forms and JSON values are checked for the message managers too.
-- 7 (local data dropped when the certificate chain can't be fetched): fixed, 2e42a85c6150.
-- 8 (bundle registers clients, and replaces newer data): fixed, fa5c4a532458 and 03346750a024.
-- 9 (stale signature after a dump): fixed, 91df5880e4b4, and its sibling in maybeSync() d1c4b4e04cb4.
-- 10 (backed-out patches): relanded, 8780fcca3565 and 9d7726834b21, repaired in c3f2cb5c1ff6. What the failing test needed: the devtools API of extensions gets its top-level target from TabDescriptor.getTarget() → connectToFrame(), so DevToolsProcessParent doesn't know that target. The patches dropped its destroy message, and after a data: → example.com navigation (bfcache keeps the old message manager alive) `inspectedWindow.reload()` still went to the old target.
-- 11 (about:devtools-toolbox): fixed, c71d96b909a1.
-- 12 (Copy as cURL (Windows) in PowerShell): fixed, f927a38d2313. Bug 1976589 removed the PowerShell escapes on purpose, since they broke cmd.exe, and a quotation mark escaped for cmd.exe always ends the string in PowerShell: so the label is the fix ("Copy as cURL (cmd)", new string ID). `$(` also gets a `^`, which cmd.exe drops.
+- 1 (records of the bundle stored without a signature): fixed, e980e437214d. The bundle's changes are merged as _importChanges() does it, and that list is both verified and stored.
+- 2 (grip that updates an unrelated front): fixed, a014fb2d274a.
+- 3 (targets of other tabs): fixed, 0f493fc74745. The parent process checks the document with the same helper as the content process; top level targets must be in the debugged browser element. Dedicated workers go by their document; with dom.worker.remoteDebugger.enabled (on in Nightly builds, so on here) the parent process itself sends the worker targets, so there the document may run in another process. url and title of a target still come from the content process: about its own document it can lie anyway.
+- 4 (actor ID check of new fronts): fixed, 0758039f4fde, with the weak lead about prefixes. 2fc09cced269 adds the check for existing fronts named only by ID (`domnode#actorid`, `domstylerule#actorid`), which the finding left open.
+- 5 (updates of other targets' resources): fixed, 71b40f635eda, with the weak lead about bypassActorIDCheck.
+- 6 (prefix check only in one transport): fixed, 3d8546b96e3a. Forms and JSON values are checked for the message managers too.
+- 7 (local data dropped when the certificate chain can't be fetched): fixed, 4e74845fd4f0.
+- 8 (bundle registers clients, and replaces newer data): fixed, 71bbd23b7318 and e755b8d41156.
+- 9 (stale signature after a dump): fixed, ee4ae8a904b0, and its sibling in maybeSync() de84f540acf2.
+- 10 (backed-out patches): relanded, 826eaf0f98f0 and 0c1fffac2ca4, repaired in 0961a7fe3be3. What the failing test needed: the devtools API of extensions gets its top-level target from TabDescriptor.getTarget() → connectToFrame(), so DevToolsProcessParent doesn't know that target. The patches dropped its destroy message, and after a data: → example.com navigation (bfcache keeps the old message manager alive) `inspectedWindow.reload()` still went to the old target.
+- 11 (about:devtools-toolbox): fixed, 6be4e6ace51d.
+- 12 (Copy as cURL (Windows) in PowerShell): fixed, 801a8d0cf430. Bug 1976589 removed the PowerShell escapes on purpose, since they broke cmd.exe, and a quotation mark escaped for cmd.exe always ends the string in PowerShell: so the label is the fix ("Copy as cURL (cmd)", new string ID). `$(` also gets a `^`, which cmd.exe drops.
 
 ## Weak leads fixed
 
-- Header names from a multipart body that start with @ in Copy as cURL: 694df034214c.
+- Header names from a multipart body that start with @ in Copy as cURL: 8fe982012c79.
 
 ## Weak leads left
 
@@ -57,19 +57,19 @@ Unchanged build: `ipc`. Mine: `sec-devtools` (JS is linked into the objdir, so a
 
 # Review round
 
-Working copy ~/tmp/ffperf-wk/sec-devtools, branch `rev` on 52d2dca9e088, for the commits d1c4b4e04cb4..4f02589d3eb4 on prime.
+Working copy ~/tmp/ffperf-wk/sec-devtools, branch `rev` on 52d2dca9e088, for the commits de84f540acf2..4f02589d3eb4 on prime.
 
 ## Fixed
 
-- connectToWorker: 5828cd9ff8b2. A form with foreign actors rejects the promise, so that a paused worker is released; type, URL, name and document of a worker come from its WorkerDebugger instead of its reply. bee1144272f3: only workers from the parent process may belong to a document of another process, frames may not.
-- Documents in the bfcache: ca199b700344. Every target with a document (also a dedicated worker) needs `windowGlobal.isCurrentGlobal`.
-- A dedicated worker in an add-on toolbox: 1e32113d8ea0. Any content process could add one.
-- Resources: 3baa8c83a5dd. The emitter is part of the cache key, so nobody can replace, update or destroy the entry of another target or of the watcher, and local storage etc. with equal resourceIds no longer overwrite each other. Resources with an `actor` of another process are refused. The test's part about cookies never ran before its assertion; it does now.
-- Existing fronts: a7f063530ac3 (a form of another actor type could rewrite the form of the process' own target, including isTopLevelTarget), 38bc6b7db508 (node IDs in layout and animation forms), b86ae1de6542 (a grip with a `typeName` counted as a front and skipped all checks).
-- Copy as cURL: 87e766d9d7ae. Names that aren't HTTP tokens are skipped, so control characters before the @ no longer help.
-- about:devtools-toolbox: 18512e5dc35c (a URL with a port always asks), fe5a843ab309 (the reload test in official builds), 6ca4c7dafbf5 (name of the pref in the error page; older).
-- `inspectedWindow.eval("0n")` never got an answer since ed0dd145493c: ff5d94dfe902. Now an error like for `1n`; before that commit the extension got 0n.
-- The Fluent migration of the renamed cURL string: 48167a5dd3ef. Found by reading; `mach fluent-migration-test` wasn't run, as it needs a clone of the translations.
+- connectToWorker: f0b87c86db67. A form with foreign actors rejects the promise, so that a paused worker is released; type, URL, name and document of a worker come from its WorkerDebugger instead of its reply. d53a988db9eb: only workers from the parent process may belong to a document of another process, frames may not.
+- Documents in the bfcache: 25db34d716da. Every target with a document (also a dedicated worker) needs `windowGlobal.isCurrentGlobal`.
+- A dedicated worker in an add-on toolbox: 3d677927043e. Any content process could add one.
+- Resources: e088cfdaf57f. The emitter is part of the cache key, so nobody can replace, update or destroy the entry of another target or of the watcher, and local storage etc. with equal resourceIds no longer overwrite each other. Resources with an `actor` of another process are refused. The test's part about cookies never ran before its assertion; it does now.
+- Existing fronts: ea6cc02eb811 (a form of another actor type could rewrite the form of the process' own target, including isTopLevelTarget), e0097633b7e4 (node IDs in layout and animation forms), 16e3245e1ad9 (a grip with a `typeName` counted as a front and skipped all checks).
+- Copy as cURL: 990022729ee5. Names that aren't HTTP tokens are skipped, so control characters before the @ no longer help.
+- about:devtools-toolbox: 726080384b24 (a URL with a port always asks), 8fa0a4e93dde (the reload test in official builds), a25881253669 (name of the pref in the error page; older).
+- `inspectedWindow.eval("0n")` never got an answer since 3d8546b96e3a: d8a6452ff18c. Now an error like for `1n`; before that commit the extension got 0n.
+- The Fluent migration of the renamed cURL string: 1a064f712697. Found by reading; `mach fluent-migration-test` wasn't run, as it needs a clone of the translations.
 
 ## Real, left
 

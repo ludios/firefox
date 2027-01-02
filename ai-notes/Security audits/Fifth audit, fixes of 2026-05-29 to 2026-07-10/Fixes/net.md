@@ -1,17 +1,17 @@
 # Fixes of agent `net` (network and storage)
 
-Copy `~/tmp/ffperf-wk/s5-net`, branch `sec`, on top of 8dfa41dd9491. Commits, in order:
+Copy `~/tmp/ffperf-wk/s5-net`, branch `sec`, on top of 4a6c34557715. Commits, in order:
 
-- 9aef46567af7 Partition the connections and lookups of sandboxed documents
-- f2c3b0c6a713 Partition TURN connections and the name lookups of ICE servers
-- 9c32dde1dd18 Partition the DNS lookup of a WebSocket
-- 93f17bd141f0 Don't send early data before the Local Network Access check
-- efb8b6788f71 Check Local Network Access for WebSockets over HTTP/2
-- 9cc62369d06d Don't connect speculatively to shared addresses
-- 9b6d202accf6 Don't look up HTTPS records before the proxy is known
-- 20c6d301ff13 Partition WebTransport connections
-- d842746d33f4 Don't let a script set a Partitioned cookie beside an HttpOnly one
-- 196ecbe872a4 Remove the STUN filter for TCP sockets
+- 493241bb1e66 Partition the connections and lookups of sandboxed documents
+- 95f2660ecd98 Partition TURN connections and the name lookups of ICE servers
+- 930eb783c616 Partition the DNS lookup of a WebSocket
+- d830aa74f3fe Don't send early data before the Local Network Access check
+- 6fe18a9c9bf0 Check Local Network Access for WebSockets over HTTP/2
+- d9e527c40db0 Don't connect speculatively to shared addresses
+- 02fb8e3c87f5 Don't look up HTTPS records before the proxy is known
+- 896ecedb1606 Partition WebTransport connections
+- d8b4f925ee9b Don't let a script set a Partitioned cookie beside an HttpOnly one
+- be03cb63af12 Remove the STUN filter for TCP sockets
 
 ## Findings
 

@@ -2,7 +2,7 @@
 
 Paths are relative to /home/at/code/firefox/firefox, at HEAD of `prime`. Scripts for the reproductions are in /tmp/secvar/work/network-streams-cache/. "b9" is the optimized build of this fork in ~/tmp/ffperf/bin/b9 (it has the upstream fixes).
 
-Note: fork commit a9a68642958a turns off MOZ_DIAGNOSTIC_ASSERT, so upstream fixes that rely on one don't stop anything in this fork's builds.
+Note: fork commit 1c05d36504e4 turns off MOZ_DIAGNOSTIC_ASSERT, so upstream fixes that rely on one don't stop anything in this fork's builds.
 
 ## Findings
 
@@ -119,7 +119,7 @@ Note: fork commit a9a68642958a turns off MOZ_DIAGNOSTIC_ASSERT, so upstream fixe
 - Path traversal in SubstitutingProtocolHandler: res.js with `%2e%2e%2f`, `..%2f`, `..%00`, `..%252f`, `%5c`, `;` on resource:// and moz-src:// finds nothing.
 - ExtensionProtocolHandler NewStream/NewFD: scheme check, Normalize and Contains after resolving; NewFD opens only the registered JAR. NeckoParent restricts page-thumb, wallpaper and page-icon to the privileged about process; AI streams have their own check.
 - 2090279 now keeps the subject of a notification alive until later. Looked for a subject that is notified from its own destructor (it would be used after free): ~nsDocShell sets mIsBeingDestroyed first, ~nsFrameMessageManager, ~nsWindowWatcher and ~GVAutoplayPermissionRequest pass other objects that are held strongly.
-- The fork's cache of Xray lookups (0c5e625a647c) is also weak and unknown to the cycle collector, like the remote proxy cache of 2090586. It holds functions and values found for a live realm, not reflectors with C++ objects to unlink, and every sweeping or compacting GC empties it. No problem found.
+- The fork's cache of Xray lookups (dd1a58a8e682) is also weak and unknown to the cycle collector, like the remote proxy cache of 2090586. It holds functions and values found for a live realm, not reflectors with C++ objects to unlink, and every sweeping or compacting GC empties it. No problem found.
 - HTTP/3 trailers are ignored by neqo. DecryptingInputStream: offsets stay within the plain buffer also for payload lengths chosen by the sender.
 
 ## Bugs in the group

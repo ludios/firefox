@@ -222,7 +222,7 @@ Findings 1, 2, 3, 4, 9 and 10 need only web content. The others need a compromis
 | 2088546 | length of the randomization key from IPC | complete, no variants found (diff, plus all users of the key) |
 | 2089699 | mojo ports message deserialization | complete, no variants found (code) |
 | 2090122 | ServiceWorker objects kept their global after unlink | complete, no variants found (diff) |
-| 2090662 | IndexedDB key extraction failures | complete, no variants found (code); fork commit f36b8271d34f touches it and keeps the fix |
+| 2090662 | IndexedDB key extraction failures | complete, no variants found (code); fork commit 34bd77abfb05 touches it and keeps the fix |
 | 2090762 | `LanguageOverride` writable by content | variant: see 5 and 13 (code) |
 | 2090797 | about: error pages could load in any process | complete, no variants found (diff) |
 | 2090966 | permissions policy inherited for the wrong origin | variant: see 1, 3 and 8 (code) |

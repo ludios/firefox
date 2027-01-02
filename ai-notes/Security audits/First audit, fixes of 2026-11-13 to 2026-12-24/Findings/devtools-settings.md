@@ -1,6 +1,6 @@
 # devtools-settings: variant analysis at HEAD (d126de8347ce, base 878c1c96d855)
 
-None of the fork's own commits touches or weakens these fixes: `git log origin/main..HEAD` over devtools/, services/settings/, ext-devtools-network.js, WorkerDebugger.cpp and ContentParent.cpp lists only 6367bc5b7037, a43810dab1b8, 244cbcd261f3, 1af2f25e3fce, f5f181fa0c73 and bd962f6d6a88 (scroll metrics and an inspector shortcut).
+None of the fork's own commits touches or weakens these fixes: `git log origin/main..HEAD` over devtools/, services/settings/, ext-devtools-network.js, WorkerDebugger.cpp and ContentParent.cpp lists only c06b1e091de0, 536bdb3a09e2, 932906e15e2f, 647edcfc9a0f, 78b56e4802f3 and dde322c812c3 (scroll metrics and an inspector shortcut).
 
 "Reproduced" means a script in /tmp/secvar/work/devtools-settings/. xpcshell scripts: `./run.sh -f X.js`. Headless Firefox scripts: `cd e2e && python3 -I run.py X.js`. Both use the build in ~/tmp/ffperf/bin/b9; its copies of the files under test are byte-identical to HEAD where I compared them (RemoteSettings, protocol/Front.js, types.js, resource-command.js, socket.js, commands-from-url.js, DevToolsProcessParent.sys.mjs, fronts/object.js).
 

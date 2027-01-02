@@ -118,7 +118,7 @@ File and line references are for `/home/at/tmp/secvar2-src`; "upstream" is `orig
 | 2071379 | PlatformPipeLink destroyed on the wrong thread | complete (diff, and the closing code; Windows part not examined) |
 | 2071658 | nsSyncStreamListener::Read without a grip | complete, no variants found (read) |
 | 2072048 | data race on `nsHostRecord::mFromStaleCache` | complete (diff only) |
-| 2072411 | race in DecryptingInputStream | complete. The task says that it never relanded; it did, under another number: "Bug 2072409", 61632478aac6, followed by 2079259 (061bc48b8776) and the fork's a69fd096e8c8. The tree has the mutex |
+| 2072411 | race in DecryptingInputStream | complete. The task says that it never relanded; it did, under another number: "Bug 2072409", 61632478aac6, followed by 2079259 (061bc48b8776) and the fork's de4fade87e29. The tree has the mutex |
 | 2072436 | child could use `redirectTo` | variant (same family): see 1 |
 | 2072629 | jar: was loadable by anyone | complete, no variants found (read) |
 | 2075533 | case of the extension in the executable check | complete; macOS `.webloc`: see weak leads |

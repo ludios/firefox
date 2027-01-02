@@ -4,17 +4,17 @@ Working copy `~/tmp/ffperf-wk/s4-dom`, branch `sec`, 11 commits on top of `e2b18
 
 | Commit | Finding | Regression test |
 |---|---|---|
-| `650d66e7fd45` Take the principal for saving a JSON viewer page from the parent | H1 (B1) | `browser_downloads_jsonview.js`, 2 new tasks |
-| `a9ad33498d44` Drop a deferred form submission when the form changes its document | G1; covers form-action, upgrade-insecure-requests and sandbox | WPT `_mozilla/…/form-action/deferred-submission-adopted-into-page.html` |
-| `2fcafdb7264c` Deny push permission queries of every worker in a partitioned frame | G2 | `test_permission_state_partitioned_worker.html` |
-| `413d06c72684` Know quoted strings when multipart/form-data is parsed | G3 | WPT `fetch/api/body/formdata.any.js`, `test_formdataparsing.js` |
-| `2157c4cb60aa` Cancel the module fetches of extension module loaders, too | G4 | `test_ext_contentscript_module_import.js`, 1 new task |
-| `f08a89b5f2d4` Don't let the HTML parser insert an element into itself | `CanInsert`, open since the third audit | WPT `html/syntax/parsing/custom-element-reparenting-self.html` |
-| `94c98bfb63c0` Stop in TextEncoderStream when the text couldn't be encoded | weak lead | none: needs a real allocation failure |
-| `e842818dc3bd` End the page's fullscreen when its Picture-in-Picture opens a popup | H5 (F1) | `browser_pip_exits_fs.js`, 3 new tasks |
-| `a849b0d807c9` Don't let huge values overflow in moveTo(), moveBy() and resizeTo() | H6 (B2) and the resize functions next to it | `browser_popup_move_clamp.js` (new), `browser_popup_resize_clamp.js` |
-| `ec38f5e8714f` Limit the size in the features of window.open() before calculating | next to H6 | `browser_popup_resize_clamp.js`, 1 new task |
-| `0f729bb25207` Spoof the device pixels that ResizeObserver reports, too | H7 (R1) | `browser_resizeobserver_device_pixels.js` (new) |
+| `3cd25ca9d53f` Take the principal for saving a JSON viewer page from the parent | H1 (B1) | `browser_downloads_jsonview.js`, 2 new tasks |
+| `a8faf99f7df3` Drop a deferred form submission when the form changes its document | G1; covers form-action, upgrade-insecure-requests and sandbox | WPT `_mozilla/…/form-action/deferred-submission-adopted-into-page.html` |
+| `3fe094b27df2` Deny push permission queries of every worker in a partitioned frame | G2 | `test_permission_state_partitioned_worker.html` |
+| `62c41ae6800d` Know quoted strings when multipart/form-data is parsed | G3 | WPT `fetch/api/body/formdata.any.js`, `test_formdataparsing.js` |
+| `197a99df7657` Cancel the module fetches of extension module loaders, too | G4 | `test_ext_contentscript_module_import.js`, 1 new task |
+| `1991831b81e0` Don't let the HTML parser insert an element into itself | `CanInsert`, open since the third audit | WPT `html/syntax/parsing/custom-element-reparenting-self.html` |
+| `107cb6004e48` Stop in TextEncoderStream when the text couldn't be encoded | weak lead | none: needs a real allocation failure |
+| `696a554b920a` End the page's fullscreen when its Picture-in-Picture opens a popup | H5 (F1) | `browser_pip_exits_fs.js`, 3 new tasks |
+| `367f733ebf8c` Don't let huge values overflow in moveTo(), moveBy() and resizeTo() | H6 (B2) and the resize functions next to it | `browser_popup_move_clamp.js` (new), `browser_popup_resize_clamp.js` |
+| `7315abf24876` Limit the size in the features of window.open() before calculating | next to H6 | `browser_popup_resize_clamp.js`, 1 new task |
+| `cdec3afe3eb2` Spoof the device pixels that ResizeObserver reports, too | H7 (R1) | `browser_resizeobserver_device_pixels.js` (new) |
 
 ## Changed expectations in an existing test
 
@@ -28,8 +28,8 @@ Two in `test_formdataparsing.js`: a name with a semicolon in quotes and one with
 
 ## New bugs found on the way
 
-- `resizeTo()`/`resizeBy()` with 2147483647 gave a 95x95 window, below the minimum of 100 (fixed in `a849b0d807c9`).
-- `window.open()` with `height=2147483647` gave a content height of 54 (fixed in `ec38f5e8714f`).
+- `resizeTo()`/`resizeBy()` with 2147483647 gave a 95x95 window, below the minimum of 100 (fixed in `367f733ebf8c`).
+- `window.open()` with `height=2147483647` gave a content height of 54 (fixed in `7315abf24876`).
 - `browser_timezone.js` (resistfingerprinting) fails with "Assert is not defined", with and without these commits: a mistake in that test, not fixed.
 
 ## Behaviour changes
@@ -42,7 +42,7 @@ Two in `test_formdataparsing.js`: a name with a semicolon in quotes and one with
 
 ## Tests
 
-Fixed build (`s4-dom` on aclank, `exit 0`; its files are the same as in `0f729bb25207`), logs in aclank's `~/tmp/ffperf-wk/sec-all-out/`:
+Fixed build (`s4-dom` on aclank, `exit 0`; its files are the same as in `cdec3afe3eb2`), logs in aclank's `~/tmp/ffperf-wk/sec-all-out/`:
 
 - `s4-dom-f2b`, `s4-dom-new`: browser-popups, documentpip, `browser_downloads_jsonview.js`, RFP pixel ratio, srcset and ResizeObserver tests: all pass. (In `s4-dom-new`, the first run, the two popup tests failed because of mistakes in the tests; they pass in `s4-dom-f2b`.)
 - `s4-dom-f2plain`, `s4-dom-f2push`: `dom/push/test`, `dom/html/test/forms`, `dom/tests/mochitest/{bugs,fetch}`, `parser/htmlparser/tests/mochitest`, `dom/base/test/fullscreen`, `dom/encoding/test`: 45335 checks, 0 unexpected.

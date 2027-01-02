@@ -1,8 +1,8 @@
 # frontend-extensions-devtools
 
-Tree: /home/at/tmp/secaudit6-src (e3174bbb2a0b). Scripts: /home/at/tmp/secaudit6/work/frontend-extensions-devtools/, each run as `timeout 120 python3 tN-….py` (Marionette on port 30710, local server `srv.py` on 30711, optimized browser; the profile is deleted at the end).
+Tree: /home/at/tmp/secaudit6-src (726541c48b9e). Scripts: /home/at/tmp/secaudit6/work/frontend-extensions-devtools/, each run as `timeout 120 python3 tN-….py` (Marionette on port 30710, local server `srv.py` on 30711, optimized browser; the profile is deleted at the end).
 
-14 bugs (15 commits). No fix was found to be wrong. Six siblings with the same mistake: 1 to 4 reproduced, 5 and 6 only read. All six are in upstream main too; the fork hasn't changed the code in question (`git diff origin/main e3174bbb2a0b` over the files is empty apart from unrelated parts of LinkPreview.sys.mjs, WindowGlobalParent.cpp and RequestListContextMenu.js). None is in known.md, the fork's notes, or the earlier findings, except where said.
+14 bugs (15 commits). No fix was found to be wrong. Six siblings with the same mistake: 1 to 4 reproduced, 5 and 6 only read. All six are in upstream main too; the fork hasn't changed the code in question (`git diff origin/main 726541c48b9e` over the files is empty apart from unrelated parts of LinkPreview.sys.mjs, WindowGlobalParent.cpp and RequestListContextMenu.js). None is in known.md, the fork's notes, or the earlier findings, except where said.
 
 ## 1. DevTools decodes images of the inspected site in the parent process, and the Application panel loads manifest icons with the system principal and the default container's cookies
 

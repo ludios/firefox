@@ -82,7 +82,7 @@
 | 2054624 | PipeWire camera: spa_chunk::size | complete, no variants found; weak lead on MemPtr |
 | 2054625 | PipeWire camera: frame size (no bug text) | complete, no variants found |
 | 2054640 | stale CORS mode with srcObject | variant: see 1 |
-| 2054725 | GMP launch: node ID of another origin (no bug text) | complete, no variants found (relanding 90dcfffb1221 and its ten follow-ups read) |
+| 2054725 | GMP launch: node ID of another origin (no bug text) | complete, no variants found (relanding 8acb7cb93fd4 and its ten follow-ups read) |
 | 2054787 | header injection by WebrtcProxyConfig.alpn | complete, no variants found (WebrtcTCPSocket(Parent) and what of the proxy config reaches the CONNECT request) |
 | 2055697 | error message tells the status line of a cross-origin response | complete for error messages; variant: see 2 |
 | 2055703 | screen cast: cursor bitmap offsets, negative videocrop | complete, no variants found; weak lead on the int32 sum |

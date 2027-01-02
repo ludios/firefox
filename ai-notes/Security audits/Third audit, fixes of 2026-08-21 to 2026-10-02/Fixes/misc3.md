@@ -4,18 +4,18 @@ Working copy `~/tmp/ffperf-wk/sec-misc3` (branch `sec`), base 3e6740940888. For 
 
 ## Fixed, in the order of the commits
 
-1. 84af4e9a299b **Image map with `aria-owns`** (dom-core 1). `UpdateChildAreas` skips relocated children; `UnbindFromDocument` drops the `mARIAOwnsHash` entry instead of only asserting. Owned children always stay behind the areas (insert index = ChildCount - owned + idx), so the insert loop's indexes remain right. Test in `e10s/browser_treeupdate_imagemap.js` (`tree/browser_aria_owns.js` would fit better, but upstream has it disabled, bug 1445513).
-2. 3291204b66b0 **`LockAfterUncleanCloseShouldRecoverUsage`**: not the quota bookkeeping. The test came from upstream (c1d2fdc9dd8d) after the fork's WAL commit f6622a0f5348; closing the connection checkpoints the WAL into the database (32768 -> 557056 bytes). The test measures its baseline later now.
-3. 7a8e543aadc0 **OPFS directory move** (dom-markup-streams-workers 1). Schema 002 derives entry IDs from the path, and exclusive locks are keyed by them. Moving or renaming a directory is refused if a file below it has an exclusive lock. Only in version 002, because 001 keeps the IDs. The check comes before `DeprecateSharedLocksForDirectory`, so a refused move changes nothing.
-4. 23fa3d4f3a1f **OPFS copy over the quota** (new; upstream has it since 183a96075cb6, bug 1874334). `createWritable({keepExistingData: true})` ignored that the copy didn't fit; it wasn't counted, but its size was subtracted on closing.
-5. 14011af1eea9 **Internal types in the container of custom drag types** (dom-core 2 = frontend-extensions-devtools 3). `PrincipalMaySetData` for each type, in the parent only, after normalizing the name. Known flavors outside the container were already filtered by `IPCTransferableDataItemHasKnownFlavor`, and `RecvInvokeDragSession` validates the principal.
-6. d13da69f7334 **Android reader view** (platform-os-mobile 1). Messages on `mozacReaderviewActive` count only if `port.senderUrl()` (the parent takes it from `documentURI`) is a page of the extension; the base URL comes from its metadata. Previously, a message without the expected keys would also have thrown in the app (`getString`).
-7. a3fcf603d646 **Android camera without a prompt** (frontend-extensions-devtools, "already in your notes"). The parent adds `MediaManagerVideo` itself after the app allowed a source whose `mediaSource` is `camera`; `GeckoView:AddCameraPermission` is gone. My first version compared `source.id === response?.video`, which is true for a source without an id if the user refuses; the final one requires an id.
+1. d73951f6a74d **Image map with `aria-owns`** (dom-core 1). `UpdateChildAreas` skips relocated children; `UnbindFromDocument` drops the `mARIAOwnsHash` entry instead of only asserting. Owned children always stay behind the areas (insert index = ChildCount - owned + idx), so the insert loop's indexes remain right. Test in `e10s/browser_treeupdate_imagemap.js` (`tree/browser_aria_owns.js` would fit better, but upstream has it disabled, bug 1445513).
+2. 5650eb0ff41b **`LockAfterUncleanCloseShouldRecoverUsage`**: not the quota bookkeeping. The test came from upstream (c1d2fdc9dd8d) after the fork's WAL commit 8ab9c18baff0; closing the connection checkpoints the WAL into the database (32768 -> 557056 bytes). The test measures its baseline later now.
+3. 2fc1b7d392cd **OPFS directory move** (dom-markup-streams-workers 1). Schema 002 derives entry IDs from the path, and exclusive locks are keyed by them. Moving or renaming a directory is refused if a file below it has an exclusive lock. Only in version 002, because 001 keeps the IDs. The check comes before `DeprecateSharedLocksForDirectory`, so a refused move changes nothing.
+4. 2cc2c5a937d9 **OPFS copy over the quota** (new; upstream has it since 183a96075cb6, bug 1874334). `createWritable({keepExistingData: true})` ignored that the copy didn't fit; it wasn't counted, but its size was subtracted on closing.
+5. 91946b69c009 **Internal types in the container of custom drag types** (dom-core 2 = frontend-extensions-devtools 3). `PrincipalMaySetData` for each type, in the parent only, after normalizing the name. Known flavors outside the container were already filtered by `IPCTransferableDataItemHasKnownFlavor`, and `RecvInvokeDragSession` validates the principal.
+6. 482740bb0dfb **Android reader view** (platform-os-mobile 1). Messages on `mozacReaderviewActive` count only if `port.senderUrl()` (the parent takes it from `documentURI`) is a page of the extension; the base URL comes from its metadata. Previously, a message without the expected keys would also have thrown in the app (`getString`).
+7. 402d76b585fc **Android camera without a prompt** (frontend-extensions-devtools, "already in your notes"). The parent adds `MediaManagerVideo` itself after the app allowed a source whose `mediaSource` is `camera`; `GeckoView:AddCameraPermission` is gone. My first version compared `source.id === response?.video`, which is true for a source without an id if the user refuses; the final one requires an id.
 8. 829726581986 **Windows updater flag file** (platform-os-mobile 3). `EnterprisePoliciesFlagFile::Add` only in the first invocation. That one waits for the second and holds the file open without sharing it for writing, so the second one's attempt failed in honest runs anyway.
 
 ## Dropped
 
-- **`microsurvey` ping** (platform-os-mobile 4): true for upstream's official builds, but this fork's builds don't send it. Every mozconfig on aclank, Linux and Windows, has `MOZ_TELEMETRY_REPORTING=`, and since e72e3f4b0d4c Glean fakes all uploads unless both `MOZILLA_OFFICIAL` and `MOZ_TELEMETRY_REPORTING` are set. I can't see the config of a build that is made elsewhere; `MOZILLA_OFFICIAL` alone turns `MOZ_TELEMETRY_REPORTING` on by default. If a build ever has both, delete `ping.attribution` and use a random `impression_id` for write-in pings in `AboutWelcomeTelemetry.parseAndSubmitPing`.
+- **`microsurvey` ping** (platform-os-mobile 4): true for upstream's official builds, but this fork's builds don't send it. Every mozconfig on aclank, Linux and Windows, has `MOZ_TELEMETRY_REPORTING=`, and since b0e75c18ff3b Glean fakes all uploads unless both `MOZILLA_OFFICIAL` and `MOZ_TELEMETRY_REPORTING` are set. I can't see the config of a build that is made elsewhere; `MOZILLA_OFFICIAL` alone turns `MOZ_TELEMETRY_REPORTING` on by default. If a build ever has both, delete `ping.attribution` and use a random `impression_id` for write-in pings in `AboutWelcomeTelemetry.parseAndSubmitPing`.
 
 ## Left
 
@@ -62,12 +62,12 @@ Six new commits on top of the eight above, which are unchanged. The two new beha
 
 | Claim | Result |
 | --- | --- |
-| 1. Camera permission goes to the page shown when the answer arrives | Right. Fixed in db00969ce562: `getMediaPermission` keeps the window global that asked and answers `null` unless it is still `isActiveInTab` (current, all ancestors current, not in the bfcache). With that check, the top-level document is the one that was shown at the prompt, so its principal needn't be taken earlier. |
-| 2. Audio only, app names a video source | Right. Fixed in 18af2a95a450. |
-| 3. Partial copy subtracted from the usage | Right, reproduced: 20 MB too low for each failed copy of a 40 MB file. Fixed in 9ad15c58bcdc by removing the destination after each kind of failure. Encrypted copies (private windows) are charged as they are written, so they shouldn't have this (read, not tested). |
-| 4. Refused move into a descendant deletes the entry there | Right, reproduced. Fixed in 1e65e29a2622, together with a worse case next to it (below). |
-| 5. Writable in a moved directory loses its data | Right in effect, reproduced on `sec-fin` too, so it was so before. The mechanism differs a bit: `UnlockShared` does find the lock (still at the old ID), but `DoesFileExist` doesn't find the file at that ID, so it aborts. Fixed in 02f2b9432a91, because it was easy: such a move is refused, with the existing `IsAnyDescendantLocked` instead of my own loop. |
-| 6. Updater started as administrator | Right that it still creates the file, but it doesn't matter, and testing for elevation would be wrong (below). Only the comment is changed, in f9dd3f1691b0. |
+| 1. Camera permission goes to the page shown when the answer arrives | Right. Fixed in 63d2ce392db1: `getMediaPermission` keeps the window global that asked and answers `null` unless it is still `isActiveInTab` (current, all ancestors current, not in the bfcache). With that check, the top-level document is the one that was shown at the prompt, so its principal needn't be taken earlier. |
+| 2. Audio only, app names a video source | Right. Fixed in ffb0bd9ba040. |
+| 3. Partial copy subtracted from the usage | Right, reproduced: 20 MB too low for each failed copy of a 40 MB file. Fixed in 6154367de963 by removing the destination after each kind of failure. Encrypted copies (private windows) are charged as they are written, so they shouldn't have this (read, not tested). |
+| 4. Refused move into a descendant deletes the entry there | Right, reproduced. Fixed in 560a0fcd2e04, together with a worse case next to it (below). |
+| 5. Writable in a moved directory loses its data | Right in effect, reproduced on `sec-fin` too, so it was so before. The mechanism differs a bit: `UnlockShared` does find the lock (still at the old ID), but `DoesFileExist` doesn't find the file at that ID, so it aborts. Fixed in b8656959efd2, because it was easy: such a move is refused, with the existing `IsAnyDescendantLocked` instead of my own loop. |
+| 6. Updater started as administrator | Right that it still creates the file, but it doesn't matter, and testing for elevation would be wrong (below). Only the comment is changed, in 8944f521f9e9. |
 
 **New bug, next to claim 4 (upstream too):** moving something onto a directory that contains it, for example the file `a/f` with `f.move(root, "a")`, removed the whole directory including the file, and failed with a NotFoundError. It is refused now with an InvalidModificationError.
 
@@ -75,7 +75,7 @@ Six new commits on top of the eight above, which are unchanged. The two new beha
 
 ## Corrected messages
 
-For 7a8e543aadc0, instead of the last sentence ("Moving a directory with open writables still works, because these write to files of their own."):
+For 2fc1b7d392cd, instead of the last sentence ("Moving a directory with open writables still works, because these write to files of their own."):
 
     A directory with open writables can still be moved. These write to
     files of their own, so the quota holds, but what was written to them

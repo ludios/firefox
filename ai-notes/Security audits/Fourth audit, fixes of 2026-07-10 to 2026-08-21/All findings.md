@@ -15,7 +15,7 @@ Later audits: [Overview](<../Overview.md>).
 
 384 security bugs in 13 groups, checked against `prime` 15afc8cb2a25 (from before the rebase of 2026-12-31). 50 findings, 30 reproduced. All but M2 are also in upstream main e98bc733c15b; no commit on upstream autoland up to 61ad9dbcb059 (2026-12-31) fixes one. Details, suggested fixes and a verdict for each bug that was looked at: `Findings/GROUP.md`; its IDs may differ. Reproducers: `~/tmp/secaudit4/work/GROUP/`.
 
-Fixed on 2026-12-31 in 93816e8f6fed^..bf882804a214, except E4 and the WebRender part of F3; where a report was wrong about something, `Fixes/` says so. The endless pagination at the end of this page is still open.
+Fixed on 2026-12-31 in 60352e16e314^..b420de317683, except E4 and the WebRender part of F3; where a report was wrong about something, `Fixes/` says so. The endless pagination at the end of this page is still open.
 
 Tested: yes = reproduced; part = only the last step was run; no = read only. [CP] needs a compromised content process, [PA] a compromised privilegedabout process.
 
@@ -24,7 +24,7 @@ Tested: yes = reproduced; part = only the last step was run; no = read only. [CP
 | **frontend-extensions-devtools** | | | | | |
 | A1 | moderate | U+FEFF before `searchbar-history` gets past the form history check | toolkit/components/satchel/FormHistory.sys.mjs `isAllowedFieldname` | 2054776 | yes |
 | A2 | moderate, Android, mostly [CP] | the child names the site for the password manager | mobile/shared/actors/GeckoViewAutoFillParent.sys.mjs | 2054687 | no |
-| A3 | low-moderate, Android [CP] | any app dialog can be opened and its answer read | mobile/shared/actors/GeckoViewPrompterParent.sys.mjs | fork 4eaf80f76cc4 | no |
+| A3 | low-moderate, Android [CP] | any app dialog can be opened and its answer read | mobile/shared/actors/GeckoViewPrompterParent.sys.mjs | fork 00627a0a70b3 | no |
 | A4 | low-moderate, Android, extension | `getTabOrActive` lacks `canAccessTab` | mobile/shared/components/extensions/ext-tabs.js | 1699444 | no |
 | A5 | low, BiDi client | preload scripts run in about:home and about:newtab | remote/shared/BrowsingContextUtils.sys.mjs | 2055034 | yes |
 | A6 | low [PA] | migration wizard imports logins from any path | browser/components/migration/MigrationWizardParent.sys.mjs | 2058085 | no |
@@ -80,12 +80,12 @@ Tested: yes = reproduced; part = only the last step was run; no = read only. [CP
 | K2 | low-moderate, web | `mozGetMetadata()` gives the tags of cross-origin files | same file | 2055697 | yes |
 | K3 | low-moderate, web | Vorbis codebook of dimension 0 stops audio for all sites | media/libvorbis/lib/vorbis_codebook.c | 2029070 | yes |
 | **js-jit-wasm** | | | | | |
-| L1 | low-moderate, extension | dead expando wrapper taken for the expando object | js/xpconnect/wrappers/XrayWrapper.cpp `getExpandoObjectInternal` | fork 81df9af915fa | yes |
+| L1 | low-moderate, extension | dead expando wrapper taken for the expando object | js/xpconnect/wrappers/XrayWrapper.cpp `getExpandoObjectInternal` | fork 67a35e807f8c | yes |
 | **layout-style** | | | | | |
 | M1 | moderate, web (CSS injection) | `attr()` taint lost when a property is registered during a transition | servo/components/style/substitution/mod.rs `substitute_chunk`, properties_and_values/value.rs `from_declaration` | 2059168 | yes |
-| M2 | low, **fork only** | duplicate `integrity` hashes crash the content process | layout/style/SharedSubResourceCache.h `LoadStarted`, dom/security/SRIMetadata.cpp | fork e183dbe0274c | yes |
+| M2 | low, **fork only** | duplicate `integrity` hashes crash the content process | layout/style/SharedSubResourceCache.h `LoadStarted`, dom/security/SRIMetadata.cpp | fork a023f85cd523 | yes |
 
-Still open from the third scan: `nsHtml5TreeOperation::CanInsert` lets an element be inserted into itself; the content process runs out of stack. (Fixed since: f08a89b5f2d4.)
+Still open from the third scan: `nsHtml5TreeOperation::CanInsert` lets an element be inserted into itself; the content process runs out of stack. (Fixed since: 1991831b81e0.)
 
 ## Not security, but wrong
 

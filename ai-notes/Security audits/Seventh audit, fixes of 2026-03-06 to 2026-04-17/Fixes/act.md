@@ -1,17 +1,17 @@
 # Agent act: parent-side actors that trust or misjudge the sender
 
-Working copy ~/tmp/ffperf-wk/s6-act, branch sec, nine commits on top of 1bb77efa6c1d. Scratch: ~/tmp/secaudit7/fixes/act-work (repro/ has the reproducers; they take the browser from `FF=…/firefox`; msgs/ the commit messages).
+Working copy ~/tmp/ffperf-wk/s6-act, branch sec, nine commits on top of 3b41efbb3730. Scratch: ~/tmp/secaudit7/fixes/act-work (repro/ has the reproducers; they take the browser from `FF=…/firefox`; msgs/ the commit messages).
 
 ## Fixed
 
-- 6E1 (12fb5ea7419f): confirmed with am-target.py on the unfixed build (add-on disabled by the old process), no longer works on mine. amManager compares `targetFrameLoader` with the tab's frame loader, one check for all three messages.
-- NEW, worse than 6E2 (0482b08ea089): `AutoComplete:StartSearch` sent by an old window searched with the LoginManager actor of the page that the browsing context shows now, and sent that site's saved user names and passwords to the old process. Confirmed with startsearch.py on the unfixed build (`victimuser`/`victimpass` of http://127.0.0.1 went to the process of http://localhost); empty on mine.
-- 6E2 (1af4b5838d68): confirmed with genpw.py, no longer works. Same change for `_onPasswordEditedOrGenerated`, `showDoorhanger` (the browsing context id even came from the message) and the telemetry.
-- NEW (94c9fdb2e243): only the child compared the principals of a WebChannel answer. An answer to accounts.firefox.com, e.g. fxa_status with the session token, went to the process of whatever page the browsing context showed by then. Found by reading; the changed test shows that the message reached the other process. Not tried against the real site.
-- 7E2 (4ce0556526c8 warning, 68de86e36532 permission): confirmed with t-fs.py; on mine the frame without permission gets nothing, and with permission (t-fs-allowed.py) the warning and the hidden toolbars stay until the window leaves fullscreen. t-fs-exit.py ends honest fullscreen in 14 ways (killed processes, navigations, closed and discarded tabs, tab switches): the browser's UI is back each time. Privileged code in the child may always request fullscreen; the only such request in web pages is Full Screen in the context menu of a video, so ContextMenuParent sets `requestedByUser` on the DOMFullscreen actor for one request.
-- 6A3 (756d579f9110): confirmed with t5-…py, no longer works.
-- 6A4 (ad3cf3e687e4): confirmed with t6-…py, no longer works.
-- 6A5 (44262d274de7): `RecvShare` asks `IsCurrentGlobal` and `CanOpenModalPicker`. WindowsUIUtils.cpp needs no change: CanOpenModalPicker requires that our window is the active one, so GetForegroundWindow() is ours. Tested on Linux with a mock of nsISharePicker, not on Windows.
+- 6E1 (c541624eb76b): confirmed with am-target.py on the unfixed build (add-on disabled by the old process), no longer works on mine. amManager compares `targetFrameLoader` with the tab's frame loader, one check for all three messages.
+- NEW, worse than 6E2 (71eb99038d20): `AutoComplete:StartSearch` sent by an old window searched with the LoginManager actor of the page that the browsing context shows now, and sent that site's saved user names and passwords to the old process. Confirmed with startsearch.py on the unfixed build (`victimuser`/`victimpass` of http://127.0.0.1 went to the process of http://localhost); empty on mine.
+- 6E2 (575443c4adec): confirmed with genpw.py, no longer works. Same change for `_onPasswordEditedOrGenerated`, `showDoorhanger` (the browsing context id even came from the message) and the telemetry.
+- NEW (d9ad2243c8d9): only the child compared the principals of a WebChannel answer. An answer to accounts.firefox.com, e.g. fxa_status with the session token, went to the process of whatever page the browsing context showed by then. Found by reading; the changed test shows that the message reached the other process. Not tried against the real site.
+- 7E2 (d8cd29f0a371 warning, 0107973851bc permission): confirmed with t-fs.py; on mine the frame without permission gets nothing, and with permission (t-fs-allowed.py) the warning and the hidden toolbars stay until the window leaves fullscreen. t-fs-exit.py ends honest fullscreen in 14 ways (killed processes, navigations, closed and discarded tabs, tab switches): the browser's UI is back each time. Privileged code in the child may always request fullscreen; the only such request in web pages is Full Screen in the context menu of a video, so ContextMenuParent sets `requestedByUser` on the DOMFullscreen actor for one request.
+- 6A3 (1d18b99f1199): confirmed with t5-…py, no longer works.
+- 6A4 (d59eb2653f8c): confirmed with t6-…py, no longer works.
+- 6A5 (4a3856d1100e): `RecvShare` asks `IsCurrentGlobal` and `CanOpenModalPicker`. WindowsUIUtils.cpp needs no change: CanOpenModalPicker requires that our window is the active one, so GetForegroundWindow() is ours. Tested on Linux with a mock of nsISharePicker, not on Windows.
 
 ## Left, with reasons
 

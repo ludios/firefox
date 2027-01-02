@@ -4,7 +4,7 @@ HEAD 8c8fbd5f298c. Scripts: /tmp/secvar/work/2-frontend/ (run as `python3 X.py ~
 
 Threat models: a compromised web content process (WP); code running in the extension process (EP: all extensions share it, and schemas, `allowedContexts` and argument normalization run only in the child); an ordinary extension; a web page that spoofs what browser UI shows.
 
-The fork's own commits touch some of these files (fc6b92b32c42 and f4124ef6d06b in ConduitsParent / extension messaging, ad116485bed7 tabs.query, eb3be94e296a AI sidebar). None of them causes or weakens anything below: all findings are upstream's.
+The fork's own commits touch some of these files (931566b84100 and 22fb41577381 in ConduitsParent / extension messaging, 628d6f4ff426 tabs.query, 88b54192392b AI sidebar). None of them causes or weakens anything below: all findings are upstream's.
 
 ## Findings
 
@@ -168,7 +168,7 @@ Fix: serve the non-`ai:` case only when `this.manager.documentPrincipal` is abou
 - `browser/actors/BlockedSiteParent.sys.mjs`, "Browser:SiteBlockedError" with `ignore_warning_link` (176): session-wide safe browsing exception for the child's `currentURI`, without a click.
 - `LoginManagerParent`, "PasswordManager:findLogins" with a `guid`: the storage modules drop the other fields, so the origin isn't checked. Missing link: a guid is a random UUID that other origins don't get. Check `isOriginMatching` as `#findRemovableLogin` does.
 - `FormHistoryParent`: any web process can read all form history except the search bar's, and delete entries. By design (form history isn't per origin), but worth knowing.
-- `nsContextMenu.setDesktopBackground`: the child's `dataURL` is decoded as an image in browser.xhtml. The fork hides the menu item (41f741cfd660), so only upstream is affected.
+- `nsContextMenu.setDesktopBackground`: the child's `dataURL` is decoded as an image in browser.xhtml. The fork hides the menu item (974dc674803a), so only upstream is affected.
 - `LinkPreviewChild` runs in browser.xhtml, so arbitrary pages' HTML is parsed (DOMParser, Readability) in the parent process; image decoding is remote. Hardening: do it in a content process.
 - `UrlbarParent` "LoadURL": `params` and URL from the child go to a trusted load; reachable only from parent and privilegedabout processes.
 - `GenAI.handleShortcutsMessage`, "GenAI:ShowShortcuts": doesn't check that the browser is the selected tab; position and selected text are the child's.

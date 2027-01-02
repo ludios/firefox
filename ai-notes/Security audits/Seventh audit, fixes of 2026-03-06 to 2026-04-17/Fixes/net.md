@@ -1,18 +1,18 @@
 # net: fixes of network findings (working copy s6-net)
 
-Ten commits on top of 1bb77efa6c1d, in this order.
+Ten commits on top of 3b41efbb3730, in this order.
 
-- 7C1 fixed: b37826755d65 WebTransport: ignore setters of a session that is closed
+- 7C1 fixed: e78e2fc295e2 WebTransport: ignore setters of a session that is closed
 - 7B1 = 7W1 fixed, in three parts:
-	- bcfafdcea250 HTTP: report the proxy of responses that didn't use a connection (cached pages, pages from service workers)
-	- b02575707a02 WebRTC: see that documents without an HTTP channel are behind a proxy (about:blank, srcdoc, blob:, data:)
-	- eaa0d3133809 VPN: keep WebRTC to the proxy for as long as channels are filtered (also in ACTIVATING, ERROR, PAUSED)
-- 7B2 fixed: d48a5af65a65 VPN: let the address, not the page, decide what can't be proxied
-- 7C2 fixed: ee34d21ecb04 HTTP/2: parse the origin of an ALTSVC frame only once
-- 6C1 fixed: 7351cbfbf740 HTTP: guard the strings of request headers that several threads read
-- 6C2 fixed: 424f7aaffec3 PAC: guard the URL of the PAC file, which two threads use (no regression test: only Windows reads it on the PAC thread)
-- SetFilePath fixed: 9aa453b82bac URL: turn backslashes into slashes in long paths too
-- CloneWithRange fixed: 434de9dfcfe0 RemoteLazyInputStream: don't add the offset of a slice twice
+	- 263466e3c760 HTTP: report the proxy of responses that didn't use a connection (cached pages, pages from service workers)
+	- e56a210f3b24 WebRTC: see that documents without an HTTP channel are behind a proxy (about:blank, srcdoc, blob:, data:)
+	- 286d83f78634 VPN: keep WebRTC to the proxy for as long as channels are filtered (also in ACTIVATING, ERROR, PAUSED)
+- 7B2 fixed: 6a9e20c0112d VPN: let the address, not the page, decide what can't be proxied
+- 7C2 fixed: 82f90959d3ef HTTP/2: parse the origin of an ALTSVC frame only once
+- 6C1 fixed: 4d49aa77a84f HTTP: guard the strings of request headers that several threads read
+- 6C2 fixed: c6428346774e PAC: guard the URL of the PAC file, which two threads use (no regression test: only Windows reads it on the PAC thread)
+- SetFilePath fixed: 4035bd15a0af URL: turn backslashes into slashes in long paths too
+- CloneWithRange fixed: c78373b2fd8c RemoteLazyInputStream: don't add the offset of a slice twice
 
 Nothing dropped.
 
@@ -25,7 +25,7 @@ Nothing dropped.
 
 ## Checks
 
-Builds: `s6-net` (the fixes) and `s6-net-old` (the same new tests, but the code of 1bb77efa6c1d; deleted). Outputs of the reproducers on the unfixed and the fixed browser: `net/before/` and `net/after/`.
+Builds: `s6-net` (the fixes) and `s6-net-old` (the same new tests, but the code of 3b41efbb3730; deleted). Outputs of the reproducers on the unfixed and the fixed browser: `net/before/` and `net/after/`.
 
 Reproducers that no longer work:
 - wt-anticipated.py: the unfixed browser crashes in every run (the process only looks hung for minutes while the overloaded machine writes the core dump; `coredumpctl info` shows SetAnticipatedConcurrentIncomingUnidirectionalStreams); the fixed one made 1800 and 1064 sessions without a crash.

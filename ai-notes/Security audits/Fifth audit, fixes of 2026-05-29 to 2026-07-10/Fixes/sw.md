@@ -1,19 +1,19 @@
 # Agent sw: 5C1, 5C7, 5G1, 5G2, 5G3, 5G4, 5M1
 
-Branch `sec` of ~/tmp/ffperf-wk/s5-sw: ten commits on top of 8dfa41dd9491, tested. 5G2 is left out (below).
+Branch `sec` of ~/tmp/ffperf-wk/s5-sw: ten commits on top of 4a6c34557715, tested. 5G2 is left out (below).
 
 | Commit, in order | Finding |
 |---|---|
-| f69bcc40c686 Lock the old stream when a Response with a native body is cloned | 5G3 fixed |
-| 1f8f9ca69682 Don't sanitize the browser's own shadow trees in nsTreeSanitizer | 5G4 fixed |
-| 3e353a182c95 Apply the CSP of a worker to cached fonts and data: fallbacks | 5M1 fixed |
-| c3275fac0bb2 Check CSP reports without a document for Local Network Access | 5G1, part 1 |
-| 766105f3cca0 Check Reporting API requests for Local Network Access | 5G1, part 2 |
-| a195d1c37800 Check service worker updates for Local Network Access | 5G1, part 3 |
-| c5f09da0ae57 Update imported scripts in the partition of the worker's site | 5C1 fixed |
-| fd9577156527 Load notification icons in the partition of the page's site | 5C7, part 1 |
-| aaa1bf33cbac Send CSP reports without a document in the right partition | 5C7, part 2 |
-| 347016f63933 Load icons of declarative push messages in the site's partition | new variant of 5C7, found on the way |
+| 4c93597f3310 Lock the old stream when a Response with a native body is cloned | 5G3 fixed |
+| d2afa3a6f935 Don't sanitize the browser's own shadow trees in nsTreeSanitizer | 5G4 fixed |
+| 49111de01d96 Apply the CSP of a worker to cached fonts and data: fallbacks | 5M1 fixed |
+| f7706506b4d7 Check CSP reports without a document for Local Network Access | 5G1, part 1 |
+| 65c26f4c932e Check Reporting API requests for Local Network Access | 5G1, part 2 |
+| 4b600d39ceb4 Check service worker updates for Local Network Access | 5G1, part 3 |
+| f1c0a34da1b2 Update imported scripts in the partition of the worker's site | 5C1 fixed |
+| ae539e0d9e30 Load notification icons in the partition of the page's site | 5C7, part 1 |
+| 8a69398cbc96 Send CSP reports without a document in the right partition | 5C7, part 2 |
+| 16685fd41e61 Load icons of declarative push messages in the site's partition | new variant of 5C7, found on the way |
 
 ## Evidence
 

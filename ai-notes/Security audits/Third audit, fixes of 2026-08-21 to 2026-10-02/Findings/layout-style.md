@@ -74,8 +74,8 @@ Siblings of 2064785: `nsCSSFrameConstructor::CharacterDataChanged` destroys fram
 
 ## Fork commits
 
-- The second audit read the retained text, table, grid, block and float, clip chain, deferred drop and loader commits. I read what it left out: the `:has()` and invalidation series (b7066f40c667, 2a242356e50e, 494807fa0f36, c2751c05d7b7, cba788c218e8, 9f7f9bfb1687, f35fcf7289db, 34375ff32307, 23bb495e153a), 952e82e2e2f3 and e4524ed670ca. They are safe Rust or changes of flags and fields. `:visited` is only handled differently when invalidation matches (`AllLinksVisitedAndUnvisited`). None of them brings back a state that a fix of this group removed.
-- Not read by me: the first-letter commits 8b1efb4bfd75, 696488217694, 752bbcbc5fd5 and 63e49dce2792, which an earlier report covers.
+- The second audit read the retained text, table, grid, block and float, clip chain, deferred drop and loader commits. I read what it left out: the `:has()` and invalidation series (1b5e1b64fed2, 9f1453a9a01e, 494807fa0f36, c0028609294e, dbd2baae8eab, c69d58d1d555, 831343bf7961, 98a4f7883069, f5598bbeb053), 02b1998e6788 and 8f9925ed436d. They are safe Rust or changes of flags and fields. `:visited` is only handled differently when invalidation matches (`AllLinksVisitedAndUnvisited`). None of them brings back a state that a fix of this group removed.
+- Not read by me: the first-letter commits 4c23d546b5c4, 1c6890eea3d2, 94a56ea23f66 and 034c74a2871e, which an earlier report covers.
 
 ## Bugs in the group
 

@@ -89,7 +89,7 @@ Test pages and scripts are in `/tmp/secvar/work/layout-style/`.
 
 ## Fork commits
 
-No fork commit touches `layout/painting`, `nsBlockFrame`, `nsContainerFrame` or `forms.css`. The fork's `servo/components/style` commits (4be1de851077, 49b769190525, 662288ee2d5f, 28ae1286324f, 3851e9d30d9c, d8ddd0c8bf42, 2cf952f8bdb1, d0ff7083da05) don't weaken any fix here. Read only by title and message: db3904396abf, e4524ed670ca, 25f76f0c52b5, 2d1c6b6a1576, e3b7e7bfe59a, 7eb9a9c607dd, f2ba7784a3a3, a08c8e03c559.
+No fork commit touches `layout/painting`, `nsBlockFrame`, `nsContainerFrame` or `forms.css`. The fork's `servo/components/style` commits (4be1de851077, f69ce5e86493, 78b501c645f6, 86ae343b788f, 43318a0f86fb, b5c3f7078644, f917c7731054, 5b55a35bf1dd) don't weaken any fix here. Read only by title and message: a868cf3947f5, 8f9925ed436d, 8efe15adca4a, ce51db649e14, e3a6ac7160bf, 456252a70dd9, 69d6b0c20721, 2d3d1c0aba0a.
 
 ## Fuzzing
 

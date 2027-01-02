@@ -22,7 +22,7 @@ All runs were short, in `bin/js-dbg` and partly `bin/js-opt`. No browser was use
 
 - `strfuzz.js`: random ropes, dependent, extensible, external, buffer-sharing and atomized strings, compared with a model. 39 completed runs, without gczeal and with modes 7, 10, 13, 14, 15, 20 and 26. No mismatch, no assertion. A compacting GC every 50 allocations or more often was too slow to finish; every 150 and 500 worked.
 - `symfuzz.js`: symbols as keys of weak maps and weak sets, WeakRef targets, registry targets and tokens, and property keys, in four globals in three or four zones, with zone GCs and incremental slices. 61 completed runs, without gczeal and with modes 9, 14, 16, 17, 18, 21, 22, 24 and 25. No wrong lookup, no assertion. Only the last 20 runs had two globals in one zone.
-- `dictfuzz.js`: property deletion in small and large dictionary objects (fork commit 658fb86b2afa), also with `oomTest` and mode 14. 6 runs, clean.
+- `dictfuzz.js`: property deletion in small and large dictionary objects (fork commit c79937de2769), also with `oomTest` and mode 14. 6 runs, clean.
 - `deep.js`: 141 deeply nested inputs (source code, JSON, proxies, bound functions, ropes, regular expressions, iterators, generators, promises, error causes), 100,000 levels in js-opt and 30,000 in js-dbg, fewer for the quadratic ones. No stack overflow crash. In js-opt six cases timed out and tell nothing (the four for bound functions and the two for regular expression backtracking), and the nursery rope case can't run there, because it needs gczeal. js-dbg completed the bound functions at 30,000 levels; the two regular expression cases timed out there too.
 - `oom1.js`: `oomTest` over arguments objects, RegExpStatics, dense elements, environments, modules, async functions, structured clone, weak containers, strings and proxies. Clean. `dbgoom.js`: the same for Debugger hooks on an async function (`onDebuggerStatement`, `onStep`, `onPop`, also with a forced return). Clean; ignore the `dbg` case of `oom1.js`, whose rejections are reported as errors.
 - `waitasync.js`: `Atomics.waitAsync` across realms and compartments, with timeouts, and `oomTest`. Clean.
@@ -32,7 +32,7 @@ All runs were short, in `bin/js-dbg` and partly `bin/js-opt`. No browser was use
 
 ## Fork commits read
 
-No problem found in 658fb86b2afa (small dictionary delete), d94e71d2c725 (recent names in JSON.parse), 425cd120bda5 (gray weak map entries), df9e34074e03 (`clearKeptObjects`), 073aa1b9515f (async generator queue; also `agen.js`), e4eb3e46a925 (unused result promise; diff only), a0f05f821991 (`Atomics.wait` interrupts), f291cb7dcf14 (`Debugger.Script`, first part of the file only) and a1c9f86a22f3 (WeakRef clearing on nuke). I read their code in the frozen tree and not their diffs.
+No problem found in c79937de2769 (small dictionary delete), 2e0399ecb6f7 (recent names in JSON.parse), 2c89a3926be4 (gray weak map entries), 23f428898a26 (`clearKeptObjects`), 354c25503b0e (async generator queue; also `agen.js`), dfcba0ac0fe6 (unused result promise; diff only), 16634344a6d6 (`Atomics.wait` interrupts), 58335805ca36 (`Debugger.Script`, first part of the file only) and acba08abb665 (WeakRef clearing on nuke). I read their code in the frozen tree and not their diffs.
 
 ## Every bug
 

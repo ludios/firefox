@@ -104,4 +104,4 @@
 | 2107002 | chunk bookkeeping in AllocRun's failure path | complete; read; weak lead (`ChunkCache::Recycle`) |
 | 1889169 | per-site CDM stores (not in the group file) | hardening: see its section; read parts 1, 2, 6 and 7, only the messages of 3 to 5 |
 
-Fork commits: c92b850ac6bc, 04d2f7629402, d08bb74b6cb0, 7ae29442d8e9 and ab986c1e94c4 in memory/build don't break what 2096537 and 2107002 restore. ab986c1e94c4 lowers protection on purpose (PHC off, poison limited to 256 bytes). ed7f1efc9bb3 and e9a55939a975 touch the profiler, but not the fixed code.
+Fork commits: 5736b0059ad5, 1937804b83ce, 7b0bf65c8cab, 0a5f2bc88c61 and 91517e5088af in memory/build don't break what 2096537 and 2107002 restore. 91517e5088af lowers protection on purpose (PHC off, poison limited to 256 bytes). 6dae23f63416 and 9e28a9785a83 touch the profiler, but not the fixed code.

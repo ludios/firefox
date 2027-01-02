@@ -25,7 +25,7 @@ and `GetParentIPAddressSpace` (netwerk/base/nsNetUtil.cpp:4413) finds neither a 
 
 **Reproduced:** report_lna.py (a in workers, b), worker_lna.py (a for framing), sw_update_lna.py (c). In each of them the direct fetch of the page was blocked, and so was the `report-uri` of a document for its own violations, which passes the document.
 
-**Tried to refute:** mixed content blocking limits https pages to loopback addresses, which count as trustworthy; pages on http can also name private addresses (read, not tested). All other loads that I tried were blocked: in workers fetch, keepalive fetch, XHR, WebSocket, EventSource, FontFace, cache.add, dynamic import, importScripts, nested data: and blob: workers (worker_lna.py, sw_update_lna.py); loads that start in pagehide/unload or are redirected after their document is gone (unload_lna.py); favicon, manifest, preload, prefetch (icon_lna.py). WebTransport and notification icons sent nothing either, but the test doesn't prove that a check stopped them. The fork's commits about Local Network Access (ad3572bc9b64, 35f32ecd562b, 677eae9c9c91, af38db7f4413 and others) and the older reports don't mention these three.
+**Tried to refute:** mixed content blocking limits https pages to loopback addresses, which count as trustworthy; pages on http can also name private addresses (read, not tested). All other loads that I tried were blocked: in workers fetch, keepalive fetch, XHR, WebSocket, EventSource, FontFace, cache.add, dynamic import, importScripts, nested data: and blob: workers (worker_lna.py, sw_update_lna.py); loads that start in pagehide/unload or are redirected after their document is gone (unload_lna.py); favicon, manifest, preload, prefetch (icon_lna.py). WebTransport and notification icons sent nothing either, but the test doesn't prove that a check stopped them. The fork's commits about Local Network Access (eed1a09af238, 74f85bacbc82, 3c7adec8568e, 6a1df42a9e92 and others) and the older reports don't mention these three.
 
 **Upstream:** has it too (the same fallback in LoadInfo.cpp and the same code in nsCSPContext.cpp; ReportDeliver.cpp and ServiceWorkerScriptCache.cpp are identical).
 
@@ -89,7 +89,7 @@ After `r2 = new Response(r1.body)` both InternalResponses hold the same nsIInput
 
 ## Fix that is backed out: bug 2036601
 
-c7d9cbd36dee checked in LoadInfoArgsToLoadInfo that the principals a content process sends fit its remote type; 8dd34b491a0f reverted it on 2026-07-02 and it hasn't relanded. ipc/glue/BackgroundUtils.cpp has no such check. The fork checks the loading and the triggering principal of HTTP channels and WebSockets itself (0cea85156d1d, `NeckoParent::IsValidLoadInfoFrom`; for the system principal see also 057eceeb8f2b). It is number 79 in known.md, so not a new finding. The other principals in `LoadInfoArgs`, such as the one to inherit, weren't examined.
+c7d9cbd36dee checked in LoadInfoArgsToLoadInfo that the principals a content process sends fit its remote type; 8dd34b491a0f reverted it on 2026-07-02 and it hasn't relanded. ipc/glue/BackgroundUtils.cpp has no such check. The fork checks the loading and the triggering principal of HTTP channels and WebSockets itself (c99b043149fd, `NeckoParent::IsValidLoadInfoFrom`; for the system principal see also 08db76ff494a). It is number 79 in known.md, so not a new finding. The other principals in `LoadInfoArgs`, such as the one to inherit, weren't examined.
 
 ## Weak leads
 
@@ -122,7 +122,7 @@ c7d9cbd36dee checked in LoadInfoArgsToLoadInfo that the principals a content pro
 | 2043143 | test for 2042268 | tests only |
 | 2043845 | FORCE_ALLOWED_DTD from content | complete, no variants found |
 | 2044063 | MIME check of imported scripts | complete; weak lead |
-| 2045396 | object loading in the parser runs script | complete; upstream closed it more broadly later (0f6a348263ae, a336f2fcea16), and so did the fork (c84f6f50ddb9) |
+| 2045396 | object loading in the parser runs script | complete; upstream closed it more broadly later (0f6a348263ae, a336f2fcea16), and so did the fork (75f8aaa4f716) |
 | 2045397 | cache load failure while the network load runs | complete; code reworked since |
 | 2045417 | template handling in the tree builder | complete, no variants found |
 | 2045496 | SVG animation of href, xlink namespace | complete, no variants found (sanitizer.py) |

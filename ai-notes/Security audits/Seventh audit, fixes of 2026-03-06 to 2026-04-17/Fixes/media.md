@@ -1,32 +1,32 @@
 # media: fixes
 
-Working copy `/home/at/tmp/ffperf-wk/s6-media`, branch `sec`, on top of 1bb77efa6c1d.
+Working copy `/home/at/tmp/ffperf-wk/s6-media`, branch `sec`, on top of 3b41efbb3730.
 
 ## Findings
 
 | Finding | State | Commit |
 |---|---|---|
-| 7V1 WASAPI loopback stream after a reconfigure | fixed, not tested (Windows) | d0b3874cb378; defence in the parent: 00e3aeb15b22 |
-| 7V2 cubeb_jack, failed refill | fixed | e806669af196 |
-| 7V3 cubeb-coreaudio listeners | fixed, not tested (macOS) | 8434d491d78b, 296ecae2d0c6 |
-| 7W2 Vorbis encoder | fixed | e38e85218ac1 |
-| Opus with 44100 Hz after `flush()` | fixed | d412d8e90917 |
-| 6K1 screen capture on macOS | fixed, not tested (macOS) | e13dd0f20342 |
-| 6K2 NaN as frame rate | fixed | 37f6e38df20a |
+| 7V1 WASAPI loopback stream after a reconfigure | fixed, not tested (Windows) | f0111f23034b; defence in the parent: 3c88e613549f |
+| 7V2 cubeb_jack, failed refill | fixed | 859b18ae4251 |
+| 7V3 cubeb-coreaudio listeners | fixed, not tested (macOS) | c87ec99377e3, 9e6b47356896 |
+| 7W2 Vorbis encoder | fixed | 7659f30af022 |
+| Opus with 44100 Hz after `flush()` | fixed | 7674a334265a |
+| 6K1 screen capture on macOS | fixed, not tested (macOS) | 3f04800c8703 |
+| 6K2 NaN as frame rate | fixed | d45ac84a7e63 |
 | 6K3 | was fixed already | |
-| 6K4 simulcast layer of size 0 | fixed | 203080013372 |
-| 6K5 SpeechRecognition with an ended track | fixed | 2d76c90e3f27 |
-| 6K6 WMFClearKeyCDM session id | fixed, not tested (Windows) | 931e682f87c2 |
-| value curve hangs the audio thread | fixed | 6869523966c6 |
-| WAV frame sizes | fixed | 86563087aa35 |
-| `setSinkId()` and volume | fixed | 09ebb8d89c6a |
-| `VideoFrame` with `init.layout` | fixed | 9e66a26525d1 |
-| `VideoSink` overflow | fixed | b3af433734bb |
+| 6K4 simulcast layer of size 0 | fixed | 4d96faf451c6 |
+| 6K5 SpeechRecognition with an ended track | fixed | 0becad263d63 |
+| 6K6 WMFClearKeyCDM session id | fixed, not tested (Windows) | fb59a2e728dc |
+| value curve hangs the audio thread | fixed | 35d268a5feae |
+| WAV frame sizes | fixed | 314dbc179102 |
+| `setSinkId()` and volume | fixed | 6c5930e72831 |
+| `VideoFrame` with `init.layout` | fixed | 7ba2d691bc5a |
+| `VideoSink` overflow | fixed | b6a5640e37e7 |
 
 ## Notes
 
 - Loopback: nothing in the tree sets `CUBEB_STREAM_PREF_LOOPBACK`, so audioipc2-server now refuses it from every client. Tab sharing with sound doesn't use it.
-- **Vendored crates changed in third_party/rust: `audioipc2-server` (00e3aeb15b22) and `cubeb-coreaudio` (8434d491d78b, 296ecae2d0c6; only built on macOS).** Cargo takes vendored crates as unchanged, so an incremental build keeps the old code. Before such a build, delete in the objdir `x86_64-unknown-linux-gnu/release/libgkrust.a` and `x86_64-unknown-linux-gnu/release/.fingerprint/audioipc2-server-*` (on macOS also `cubeb-coreaudio-*`, under that target's directory). Done for s6-media before its build reached Cargo.
+- **Vendored crates changed in third_party/rust: `audioipc2-server` (3c88e613549f) and `cubeb-coreaudio` (c87ec99377e3, 9e6b47356896; only built on macOS).** Cargo takes vendored crates as unchanged, so an incremental build keeps the old code. Before such a build, delete in the objdir `x86_64-unknown-linux-gnu/release/libgkrust.a` and `x86_64-unknown-linux-gnu/release/.fingerprint/audioipc2-server-*` (on macOS also `cubeb-coreaudio-*`, under that target's directory). Done for s6-media before its build reached Cargo.
 - Other cubeb backends, same mistake as cubeb_jack (negative frame count used as a size): read, none has it.
 - Upstream (mozilla/cubeb-coreaudio-rs) needs both commits; its own tests that make an `AudioUnitContext` with `new()` and then wait for a listener (device_change.rs, manual.rs) need `init()` instead, because only `init()` registers the context. The vendored crate has no list of local patches; the checksum file is updated. libcubeb: patches 0006 and 0007 in `media/libcubeb/moz.yaml`. audioipc2-server: upstream isn't wrong, the check is ours.
 - No regression tests for: cubeb_wasapi, cubeb-coreaudio, screen_capturer_sck.mm, WMFClearKeyCDM (they don't build on Linux), cubeb_jack (isn't built; checked with the ASan harness), audioipc2-server (only a compromised content process can ask for it).

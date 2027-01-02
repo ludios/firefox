@@ -4,13 +4,13 @@ Working copy `~/tmp/ffperf-wk/sec-plat2`, branch `sec`, base 3e6740940888. All o
 
 ## Commits
 
-1. e7a2a8ffaebc Don't open the DLL paths that a child process sends to telemetry (1 and 1b, Windows)
-2. 1b26121ef84e MPRIS: Unregister the objects if closed before the name is acquired (2)
-3. d7f93eb93661 GNOME search provider: Unregister the object if shut down early (2)
-4. 40e7c54f81ee Profiler: Don't open network paths that a child process names (3)
-5. a49715b8ada4 Treat eTouchPointerCancel like eTouchCancel for APZ (5)
-6. 2b4be0ef4a82 Android: Replace all control and format characters in file names (4)
-7. 280545e0fcd7 GeckoView: Deliver a push only if its own origin may notify (weak lead)
+1. 793aca63a1e9 Don't open the DLL paths that a child process sends to telemetry (1 and 1b, Windows)
+2. d17fdb516d22 MPRIS: Unregister the objects if closed before the name is acquired (2)
+3. b4c94696abb7 GNOME search provider: Unregister the object if shut down early (2)
+4. 68e849e7e851 Profiler: Don't open network paths that a child process names (3)
+5. 84099d2ebbd5 Treat eTouchPointerCancel like eTouchCancel for APZ (5)
+6. e8a707a2b4e9 Android: Replace all control and format characters in file names (4)
+7. b4fd85e614fd GeckoView: Deliver a push only if its own origin may notify (weak lead)
 
 ## Files that the Linux build doesn't compile
 

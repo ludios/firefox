@@ -1,13 +1,13 @@
 # Fixes of agent gfx
 
-Copy `~/tmp/ffperf-wk/s5-gfx`, branch `sec`, on top of 8dfa41dd9491. Logs on aclank in `~/tmp/ffperf-wk/sec-all-out/s5-gfx-*`; reproducers, patches and scripts in `~/tmp/secaudit5/work/fix-gfx/`.
+Copy `~/tmp/ffperf-wk/s5-gfx`, branch `sec`, on top of 4a6c34557715. Logs on aclank in `~/tmp/ffperf-wk/sec-all-out/s5-gfx-*`; reproducers, patches and scripts in `~/tmp/secaudit5/work/fix-gfx/`.
 
 | Commit | Finding | Subject |
 |---|---|---|
-| 3ed0ddbf3b1c | 5I1 | Release the last reference to a font entry on the main thread only |
-| e516797e40e0 | 5F1 | Don't draw images that WebRender can't receive because of their size |
-| 09b4ba0c0d57 | 5F2 | WebRender: clamp the dirty rect of an image to the image |
-| 3d73f7bebbf8 | weak lead (canvas) | Don't call a mozPrintCallback that the page has removed |
+| f086d3d83d52 | 5I1 | Release the last reference to a font entry on the main thread only |
+| 5c5aa7f1e33b | 5F1 | Don't draw images that WebRender can't receive because of their size |
+| e57c508ac556 | 5F2 | WebRender: clamp the dirty rect of an image to the image |
+| eb2ba30fd7b2 | weak lead (canvas) | Don't call a mozPrintCallback that the page has removed |
 
 ## 5I1, font entries destroyed on a worker: fixed
 

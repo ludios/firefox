@@ -15,11 +15,11 @@ Scans so far, by the date on which upstream landed the fixes:
 
 Later scans, and what isn't scanned yet: [Overview](<../Overview.md>).
 
-288 bugs (334 commits), nearly all of them security bugs, in 13 groups, compared with `prime` e3174bbb2a0b. 35 findings: 23 reproduced, 5 in part. All are also in upstream main 249bbe33a9a0. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 6A1 is the first finding there, 6A2 the second, and so on. Reproducers, which aren't in the repository: `~/tmp/secaudit6/work/GROUP/`. After the agents had reported, the main session read the code behind each finding and ran the reproducers again; all gave the same result. What was run for 6K2 repeats only the arithmetic.
+288 bugs (334 commits), nearly all of them security bugs, in 13 groups, compared with `prime` 726541c48b9e. 35 findings: 23 reproduced, 5 in part. All are also in upstream main 249bbe33a9a0. Details, suggested fixes and a verdict for each bug, with how deeply it was examined: `Findings/GROUP.md`; 6A1 is the first finding there, 6A2 the second, and so on. Reproducers, which aren't in the repository: `~/tmp/secaudit6/work/GROUP/`. After the agents had reported, the main session read the code behind each finding and ran the reproducers again; all gave the same result. What was run for 6K2 repeats only the arithmetic.
 
 No findings: gfx-layers-webrender (F), media-codecs (J), js-jit-wasm (L). `Findings/main-session.md` has a bug that was in no group's list.
 
-All are fixed, except parts of 6A2, 6H3 and 6I1, which [Known holes that are left](<../../Security fixes that upstream lacks.md>) describes: 6B1 and 6K3 on 2027-01-01 with the fifth audit's findings (details in `ipc.md` of its [Fixes](<../Fifth audit, fixes of 2026-05-29 to 2026-07-10/Fixes/>)), the rest on 2027-01-02 in e7fd3ea7a8d8^..f90fd18b8fff. The details of the latter, also where a report was wrong about something, are in the seventh audit's [Fixes](<../Seventh audit, fixes of 2026-03-06 to 2026-04-17/Fixes/>).
+All are fixed, except parts of 6A2, 6H3 and 6I1, which [Known holes that are left](<../../Security fixes that upstream lacks.md>) describes: 6B1 and 6K3 on 2027-01-01 with the fifth audit's findings (details in `ipc.md` of its [Fixes](<../Fifth audit, fixes of 2026-05-29 to 2026-07-10/Fixes/>)), the rest on 2027-01-02 in 9c7ed01d2fc7^..20ea65d1cf8a. The details of the latter, also where a report was wrong about something, are in the seventh audit's [Fixes](<../Seventh audit, fixes of 2026-03-06 to 2026-04-17/Fixes/>).
 
 Tested: yes = reproduced, in at least one of the ways that the report names; part = only one half or a simulation was run; no = read only. Nothing was run on Windows, macOS or Android. [CP] needs a compromised content process.
 
@@ -50,7 +50,7 @@ Tested: yes = reproduced, in at least one of the ways that the report names; par
 | 6E3 | low, web with an MLS trial token, or [CP] | bad MLS input ends the whole browser | dom/mls | 2020535 | yes |
 | 6E4 | low, web with an MLS trial token, privacy | MLS keys aren't partitioned | dom/mls/MLS.cpp | 2020535 | yes |
 | **dom-markup-workers** | | | | | |
-| 6G1 | moderate-high [CP] | with the worker content policy types, a process reads another site's pages through that site's service worker | dom/serviceworkers/ServiceWorkerInterceptController.cpp `ShouldPrepareForIntercept`, netwerk/ipc/NeckoParent.cpp `IsValidLoadInfoFrom` | 2038803, and our 0cea85156d1d, b983a0f63fe6 | yes |
+| 6G1 | moderate-high [CP] | with the worker content policy types, a process reads another site's pages through that site's service worker | dom/serviceworkers/ServiceWorkerInterceptController.cpp `ShouldPrepareForIntercept`, netwerk/ipc/NeckoParent.cpp `IsValidLoadInfoFrom` | 2038803, and our c99b043149fd, 0841672134f7 | yes |
 | **dom-core-layout** | | | | | |
 | 6H1 | moderate, data loss, Save Page As | everything else in an existing `NAME_files` folder is deleted without a question | dom/webbrowserpersist/nsWebBrowserPersist.cpp `EndDownloadInternal` | 1885860, caused by the fix | yes |
 | 6H2 | low, when printing to PDF | text hidden with `-webkit-text-security` is readable in the PDF | layout/generic/nsTextFrame.cpp `PropertyProvider::GetSourceText` | 2037803 | yes |

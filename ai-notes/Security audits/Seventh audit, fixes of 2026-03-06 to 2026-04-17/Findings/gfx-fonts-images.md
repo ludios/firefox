@@ -75,7 +75,7 @@ Everything here was found by reading. I ran no browser, shell, build or fuzzer, 
 | 2027302 | screens used on worker threads | complete, no variants found |
 | 2027979 | shared font list block indexes | variant: see A |
 | 2028627 | generation of the font list read through a raw list pointer | read only the diff; the remaining raw pointers are a known lead |
-| 2028879 | user font cache used off the main thread | complete with 2082451 and the fork's 3ed0ddbf3b1c (5I1); B is of the same kind |
+| 2028879 | user font cache used off the main thread | complete with 2082451 and the fork's f086d3d83d52 (5I1); B is of the same kind |
 | 2028887 | COLRFonts: 32-bit product in ItemVariationData | complete, no variants found |
 | 2028888 | reference to cached glyph metrics returned after unlocking | variant of the same kind: see B |
 | 2028889 | character map hash used when a map is removed | complete; read only the diff |

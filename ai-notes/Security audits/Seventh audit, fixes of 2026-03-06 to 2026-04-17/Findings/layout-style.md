@@ -62,7 +62,7 @@ Every diff was read with `git show`, and the fixed function in the frozen tree. 
 | 2025968 | `MiddleCroppingBlockFrame` was fragmented | variant: see 1 |
 | 2026282 | flush in `SMILCSSValueType::ValueFromString` | complete, no variants found |
 | 2026287 | `ScrollContainerFrame` used after `CompleteAsyncScroll` | complete, no variants found (one weak lead: `nsScrollbarFrame::SetCurPos`) |
-| 2026293 | `ScrollbarActivity` could run script while it started | complete with the fork's 450217b692fd, no variants found |
+| 2026293 | `ScrollbarActivity` could run script while it started | complete with the fork's c22224e20ea5, no variants found |
 | 2026299 | `FontFace` promises resolved synchronously; owner kept alive after it was disconnected | complete, no variants found (one weak lead: `GetReady`) |
 | 2026305 | row and column spans too big for the cell map's bitfields | complete, no variants found |
 | 2027261 | later parts of a block-in-inline split were added to the sticky container | complete, no variants found (also covered by an earlier audit) |

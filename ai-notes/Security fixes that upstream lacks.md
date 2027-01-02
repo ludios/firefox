@@ -1,16 +1,16 @@
 # Security fixes that upstream lacks
 
-On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between 691a105d9dcc (2026-12-25) and e41707afe1f4 (2026-12-26), mixed with some of other work. A review of these commits led to another 212 on 2026-12-26 (3ed6e9306ed3^..c8e06bff66a5), which repair mistakes in them and close more holes. Two more audits, of older security fixes and of code that no fix had touched, led to the commits 2539491ff294^..393a2e249b4b. Each message says what was wrong and how web content or a compromised content process could use it.
+On 2026-12-25, agents read upstream's security fixes of the previous six weeks (base 878c1c96d855) and the code around them. About 240 commits on `prime` came from that, between f93b998537ac (2026-12-25) and a9a40a3bffb3 (2026-12-26), mixed with some of other work. A review of these commits led to another 212 on 2026-12-26 (f75e34fb2c23^..2b8d579ab792), which repair mistakes in them and close more holes. Two more audits, of older security fixes and of code that no fix had touched, led to the commits 57075de25391^..f67752d53df5. Each message says what was wrong and how web content or a compromised content process could use it.
 
-OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to d830cd230909 and b3cfc5080d78, and then those of the 212 repairs and of 28 commits of the audits (576aafc0cae0^..1d9479ee9e1c), which led to 0383ebb8928d^..58db059e55ed.
+OpenAI refused many of the reviews on those days. GPT did them on 2026-12-29, which led to 2db5f6ed8487 and 298ad8c5a630, and then those of the 212 repairs and of 28 commits of the audits (03cd4c4d24a1^..7e08e9e7847a), which led to 8d10b2d25183^..44f77479a8d2.
 
-A fourth audit led to the 75 commits 93816e8f6fed^..bf882804a214 of 2026-12-31 and their follow-ups f04a02bba47f^..8dfa41dd9491, a fifth to the 65 commits f291cb7dcf14^..7f31d7851258 of 2027-01-01. A sixth and a seventh led to the 96 commits e7fd3ea7a8d8^..f90fd18b8fff of 2027-01-02, some of them for holes that turned up while fixing, and their follow-ups f952b0b357f7^..8e0d6f57a88f. An eighth found [17 more](<Security audits/Eighth audit, fixes of 2026-01-23 to 2026-03-06/All findings.md>), which aren't fixed yet.
+A fourth audit led to the 75 commits 60352e16e314^..b420de317683 of 2026-12-31 and their follow-ups acbb6a07a4d4^..4a6c34557715, a fifth to the 65 commits 58335805ca36^..3435a3cac1c9 of 2027-01-01. A sixth and a seventh led to the 96 commits 9c7ed01d2fc7^..20ea65d1cf8a of 2027-01-02, some of them for holes that turned up while fixing, and their follow-ups 751898fcf834^..e0b204a13e2c. An eighth found [17 more](<Security audits/Eighth audit, fixes of 2026-01-23 to 2026-03-06/All findings.md>), which aren't fixed yet.
 
 The reports of the audits, with ways to use the holes: [Security audits](<Security audits/Overview.md>).
 
 ## For a rebase
 
-- These upstream commits had been backed out and are relanded here, with repairs in commits of their own. Drop both when upstream lands them again, but compare first, because the repairs may still be needed: bugs 2054725, 2056124, 2072541, 2087711, 2094595, 2096565, 2097985, 2105883 and 2105889. Their subjects start with the bug number; a repair's message names the bug. Upstream landed bug 2103842 again on 2026-12-28, but with the condition that loses rows of floated tables in print, so 7b209661184f keeps the fork's.
+- These upstream commits had been backed out and are relanded here, with repairs in commits of their own. Drop both when upstream lands them again, but compare first, because the repairs may still be needed: bugs 2054725, 2056124, 2072541, 2087711, 2094595, 2096565, 2097985, 2105883 and 2105889. Their subjects start with the bug number; a repair's message names the bug. Upstream landed bug 2103842 again on 2026-12-28, but with the condition that loses rows of floated tables in print, so de0c225a901d keeps the fork's.
 - Upstream will fix many of the other holes in its own way. When a rebase conflicts in such a place, prefer upstream's version if it covers the case in the commit message, and keep the fork's test.
 - Fields of `BrowsingContext` and `WindowContext`: the fork replaced most `CanSet::Unrestricted` with an owner, embedder or parent check. A new upstream field or a new sender needs the same thought.
 - The parent process now validates the principals, the origin attributes and the `Origin` header of requests from content processes, and keeps back responses that the principal may not read. New upstream code that requests with a foreign principal from a content process gets NS_ERROR_CONTENT_BLOCKED; so far these were honest: style sheets of users and extensions, XSLT, developer tools (the checks are off only for processes of a tab that they debug), PDF viewer, reader mode.
@@ -136,7 +136,7 @@ A compromised content process can still:
 - capture another camera, screen or window than the one the user allowed, or from another frame of the page (the prompt's list comes from the process, so binding the permission to a device wouldn't be enough);
 - go on reading the location after the user has withdrawn the permission, until the page closes;
 - open the DRM storage that its site has under another top-level site;
-- load `text/css` of any site with its cookies, by claiming that a style sheet of the user or of an extension imports it (202c5af0f197 weighs this);
+- load `text/css` of any site with its cookies, by claiming that a style sheet of the user or of an extension imports it (923c209ea0ac weighs this);
 - have a saved address previewed or filled in by a key or click that the user meant for something else (Left and Right count as keys of the popup, and a popup that opens again has no delay), and offer a forged row of Smart Form Fill.
 
 Others:

@@ -102,6 +102,6 @@
 | 2051741 content loaded by the parent | 23ff5becab9b | read, users of `HiddenBrowserManager`, `HiddenFrame`, `DOMParser` | complete, no variants found |
 | 2052565 clipboard requester | cb447ed89ad8 | read, siblings | complete, no variants found |
 
-Also read, no mistake found: the fork's commits b3cfc5080d78, 4dbcfe9dc037, 0383ebb8928d, 880d84635bad, 1d9479ee9e1c, 12f7f92cc8df, 6190224a5303, 79c045522679, e68a93ec8d87 (read only the diffs).
+Also read, no mistake found: the fork's commits 298ad8c5a630, d4494ebe8be3, 8d10b2d25183, ee83fc4bddc1, 7e08e9e7847a, 3008de5a1d7c, 7128ddf31c1e, f0af2f638eb0, 574f21ab6dec (read only the diffs).
 
 Not done: nothing was run on Android, Windows or macOS; `SmartFormFillParent` only in part; findings 2 and 4 weren't run.

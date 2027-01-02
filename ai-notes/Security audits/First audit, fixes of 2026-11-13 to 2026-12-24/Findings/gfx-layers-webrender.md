@@ -176,7 +176,7 @@ Ordinary bugs seen on the way (not security):
 
 ## The fork's own commits
 
-The fork's gfx commits (622d340cb7aa, 58f082612834, 035784d8d99e, 7fa01557a3f6, 33687fb103f5, d28565fddf0d) don't weaken any fix here that I could see. No fix in the group is currently backed out. 2098347 was backed out once and relanded (58cd73f011ad).
+The fork's gfx commits (a6446ed4d70f, 48d4b288c77e, 4ffd7b1894bb, dfffc2f5d5b8, 0c96fa488111, c2a9824d3b33) don't weaken any fix here that I could see. No fix in the group is currently backed out. 2098347 was backed out once and relanded (58cd73f011ad).
 
 ## Every bug in the group
 

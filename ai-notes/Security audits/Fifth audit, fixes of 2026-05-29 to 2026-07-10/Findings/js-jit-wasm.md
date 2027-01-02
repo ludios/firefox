@@ -94,7 +94,7 @@ Status: done. Two findings, neither with memory corruption that I could show; th
 | 2052207 | `OptimizeIteratorIndices` | complete, no variants found (read; tested, `fz/iter.js`) |
 | 2053680 | range analysis with denormals | complete, no variants found (read) |
 
-Fork code read on the way, nothing found: 5b866887dc74 (typed arrays through Xrays) and 9c9f0c149bb6 (DOM list elements without a VM call), the `js/src` parts only; I didn't check that the getters marked `[Pure]` really can't flush or run script.
+Fork code read on the way, nothing found: 054042e5c1b7 (typed arrays through Xrays) and ac7d76b89488 (DOM list elements without a VM call), the `js/src` parts only; I didn't check that the getters marked `[Pure]` really can't flush or run script.
 
 ## How to run the test programs
 

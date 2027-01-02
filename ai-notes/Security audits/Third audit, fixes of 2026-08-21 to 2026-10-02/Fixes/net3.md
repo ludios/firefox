@@ -4,16 +4,16 @@ Working copy `~/tmp/ffperf-wk/sec-net3` (branch `sec`, base 3e6740940888), build
 
 Commits, in this order (each is independent of the others):
 
-- 79c045522679 Don't take the third-party cookie flags from a content process
-- 6a7dfc48c2c9 Don't send a proxied request over a direct HTTP/2 connection
-- 677eae9c9c91 Check icons of declarative push for local network access
-- 12f7f92cc8df Refuse session history loads that a content process relays
-- e68a93ec8d87 Let the manifest decide which extension pages a web process loads (names 3f11768d8cd1)
-- 6190224a5303 Don't open a network path that content names for a file picker
-- 15fdc8b80afd Hide the nonces of documents that inherit a CSP from a header
-- dfd23c763618 Ignore a trailing dot of the host in the blocklists of extensions
-- 34e86688c439 Check sender.url of extension messages against the principal
-- 4e7b3967a50a WPT: let the push tests load icons from this machine (belongs to 677eae9c9c91)
+- f0af2f638eb0 Don't take the third-party cookie flags from a content process
+- f587ac71e5c2 Don't send a proxied request over a direct HTTP/2 connection
+- 3c7adec8568e Check icons of declarative push for local network access
+- 3008de5a1d7c Refuse session history loads that a content process relays
+- 574f21ab6dec Let the manifest decide which extension pages a web process loads (names 4a87e5dd27c1)
+- 7128ddf31c1e Don't open a network path that content names for a file picker
+- 4e312c99ef56 Hide the nonces of documents that inherit a CSP from a header
+- 8a84171d61f3 Ignore a trailing dot of the host in the blocklists of extensions
+- 8948f9c21cea Check sender.url of extension messages against the principal
+- 4273961bade4 WPT: let the push tests load icons from this machine (belongs to 3c7adec8568e)
 
 The branch merges without conflicts with the tips of fe3, net2, dom3, plat2, gfx3, gfx4, lay2 and misc3 (`git merge-tree`).
 
@@ -33,7 +33,7 @@ The branch merges without conflicts with the tips of fe3, net2, dom3, plat2, gfx
 
 ### 4. Icons of declarative push: fixed, needs fe3's commit
 
-- The functional half (they never load) is already in fe3's c8e06bff66a5 "Load web images for the UI without the system principal". My commit is only the check for local network access. The two merge without conflicts, in both orders; the icon test needs both.
+- The functional half (they never load) is already in fe3's 2b8d579ab792 "Load web images for the UI without the system principal". My commit is only the check for local network access. The two merge without conflicts, in both orders; the icon test needs both.
 - The request has no page, so its parent address space was unknown, which the check lets pass. It counts as a request of a public page now.
 - Limit: a site that is itself on the local network (or on `localhost`) gets no icon either, nor does one that has the permission for the local network. The check has exceptions for both, but they go by the principal of the site, and fe3's request has a null principal. Letting same-origin icons through without the check isn't safe, because they can redirect to a local address. The notification still shows. None of these icons ever loaded in this fork before.
 - That limit broke the WPT "DWP with icon image", whose server is on the loopback interface, so the tests of that directory now have an exception for the host.
@@ -51,7 +51,7 @@ The branch merges without conflicts with the tips of fe3, net2, dom3, plat2, gfx
 
 - In the constructor of a load state that comes from a content process: if the URL is a page of an extension that has neither a page nor a content script in that process, a triggering principal that isn't the process's own becomes a null principal. `CheckLoadURI` then goes by `web_accessible_resources`. Nothing is killed.
 - The principal of such an extension can't be inherited either, and `ValidateSessionHistoryInfo` asks for extension pages what it already asked for http(s) ones. Otherwise the process could store an entry for the page and go back to it.
-- Extends 3f11768d8cd1 (named in the message, the hash will change).
+- Extends 4a87e5dd27c1 (named in the message, the hash will change).
 - Left: a process with a content script of the extension can still open that extension's pages. The parent can't tell this from an honest load.
 
 ### 3. The file picker opens a network path, Windows: fixed
@@ -102,8 +102,8 @@ Left on aclank, can be deleted: `sec-net3-old`, `sec-net3-oldp` (fe3's build wit
 
 ## Follow-up commits
 
-- f51b6d35cd8c Only pass on sender URLs that fit the principal of the document: fixed. `new URL("foo://bank.example/login").hostname` is `bank.example`, and the parent doesn't check the URI of a new window global. Only about:, data: and opaque blob: URLs pass with any principal, other URLs without an origin only if the principal has the same scheme (file:). Everything else becomes the principal's URL.
-- 1d9479ee9e1c Don't let the partitioned principal of an extension be inherited: fixed. It went from the load state into the session history info of the new document.
+- c53f35128457 Only pass on sender URLs that fit the principal of the document: fixed. `new URL("foo://bank.example/login").hostname` is `bank.example`, and the parent doesn't check the URI of a new window global. Only about:, data: and opaque blob: URLs pass with any principal, other URLs without an origin only if the principal has the same scheme (file:). Everything else becomes the principal's URL.
+- 7e08e9e7847a Don't let the partitioned principal of an extension be inherited: fixed. It went from the load state into the session history info of the new document.
 - e4d11a305960 and its revert 3445f7939f90: **extension URLs from web processes, dropped. Leave both commits out when collecting**, together they change nothing. The claim is right: `ValidatePrincipalCouldPotentiallyBeLoadedBy` and `mayRunInWindow` let a compromised web process name an extension page as `sender.url`. But it can't be fixed there:
   - `IsolationOptionsForNavigation` loads extension frames of web pages in the process of the web page, also with Fission, so that content scripts can access them. My commit had assumed the opposite; `test_ext_tabs_sendMessage.html` caught it.
   - Allowing only web accessible pages isn't possible either: content scripts of Manifest V2 extensions may embed any page of their extension (`extensions.content_web_accessible.enabled` is off), and an embedded page may navigate to any other one.
@@ -111,4 +111,4 @@ Left on aclank, can be deleted: `sec-net3-old`, `sec-net3-oldp` (fe3's build wit
   - What such a check would still stop: a false URL for an extension that may run on the site but has no content scripts there. Low impact, left.
   - `sender.origin` comes from the principal and has the same limit. A real fix is to load extension frames in the extension process, which breaks synchronous access by content scripts.
 - No tests for these: each needs a patched content process.
-- Checks: the build with f51b6d35cd8c, e4d11a305960 and 1d9479ee9e1c ends with `exit 0`. On it, 139 mochitests of extensions and session history (`net3-f-m`) failed only in `test_ext_tabs_sendMessage.html` (from e4d11a305960), `browser_ext_windows_popup_title.js` (also fails on `sec-fin`) and the known stall of the chrome flavor with the timeout options; 39 with `--disable-fission` (`net3-f-nofis`) and the xpcshell tests of messaging (`net3-f-x`) had no unexpected results. After the revert, the mochitests that look at `sender` (`net3-g-m`, 42 started) had no unexpected results, `test_ext_tabs_sendMessage.html` included.
+- Checks: the build with c53f35128457, e4d11a305960 and 7e08e9e7847a ends with `exit 0`. On it, 139 mochitests of extensions and session history (`net3-f-m`) failed only in `test_ext_tabs_sendMessage.html` (from e4d11a305960), `browser_ext_windows_popup_title.js` (also fails on `sec-fin`) and the known stall of the chrome flavor with the timeout options; 39 with `--disable-fission` (`net3-f-nofis`) and the xpcshell tests of messaging (`net3-f-x`) had no unexpected results. After the revert, the mochitests that look at `sender` (`net3-g-m`, 42 started) had no unexpected results, `test_ext_tabs_sendMessage.html` included.

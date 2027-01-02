@@ -55,7 +55,7 @@ Three findings: one real security variant (upstream has it too), one crash that 
 
 **Severity:** low. It is a release assertion, so a safe crash, of the page's own process only.
 
-**Original fix:** not one of this group. The fork's e183dbe0274c "Compare the integrity metadata of cached style sheets", with a83f622425f3, which followed finding 2 of the second variant audit.
+**Original fix:** not one of this group. The fork's a023f85cd523 "Compare the integrity metadata of cached style sheets", with 817e3ccc2677, which followed finding 2 of the second variant audit.
 
 **Variant:** `layout/style/SharedSubResourceCache.h:686-687`, `LoadStarted`:
 

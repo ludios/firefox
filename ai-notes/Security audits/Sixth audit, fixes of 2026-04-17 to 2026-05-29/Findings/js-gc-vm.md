@@ -70,8 +70,8 @@ References are to /home/at/tmp/secaudit6-src. All three findings are also in `or
 | 2000469 | `MGuardShape::foldsTo` ignored the alias dependency | complete, no variants found. Read `foldsTo` of the shape, class, proxy and identity guards and of the slot and element loads (not `foldsToStore` itself), the dependency handling in `ValueNumbering.cpp`, and slot span and capacity in `Shape.cpp`, `NativeObject.cpp`, the add-slot stubs and the megamorphic cache. The other `foldsTo` (about 110) only listed |
 | 2017942 | ObservableArray backing object outlived its owner | complete, no variants found (also later fix b0f3671e754b, proxy handler, code generator, callbacks) |
 | 2022034 | `JSIPCValue` doubles could forge boxed values | complete, no variants found (`setDouble` and `setNumber` canonicalize; `fromRawBits` users listed) |
-| 2022367 | time zone string of realm options shared between threads | complete, no variants found. The fork's own time zone commits af2047087a8f and 5a171ee52989 look right; I did not fully verify the order in which a worker destroys its settings and its runtime |
-| 2023007 | `WasmMemory` serialized in the wrong realm | complete, no variants found (all writer functions; the fork's commits eb4243060198, ad3a18de2f83, f4124ef6d06b look right) |
+| 2022367 | time zone string of realm options shared between threads | complete, no variants found. The fork's own time zone commits 2015d045e487 and 3ae872b5ed6f look right; I did not fully verify the order in which a worker destroys its settings and its runtime |
+| 2023007 | `WasmMemory` serialized in the wrong realm | complete, no variants found (all writer functions; the fork's commits be927ed4babb, 75486756db01, 22fb41577381 look right) |
 | 2027871 | `JS_WriteUint32Pair` truncated sizes | hardening, seen in an earlier audit. Read the bug text, and listed all callers in the embedding: lengths now pass through the checked type |
 | 2028870 | DOM proxy slot duplicated after OOM | moot: bug 2037172 (dd911ae7c0b2) removed the reflector transplant. Bugs 2024914, 2025268 and 2025991 concerned the same removed code |
 | 2028876 | self-hosted environment shown to a debugger | variant: see 1 |
@@ -79,7 +79,7 @@ References are to /home/at/tmp/secaudit6-src. All three findings are also in `or
 | 2029285 | saved-stack cache used for suspendable wasm frames | variant: see 2 |
 | 2029719 | shell options exposed to fuzzers | not security (shell only) |
 | 2029793 | `FixedIntegerArray::length` was in bytes | complete, no variants found (all length and index conversions of the shim and its users, tables, SIMD scan, position and back reference checks) |
-| 2030112 | `onStep` on a suspended JSPI frame | variant: see 3. The fork's commits 27143fcb9abe and 98e6f30b3fdd look right |
+| 2030112 | `onStep` on a suspended JSPI frame | variant: see 3. The fork's commits 7b9932464d24 and 48da0bdf1ae9 look right |
 | 2031119 | unrooted values in uniffi code | complete, no variants found (all locals of GC-holding dictionaries, unions, sequences and typed array wrappers in dom, toolkit and js/xpconnect) |
 | 2031120 | unrooted values in the WebExtension webidl-api | same as 2031119 |
 | 2031365 | implicit `size_t` conversions in allocation functions | hardening; read only the bug text |

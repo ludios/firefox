@@ -1,6 +1,6 @@
 # Group gfx-canvas-image: variant analysis
 
-Read at HEAD d126de8347ce. The tests ran on Linux with llvmpipe, using an optimized build of this fork (~/tmp/ffperf-src/obj-perf, 20261225014605). None of the fork's own commits touches the fixed WebGL, canvas recording or image decoder code; two font commits (622d340cb7aa, 58f082612834) change `gfxFontGroup::ComputeRanges` and don't affect any fix here.
+Read at HEAD d126de8347ce. The tests ran on Linux with llvmpipe, using an optimized build of this fork (~/tmp/ffperf-src/obj-perf, 20261225014605). None of the fork's own commits touches the fixed WebGL, canvas recording or image decoder code; two font commits (a6446ed4d70f, 48d4b288c77e) change `gfxFontGroup::ComputeRanges` and don't affect any fix here.
 
 ## 1. Internal WebGL blits still run while the page's transform feedback is active (copyTexImage2D / copyTexSubImage2D / blitFramebuffer / present)
 

@@ -1,6 +1,6 @@
 # js-jit-wasm
 
-References are to /home/at/tmp/secaudit6-src (`prime` e3174bbb2a0b). Nearly everything here was done by reading; where the shell was used, it says so.
+References are to /home/at/tmp/secaudit6-src (`prime` 726541c48b9e). Nearly everything here was done by reading; where the shell was used, it says so.
 
 ## Findings
 

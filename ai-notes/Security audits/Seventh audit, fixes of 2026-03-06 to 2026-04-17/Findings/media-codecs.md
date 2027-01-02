@@ -67,7 +67,7 @@ Scripts are in `/home/at/tmp/secaudit7/work/media-codecs/`; they use ports 31160
 | 2025496 | audio input processing | complete, no variants found (reverted once, relanded) |
 | 2025883 | WebCodecs copyTo | complete, no variants found |
 | 2027147 | HEVCChangeMonitor | complete, no variants found |
-| 2027160 | MP3 VBR headers | complete here: the fork's b0b1e3a648dd already fixes what was left (5J4) |
+| 2027160 | MP3 VBR headers | complete here: the fork's 7a343e3ec908 already fixes what was left (5J4) |
 | 2027433 | silent chunks with null channels | complete, no variants found |
 | 2027564 | To8BitPerChannel | complete, no variants found |
 | 2028551 | channel count of decoded audio | complete, no variants found |

@@ -94,7 +94,7 @@ return TimeUnit(static_cast<int64_t>(multiplied), mBase);
 - `~AudioDecoder` (`AudioDecoder.cpp:398`), `~AudioEncoder` (`AudioEncoder.cpp:386`) and `~VideoEncoder` (`VideoEncoder.cpp:507`) still call `ResetInternal()`, which can queue a runnable with a `RefPtr` to the object that is being destroyed. Bug 1865376 (0fbde5b8dd6a) removed this from `VideoDecoder` only. I found no path: whenever the destructor can run, there is nothing left for `ResetInternal()` to queue. Removing the three calls is the safe cleanup.
 - `FileMediaResource::ReadFromCache` (`FileMediaResource.cpp:164`), sibling of the short-read half of bug 2011946: the loop passes `aBuffer` and not `aBuffer + bytesRead`. After a short read the start of the buffer is overwritten, the tail stays uninitialized, and the function returns NS_OK. No overflow. I didn't find a stream here that really gives short reads before its end. Upstream too.
 - MP3 VBRI header (`MP3FrameParser.cpp:543`): after bug 2014894, `entry * vbriSeekOffsetsScaleFactor` is still a signed overflow for entries of 8 bytes. The products are only logged.
-- Vulkan decoder, fork commit cf0624b223e2 and upstream: if `vkQueueSubmit` fails after `mResetFences`, the fence is never signalled, and `Cleanup()` waits for it without a limit (`FFmpegVulkanVideoDecoder.cpp:74`). A hang after a driver error.
+- Vulkan decoder, fork commit 8d7cb71e3b88 and upstream: if `vkQueueSubmit` fails after `mResetFences`, the fence is never signalled, and `Cleanup()` waits for it without a limit (`FFmpegVulkanVideoDecoder.cpp:74`). A hang after a driver error.
 - `FFmpegVideoEncoder.cpp:867`: `mFakePts += duration` (AV1) is a signed overflow with the durations that a page can give its `VideoFrame`s; `found.value()` at line 980 asserts if the encoder returns an unknown pts.
 - `EncodedAudioChunk` with `transfer` (925a8c01e05a): the adopted buffer lacks the padding that `AlignedBuffer` promises at its end. Harmless where I looked, since remote decoding copies the data.
 - `TrackBuffersManager::CodedFrameProcessing`: `To(length)` and `RemoveFront(length)` are only guarded by diagnostic assertions, which are off in the fork. The invariant holds for all three container parsers today.
@@ -136,7 +136,7 @@ return TimeUnit(static_cast<int64_t>(multiplied), mBase);
 - mp4parse's main parser (`lib.rs`; only `unstable.rs` and the C API were read), and the arithmetic inside libvpx, libaom and dav1d apart from the libvpx encoder interfaces.
 - `MFTEncoder`'s event loop, `AppleVTDecoder` outside of its output path, Android's `RemoteVideoDecoder`, `MediaKeySystemAccessManager`.
 - Windows, macOS and Android code was only read, never run.
-- Fork commits in the area that I didn't review: 14862ab0c6ed, 736cdba45069, f0061458a44c, 321aa616e210, 8d556b040771, 658f4f70fda9, 08eb2b552a6d.
+- Fork commits in the area that I didn't review: 01741c7421da, 0735a5d5851e, 2f3ec31700d7, c1d20c615c32, 2a36009b13b7, 366580d5defd, 1520c08f26f1.
 - No fuzzing. The new ASan and debug builds weren't ready when I finished; the debug results are from `/home/at/tmp/secaudit7/ffdbg/firefox`.
 
 ## Table

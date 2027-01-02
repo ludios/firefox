@@ -1,23 +1,23 @@
 # Fixes of agent media
 
-Copy `~/tmp/ffperf-wk/s5-media`, branch `sec`, 8dfa41dd9491..6189e023dec0. Built on aclank as s5-media.
+Copy `~/tmp/ffperf-wk/s5-media`, branch `sec`, 4a6c34557715..b6763d582013. Built on aclank as s5-media.
 
 ## Commits
 
 | Commit | Finding | What |
 |---|---|---|
-| ce2d8430bfbf | 5K1 | `MediaKeys` keeps itself alive with a `RefPtr` that is cleared when its creation settles or it is shut down, instead of by comparing promise ids with 0. Also ends a leak when the document goes away during the creation. |
-| 0ec9a6a57207 | 5K2 | `AudioWorkletGlobalScope` has an IID of its own, so the check of bug 2042269's fix can fail. |
-| c782871cb810 | 5J1 | A failed `InitVulkanDecoder()` cleans up in the order of `ProcessShutdown()`. |
-| cf0624b223e2 | 5J2 | `InitCopyRingBuffer()` waits for all copies before it frees their images. New images also if only the pixel format changes; the old size is forgotten before the images are freed. |
-| 14862ab0c6ed | weak lead (Vulkan) | The DRM format of the dma-buf comes from the decoded frame, not from the container's color depth. |
-| 5ad6850ccdfd | 5J3 | A new buffer makes the engine compute the rate again, which drops a resampler with the wrong number of channels. |
-| b0b1e3a648dd | 5J4 | An invalid VBRI header leaves no seek table behind. |
-| d30448dfc27a | 5J5 | HEVC SPS: sizes from 1 to INT32_MAX; the conformance window crops all four sides and has to leave something. |
-| 3129a3f7d348 | 5J6 | `VideoFrameConverter` and `ImageBuffer::ToI420` start at the picture's origin. `PictureRegionOf()` rounds odd origins down for the chroma. |
-| 4a4ce95f70e0 | functional (Ogg) | Only the first audio stream is used, whatever its codec. |
-| 39b33149a159 | weak lead (capture) | No null timer if the frame rate changes after the captured window was closed (parent crash). |
-| 6189e023dec0 | weak lead (data channel) | Null check in `DataChannel::SetStream()`. |
+| a7833cbc58e3 | 5K1 | `MediaKeys` keeps itself alive with a `RefPtr` that is cleared when its creation settles or it is shut down, instead of by comparing promise ids with 0. Also ends a leak when the document goes away during the creation. |
+| 1f1f35bf6de4 | 5K2 | `AudioWorkletGlobalScope` has an IID of its own, so the check of bug 2042269's fix can fail. |
+| 19643677130a | 5J1 | A failed `InitVulkanDecoder()` cleans up in the order of `ProcessShutdown()`. |
+| 8d7cb71e3b88 | 5J2 | `InitCopyRingBuffer()` waits for all copies before it frees their images. New images also if only the pixel format changes; the old size is forgotten before the images are freed. |
+| 01741c7421da | weak lead (Vulkan) | The DRM format of the dma-buf comes from the decoded frame, not from the container's color depth. |
+| c0c1f4204cc1 | 5J3 | A new buffer makes the engine compute the rate again, which drops a resampler with the wrong number of channels. |
+| 7a343e3ec908 | 5J4 | An invalid VBRI header leaves no seek table behind. |
+| c7148849a664 | 5J5 | HEVC SPS: sizes from 1 to INT32_MAX; the conformance window crops all four sides and has to leave something. |
+| 835eebbe5ab3 | 5J6 | `VideoFrameConverter` and `ImageBuffer::ToI420` start at the picture's origin. `PictureRegionOf()` rounds odd origins down for the chroma. |
+| 29c9e2087a09 | functional (Ogg) | Only the first audio stream is used, whatever its codec. |
+| 742b00c96da9 | weak lead (capture) | No null timer if the frame rate changes after the captured window was closed (parent crash). |
+| b6763d582013 | weak lead (data channel) | Null check in `DataChannel::SetStream()`. |
 
 5K1, other places with promise ids: the CDM proxies and the parent side don't treat 0 or a repeated id specially; after 2^32 calls a page can only mix up its own promises.
 
@@ -28,7 +28,7 @@ New ones, all shown to fail without the fixes:
 - gtests `MP3VBRHeader.TruncatedXingAndInvalidVBRI`, `H265.PictureSizeFitsIntSize`, `H265.ConfWindowCropsAllSides`, `H265.ConfWindowHasToLeaveSamples`, `VideoFrameConverterTest.SendsPictureOfCroppedImage`, `WebrtcImageBuffer.ToI420ReturnsPictureOfCroppedImage`, `MediaImageConversion.PictureRegionOfOddOrigin`: 7 of 82 fail in a build of s5-media with the fixes taken out in the overlay (`gtest-unfixed.sh`, log s5-media-gtest-unfixed).
 - mochitests `test_ogg_multiple_audio_codecs.html` (both orders fail), `test_audioBufferSourceNodeNullBufferWhileResampling.html` (crash), `test_paintWorklet_audioWorkletProcessor.html` (8 of 30 worklets construct the object; it depends on memory after the global, so it makes 30): run on s4-all in the overlay, in place of existing tests (`sectest-newtests.sh`, logs s5-media-newtests-unfixed and s5-media-paint-unfixed).
 
-No test: ce2d8430bfbf (2^32 calls; the reproducer sets the counter), the three Vulkan commits (no hardware), 39b33149a159 (the suites can't close a captured window), 6189e023dec0 (timing).
+No test: a7833cbc58e3 (2^32 calls; the reproducer sets the counter), the three Vulkan commits (no hardware), 742b00c96da9 (the suites can't close a captured window), b6763d582013 (timing).
 
 Runs on s5-media (logs in ~/tmp/ffperf-wk/sec-all-out on aclank):
 
@@ -54,7 +54,7 @@ Scripts: ~/tmp/secaudit5/work/fix-media/. The fixed browser is in ~/tmp/secaudit
 
 ## Not run, only read
 
-The Vulkan commits compile for all FFmpeg versions, but nothing of them was run. The order in c782871cb810 is the one of `ProcessShutdown()`. In cf0624b223e2, the fences are made signaled, so the first wait returns at once; a fence that was reset before a failing submit makes the wait end after a second with an error.
+The Vulkan commits compile for all FFmpeg versions, but nothing of them was run. The order in 19643677130a is the one of `ProcessShutdown()`. In 8d7cb71e3b88, the fences are made signaled, so the first wait returns at once; a fence that was reset before a failing submit makes the wait end after a second with an error.
 
 ## Behavior changes
 

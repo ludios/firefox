@@ -6,19 +6,19 @@ Numbers are those of the findings files: N = `network-storage.md`, P = `platform
 
 | Finding | Commit | Test |
 |---|---|---|
-| N1: 205 desynchronizes a proxy connection | 5aba4e608858 | `test_http1_framing.js` |
-| N2: a multipart part loosens CSP and X-Frame-Options | fba0eac2c915 | `test_multipartchannel.html`, `test_x-frame-options.html` |
-| D-C1, N lead 15: cache of IPv6 sites | a4e05345e0b0 | `test_cache2-33-…`, `test_cache2-45-…` |
-| the question left open in D-C1: `SSLTokensCache` has the same mismatch | fccc33a9cba5 | `test_ssl_token_cache_load_removal.js` |
-| P1: empty entry in the path whitelists | 5dfc6f39fa9c | gtest `SandboxBrokerPolicyLookup.Empty` |
-| P2: `file:` processes read the parent's /proc | 9c671feee4af | gtests `SandboxBrokerPolicyLookup.FileProcess`, `SandboxBrokerTest.OpenSymlink` |
-| P3: file picker and a held Enter | a657ecf0049b | none (needs a real dialog) |
-| P4: Android, load info of `content:` channels | 07f3cd6b699e | none (can't build Android here) |
-| P5: Windows clipboard flavor "PNG" | 4e281ab97811 | none (object compiled only) |
-| N lead 1: `nsJARURI::ReadPrivate` | 8dfa047e6027 | none |
-| N lead 13: `Http3WebTransportStream::Reset` | 9a35c6784d0b | none (race) |
-| P lead: `AccessAt2Trap` returns +38 | 98b65b2bab5a | none |
-| N lead 16, first half: certificate exceptions of private windows | 090c2a55b61f | `test_certs.js` |
+| N1: 205 desynchronizes a proxy connection | e7b2a792cd3a | `test_http1_framing.js` |
+| N2: a multipart part loosens CSP and X-Frame-Options | 40fecb6b2604 | `test_multipartchannel.html`, `test_x-frame-options.html` |
+| D-C1, N lead 15: cache of IPv6 sites | 6e042a712ad3 | `test_cache2-33-…`, `test_cache2-45-…` |
+| the question left open in D-C1: `SSLTokensCache` has the same mismatch | c11cbdd55e1b | `test_ssl_token_cache_load_removal.js` |
+| P1: empty entry in the path whitelists | 48be4d7d3250 | gtest `SandboxBrokerPolicyLookup.Empty` |
+| P2: `file:` processes read the parent's /proc | 02a42651b9ae | gtests `SandboxBrokerPolicyLookup.FileProcess`, `SandboxBrokerTest.OpenSymlink` |
+| P3: file picker and a held Enter | 5a2b6a662a36 | none (needs a real dialog) |
+| P4: Android, load info of `content:` channels | 0d255a9cd83b | none (can't build Android here) |
+| P5: Windows clipboard flavor "PNG" | dee84540f9c2 | none (object compiled only) |
+| N lead 1: `nsJARURI::ReadPrivate` | 0faa126016cd | none |
+| N lead 13: `Http3WebTransportStream::Reset` | 099a86f935c5 | none (race) |
+| P lead: `AccessAt2Trap` returns +38 | b9093bfd175a | none |
+| N lead 16, first half: certificate exceptions of private windows | 03e222e30715 | `test_certs.js` |
 
 Details worth knowing:
 

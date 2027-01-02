@@ -114,10 +114,10 @@ All are the same in upstream `origin/main` unless said otherwise.
 | 2045119 | unsealed shared memory | complete, no variants found | read; siblings on Linux and Android; `SharedMemoryPlatform_mach.cpp` not read |
 | 2058835 | build fix for 2045119 | not security | read only the diff |
 | 2045721 | type check of IPCClientInfo | weak lead: `RemoteWorkerData.clientInfo` | read; siblings: all uses of ClientInfo in PBackground, PFetch and PWindowGlobal |
-| 2047853 | credentialless responses in the Cache API | complete, no variants found (with the fork's e4b0a0249908 and f53f30fe9f5a) | read; other fields of the cache request and response read |
+| 2047853 | credentialless responses in the Cache API | complete, no variants found (with the fork's abba6edc4d39 and 732a4a315529) | read; other fields of the cache request and response read |
 | 2048699 | history traversal of any context | complete, no variants found | read; siblings: the history messages of PContent |
 | 2049339 | received file descriptors | complete, no variants found | read; POSIX and Windows channels; `ipc_channel_mach.cc` not read |
-| 2049393 | integer wraps in Pickle and BufferList | weak leads: new release assertion in `AlignInt`; 64-bit sizes in `BigBuffer` | read, with the fork's eb4243060198 and 39ac3f040f3f |
+| 2049393 | integer wraps in Pickle and BufferList | weak leads: new release assertion in `AlignInt`; 64-bit sizes in `BigBuffer` | read, with the fork's be927ed4babb and 2b8a0e264ac0 |
 | 2050425 | Cookie Store without a cookie service actor | incomplete, see finding 3 | read; siblings: all messages of PCookieStore |
 | 2050482 | cookie change events | incomplete, see finding 2 | read; reproduced |
 | 2050536 | process of remote workers (restricted, no text) | complete, no variants found | read; siblings in `ProcessIsolation.cpp` |

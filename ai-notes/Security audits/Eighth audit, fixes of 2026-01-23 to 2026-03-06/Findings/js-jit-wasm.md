@@ -1,6 +1,6 @@
 # js-jit-wasm (eighth audit)
 
-Lines are for `/home/at/tmp/secaudit8-src` (3f28fee8843e). All tests were run in the JS shells, none in the browser.
+Lines are for `/home/at/tmp/secaudit8-src` (a57950e439bb). All tests were run in the JS shells, none in the browser.
 
 ## Findings
 
@@ -19,13 +19,13 @@ None that earlier audits don't already list.
 
 Nothing wrong was found in any of these.
 
-- **The fix b86271b4b568 and its sibling e402732beff6 (Ion frames that an exception leaves late; from "Found while fixing").** Both are right. All exits of an Ion frame were followed: bailout, failed bailout, `FinishBailoutToBaseline` failing early, catch in an outer inlined frame, forced return, a frame that is still resuming a generator. Each removes the rematerialized frames, and `DebugEnvironments::onFrameLost` clears the environments that refer to them.
+- **The fix 5d87c502ff04 and its sibling 645350983fb0 (Ion frames that an exception leaves late; from "Found while fixing").** Both are right. All exits of an Ion frame were followed: bailout, failed bailout, `FinishBailoutToBaseline` failing early, catch in an outer inlined frame, forced return, a frame that is still resuming a generator. Each removes the rematerialized frames, and `DebugEnvironments::onFrameLost` clears the environments that refer to them.
 - **Resuming generators in JIT code (2058411, 2062253, August 2026).** An earlier audit had read only the optimization passes around it (2073268). Read now: `emit_Resume`, `emitGeneratorResumePrologueBody`, `visitGeneratorResume`, `buildPrologueResumeDispatch`, `build_AfterYield`, `buildSuspend`, GeneratorResumeAnalysis, the entry trampolines, tracing of the resume arguments, bailouts and exceptions in the middle of a resume. Two things were checked in particular. Nothing can bail out between clearing the stack storage and clearing the resume flag. The Baseline caller traces the pushed formals as part of its own frame, but an Ion callee can't leave stale values there, because formals of generators are always aliased and only sync generators are resumed through `JSOp::Resume`.
 - **Known environments and constant bindings baked into Warp code (2091780, November 2026).** Only `GuardSpecificFunction` and `LoadObject` make a callee known, `GuardFunctionScript` doesn't; immutable slots are written once; loops make new environments.
 - **Async modules in Warp (1996189), variants of `CanSkipAwait` (2094553 part 3):** diffs read.
 - **Live registers around ABI calls (2106746), fallible object unboxing on x64 (2105105 part 5):** diffs read.
 - **Wasm:** forwarding of struct loads (2029617), return calls to other instances (2079812), near labels, the context register on arm64, WasmPI.cpp in full.
-- **Xray stubs for typed arrays (fork, 5b866887dc74).**
+- **Xray stubs for typed arrays (fork, 054042e5c1b7).**
 
 ## Tests
 

@@ -1,6 +1,6 @@
 # network-platform: variants of networking, stream, telemetry and platform fixes
 
-Tree read: /home/at/tmp/secaudit8-src (3f28fee8843e). All 14 commits and the 13 public bug files of the group were read, plus bug 1989340. Everything below comes from reading code. No build, browser or test was run.
+Tree read: /home/at/tmp/secaudit8-src (a57950e439bb). All 14 commits and the 13 public bug files of the group were read, plus bug 1989340. Everything below comes from reading code. No build, browser or test was run.
 
 ## Findings
 
@@ -18,7 +18,7 @@ A good fix: request `GSS_C_DELEG_POLICY_FLAG` (32768, RFC 5896; MIT krb5 and Hei
 
 ## Weak leads
 
-- [CP] `SlicedInputStream::Clone()` (xpcom/io/SlicedInputStream.cpp, fork commit 10c31a0d3c7e) takes `mCurPos` from the clone's `Tell()` without comparing it with `mStart + mLength`; `Read()` would wrap. Not reachable as far as traced, since fresh clones report 0. Hardening only.
+- [CP] `SlicedInputStream::Clone()` (xpcom/io/SlicedInputStream.cpp, fork commit eae6d90f63ee) takes `mCurPos` from the clone's `Tell()` without comparing it with `mStart + mLength`; `Read()` would wrap. Not reachable as far as traced, since fresh clones report 0. Hardening only.
 - [CP, Windows] `ParamTraits<Telemetry::CombinedStacks>::Read` doesn't validate `mNextIndex` and `mMaxStacksCount`. Safe today, because received data is only ever the source of `AddStacks`.
 - [CP] `InputStreamLengthWrapper::Deserialize` doesn't validate `params.length()`. The consumers read (HTTP upload, WebSocket) tolerate a wrong length.
 - [CP] `nsMIMEInputStream::Deserialize` accepts params without a stream but with `startedReading = true`: null dereference in the parent, crash only.
@@ -51,13 +51,13 @@ A good fix: request `GSS_C_DELEG_POLICY_FLAG` (32768, RFC 5896; MIT krb5 and Hei
 - Use after free when a racing HTTP/2 connection with early data is adopted: see the weak lead about `Finish0RTT`. The connected callback is dispatched, and its runnable holds the establisher and so the transaction.
 - Microsoft single sign-on headers (`x-ms-RefreshTokenCredential`, Windows and macOS) sent on to another site by a redirect: `HttpBaseChannel::SetupReplacementChannel` copies request headers only for internal redirects and HSTS upgrades.
 - Other `about:` and internal protocol handlers doing work in a content process before the security check, like about:cache: they do it in the callback of AsyncOpen, or refuse.
-- Fork commits of this area that were read for mistakes, without finding any: 424f7aaffec3, 7351cbfbf740, ee34d21ecb04, 93f17bd141f0, efb8b6788f71, 9cc62369d06d, 9b6d202accf6, 9aa453b82bac, 5aba4e608858, 9a35c6784d0b, b37826755d65, fccc33a9cba5, a4e05345e0b0, 359ab17a94b1, 6189e023dec0, 8dfa047e6027, 0bf685d0052e, 6a7dfc48c2c9, 926b2f219dcb, 950bfa71bc86, 383549c7eeba, c2de07ad73a9, 65a29f0c447d, 585428a6f94f, b95e4d1a397a, 20c6d301ff13, e7a2a8ffaebc, a05d6130193b.
+- Fork commits of this area that were read for mistakes, without finding any: c6428346774e, 4d49aa77a84f, 82f90959d3ef, d830aa74f3fe, 6fe18a9c9bf0, d9e527c40db0, 02fb8e3c87f5, 4035bd15a0af, e7b2a792cd3a, 099a86f935c5, e78e2fc295e2, c11cbdd55e1b, 6e042a712ad3, ef0a38dfe093, b6763d582013, 0faa126016cd, cf2979492d76, f587ac71e5c2, 4d46ec032e4b, c0dc6f3f927d, f70e578ffc58, e69c0de38188, a7b336d6cd90, c00781628279, 5a9cf4a2e4a5, 896ecedb1606, 793aca63a1e9, d2b25519c750.
 
 ## Not reached
 
 - The Rust side: neqo, and the client certificate modules (osclientcerts, ipcclientcerts).
 - The child side of the PKCS#11 process, `nsBinaryStream`, `CacheFileOutputStream`, `FileSystemEncryptedFileStreams`, TRR beyond the packet parser.
-- Fork commit 59f6d4d185de (NSS initialization for the random generator).
+- Fork commit 31610ebcbbf8 (NSS initialization for the random generator).
 - Running anything on Windows, macOS or Android. Those parts are from reading only.
 
 ## Table

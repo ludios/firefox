@@ -32,7 +32,7 @@ It covers upstream commits from 2026-08-21 to 2026-10-02, the six weeks before t
 | Severity | Problem | Where | Related bug | Reproduced |
 |---|---|---|---|---|
 | Moderate | The process turns off SameSite cookie protection | [HttpChannelParent.cpp:681](../../netwerk/protocol/http/HttpChannelParent.cpp#L681) | 2070633 | yes |
-| Moderate | Any extension page loads in a web process; this fork's own fix 3f11768d8cd1 is incomplete | [nsDocShellLoadState.cpp:116](../../docshell/base/nsDocShellLoadState.cpp#L116) | 2069258 | loads yes, data access no |
+| Moderate | Any extension page loads in a web process; this fork's own fix 4a87e5dd27c1 is incomplete | [nsDocShellLoadState.cpp:116](../../docshell/base/nsDocShellLoadState.cpp#L116) | 2069258 | loads yes, data access no |
 | Moderate | Loads that claim to come from session history skip the parent's checks | [nsDocShellLoadState.cpp:1263](../../docshell/base/nsDocShellLoadState.cpp#L1263) | 2049792 | no |
 | Moderate | Android: any address in the address bar, and the lock icon stays | [ReaderViewFeature.kt:297](../../mobile/android/android-components/components/feature/readerview/src/main/java/mozilla/components/feature/readerview/ReaderViewFeature.kt#L297) | 2058790 | no |
 | Moderate | Android: camera without a prompt, if the app already has the permission | [GeckoViewPermissionParent.sys.mjs:38](../../mobile/shared/actors/GeckoViewPermissionParent.sys.mjs#L38) | leftover from the first audit | no |

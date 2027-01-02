@@ -40,7 +40,7 @@ All file and line references are for /home/at/tmp/secaudit4-src. Test scripts ar
 
 - Rating: LIKELY. Every step was read; the race was not reproduced, and its window is short.
 - Severity guess: low. It is in the content process; a null dereference is the more likely result, a read of freed memory is possible, and nothing is written. It needs a GPU process that crashes or restarts, so Windows, macOS and Android, not the default Linux setup.
-- Original fixes: bug 2053159 (f56986b9ff7b, `GPUVideoImage` used `GetInternalData()` while ImageBridge destroyed the data) and bug 2068438 (eb05f7288c75, `ToSurfaceDescriptor` now takes `mMutex`). The fork's 12afb517536b ("Don't destroy a TextureClient that another thread is drawing to") does not cover this, because a pooled client is not locked and so `mIsInUse` is false.
+- Original fixes: bug 2053159 (f56986b9ff7b, `GPUVideoImage` used `GetInternalData()` while ImageBridge destroyed the data) and bug 2068438 (eb05f7288c75, `ToSurfaceDescriptor` now takes `mMutex`). The fork's 6729fc1aa8de ("Don't destroy a TextureClient that another thread is drawing to") does not cover this, because a pooled client is not locked and so `mIsInUse` is false.
 - Variant: gfx/layers/client/TextureClientRecycleAllocator.cpp, `YCbCrTextureClientAllocationHelper::IsCompatible`, lines 83-84:
 
       BufferTextureData* bufferData =
@@ -130,6 +130,6 @@ Unless noted, "complete" means that I read the fix, the code around it and the s
 | 2061505 | `CopySnapshot` ignored the offset of the texture handle in the atlas | complete; one weak lead that is not reachable |
 | 2063994 | Signed overflow in the JXL row math | complete, no variants found (JXL, SurfacePipe, downscaling, animation frame rects, orientation, clipping) |
 
-Fork commits in gfx/, dom/canvas/ and image/ that I read against the same classes, without finding a problem: the WebGL, canvas, readPixels and font fixes, the two commits for font file streams (4d07c5601186, 7c0ee9373857), the transform feedback pause (7f6088e3902e), matrix columns (4ed4f88856f8), maximum texture level (d7649e318dc7, 56a939514afc, 29ad255e2bc1), OTS limits (0171f1533f2a, e4b006f8959f), ImageDecoder (2a1768c5ab6e) and the image cache key and principal commits (3796e7c72221, 43bff7f46303, c8e06bff66a5, 677eae9c9c91, 4ddd664fc4f0). 12afb517536b is incomplete: see 3.
+Fork commits in gfx/, dom/canvas/ and image/ that I read against the same classes, without finding a problem: the WebGL, canvas, readPixels and font fixes, the two commits for font file streams (993814bac33b, 398c3692b226), the transform feedback pause (6570f63a442c), matrix columns (2222b15629c0), maximum texture level (1a77b4b5a81c, 475e3425e250, ca387846fe9e), OTS limits (48f9deb4697d, 70a32c946586), ImageDecoder (f0e739e9d22f) and the image cache key and principal commits (b3078a77b295, 2337d5966f1c, 2b8d579ab792, 3c7adec8568e, 17c4940b4de7). 6729fc1aa8de is incomplete: see 3.
 
 Not covered: the transform records in gfx/thebes/COLRFonts.cpp (lines 1520-1790), gfxFontUtils.cpp lines 1700-1760 and from 1960 on, most members of `SharedFontList` and `gfxFontFamily` (only skimmed), and the C++ code of the bundled image libraries beyond their globals.

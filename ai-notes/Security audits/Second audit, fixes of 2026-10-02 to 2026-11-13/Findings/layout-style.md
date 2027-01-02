@@ -162,10 +162,10 @@ That is the generated element for `tr::before { display: table-cell; content: "g
 ## Fork commits
 
 I looked for unsafe code, raw pointers that are kept, and lifetime changes in the fork's own commits in `layout/` and `servo/components/style`. None of them brings back a state that a fix of this group removed.
-- Read as diffs: retained text (0fa4b30bb697, 380f4cdaab19, 3c654880d685, 08bd4d1aadb3), grid (ae071657634d, 15722adfb0b9), tables (c9a252cb2f9a), blocks and floats (49649695db6c, cfb79bf2a025), clip chains (3aa7421985ac), deferred drops of style data (44c0b5eeed51, 2f2acf8349d9), the cache for comparing custom properties (49b769190525), bc8a4d6ef5b6, 24b297f21fb3, 8dcfd69d8f16, and the loader (3796e7c72221, 7e18027ede99, e5fc1f096cfc).
-- Read in part: 662288ee2d5f (partial update of the cascade data): the message, the invalidation maps and the media query keys, not the update itself in the stylist.
-- Only messages and stats: 2cf952f8bdb1, 28ae1286324f, d8ddd0c8bf42, e4524ed670ca, 25f76f0c52b5. For 02178bad9dca, 68f97494da17, 9e569900e7c1, 58d845067d7e, c85c263cc3a7, 483a99409618 only a search for unsafe code.
-- Not looked at: b7066f40c667 and the other `:has()` commits.
+- Read as diffs: retained text (de79142d8717, e1098de0a363, 73ff6de01cb5, dbe32ec07d15), grid (4b19410059f9, 087824a30acc), tables (c9a252cb2f9a), blocks and floats (8c6bbb8eaa61, 0835d177b581), clip chains (6f6908882fb9), deferred drops of style data (0050a72f38ac, b95e6fc46f52), the cache for comparing custom properties (f69ce5e86493), c001777ecd4f, 35da845a1a1a, 10bdce39f012, and the loader (b3078a77b295, 00fc8029d5b1, 0db604d4e0b6).
+- Read in part: 78b501c645f6 (partial update of the cascade data): the message, the invalidation maps and the media query keys, not the update itself in the stylist.
+- Only messages and stats: f917c7731054, 86ae343b788f, b5c3f7078644, 8f9925ed436d, 8efe15adca4a. For 02292d8ab891, f4836ebb6f12, 16d684ae6155, b407855b9b65, 7aedd565b6ae, 44f47c7a99b7 only a search for unsafe code.
+- Not looked at: 1b5e1b64fed2 and the other `:has()` commits.
 
 ## All bugs of the group
 

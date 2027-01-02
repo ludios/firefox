@@ -136,4 +136,4 @@ Four new findings, all low or low to moderate, all reproduced. None needs a comp
 | 2063814 | escaped backslash in a media type | variant: see 3 |
 | 2064026 | read at the end of a media type | complete, no variants found; read the parsers of CSP, Permissions-Policy (structured fields themselves are a Rust crate), Content-Disposition, Link, Refresh, data: URLs, multipart, authentication challenges and HSTS |
 
-I also read the diffs of these fork commits and found nothing wrong: e5fc1f096cfc, f770e75c9de7, e589440e2330, 5b4cfed3891d, 3621ef1d63f2, f4124ef6d06b (writer only), 050f06d1e06c, 357fbf9283a8, d6ad7d93174f, 6e6bffc5829f, 3015918bb4f4, 389e8fbb405c, e68486834848, c2188fd77c5d, and the relands ab0fa44ac37a, d3b1d592e5da and 90f87d6c65f2.
+I also read the diffs of these fork commits and found nothing wrong: 0db604d4e0b6, d7caf2918cb6, 41881eb9f883, 694d512c55be, 51e7e36e8b56, 22fb41577381 (writer only), 4ccf1a0d2a2d, 467d02414f95, 1d6fb4b8a556, 28d2d3856ee7, 6397a8c500cc, 71556a639bdb, 2d5aaaf9fad1, acf23d85bef6, and the relands b01e246af908, 9c639ca33482 and 74035a81d0a2.

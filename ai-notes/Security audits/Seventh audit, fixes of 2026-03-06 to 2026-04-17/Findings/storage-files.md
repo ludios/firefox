@@ -50,7 +50,7 @@ Not security, but bugs:
 | 2024440 | SharedArrayBuffer as a key | complete, no variants found | all `[AllowShared]` users outside canvas and WebGPU; byte streams |
 | 2025349 | DOM Cache StreamList | complete; weak lead 8 | StreamList, Manager, Context, actors |
 | 2025401 | IndexedDB savepoints and file references | complete, no variants found | `UpdateRefcountFunction`, `FileInfo` |
-| 2025415 | cached Blob wrapper in a clone | complete; the fork's f36b8271d34f is right too | read |
+| 2025415 | cached Blob wrapper in a clone | complete; the fork's 34bd77abfb05 is right too | read |
 | 2025420 | RefMessageBodyService | complete, no variants found | also BroadcastChannel, MessagePort, other static raw pointers in dom, netwerk, storage, ipc |
 | 2025942 | log buffer off by one | complete, no variants found | diff + function |
 | 2026284 | mozStorage RemoveFunction | complete, no variants found | create, remove, enumerate; PBackgroundSDB and PBackgroundStorage |

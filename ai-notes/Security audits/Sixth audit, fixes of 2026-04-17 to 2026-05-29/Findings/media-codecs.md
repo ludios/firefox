@@ -1,6 +1,6 @@
 # media-codecs: variant analysis of the upstream fixes of 2026-04-17 to 2026-05-29
 
-No confirmed and no likely finding. All 19 bugs of the group are fixed in the tree and I found no exploitable or memory-unsafe sibling. References are for `/home/at/tmp/secaudit6-src` (e3174bbb2a0b).
+No confirmed and no likely finding. All 19 bugs of the group are fixed in the tree and I found no exploitable or memory-unsafe sibling. References are for `/home/at/tmp/secaudit6-src` (726541c48b9e).
 
 How this was checked: nearly everything by reading. At the end I ran small tests on Linux (software decoders only, no H.264/HEVC/AAC), listed under "What was run". There was no ASan build, so those tests would only show assertions, crashes, wrong pixels and samples, and unwritten output bytes, not a small out-of-bounds read. Windows, macOS and Android code was only read.
 

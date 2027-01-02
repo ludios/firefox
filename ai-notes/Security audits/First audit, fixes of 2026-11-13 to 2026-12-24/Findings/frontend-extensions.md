@@ -1,6 +1,6 @@
 # frontend-extensions
 
-HEAD is d126de8347ce. All 46 commits of the group are landed (the last action for each bug is a landing, not a backout). None of the fork's own commits weakens one of these fixes; the ones that touch neighbouring code are fc6b92b32c42 (ConduitsParent), f4124ef6d06b, ad116485bed7, 9b9afe0cf1c0 and 6c6cceeddc63 (session store), 7a385eadc29c, 3757b608136e and the context-menu commits.
+HEAD is d126de8347ce. All 46 commits of the group are landed (the last action for each bug is a landing, not a backout). None of the fork's own commits weakens one of these fixes; the ones that touch neighbouring code are 931566b84100 (ConduitsParent), 22fb41577381, 628d6f4ff426, fe0e75cc0fc8 and 908a6bc758f4 (session store), 125f5efe7d71, 5011188909cb and the context-menu commits.
 
 Reproductions: `/tmp/secvar/work/frontend-extensions/t1.py` to `t8.py`, run as `timeout 100 python3 tN.py ~/tmp/ffperf/bin/b9/firefox` (headless 164.0a1 build of the fork over Marionette, temporary profile). "Compromised process" is simulated by a frame script (t8: a system sandbox in the iframe) that runs in the page's own web content process and sends actor messages; nothing in the parent is changed unless it is said below.
 
@@ -173,7 +173,7 @@ Reproductions: `/tmp/secvar/work/frontend-extensions/t1.py` to `t8.py`, run as `
 | 2088543 | Wrong node casts in Places history results | complete, no variants found (all casts in the file checked) |
 | 2090796 | Link clicks from the child weren't checked | variant of the class: see 2, 5, 11 |
 | 2090928 | Untrusted clicks handled in ClickHandlerChild | complete, no variants found (read the diff and the file) |
-| 2091125 | Extension message sender not marked as verified | complete, no variants found; the fork's fc6b92b32c42 keeps it |
+| 2091125 | Extension message sender not marked as verified | complete, no variants found; the fork's 931566b84100 keeps it |
 | 2092144 | Wallpaper category for partner builds | not security |
 | 2092345 | Host header rewrite to guarded domains | variant: see 12, 7 |
 | 2092877 | Identity API reacted to unrelated requests | complete, no variants found |

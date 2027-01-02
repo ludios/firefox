@@ -1,6 +1,6 @@
 # dom-core: variant analysis
 
-23 bugs (24 commits). No security findings. All paths and lines are for `/home/at/tmp/secaudit8-src` (`prime` 3f28fee8843e).
+23 bugs (24 commits). No security findings. All paths and lines are for `/home/at/tmp/secaudit8-src` (`prime` a57950e439bb).
 
 ## Findings
 
@@ -9,7 +9,7 @@ None. Every fix in the group is complete in this tree, and no sibling code with 
 ## Weak leads
 
 - `LabelsNodeList` (dom/base/ContentList.cpp) with `dom.shadowdom.referenceTarget.enabled` (off by default): in a disconnected tree with nested shadow hosts, where the inner host isn't the outer root's reference target, removing the inner host notifies nobody; `mRoots` keeps a raw shadow root and `mData` can dangle until that root's `NodeWillBeDestroyed`.
-- `nsINode::MoveBefore` (EnsureValidMoveRequest, step 3) lacks the `IsRootOfNativeAnonymousSubtree()` check that fork commit ab3115a269b5 added to `EnsureAllowedAsChild`; only internal callers could have such a reference child.
+- `nsINode::MoveBefore` (EnsureValidMoveRequest, step 3) lacks the `IsRootOfNativeAnonymousSubtree()` check that fork commit 58e236b2fd70 added to `EnsureAllowedAsChild`; only internal callers could have such a reference child.
 - `CustomElementRegistry::Upgrade` keeps a raw `DocGroup*` (in `AutoActiveConstructorRegistry`) over the constructor, which can adopt the element into another document; no path to a dead DocGroup found.
 - `Navigation::InnerFireNavigateEvent` step 28.2 calls `AbortOngoingNavigation()`, which dereferences `mOngoingNavigateEvent`; null only if `ClearOngoingNavigationForHistoryStep()` ran during the dispatch of a canceled event; no synchronous path traced.
 
@@ -62,5 +62,5 @@ For each, I read the bug file, the diff, and the code around it in the frozen tr
 
 - Raw back pointers: option to select, form control to fieldset, `RadioNodeList`, `HTMLFormControlsCollection`, slot assignment.
 - Close watchers, light dismiss in `EventStateManager::PreHandleEvent`, command handling of button, dialog, details and popover. There are no interest invokers in this tree.
-- Fork commits in this area, read and found right: f08a89b5f2d4, c33fd026a370, 53f19087f75a, e68486834848, d4de86e90c30, dbf48455f06d, 357fbf9283a8, 1b5e7122b60e, d6ad7d93174f, 1f8f9ca69682, c2188fd77c5d, 0ace11bb491d, fa4d134d476f, 15fdc8b80afd, e0ac78892a77, a9ad33498d44, 413d06c72684, e8f376fda116, 2539491ff294, c6d67d001503, c662cf10f220, 389e8fbb405c, 8f4f41bb924b, e4524ed670ca. Of 9c9f0c149bb6 only the DOM side and the proxy interface, not the JIT code.
+- Fork commits in this area, read and found right: 1991831b81e0, 47fd2e17d0ed, 08ec75b5c382, 2d5aaaf9fad1, 3cf67d43235a, b2af0541b011, 467d02414f95, af12611e3f86, 1d6fb4b8a556, d2afa3a6f935, acf23d85bef6, e692b3b7bad3, ccc51dba7117, 4e312c99ef56, 89b674237f62, a8faf99f7df3, 62c41ae6800d, 6b35927e4f26, 57075de25391, a06183071275, e21729eeffaa, 71556a639bdb, c69c8ab8382b, 8f9925ed436d. Of ac7d76b89488 only the DOM side and the proxy interface, not the JIT code.
 - Not done: no run in the ASan or debug builds, as no memory error was suspected anywhere; no fuzzing.

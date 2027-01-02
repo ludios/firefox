@@ -1,14 +1,14 @@
 # Group media-audio-webrtc
 
-Files and lines are those of `/home/at/tmp/secaudit8-src` (3f28fee8843e). Scripts are in `/home/at/tmp/secaudit8/work/media-audio-webrtc/`.
+Files and lines are those of `/home/at/tmp/secaudit8-src` (a57950e439bb). Scripts are in `/home/at/tmp/secaudit8/work/media-audio-webrtc/`.
 
 ## Findings
 
-### 1. A content process can record the microphone and what other programs play, and the parent asks nobody (00e3aeb15b22 doesn't help on Linux)
+### 1. A content process can record the microphone and what other programs play, and the parent asks nobody (3c88e613549f doesn't help on Linux)
 
 - **Rating: CONFIRMED** (reproduced on Linux, optimised browser). [CP]. Loopback part: Linux. Microphone part: all platforms that use audioipc2 (Linux, macOS, Windows).
 - **Severity guess: moderate.** It needs a compromised content process, and then gives it the microphone, or the sound of other programs (calls, other browsers), without a prompt and without the indicator. Cameras and screen capture have a check in the parent for exactly this case (`CamerasParent`, `HasCameraPermission`); audio input has none.
-- **Original fix:** fork commit 00e3aeb15b22 ("audioipc2-server: refuse to record what other processes play"), from finding 7V1 of the seventh audit.
+- **Original fix:** fork commit 3c88e613549f ("audioipc2-server: refuse to record what other processes play"), from finding 7V1 of the seventh audit.
 - **The variant:** `third_party/rust/audioipc2-server/src/server.rs`, `validate_stream_params` (line 366) refuses only one flag:
 
       // No client records what other processes play.
@@ -75,7 +75,7 @@ Files and lines are those of `/home/at/tmp/secaudit8-src` (3f28fee8843e). Script
 - midir, macOS: `MidiInputConnection::close` takes `user_data` out and only afterwards disposes of the port. A message that arrives in between reaches `user_data.as_mut().unwrap()` in `handle_input`, which panics inside CoreMIDI's callback: main process crash, no memory error. Dispose of the port first. WinMM's handler has the same `unwrap`.
 - midir, macOS: `handle_input` slices `pdata[cur_byte..(cur_byte + size)]` without a check, so a truncated message (for example a lone 0x90 from another program's virtual source) panics in the main process. I don't know whether CoreMIDI ever passes one on.
 - audioipc2-server, [CP]: panics that end the main process: an invalid device handle in `handle_to_id`, `process_register_device_collection_changed` before the setup message, a stream used before `StreamInit` ("uninitialized stream"). Known class; cubeb-pulse's `stream_name.unwrap()` with a missing or invalid name (stream.rs, about 1002) and the one without setup may be new cases.
-- cubeb-coreaudio since 8434d491d78b, [CP], macOS: dropping a stream waits for its listener, and the listener waits for the content process to answer `DeviceChange`. A content process that doesn't answer can hold up the audio server's RPC thread, so sound in all tabs, until it ends. For an honest content process I found no deadlock: `AudioStream::ShutDown` destroys the stream without its monitor, and `AudioCallbackDriver::DeviceChangedCallback` takes no lock that the destroying thread holds.
+- cubeb-coreaudio since c87ec99377e3, [CP], macOS: dropping a stream waits for its listener, and the listener waits for the content process to answer `DeviceChange`. A content process that doesn't answer can hold up the audio server's RPC thread, so sound in all tabs, until it ends. For an honest content process I found no deadlock: `AudioStream::ShutDown` destroys the stream without its monitor, and `AudioCallbackDriver::DeviceChangedCallback` takes no lock that the destroying thread holds.
 - cubeb-coreaudio: the registry of valid pointers goes by address, so a late listener can find an entry that a new wait made at the same address. The three kinds of pair have the same size, and the write lands in the value or in padding: at worst one wait ends early.
 - `CamerasParent`, [CP]: `FeasibilityDistance` with negative values reaches `MOZ_DIAGNOSTIC_ASSERT(requested >= 0)`, and `width * height` can overflow an int. Needs an allowed capture.
 - `WebrtcTCPSocketParent::RecvAsyncOpen`, [CP]: checks the origin attributes of the proxy config, but not those in its `loadInfoArgs`, and a request without a config gets empty attributes.
@@ -99,7 +99,7 @@ Files and lines are those of `/home/at/tmp/secaudit8-src` (3f28fee8843e). Script
 |---|---|---|
 | 1988931 | UAF: iterator into `Graphs()` kept across `AddShutdownBlocker` | complete, no variants found (all users of `Graphs()` and callers of `GetInstance` read) |
 | 2001637 | H.264 frames under 4 bytes in the GMP decoder | complete in the WebRTC path; the playback path has the 32-bit weak lead above |
-| 2004652 | CoreAudio callbacks on freed memory (e99a6260dbfe, backed out, relanded as 6c5b18cb7d2b) | fix complete together with the fork's 8434d491d78b and 296ecae2d0c6; variant: see 2. Both landings have the same cubeb code. What the first changed in `coremidi` is only a deleted `.idea/.gitignore` and the checksum. `aggregate_device.rs`, all listeners in `mod.rs`, `coremidi`'s client, ports and packets, midir's CoreMIDI, WinMM and ALSA input, and dom/midi's parent side read; nothing compiled for macOS or Windows |
+| 2004652 | CoreAudio callbacks on freed memory (e99a6260dbfe, backed out, relanded as 6c5b18cb7d2b) | fix complete together with the fork's c87ec99377e3 and 9e6b47356896; variant: see 2. Both landings have the same cubeb code. What the first changed in `coremidi` is only a deleted `.idea/.gitignore` and the checksum. `aggregate_device.rs`, all listeners in `mod.rs`, `coremidi`'s client, ports and packets, midir's CoreMIDI, WinMM and ALSA input, and dom/midi's parent side read; nothing compiled for macOS or Windows |
 | 2012855 | CamerasChild callback left after a failed StartCapture | complete, no variants found (CamerasParent.cpp read whole) |
 | 2014435 | fake video source copied options off-thread | complete, no variants found |
 | 2014832 | channel count of decodeAudioData's resampler | complete, no variants found |
@@ -107,13 +107,13 @@ Files and lines are those of `/home/at/tmp/secaudit8-src` (3f28fee8843e). Script
 | 2014860 | reentrancy in `registerProcessor` | complete, no variants found |
 | 2014868 | JSEP: media type change of an m-section | variant: see 3 |
 | 2014896 | PannerNode: NaN gain | complete, no variants found |
-| 2014924 | STUN filter for TCP: underflow | complete; the filter is gone in the fork (196ecbe872a4), the UDP filter read |
+| 2014924 | STUN filter for TCP: underflow | complete; the filter is gone in the fork (be03cb63af12), the UDP filter read |
 | 2016105 | `mVolume` used on the main thread | complete, no variants found (sibling tracks skimmed) |
 | 2016329 | CheckFrameData for GMP frames | complete, no variants found (files read whole) |
 | 2016915 | CSP for worklets | complete, no variants found |
 | 2017801 | unterminated strings in `NrIceStunAddr` | complete, no variants found |
 | 2020617 | MediaPacket types over IPC | complete; dead code now |
 
-Fork commits read as well, nothing wrong found: f2c3b0c6a713, 657f01bfb069, 5b768ec22e8a, 6a321646e90f, bfd04747cfd4, b02575707a02 (with bcfafdcea250 for cached and service worker documents), 3129a3f7d348, 203080013372, d0b3874cb378, e806669af196, 39b33149a159, 184ad0793ab9. 00e3aeb15b22: see 1.
+Fork commits read as well, nothing wrong found: 95f2660ecd98, 31b16220738f, 2d62928006c6, 8b9e63bc5bc8, 54ac4b1e4be1, e56a210f3b24 (with 263466e3c760 for cached and service worker documents), 835eebbe5ab3, 4d96faf451c6, f0111f23034b, 859b18ae4251, 742b00c96da9, 5a66ecf48fba. 3c88e613549f: see 1.
 
-Not examined: the rest of audioipc2's `ipccore.rs`, cubeb_oss.c, the AAudio and OpenSL backends beyond their data callbacks, midir's WinMM output, fork commits eaa0d3133809, 83fc5bfbc290 and d11dd805a80b. The ASan and debug builds of this audit weren't ready; finding 3 used the debug build of the seventh.
+Not examined: the rest of audioipc2's `ipccore.rs`, cubeb_oss.c, the AAudio and OpenSL backends beyond their data callbacks, midir's WinMM output, fork commits 286d83f78634, 04d828a93dac and d74e4c7436ed. The ASan and debug builds of this audit weren't ready; finding 3 used the debug build of the seventh.

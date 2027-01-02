@@ -6,17 +6,17 @@ Working copy `~/tmp/ffperf-wk/s4-fe`, branch `sec`, base e2b1800c89f8. Scripts o
 
 | Finding | Commit | How |
 |---|---|---|
-| A1 form history, byte-order mark | 5d8fd2fb8f05 | In `storage/variantToSQLiteT_impl.h`, for every UTF-16 string that mozStorage gives to SQLite (parameters and results of functions): a string that starts with U+FEFF or U+FFFE gets one more U+FEFF, which SQLite removes. |
-| Copying a profile loses logins | 3d77446741ac | `copyProfile` passes `wasEncrypted = true`. |
-| C3 Sanitizer | 006fb43dafa0 | Clears subdomains too, except those with a cookie permission "allow"; still clears parent domains. |
-| A6 migration wizard | abf664b584c7 | The picked path stays in a private field of the parent actor, for one import. |
-| A2 Android autofill origin | ef208be80e3d | The parent sets `origin` on the node and its children from `documentPrincipal`. |
-| A3 Android prompts | 9295dde62f65 | Content processes may only open the nine types that they use. |
-| A4 Android tabs | 2e5ea1348040 | Desktop's check in `getTabOrActive`. |
-| A5 BiDi preload scripts, and the debugger (fifth audit) | c09021674317 | `WindowGlobalMessageHandler` applies only the session data of `browsingContext` and `network` to privileged pages, unless system access is allowed; the content process learns that from `sharedData`. |
-| (in A5) `script.getRealms` fails with "realm is null" | 9b3dccd3d1a7 | Skips null results. |
-| Caret stays in a pasted link | 2f84ca0230a5 | Looks for the link from the caret again. |
-| Two reads of a failed `Result` | e6f300a8ab16 | `else`. |
+| A1 form history, byte-order mark | 708ccbe1535c | In `storage/variantToSQLiteT_impl.h`, for every UTF-16 string that mozStorage gives to SQLite (parameters and results of functions): a string that starts with U+FEFF or U+FFFE gets one more U+FEFF, which SQLite removes. |
+| Copying a profile loses logins | de6ac0035e89 | `copyProfile` passes `wasEncrypted = true`. |
+| C3 Sanitizer | 8454e8930798 | Clears subdomains too, except those with a cookie permission "allow"; still clears parent domains. |
+| A6 migration wizard | 04578212fbc2 | The picked path stays in a private field of the parent actor, for one import. |
+| A2 Android autofill origin | 9cf15763ea87 | The parent sets `origin` on the node and its children from `documentPrincipal`. |
+| A3 Android prompts | d6a66680930e | Content processes may only open the nine types that they use. |
+| A4 Android tabs | 129c3934675f | Desktop's check in `getTabOrActive`. |
+| A5 BiDi preload scripts, and the debugger (fifth audit) | 2ad2551679b8 | `WindowGlobalMessageHandler` applies only the session data of `browsingContext` and `network` to privileged pages, unless system access is allowed; the content process learns that from `sharedData`. |
+| (in A5) `script.getRealms` fails with "realm is null" | 146bce8aa8cb | Skips null results. |
+| Caret stays in a pasted link | 1fc88ebae967 | Looks for the link from the caret again. |
+| Two reads of a failed `Result` | c3f8e7270ed6 | `else`. |
 
 ## moz:debugging (fifth audit): real
 

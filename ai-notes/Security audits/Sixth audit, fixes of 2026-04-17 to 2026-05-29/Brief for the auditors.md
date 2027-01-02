@@ -9,7 +9,7 @@ This is defensive work: the output is a list of bugs to fix. Describe the root c
 
 ## The code to audit
 
-**Read code in `/home/at/tmp/secaudit6-src`**, not in the main checkout. It is a frozen copy of what will be `prime` (e3174bbb2a0b). Treat it as read-only. File and line references in your report are for that tree.
+**Read code in `/home/at/tmp/secaudit6-src`**, not in the main checkout. It is a frozen copy of what will be `prime` (726541c48b9e). Treat it as read-only. File and line references in your report are for that tree.
 
 Five audits of the periods after this one (2026-05-29 to 2026-12-24) have already been done, and the fork has landed several hundred security commits because of the first four. The 54 findings of the fifth are still open in this tree; other agents are fixing them elsewhere right now. So this tree is much harder than upstream, and a hole that upstream has may be closed here. Before you report anything, check:
 - `/home/at/tmp/secaudit6/fork-commits.txt`: every commit of the fork, one per line, with the files it changes. `rg` it for your file, function or topic, and read those commits (`git show HASH` in the main checkout): the messages explain what they close and what they leave open on purpose.

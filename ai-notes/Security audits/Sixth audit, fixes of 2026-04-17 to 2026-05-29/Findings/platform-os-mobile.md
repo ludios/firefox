@@ -1,6 +1,6 @@
 # platform-os-mobile
 
-Tree: /home/at/tmp/secaudit6-src (e3174bbb2a0b). Paths below are relative to it.
+Tree: /home/at/tmp/secaudit6-src (726541c48b9e). Paths below are relative to it.
 
 ## 1. Linux sandbox broker: a symlink inside a readable tree skips the profile's deny rule and opens the rest of the disk
 
@@ -9,7 +9,7 @@ Tree: /home/at/tmp/secaudit6-src (e3174bbb2a0b). Paths below are relative to it.
 - **Original fix**: bug 2034713, 67c5a7323ee8 (`//` and `/./` in a path skipped the nested FORCE_DENY; `ValidatePath` now rejects both). That fix itself is complete. Relatives: 2040177, 2040477, known 5B1.
 - **Variant**: `security/sandbox/linux/broker/SandboxBroker.cpp`, `SandboxBroker::ThreadMain`, lines 828-852. `perms = mPolicy->Lookup(pathBuf)` is asked only about the spelling that the client sent. If a recursive read rule matches, the file is opened with symlinks followed, and nothing asks the policy about the file that was really reached. `SymlinkPermissions` and `RealPath` run only if `perms` is 0. The readable trees come from `SandboxBrokerPolicyFactory::InitContentPolicy` (597-677): `~/.config` or `$XDG_CONFIG_HOME`, `~/.local/share`, `~/.themes`, `~/.fonts`, `~/.cache/fontconfig`; the only deny rule in there is `~/.config/mozilla` (657).
 - **Path**: content process asks the broker to open `~/.local/share/Steam/steamapps/compatdata/N/pfx/dosdevices/z:/home/u/.config/mozilla/firefox/P/cookies.sqlite` -> `ValidatePath` is satisfied -> `Lookup` matches the recursive rule for `~/.local/share` (read) -> `DoOpen` follows `z:` -> the descriptor is sent back. Listing directories works as well, so the profile's name needn't be known. Profiles in `~/.mozilla` are reachable in the same way.
-- **Fixed** on 2027-01-01 by 5b32b467d754 "Linux sandbox: deny the profile wherever it is and what links lead to". With it, `s1.py` gets NS_ERROR_FILE_ACCESS_DENIED for everything that it read before, and can still read a file that `~/.config/foo -> ../dotfiles/foo` leads to.
+- **Fixed** on 2027-01-01 by 84a5a518e266 "Linux sandbox: deny the profile wherever it is and what links lead to". With it, `s1.py` gets NS_ERROR_FILE_ACCESS_DENIED for everything that it read before, and can still read a file that `~/.config/foo -> ../dotfiles/foo` leads to.
 - **Reproducer**: `timeout 60 python3 /home/at/tmp/secaudit6/work/platform-os-mobile/broker/s1.py` (makes a scratch home with fake secrets, port 30720). Result, in a process of remote type `web`, sandbox level 6: the direct reads of the profile and of `~/.ssh` give NS_ERROR_FILE_ACCESS_DENIED; the same files through `dosdevices/z:` are read, through `~/.config/loop -> ../.config` as well, and the listing shows the profile directory.
 - **Refuting**: the openat2 flags only forbid magic links; the seccomp filter sends the call to the broker; the deny rule for the real directory exists but isn't looked up.
 - **Not the same as 5B1**: there `~/.config` itself is a link and `Lookup` gives 0. **The fix suggested for 5B1 (look up the reversed path) doesn't cover this one**, so fix both together.
@@ -79,7 +79,7 @@ Tree: /home/at/tmp/secaudit6-src (e3174bbb2a0b). Paths below are relative to it.
 | 1988145 | Android: intent scheme | not security here (the commit adds tests) | as 1974025 |
 | 2020253 | Android: accepted redirect of a frame used the wrong principal | complete; the desktop code passes the frame's principal already | diff + PopupAndRedirectBlockingParent |
 | 2021757 | macOS root updater followed a symlink for log and status | complete, no variants found | diff, later changes (7484f88b3da7), all file opens in updater.cpp and the maintenance service by grep |
-| 2021964 | Android: copies from private tabs without the "sensitive" mark | complete; the desktop counterpart was fixed in the fork (4fbb9617afaf) | subject + desktop siblings |
+| 2021964 | Android: copies from private tabs without the "sensitive" mark | complete; the desktop counterpart was fixed in the fork (e15a13e630d8) | subject + desktop siblings |
 | 2028663 | WinRegistry error checks | complete; weak leads | diff + other registry readers |
 | 2029694 | Wayland outputs removed while in use | complete, no variants found | diff + the other registry objects |
 | 2029732 | remote command line over D-Bus not validated | complete, no variants found | diff + D-Bus, X11, WM_COPYDATA and toast readers |

@@ -106,7 +106,7 @@ Line numbers are those of /home/at/tmp/secaudit7-src.
 
 | Bug | Fix | What it was | Result |
 |---|---|---|---|
-| 2022243 | 32fc2ed34ce5 | EGLImage and GL texture descriptors accepted from another process | complete, no variants found. Read `TextureHost::Create` and the OGL part; the WebGL uploads are covered by the fork's ca09e66f5b29 |
+| 2022243 | 32fc2ed34ce5 | EGLImage and GL texture descriptors accepted from another process | complete, no variants found. Read `TextureHost::Create` and the OGL part; the WebGL uploads are covered by the fork's d6318f1d88d2 |
 | 2022351 | 593c9f3ec94f (598e545f02c9 was reverted) | depth and total rows of a surface upload not checked | complete, no variants found. Read all of TexUnpackBlob.cpp |
 | 2022554 | 7a057178644f | `gfxUtils::GetImageBuffer` copied without regard to the stride | complete, no variants found. Read the diff and the users in the canvas code |
 | 2022610 | 16f94d98b0e1 | stride in ImageEncoder | complete, no variants found (also the sixth audit) |
@@ -121,7 +121,7 @@ Line numbers are those of /home/at/tmp/secaudit7-src.
 | 2029415 | 1fd9eab9d8e7 | the same | complete, no variants found |
 | 2029436 | 217354400a89, 40c4f63db909 | the same | complete, no variants found |
 | 2024474 | c4477cdf7b38 | NotLostData revived while it is destroyed | complete, no variants found |
-| 2025278 | 97b349b24b1e, 749946b7b2b3 | WebGL uploads of unlisted descriptor types | the fix is complete together with the fork's ca09e66f5b29; variant: see 5 (same blit, unexpected colour space) |
+| 2025278 | 97b349b24b1e, 749946b7b2b3 | WebGL uploads of unlisted descriptor types | the fix is complete together with the fork's d6318f1d88d2; variant: see 5 (same blit, unexpected colour space) |
 | 2025387 | bed28cf1ffa0 | height used for the row width of a PBO snapshot | complete, no variants found |
 | 2025394 | ca02140f3df0 | memory reporter on another thread | complete, no variants found. Superseded by 53fa8fe451d4 (bug 2087324) |
 | 2025877 | a1948f353fcd | null dereference in `CommitFrameToCompositor` | complete, no variants found |

@@ -4,24 +4,24 @@ Working copy ~/tmp/ffperf-wk/sec-gfx, branch `sec`. 24 commits on top of 8c8fbd5
 
 ## Fixed (gfx-layers-webrender.md)
 
-- 1, macOS readback: chroma height without the const_cast, P210 validated, right minimum strides, null results checked (183b3b9a39f7, c73b0fe6499e). The unused `MacIOSurface::GetAsSurface` is gone (cfb4c5326da5).
-- 2, OpAddRawFont: namespace check (a95883c69c43).
-- 3, FocusState::Update: at most one step per layer tree (cf0025ccfc55). Also, focus targets that refer to a layer tree that the sender doesn't embed become no target (12d414bbec21).
-- 4, MapPlane strides: checked in `RenderTextureHostSWGL::UpdatePlanes` for all kinds of surfaces (10a98c789d5a; its gtest works only since 6704a8ae6af4). NV16 and P210 no longer hit its release assertions.
+- 1, macOS readback: chroma height without the const_cast, P210 validated, right minimum strides, null results checked (c9e32842de53, d2f3a465b971). The unused `MacIOSurface::GetAsSurface` is gone (ca187a2f2f5e).
+- 2, OpAddRawFont: namespace check (f6432b4a7881).
+- 3, FocusState::Update: at most one step per layer tree (6ae5c877ed90). Also, focus targets that refer to a layer tree that the sender doesn't embed become no target (6751ea1c90bf).
+- 4, MapPlane strides: checked in `RenderTextureHostSWGL::UpdatePlanes` for all kinds of surfaces (71d1f5c567c0; its gtest works only since af1e1081162d). NV16 and P210 no longer hit its release assertions.
 
 ## Fixed (gfx-canvas-image.md)
 
-- Transform feedback: paused in `ScopedBindProgram`, so in all internal draws (7f6088e3902e). This replaces the special case of bug 2094517.
-- Bug 2094595: cherry-picked (19ac7f9ddcb5), with a second commit (d7649e318dc7): the driver's maximum level is also updated by copyTexImage, compressedTexImage and texStorage (the upstream version alone makes such textures lose their mipmaps), and the gtests use base level 0 on llvmpipe and softpipe, which refuse others. On llvmpipe upstream's gtests fail and these pass. Upstream's bug isn't public, so whether that is why it was backed out is a guess.
-- Canvas noise: only the part of the view that readPixels wrote; sizes are size_t (69e74721e1fc).
+- Transform feedback: paused in `ScopedBindProgram`, so in all internal draws (6570f63a442c). This replaces the special case of bug 2094517.
+- Bug 2094595: cherry-picked (af842da4fc1c), with a second commit (1a77b4b5a81c): the driver's maximum level is also updated by copyTexImage, compressedTexImage and texStorage (the upstream version alone makes such textures lose their mipmaps), and the gtests use base level 0 on llvmpipe and softpipe, which refuse others. On llvmpipe upstream's gtests fail and these pass. Upstream's bug isn't public, so whether that is why it was backed out is a guess.
+- Canvas noise: only the part of the view that readPixels wrote; sizes are size_t (1ee2688e63e8).
 
 ## Fixed (weak leads)
 
-- `mSyncedTextures` is cleared on all paths (f0abd192f421). `BlitAngleYCbCr` checks its planes (42e056bc13ed).
-- Split texture uploads stop at the first error (6447359a459a). The zero buffer of accelerated canvas is checked after its allocation (0ee82013ad24).
-- Panics and release assertions that a content process could reach: updates of missing blob images, images and fonts, and the plane count in the software compositor (7192b5477879); image borders with tiles (737801c1c76a); CanvasTranslator without its header (dfd98a93eba0); ids of shared surfaces and external images (bdf70587db57); texture descriptors for remote textures and the video bridge (87471ffdacad).
-- Repetitions times tiles: limited to 65536 quads (fce4f674a714).
-- SWGL: tail of masked rows (78d4da4e259b); scaled linear blits away from the origin (16a983cfc605).
+- `mSyncedTextures` is cleared on all paths (8195c4b28e09). `BlitAngleYCbCr` checks its planes (f38791801f56).
+- Split texture uploads stop at the first error (adaf3ed9d949). The zero buffer of accelerated canvas is checked after its allocation (e8653c9ac9b3).
+- Panics and release assertions that a content process could reach: updates of missing blob images, images and fonts, and the plane count in the software compositor (e171d9a1feb7); image borders with tiles (12ca0984a2cb); CanvasTranslator without its header (f9d90e83e564); ids of shared surfaces and external images (9b5479dbc2fd); texture descriptors for remote textures and the video bridge (0766c6210cda).
+- Repetitions times tiles: limited to 65536 quads (cdc0eeff4a69).
+- SWGL: tail of masked rows (a11e2d00429d); scaled linear blits away from the origin (a2ce988a0bbb).
 
 ## Checked
 
@@ -40,7 +40,7 @@ The build with all changes ended with "exit 0". The unchanged build is `ipc`.
 - Windows: both changed D3D files compile with clang-cl; nothing was run on Windows.
 
 - Not run: web-platform-tests of WebGL, dom/canvas/test/mochitest.toml, and WebRender's own unit tests (dependencies are missing here).
-- Only read, without a test or reproducer: the namespace of raw fonts, the embedder check of focus targets, the parent-process crashes (7192b5477879, 737801c1c76a, dfd98a93eba0, bdf70587db57, 87471ffdacad), 6447359a459a, 0ee82013ad24, and the D3D11 changes.
+- Only read, without a test or reproducer: the namespace of raw fonts, the embedder check of focus targets, the parent-process crashes (e171d9a1feb7, 12ca0984a2cb, f9d90e83e564, 9b5479dbc2fd, 0766c6210cda), adaf3ed9d949, e8653c9ac9b3, and the D3D11 changes.
 
 ## Dropped
 
@@ -59,29 +59,29 @@ The build with all changes ended with "exit 0". The unchanged build is `ipc`.
 
 ## Review round
 
-Working copy ~/tmp/ffperf-wk/sec-gfx, branch `rev` on 5e2362b8ac01: 23 commits for 3645fffdc3a1..78bd6f6b6b5f on prime.
+Working copy ~/tmp/ffperf-wk/sec-gfx, branch `rev` on 28b4dfeb6b74: 23 commits for 3a464a0f1f6e..78bd6f6b6b5f on prime.
 
 ### Fixed
 
 Honest use:
 
 - Tiled backgrounds stopped early: the limit is 131072 quads, for all tiled images of a frame together, instead of 65536 for each element (407b21623a66, corrected by 659a63b6b8bb). An 8000x8000 image as an 80px background needs 82944 in a 1920x1080 window. On a 4K screen it needs 331776, so there it still stops early; drawing all of it would freeze the browser for minutes. Only WebRender on OpenGL and D3D splits such images; the software renderer never did, so it never stopped early.
-- A surface that the software compositor can't draw took the ones above it along (d729629c1a08).
-- A failed zero buffer left a texture page of accelerated canvas unusable (b9e48acabd42).
-- readPixels: noise and placeholder only touch the pixels that were read, row by row; other bytes of the array stay (6491180e9313). The noise is applied in our shared memory, so the array never holds the real pixels.
-- Image shrinks from an unsupported to a supported size: no panic (a20e8f8999fc).
-- Texture levels of size 0, base level above the maximum level (29ad255e2bc1). No query of the bound texture on each texImage2D (56a939514afc).
-- SWGL texture filters if the first mapping fails (3fd842dddc5c). macOS: YUY2 with padded rows (b37ec5ca299a), chroma allocation (0cfcb047c81a). D3D11: other errors than timeouts of the sync lock (fbf85161a18b), streams that can't be acquired (d3f268977183).
-- APZ waits for content if the focus target is refused or part of a cycle (1e540761f699).
-- `cargo test` of swgl: the two tests raced for the global context, 8 of 200 runs of the test binary aborted; now 0 of 200 (d47c24897f62).
+- A surface that the software compositor can't draw took the ones above it along (575cb6aafccc).
+- A failed zero buffer left a texture page of accelerated canvas unusable (f132ee4cf097).
+- readPixels: noise and placeholder only touch the pixels that were read, row by row; other bytes of the array stay (a6d76822bd1d). The noise is applied in our shared memory, so the array never holds the real pixels.
+- Image shrinks from an unsupported to a supported size: no panic (1b37979fe71e).
+- Texture levels of size 0, base level above the maximum level (ca387846fe9e). No query of the bound texture on each texImage2D (475e3425e250).
+- SWGL texture filters if the first mapping fails (c3891bdbea48). macOS: YUY2 with padded rows (a7d5db6873ad), chroma allocation (ed800afdfe69). D3D11: other errors than timeouts of the sync lock (fcf48104f6db), streams that can't be acquired (0603824466f2).
+- APZ waits for content if the focus target is refused or part of a cycle (030aae16129e).
+- `cargo test` of swgl: the two tests raced for the global context, 8 of 200 runs of the test binary aborted; now 0 of 200 (78511604b856).
 
 Content process against the compositor or the parent process:
 
-- External image ids of textures are chosen by the compositor (a468c8874905). Only making a duplicate not crash would have let WebRender read a texture that nobody keeps alive.
-- Blob updates for normal images, blobs and tiled images in borders and YUV planes, snapshots with a used key: handled where images are requested (408bead62f16).
-- Shared surfaces: id checked first (0b736da2233c), missing or too small handles refused (db3a79c2498e).
-- CanvasTranslator: no assertions about the sender's state, bounded wait for the reader's semaphore, header size (286b13db87a8), type of a macOS video texture (68724c06e9fd).
-- SWGL planes: whole samples, no empty or negative sizes (77086d9387b9). SNAPSHOT flag refused (3c40461eb272).
+- External image ids of textures are chosen by the compositor (ac343fc3b0cd). Only making a duplicate not crash would have let WebRender read a texture that nobody keeps alive.
+- Blob updates for normal images, blobs and tiled images in borders and YUV planes, snapshots with a used key: handled where images are requested (e8c5a756e020).
+- Shared surfaces: id checked first (374ad240562b), missing or too small handles refused (c5503eb940cb).
+- CanvasTranslator: no assertions about the sender's state, bounded wait for the reader's semaphore, header size (0ef7ec783369), type of a macOS video texture (a6f379d630e1).
+- SWGL planes: whole samples, no empty or negative sizes (9659f5f5b91f). SNAPSHOT flag refused (15c740acd7d6).
 
 ### Real, but left
 
@@ -118,7 +118,7 @@ Builds: "exit 0" for the first 22 commits together (after it, only a comment in 
 
 Not run by me, because the coordinator runs them on the combined build: the other gtests (RenderTextureHostSWGL, WebGLTextureMaxLevel, FocusTargetsReferToEachOther), the WebGL, canvas and fingerprinting mochitests, the reftests and the crashtests.
 
-Only read, without a test or reproducer: d729629c1a08, b9e48acabd42, a468c8874905, a20e8f8999fc, 408bead62f16, 0b736da2233c, db3a79c2498e, 68724c06e9fd, 286b13db87a8, 3fd842dddc5c, 56a939514afc, fbf85161a18b, d3f268977183, 3c40461eb272.
+Only read, without a test or reproducer: 575cb6aafccc, f132ee4cf097, ac343fc3b0cd, 1b37979fe71e, e8c5a756e020, 374ad240562b, c5503eb940cb, a6f379d630e1, 0ef7ec783369, c3891bdbea48, 475e3425e250, fcf48104f6db, 0603824466f2, 15c740acd7d6.
 
 ### The limit for tiled images
 

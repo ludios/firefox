@@ -1,21 +1,21 @@
 # dom
 
-Copy: `~/tmp/ffperf-wk/s6-dom`, branch `sec`, 14 commits on 1bb77efa6c1d. Until 06:31 the hashes changed by two rebases that folded test corrections in; the files are the same as in `s6-all`.
+Copy: `~/tmp/ffperf-wk/s6-dom`, branch `sec`, 14 commits on 3b41efbb3730. Until 06:31 the hashes changed by two rebases that folded test corrections in; the files are the same as in `s6-all`.
 
-- 6H1 fixed (906aa8394e61): tests browser_persist_existing_folder.js and the content analysis test
-- 7M2 fixed (d746e1694781), no test possible
-- 6H2 fixed (7d416bf50a47): test browser_print_text_security.js
-- new bug next to 6H2: hidden text beside visible text was shown in clear; fixed (706dd89553fc), WPT webkit-text-security-adjacent-text.tentative.html
-- 6H4, ordinary bug (unreadable same-origin sheet): fixed (966d9c6e6e43), WPT stylesheet-same-origin-imported-by-cross-origin.html
-- 6H4, principal of sheets that join a load: fixed (86bb230212d1), WPT stylesheet-same-url-base-url.html, xpcshell test_ext_contentscript_stylesheet_rules.js
-- 6H5 fixed (fa4d134d476f), WPT nonce-hiding/nonces-from-inert-documents.html
-- 7L1 fixed (a39ade3c32f3), reftest xul/text-crop-003.xhtml
-- 7M3 fixed (250c82eeb0ac); Windows, neither built nor tested
-- 6B2 fixed (9b0cfb6b4708); Windows, neither built nor tested (the merging code passed with a mock of the Windows API under ASan); gtest TestWinDND.ZoneIdentifiersOfSeveralLinks not run
-- slot.assign() fixed (0ace11bb491d), WPT imperative-slot-api.html. Left: in a *named* shadow root, an assign() with the nodes that are slotted by name isn't remembered; matters only if the slot is moved into a manual shadow root later
-- printing: aborted jobs no longer sent: fixed (fb074f42b7d7), gtest DeviceContextSpec.AbortDocument. Left: the watchdog of nsPagePrintTimer still prints what was done
-- nsCUPSShim fixed (6048fb283f5d); libcups 2.4.19 and 2.4.20 have all functions
-- new bug next to 6H1: a full disk at the last write of a file was ignored; fixed for complete pages (76ad5174fa99), test browser_persist_full_disk.js. Left: single files (Save Image As)
+- 6H1 fixed (57a4e41d7702): tests browser_persist_existing_folder.js and the content analysis test
+- 7M2 fixed (d197cf1f0457), no test possible
+- 6H2 fixed (8f17b5bf3bee): test browser_print_text_security.js
+- new bug next to 6H2: hidden text beside visible text was shown in clear; fixed (c21dbb38f0ef), WPT webkit-text-security-adjacent-text.tentative.html
+- 6H4, ordinary bug (unreadable same-origin sheet): fixed (34d85788bd25), WPT stylesheet-same-origin-imported-by-cross-origin.html
+- 6H4, principal of sheets that join a load: fixed (0e76816610d9), WPT stylesheet-same-url-base-url.html, xpcshell test_ext_contentscript_stylesheet_rules.js
+- 6H5 fixed (ccc51dba7117), WPT nonce-hiding/nonces-from-inert-documents.html
+- 7L1 fixed (cc5bca65afd5), reftest xul/text-crop-003.xhtml
+- 7M3 fixed (60c6ba1d20ce); Windows, neither built nor tested
+- 6B2 fixed (669fc7e4fc7d); Windows, neither built nor tested (the merging code passed with a mock of the Windows API under ASan); gtest TestWinDND.ZoneIdentifiersOfSeveralLinks not run
+- slot.assign() fixed (e692b3b7bad3), WPT imperative-slot-api.html. Left: in a *named* shadow root, an assign() with the nodes that are slotted by name isn't remembered; matters only if the slot is moved into a manual shadow root later
+- printing: aborted jobs no longer sent: fixed (b0368c44fa41), gtest DeviceContextSpec.AbortDocument. Left: the watchdog of nsPagePrintTimer still prints what was done
+- nsCUPSShim fixed (487430920a23); libcups 2.4.19 and 2.4.20 have all functions
+- new bug next to 6H1: a full disk at the last write of a file was ignored; fixed for complete pages (a25ef5f78d47), test browser_persist_full_disk.js. Left: single files (Save Image As)
 
 ## Tests
 

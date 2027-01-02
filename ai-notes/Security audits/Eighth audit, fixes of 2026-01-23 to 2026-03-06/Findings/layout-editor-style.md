@@ -45,7 +45,7 @@ All upstream too.
 | 2017512 | adopted style sheets out of step | complete for memory safety; ordinary bug 2 |
 | 2017666 | macOS: native windows get the wrong private browsing flag | complete, both callers read |
 | 2018253 | GTK: `nsWindow` from a widget after it was destroyed (4 commits) | complete, no variants found in the files listed below |
-| 2018400 | clone of a style sheet loses origin-clean | complete, no variants found: every path that copies, shares, caches, coalesces or adopts a sheet read, with the fork's 86bb230212d1 and 966d9c6e6e43 |
+| 2018400 | clone of a style sheet loses origin-clean | complete, no variants found: every path that copies, shares, caches, coalesces or adopts a sheet read, with the fork's 0e76816610d9 and 34d85788bd25 |
 | 2019341 | frameset borders and the placeholder of `::backdrop` | complete; ordinary bug 1 |
 
 ## What was read or run beyond that
@@ -53,11 +53,11 @@ All upstream too.
 - GTK callbacks: nsWindow, nsFilePicker, nsColorPicker, nsApplicationChooser, NativeMenuGtk, drag source, IM context proxy, nsLookAndFeel, nsAppShell, activation tokens in WidgetUtilsGtk, AsyncDBus, file transfer and native messaging portals, portal location provider, WaylandSurface timers, MPRIS, alerts; GeoclueLocationProvider by a search of its callbacks.
 - Cocoa: nsMacSharingService, nsFilePicker, nsColorPicker, fullscreen transition, gesture recognizers, substitution panel.
 - `backdrop.html`: 1,178 combinations of element, input type and `display` in the top layer with random changes, in the optimized build and in the debug build of the seventh audit; `fs.html`: fullscreen of special elements (34 runs). No crash; of the assertions, only the one about the date input belongs to this.
-- Fork commits, diffs read, nothing wrong found: 7556149f08e3, bedca5078848, e4524ed670ca, db3904396abf, 44c0b5eeed51, 2f2acf8349d9, 49b769190525, 0fa4b30bb697, 3c654880d685, 01357579d916, bc8a4d6ef5b6, 49649695db6c, ffaeadb8fa61, 450217b692fd, b89d49e818f0, 527a5f9d99c4, 69c7caffd4ec, e6f300a8ab16, 424005a0a3e1, 7e18027ede99, 3796e7c72221, e5fc1f096cfc, e183dbe0274c, a83f622425f3, da85d35b8a69, 706dd89553fc, 7d416bf50a47.
+- Fork commits, diffs read, nothing wrong found: f5a62108879f, 18132ffd2b3f, 8f9925ed436d, a868cf3947f5, 0050a72f38ac, b95e6fc46f52, f69ce5e86493, de79142d8717, 73ff6de01cb5, 4e8706c83bae, c001777ecd4f, 8c6bbb8eaa61, a4acca754bad, c22224e20ea5, fb06ace49a08, 75f8724ee7dc, 1b4c2f1da42e, c3f8e7270ed6, ae25a6e9c7bf, 00fc8029d5b1, b3078a77b295, 0db604d4e0b6, a023f85cd523, 817e3ccc2677, 135c4ec71e47, c21dbb38f0ef, 8f17b5bf3bee.
 
 ## Not done
 
-- Fork commits on tables, grid, `:has()` and the incremental cascade data (c87cfab412cc, ae071657634d, 9f7f9bfb1687, cba788c218e8, c2751c05d7b7, 2a242356e50e, 1fbbdf6920a1, b7066f40c667) not read; 662288ee2d5f only searched for unsafe code.
+- Fork commits on tables, grid, `:has()` and the incremental cascade data (95c557ca6632, 4b19410059f9, c69d58d1d555, dbd2baae8eab, c0028609294e, 9f1453a9a01e, 3cfabd6dca70, 1b5e1b64fed2) not read; 78b501c645f6 only searched for unsafe code.
 - nsCocoaWindow beyond the parts above, nsPrintDialogGTK, the bodies of IMContextWrapper.
 - The builds of this audit with ASan and assertions weren't there, so the debug runs used the older tree, and nothing relevant ran with ASan.
 

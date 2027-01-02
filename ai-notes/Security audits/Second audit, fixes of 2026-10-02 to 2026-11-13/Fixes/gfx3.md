@@ -4,19 +4,19 @@ Working copy `~/tmp/ffperf-wk/sec-gfx3`, branch `sec`, base 3e6740940888.
 
 ## Commits
 
-1. ca09e66f5b29 Refuse WebGL uploads of surfaces that no client sends (gfx-layers-webrender 1)
-2. 999fd81fea80 Don't keep a WebGL image whose upload failed (gfx-canvas-image 1 and 2)
-3. 8a412b3ce111 Clear the media fragment when the decoder goes away (media 1)
-4. 1a753af1b7e8 Taint captured media that was redirected through another origin (origin-policy-ipc 1)
-5. ab749f2f9e8d Hide the load error of media that another origin redirected to (new, sibling of the one before)
-6. 1c0ca0f7e319 Don't connect to a TURN redirect target that was refused (media 2)
+1. d6318f1d88d2 Refuse WebGL uploads of surfaces that no client sends (gfx-layers-webrender 1)
+2. 09d86d3b37d6 Don't keep a WebGL image whose upload failed (gfx-canvas-image 1 and 2)
+3. 2be7bf6b356c Clear the media fragment when the decoder goes away (media 1)
+4. 817147c27892 Taint captured media that was redirected through another origin (origin-policy-ipc 1)
+5. 5ea4408dec31 Hide the load error of media that another origin redirected to (new, sibling of the one before)
+6. 6d6637d96865 Don't connect to a TURN redirect target that was refused (media 2)
 7. 08d3a1e16803 Cherry-pick upstream libwebrtc commit 3aee3a8085d4 (media 3; author Johannes Kron)
-8. 5a76f0686ff4 Upload the right part of a large raw image with staging textures (weak lead, Windows)
-9. 67aa4df6d7aa Find the UV plane of an NV12 texture by the texture's height (weak lead, Windows, not compiled)
-10. 7c0ee9373857 Lock DWriteFontFileStream::Release from the decrement on (weak lead, Windows, not compiled)
-11. 03f89def7c8e Forget a layer's mask if there is no image for it (weak lead)
-12. f21dee0953fc Release the data of an AV1 sample that dav1d refuses (weak lead)
-13. 58b9252d3215 Forget the ICE consent timer once it's canceled (weak lead)
+8. 6a7359624a46 Upload the right part of a large raw image with staging textures (weak lead, Windows)
+9. 987f6db599ea Find the UV plane of an NV12 texture by the texture's height (weak lead, Windows, not compiled)
+10. 398c3692b226 Lock DWriteFontFileStream::Release from the decrement on (weak lead, Windows, not compiled)
+11. 986bff3f9d8a Forget a layer's mask if there is no image for it (weak lead)
+12. f398dded20c0 Release the data of an AV1 sample that dav1d refuses (weak lead)
+13. 185cf1fb0e3f Forget the ICE consent timer once it's canceled (weak lead)
 
 The D3D and ANGLE parts of 1 and all of 9 and 10 are only compiled on Windows; nothing here compiled them.
 
@@ -46,7 +46,7 @@ The D3D and ANGLE parts of 1 and all of 9 and 10 are only compiled on Windows; n
 
 ## Tests
 
-Builds: `sec-gfx3` (all commits, `exit 0`), `sec-gfx3-old` (the same tests, but the fixes in dom/canvas, HTMLMediaElement, ChannelMediaResource and nICEr reverted), `sec-fin` (base). The final build is of 58b9252d3215; after the tested build only `midflight-redirect.sjs` and commit messages had changed. My extra copy `sec-gfx3-old` (here and on aclank) and `/tmp/gfx3-repro*` can go.
+Builds: `sec-gfx3` (all commits, `exit 0`), `sec-gfx3-old` (the same tests, but the fixes in dom/canvas, HTMLMediaElement, ChannelMediaResource and nICEr reverted), `sec-fin` (base). The final build is of 185cf1fb0e3f; after the tested build only `midflight-redirect.sjs` and commit messages had changed. My extra copy `sec-gfx3-old` (here and on aclank) and `/tmp/gfx3-repro*` can go.
 
 New tests, on both:
 
@@ -97,13 +97,13 @@ WebGL mochitests on `sec-gfx3` (GL=1, llvmpipe; label gfx3-webgl): 97 tests: 88 
 
 ## Follow-up: five more commits
 
-On top of 58b9252d3215:
+On top of 185cf1fb0e3f:
 
-14. abad79b5e9b3 Keep the old WebGL image if an upload fails early
-15. c1592808fa37 Hide the load error of media if a later request was redirected
-16. 1ef5340de8fb Treat IPv4-mapped addresses like IPv4 ones in nICEr's checks
-17. 4d07c5601186 Add a reference in QueryInterface of the font file streams
-18. 0f777459e4b2 Log when a redirect taints the captured tracks of media
+14. 91f7017f12fb Keep the old WebGL image if an upload fails early
+15. 48f6a15c1aa9 Hide the load error of media if a later request was redirected
+16. ae8a5677be3c Treat IPv4-mapped addresses like IPv4 ones in nICEr's checks
+17. 993814bac33b Add a reference in QueryInterface of the font file streams
+18. 79b6f218e124 Log when a redirect taints the captured tracks of media
 
 What the checks of the claims gave:
 

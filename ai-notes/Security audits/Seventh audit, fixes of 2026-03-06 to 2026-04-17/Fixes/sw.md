@@ -1,19 +1,19 @@
-# Fixes by `sw` (copy `~/tmp/ffperf-wk/s6-sw`, branch `sec`, 10 commits on 1bb77efa6c1d)
+# Fixes by `sw` (copy `~/tmp/ffperf-wk/s6-sw`, branch `sec`, 10 commits on 3b41efbb3730)
 
 "Unfixed" below is `s5-all`, `~/tmp/secaudit7/ff`, or `s6-sw-old` on aclank: my tests with the old C++ files.
 
 | Finding | Commit | What | Fails without the fix |
 |---|---|---|---|
-| 6G1 | ca6d07865445 | `ShouldPrepareForIntercept`: a worker script goes to a service worker only if the URL is same-origin with the loading principal | browser_test_child_requests.js (4 checks read "secret"), ctl.py |
-| new | 2ffdfbd75165 | `DispatchFetchEvent`: a request with a controller but no client crashed the parent | no test: a script can't set the controller |
-| 7E1 | 00785f680bce | `Register` uses the parsed URLs; `ServiceWorkerRegistrationDataIsValid` refuses line breaks in any field, for the writer and the reader | browser_register_line_breaks.js, gtest, t-sw.py |
-| 6M1 | 090f534788ce | `IncreaseSize`, `LockedUpdateUsages`, padding size of the cache `Manager` | gtest, cp_pad.py |
-| 6M2 | 708987c49b9e | wait for the close of a manager that failed to open | gtest, t2.py (the old one crashed in `RecvGetFileHandle`) |
-| 6E3 | 80cb9655d1ab | vendored crates return errors | test_invalid_input.html; mls-peer.py, mls-export.py (a build that still had the old crates crashed in them) |
-| 6E4 | 01fb68cfdfe2 | storage key as for IndexedDB, needs storage access | browser_partition.js, mls-partition.py |
-| 7D1 | 875731613a15 | strong reference on the stack | test_messageChannel_worker_collected.html, run.py |
-| 6H3 | 30c832e78e2b | only an open port lowers the count | browser_webserial_sharing_icon.js, serial_indicator.py |
-| FileReaderSync | 1d8940b4aa41 | NotReadableError | test_fileReaderSync_huge_blob.html, frs.html |
+| 6G1 | 83b36e374f26 | `ShouldPrepareForIntercept`: a worker script goes to a service worker only if the URL is same-origin with the loading principal | browser_test_child_requests.js (4 checks read "secret"), ctl.py |
+| new | 4b34650f912e | `DispatchFetchEvent`: a request with a controller but no client crashed the parent | no test: a script can't set the controller |
+| 7E1 | c428ee170f12 | `Register` uses the parsed URLs; `ServiceWorkerRegistrationDataIsValid` refuses line breaks in any field, for the writer and the reader | browser_register_line_breaks.js, gtest, t-sw.py |
+| 6M1 | 1087ddd35b7b | `IncreaseSize`, `LockedUpdateUsages`, padding size of the cache `Manager` | gtest, cp_pad.py |
+| 6M2 | fa1ec2fa6b30 | wait for the close of a manager that failed to open | gtest, t2.py (the old one crashed in `RecvGetFileHandle`) |
+| 6E3 | b311a24d6e32 | vendored crates return errors | test_invalid_input.html; mls-peer.py, mls-export.py (a build that still had the old crates crashed in them) |
+| 6E4 | 4f07aa2047eb | storage key as for IndexedDB, needs storage access | browser_partition.js, mls-partition.py |
+| 7D1 | e8d50f6664cd | strong reference on the stack | test_messageChannel_worker_collected.html, run.py |
+| 6H3 | 529bf7fa4c42 | only an open port lowers the count | browser_webserial_sharing_icon.js, serial_indicator.py |
+| FileReaderSync | a0a6684ac29f | NotReadableError | test_fileReaderSync_huge_blob.html, frs.html |
 
 Notes:
 
