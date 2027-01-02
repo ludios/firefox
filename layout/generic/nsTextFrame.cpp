@@ -2222,6 +2222,7 @@ bool BuildTextRunsScanner::ContinueTextRunAcrossFrames(nsTextFrame* aFrame1,
 
   const nsStyleText* textStyle2 = sc2->StyleText();
   if (textStyle1->mTextTransform != textStyle2->mTextTransform ||
+      textStyle1->mWebkitTextSecurity != textStyle2->mWebkitTextSecurity ||
       textStyle1->EffectiveWordBreak() != textStyle2->EffectiveWordBreak() ||
       textStyle1->mLineBreak != textStyle2->mLineBreak) {
     return false;

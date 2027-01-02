@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>-webkit-text-security hides the text of its element, and no other</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  div { font: 40px serif; white-space: nowrap }
+  .hidden { -webkit-text-security: disc }
+</style>
+<div><span>iiii</span></div>
+<div><span>WWWW</span></div>
+<div><span class="hidden">iiii</span></div>
+<div><span class="hidden">iiii</span><span>WWWW</span></div>
+<div><span>WWWW</span><span class="hidden">iiii</span></div>
+<div><span class="hidden">iiii</span><span style="-webkit-text-security: square">iiii</span></div>
+<div><span style="-webkit-text-security: square">iiii</span></div>
+<script>
+  const [narrow, wide, hidden, before, after, disc, square] =
+    Array.from(document.querySelectorAll("div"), div =>
+      Array.from(div.children, span => span.getBoundingClientRect().width));
+  const epsilon = 0.1;
+
+  test(() => {
+    assert_greater_than(hidden[0], narrow[0] + 1);
+  }, "The text is hidden");
+
+  test(() => {
+    assert_approx_equals(before[0], hidden[0], epsilon);
+    assert_approx_equals(before[1], wide[0], epsilon);
+  }, "Visible text after it changes nothing");
+
+  test(() => {
+    assert_approx_equals(after[0], wide[0], epsilon);
+    assert_approx_equals(after[1], hidden[0], epsilon);
+  }, "Visible text before it changes nothing");
+
+  test(() => {
+    assert_approx_equals(disc[0], hidden[0], epsilon);
+    assert_approx_equals(disc[1], square[0], epsilon);
+  }, "Text next to it that is hidden in another way changes nothing");
+</script>
