@@ -1,0 +1,83 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>Test for Messaging Layer Security with invalid input</title>
+  <script src="/tests/SimpleTest/SimpleTest.js"></script>
+  <link rel="stylesheet" type="text/css" href="/tests/SimpleTest/test.css" />
+</head>
+<body>
+<script>
+
+// The parent process must still be there after each of these.
+async function rejects(promise, message) {
+  let error;
+  try {
+    await promise;
+  } catch (e) {
+    error = e;
+  }
+  ok(error, message);
+}
+
+// Replace the signature key in a message with a key package. This is its
+// version, its type, and then the version, the cipher suite and three keys of
+// the key package, each of them after its length.
+function replaceSignatureKey(message, key) {
+  let position = 8;
+  for (let i = 0; i < 2; i++) {
+    position += 1 + message[position];
+  }
+  is(message[position], 32, "The signature key has 32 bytes");
+  const length = [0x40 | (key.length >> 8), key.length & 0xff];
+  return new Uint8Array([
+    ...message.subarray(0, position),
+    ...length,
+    ...key,
+    ...message.subarray(position + 33),
+  ]);
+}
+
+add_task(async function test_invalid_input() {
+  const mls = new MLS();
+  const alice = await mls.generateIdentity();
+  const aliceCredential = await mls.generateCredential("alice");
+  const bob = await mls.generateIdentity();
+  const bobCredential = await mls.generateCredential("bob");
+  const { content: keyPackage } = await mls.generateKeyPackage(
+    bob,
+    bobCredential
+  );
+  const group = await mls.groupCreate(alice, aliceCredential);
+
+  await rejects(
+    mls.getGroupEpochFromMessage(keyPackage),
+    "A key package has no epoch"
+  );
+
+  for (const key of [
+    new Uint8Array(40).fill(0x55),
+    new Uint8Array(34).fill(0x55),
+    // The start of a DER encoding, again and again.
+    new Uint8Array(16000).fill(0x04),
+  ]) {
+    await rejects(
+      group.add(replaceSignatureKey(keyPackage, key)),
+      `Can't add a member with a signature key of ${key.length} bytes`
+    );
+  }
+
+  const label = new Uint8Array([1, 2]);
+  const { secret } = await group.exportSecret("label", label, 255 * 32);
+  is(secret.length, 255 * 32, "HKDF can make a secret of this length");
+  await rejects(
+    group.exportSecret("label", label, 255 * 32 + 1),
+    "It can't make a longer one"
+  );
+
+  const { commit } = await group.add(keyPackage);
+  isnot(commit.length, 0, "Can still add the member with the valid key");
+});
+
+</script>
+</body>
+</html>

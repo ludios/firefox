@@ -19,6 +19,8 @@ prefs = [
 
 ["test_group_remove.html"]
 
+["test_invalid_input.html"]
+
 ["test_pending.html"]
 
 ["test_scenario.html"]

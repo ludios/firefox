@@ -75,13 +75,10 @@ impl KdfType for Kdf {
         }?;
 
         let hkdf = nss_rs::hkdf::Hkdf::new(alg);
-        let prk_symkey = hkdf.import_secret(prk).unwrap();
+        let prk_symkey = hkdf.import_secret(prk)?;
 
         // Expand
-        let r = hkdf
-            .expand_data(&prk_symkey, info, len)
-            .expect("internal error");
-        Ok(r)
+        Ok(hkdf.expand_data(&prk_symkey, info, len)?)
     }
 
     async fn extract(&self, salt: &[u8], ikm: &[u8]) -> Result<Vec<u8>, KdfError> {
@@ -99,11 +96,11 @@ impl KdfType for Kdf {
         }?;
 
         let hkdf = nss_rs::hkdf::Hkdf::new(alg);
-        let ikm_symkey = hkdf.import_secret(ikm).unwrap();
+        let ikm_symkey = hkdf.import_secret(ikm)?;
 
         // Extract
-        let prk = hkdf.extract(salt, &ikm_symkey).unwrap();
-        let prk_data = prk.key_data().unwrap();
+        let prk = hkdf.extract(salt, &ikm_symkey)?;
+        let prk_data = prk.key_data()?;
         Ok(prk_data.to_vec())
     }
 

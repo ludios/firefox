@@ -1188,7 +1188,7 @@ pub fn mls_get_group_epoch(message_or_ack: &MessageOrAck) -> Result<u64, Platfor
         _ => None,
     };
 
-    Ok(group_epoch.expect("Group epoch not found"))
+    group_epoch.ok_or(PlatformError::UnsupportedMessage)
 }
 
 // TODO:

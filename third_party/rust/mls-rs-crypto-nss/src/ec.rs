@@ -66,6 +66,12 @@ impl From<getrandom::Error> for EcError {
     }
 }
 
+impl From<nss_rs::Error> for EcError {
+    fn from(_value: nss_rs::Error) -> Self {
+        EcError::GeneralFailure
+    }
+}
+
 impl From<TryFromSliceError> for EcError {
     fn from(e: TryFromSliceError) -> Self {
         EcError::TryFromSliceError(e)
@@ -180,8 +186,8 @@ fn build_spki_from_raw_public_key(key: Vec<u8>, curve: Curve) -> Result<Vec<u8>,
     if key.len() > public_key_len(curve) {
         // checking if the first two bytes are the encoding
         if key[0] != DER_OCTETSTRING
-            && key[1] as usize != public_key_len(curve)
-            && key.len() != public_key_len(curve) + 2
+            || key[1] as usize != public_key_len(curve)
+            || key.len() != public_key_len(curve) + 2
         {
             return Err(EcError::EcKeyInvalidKeyData);
         } else {
@@ -203,7 +209,7 @@ fn build_spki_from_raw_public_key(key: Vec<u8>, curve: Curve) -> Result<Vec<u8>,
 }
 
 pub fn pub_key_from_uncompressed(bytes: Vec<u8>, curve: Curve) -> Result<EcPublicKey, EcError> {
-    let z = build_spki_from_raw_public_key(bytes, curve).unwrap();
+    let z = build_spki_from_raw_public_key(bytes, curve)?;
     match curve {
         Curve::P256 => match nss_rs::ec::import_ec_public_key_from_spki(&z) {
             Ok(key) => return Ok(EcPublicKey::P256(key)),
@@ -224,12 +230,12 @@ pub fn pub_key_from_uncompressed(bytes: Vec<u8>, curve: Curve) -> Result<EcPubli
 pub fn pub_key_to_uncompressed(key: EcPublicKey) -> Result<Vec<u8>, EcError> {
     match key {
         EcPublicKey::Ed25519(key) | EcPublicKey::X25519(key) => {
-            let k0 = key.key_data_alt().unwrap();
+            let k0 = key.key_data_alt()?;
             Ok(k0.to_vec())
         }
 
         EcPublicKey::P256(key) => {
-            let k0 = key.key_data_alt().unwrap();
+            let k0 = key.key_data_alt()?;
             if k0.len() == public_key_len(Curve::P256) {
                 return Ok(k0.to_vec());
             };
@@ -250,7 +256,7 @@ pub fn pub_key_to_uncompressed(key: EcPublicKey) -> Result<Vec<u8>, EcError> {
 }
 
 pub fn generate_private_key(curve: Curve) -> Result<EcPrivateKey, EcError> {
-    let key_pair = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::P256).unwrap();
+    let key_pair = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::P256)?;
     match curve {
         Curve::P256 => return Ok(EcPrivateKey::P256(key_pair.private)),
         Curve::X25519 => return Ok(EcPrivateKey::X25519(key_pair.private)),
@@ -261,7 +267,7 @@ pub fn generate_private_key(curve: Curve) -> Result<EcPrivateKey, EcError> {
 
 #[allow(dead_code)]
 pub fn private_key_from_pkcs8(bytes: &[u8], curve: Curve) -> Result<EcPrivateKey, EcError> {
-    let private_key = nss_rs::ec::import_ec_private_key_pkcs8(bytes).unwrap();
+    let private_key = nss_rs::ec::import_ec_private_key_pkcs8(bytes)?;
     match curve {
         Curve::P256 => return Ok(EcPrivateKey::P256(private_key)),
         Curve::Ed25519 => return Ok(EcPrivateKey::Ed25519(private_key)),
@@ -396,9 +402,8 @@ fn private_key_from_bytes_helper(bytes: Vec<u8>, curve: Curve) -> Vec<u8> {
 
 pub fn private_key_from_bytes(bytes: Vec<u8>, curve: Curve) -> Result<EcPrivateKey, EcError> {
     let private_key = private_key_from_bytes_helper(bytes, curve);
-    let private_key_pkcs8 = build_pkcs8_from_raw_private_key(private_key, curve).unwrap();
-    let private_key_imported =
-        nss_rs::ec::import_ec_private_key_pkcs8(&private_key_pkcs8).unwrap();
+    let private_key_pkcs8 = build_pkcs8_from_raw_private_key(private_key, curve)?;
+    let private_key_imported = nss_rs::ec::import_ec_private_key_pkcs8(&private_key_pkcs8)?;
     match curve {
         Curve::P256 => Ok(EcPrivateKey::P256(private_key_imported)),
         Curve::Ed25519 => Ok(EcPrivateKey::Ed25519(private_key_imported)),
@@ -410,22 +415,16 @@ pub fn private_key_from_bytes(bytes: Vec<u8>, curve: Curve) -> Result<EcPrivateK
 pub fn private_key_to_bytes(key: EcPrivateKey) -> Result<Vec<u8>, EcError> {
     match key {
         EcPrivateKey::Ed25519(key) | EcPrivateKey::P256(key) | EcPrivateKey::X25519(key) => {
-            Ok(key.key_data().unwrap())
+            Ok(key.key_data()?)
         }
     }
 }
 
 pub fn private_key_to_public(private_key: &EcPrivateKey) -> Result<EcPublicKey, EcError> {
     match private_key {
-        EcPrivateKey::X25519(key) => Ok(EcPublicKey::X25519(
-            nss_rs::ec::convert_to_public(key).unwrap(),
-        )),
-        EcPrivateKey::Ed25519(key) => Ok(EcPublicKey::Ed25519(
-            nss_rs::ec::convert_to_public(key).unwrap(),
-        )),
-        EcPrivateKey::P256(key) => Ok(EcPublicKey::P256(
-            nss_rs::ec::convert_to_public(key).unwrap(),
-        )),
+        EcPrivateKey::X25519(key) => Ok(EcPublicKey::X25519(nss_rs::ec::convert_to_public(key)?)),
+        EcPrivateKey::Ed25519(key) => Ok(EcPublicKey::Ed25519(nss_rs::ec::convert_to_public(key)?)),
+        EcPrivateKey::P256(key) => Ok(EcPublicKey::P256(nss_rs::ec::convert_to_public(key)?)),
     }
 }
 
@@ -436,7 +435,7 @@ pub fn private_key_ecdh(
     let shared_secret = match private_key {
         EcPrivateKey::X25519(private_key) => match remote_public {
             EcPublicKey::X25519(public) => {
-                let r = nss_rs::ec::ecdh(private_key, public).unwrap();
+                let r = nss_rs::ec::ecdh(private_key, public)?;
                 Ok(r)
             }
             _ => Err(EcError::EcdhKeyTypeMismatch),
@@ -444,7 +443,7 @@ pub fn private_key_ecdh(
         EcPrivateKey::Ed25519(_) => Err(EcError::EcKeyNotEcdh),
         EcPrivateKey::P256(private_key) => match remote_public {
             EcPublicKey::P256(public) => {
-                let r = nss_rs::ec::ecdh(private_key, public).unwrap();
+                let r = nss_rs::ec::ecdh(private_key, public)?;
                 Ok(r)
             }
             _ => Err(EcError::EcdhKeyTypeMismatch),
@@ -456,7 +455,7 @@ pub fn private_key_ecdh(
 
 pub fn sign_p256(private_key: &PrivateKey, data: &[u8]) -> Result<Vec<u8>, EcError> {
     let mut hashed_data = Hash::hash(&Hash::Sha256, data);
-    let signature = nss_rs::ec::sign_ecdsa(private_key, hashed_data.as_mut()).unwrap();
+    let signature = nss_rs::ec::sign_ecdsa(private_key, hashed_data.as_mut())?;
     Ok(signature)
 }
 
@@ -493,63 +492,29 @@ fn format_ecdsa_p256(buffer: &[u8]) -> Result<Vec<u8>, EcError> {
     Ok(zeros)
 }
 
+fn parse_der_integer(der: &[u8]) -> Result<(&[u8], &[u8]), EcError> {
+    match der {
+        [DER_INTEGER, len, rest @ ..] if *len as usize <= rest.len() => {
+            Ok(rest.split_at(*len as usize))
+        }
+        _ => Err(EcError::EcKeyInvalidKeyData),
+    }
+}
+
 fn parse_ecdsa_p256(signature: &[u8]) -> Result<Vec<u8>, EcError> {
-    let signature_vec = signature.to_vec();
-    if signature[0] != DER_SEQUENCE {
-        // Not a correct encoding
+    let rs = match signature {
+        [DER_SEQUENCE, len, rs @ ..] if *len as usize == rs.len() => rs,
+        _ => return Err(EcError::EcKeyInvalidKeyData),
+    };
+    let (r, rest) = parse_der_integer(rs)?;
+    let (s, rest) = parse_der_integer(rest)?;
+    if !rest.is_empty() {
         return Err(EcError::EcKeyInvalidKeyData);
     }
-
-    // the first byte is the length of the rest of the buffer
-    let len_buffer = signature[1];
-    if (len_buffer + 2) as usize != signature.len() {
-        // Wrong length
-        return Err(EcError::EcKeyInvalidKeyData);
-    }
-
-    if signature[2] != DER_INTEGER {
-        // Both R and S are integers
-        return Err(EcError::EcKeyInvalidKeyData);
-    }
-
-    let len_r = signature[3];
-    // R could be padded with 0x0 at the start if the most significant
-    // bit of the signature is 1.
-    if len_r as usize > max_size_ecdsa_part(Curve::P256).unwrap() + 1 {
-        return Err(EcError::EcKeyInvalidKeyData);
-    }
-
-    // Dividing the signature into introduction (Sequence; Len; Integer; Len)
-    // and the rest
-    // Intro is already checked for correctness
-    let (_, rs) = signature_vec.split_at(4);
-
-    // Reading len_r bytes of signature
-    // It will divide the buffer into R and the rest
-    let skip_until_r = 3;
-    let (r, intro_s) = rs.split_at(len_r as usize);
-
-    // The first byte after R is the type identifier of the next element
-    // For ecdsa, it should be integer
-    if signature[(skip_until_r + len_r + 1) as usize] != DER_INTEGER {
-        return Err(EcError::EcKeyInvalidKeyData);
-    }
-
-    // The next byte is the length
-    let len_s = signature_vec[(skip_until_r + len_r + 2) as usize];
-
-    if len_s as usize > max_size_ecdsa_part(Curve::P256).unwrap() + 1 {
-        return Err(EcError::EcKeyInvalidKeyData);
-    }
-
-    // Now the intro_s buffer consists of Type identifier and its length (2)
-    // Intro buffer is already checked
-    // The rest is the S part of the signature
-    let (_, s) = intro_s.split_at(2);
 
     // Formatting R and S (removing padded zeros, extending the size if necessary)
-    let mut r = format_ecdsa_p256(r).unwrap();
-    let s = format_ecdsa_p256(s).unwrap();
+    let mut r = format_ecdsa_p256(r)?;
+    let s = format_ecdsa_p256(s)?;
 
     // Concatenation of R and S
     r.extend(s);
@@ -563,14 +528,13 @@ pub fn verify_p256_(
     data: &[u8],
 ) -> Result<bool, EcError> {
     let mut hashed_data = Hash::hash(&Hash::Sha256, data);
-    let result =
-        nss_rs::ec::verify_ecdsa(public_key, hashed_data.as_mut(), &signature).unwrap();
+    let result = nss_rs::ec::verify_ecdsa(public_key, hashed_data.as_mut(), &signature)?;
     Ok(result)
 }
 
 pub fn verify_p256(public_key: &PublicKey, signature: &[u8], data: &[u8]) -> Result<bool, EcError> {
     if signature.len() != max_size_ecdsa_part(Curve::P256).unwrap() * 2 {
-        let signature = parse_ecdsa_p256(signature).unwrap();
+        let signature = parse_ecdsa_p256(signature)?;
         return verify_p256_(public_key, signature, data);
     }
 
@@ -578,7 +542,7 @@ pub fn verify_p256(public_key: &PublicKey, signature: &[u8], data: &[u8]) -> Res
 }
 
 pub fn sign_ed25519(private_key: &PrivateKey, data: &[u8]) -> Result<Vec<u8>, EcError> {
-    let signature = nss_rs::ec::sign_eddsa(private_key, &data).unwrap();
+    let signature = nss_rs::ec::sign_eddsa(private_key, &data)?;
     Ok(signature)
 }
 
@@ -630,26 +594,26 @@ pub fn verify_ed25519(
     signature: &[u8],
     data: &[u8],
 ) -> Result<bool, EcError> {
-    let result = nss_rs::ec::verify_eddsa(public_key, &data, signature).unwrap();
+    let result = nss_rs::ec::verify_eddsa(public_key, &data, signature)?;
     Ok(result)
 }
 
 pub fn generate_keypair(curve: Curve) -> Result<KeyPair, EcError> {
     match curve {
         Curve::P256 => {
-            let key = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::P256).unwrap();
+            let key = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::P256)?;
             let secret: Vec<u8> = private_key_to_bytes(EcPrivateKey::P256(key.private))?;
             let public: Vec<u8> = pub_key_to_uncompressed(EcPublicKey::P256(key.public))?;
             return Ok(KeyPair { public, secret });
         }
         Curve::Ed25519 => {
-            let key = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::Ed25519).unwrap();
+            let key = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::Ed25519)?;
             let secret: Vec<u8> = private_key_to_bytes(EcPrivateKey::Ed25519(key.private))?;
             let public: Vec<u8> = pub_key_to_uncompressed(EcPublicKey::Ed25519(key.public))?;
             return Ok(KeyPair { public, secret });
         }
         Curve::X25519 => {
-            let key = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::X25519).unwrap();
+            let key = nss_rs::ec::ecdh_keygen(&nss_rs::ec::EcCurve::X25519)?;
             let secret: Vec<u8> = private_key_to_bytes(EcPrivateKey::X25519(key.private))?;
             let public: Vec<u8> = pub_key_to_uncompressed(EcPublicKey::X25519(key.public))?;
             return Ok(KeyPair { public, secret });
