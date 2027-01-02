@@ -6,6 +6,7 @@
 
 #include <math.h>
 
+#include <algorithm>
 #include <limits>
 #include <memory>
 #include <utility>
@@ -1046,14 +1047,20 @@ static Result<RefPtr<VideoFrame>, MediaResult> CreateVideoFrameFromBuffer(
             static_cast<size_t>(combinedLayout.mAllocationSize)) {
           return Err(MediaResult(NS_ERROR_INVALID_ARG, "data is too small"_ns));
         }
-        if (!optLayout) {
-          return CreateImageFromBuffer(format, colorSpace, codedSize, aData);
-        }
-
         // CreateImageFromBuffer() takes only tightly packed planes.
         const CombinedBufferLayout packedLayout =
             MOZ_TRY(ComputeLayoutAndAllocationSize(
                 gfx::IntRect({0, 0}, codedSize), format, nullptr));
+        if (std::equal(packedLayout.mComputedLayouts.begin(),
+                       packedLayout.mComputedLayouts.end(),
+                       combinedLayout.mComputedLayouts.begin(),
+                       [](const auto& a, const auto& b) {
+                         return a.mDestinationOffset == b.mDestinationOffset &&
+                                a.mDestinationStride == b.mDestinationStride;
+                       })) {
+          return CreateImageFromBuffer(format, colorSpace, codedSize, aData);
+        }
+
         nsTArray<uint8_t> packed;
         if (!packed.SetLength(packedLayout.mAllocationSize, fallible)) {
           return Err(MediaResult(NS_ERROR_OUT_OF_MEMORY,
